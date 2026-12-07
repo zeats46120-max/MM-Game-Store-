@@ -682,15 +682,551 @@ align-items:center;gap:3px;min-height:48px}
   #gameDetailSection{padding:16px 12px!important}
 }
 
+
+
+/* MM GAME STORE CLEAN PREMIUM WALLET */
+#accountSection #walletSection{
+ background:#fff!important;
+ color:#24364b!important;
+ border:1px solid #e2eaf4!important;
+ border-radius:22px!important;
+ padding:20px!important;
+ box-shadow:0 12px 35px rgba(35,75,120,.09)!important;
+}
+#walletSection h3{color:#173b67!important;font-size:20px;font-weight:800}
+#walletSection h4{color:#244d78!important;font-size:15px;margin:22px 0 10px}
+#walletSection>div:first-of-type{
+ background:linear-gradient(120deg,#1769c2,#398fe8)!important;
+ border:0!important;border-radius:18px!important;
+ padding:22px!important;box-shadow:0 9px 22px #2679cc30;
+}
+#walletSection>div:first-of-type small{color:#e6f2ff!important;font-size:12px}
+#walletSection h2{color:#fff!important;font-size:31px;font-weight:900}
+#walletSection #refreshWallet{
+ background:#ffffff!important;color:#1769c2!important;
+ border:1px solid #d9eaff!important;border-radius:10px;
+ padding:9px 14px;box-shadow:none;
+}
+#walletDepositForm{
+ background:#f8fbff;border:1px solid #e3edf8;
+ border-radius:17px;padding:16px;margin-top:12px;
+}
+#walletDepositForm label{color:#294b70;font-weight:700}
+#walletDepositForm input[type=number],
+#walletDepositForm input[type=file]{
+ background:#fff;border:1px solid #d8e4f1;color:#24364b;
+ border-radius:11px;padding:12px;
+}
+.wallet-quick-amounts{
+ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+ gap:8px;margin:10px 0 17px;
+}
+.wallet-quick-amounts button{
+ background:#edf5ff!important;color:#2169b5!important;
+ border:1px solid #d4e6fb!important;border-radius:10px;
+ padding:10px 3px;font-size:12px;font-weight:800;
+ box-shadow:none!important;
+}
+.wallet-quick-amounts button.active{
+ background:#216fc3!important;color:#fff!important;
+ border-color:#216fc3!important;
+}
+.wallet-payment-options{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0 17px}
+.wallet-pay-card{
+ display:flex;align-items:center;gap:10px;
+ padding:12px!important;background:#fff;
+ border:1px solid #dce7f3!important;border-radius:13px;
+ cursor:pointer;min-width:0;
+}
+.wallet-pay-card input{width:17px;height:17px;accent-color:#2375c9}
+.wallet-pay-card b{display:block;color:#23476d;font-size:13px}
+.wallet-pay-card small{display:block;color:#8496aa;font-size:10px;margin-top:3px}
+.wallet-pay-card.selected{border:1.5px solid #267bd0!important;background:#f0f7ff}
+.wallet-pay-icon{
+ display:grid;place-items:center;flex:0 0 35px;height:35px;
+ border-radius:10px;background:#e8f2ff;color:#1769c2;font-weight:900;
+}
+.wallet-pay-icon.wave{background:#fff0e7;color:#e87932}
+#walletDepositForm input[type=file]::file-selector-button{
+ background:#e8f2ff;color:#2169b5;border:0;border-radius:8px;
+ padding:8px;margin-right:8px;
+}
+#walletDepositForm button[type=submit]{
+ background:linear-gradient(100deg,#1769c2,#398fe8)!important;
+ color:#fff;border:0;border-radius:12px;min-height:49px;
+ font-weight:800;box-shadow:0 7px 16px #2679cc30;
+}
+#walletSection .note{color:#71849a!important}
+#walletMessage{color:#245783;line-height:1.7}
+#walletDeposits,#walletTransactions{color:#344e68;overflow-wrap:anywhere}
+#walletDeposits>div,#walletTransactions>div{
+ background:#f7faff;border:1px solid #e4edf7;
+ border-radius:12px;padding:12px;margin:9px 0;
+}
+@media(max-width:420px){
+ #accountSection #walletSection{padding:14px!important}
+ .wallet-payment-options{grid-template-columns:1fr}
+ .wallet-quick-amounts{gap:6px}
+ .wallet-quick-amounts button{font-size:11px}
+}
+
+/* ===== MM GAME STORE PREMIUM APP HEADER ===== */
+#siteHeader{position:sticky;top:0;z-index:1100;background:#101827;border-bottom:1px solid #29364d}
+#siteHeader .site-nav{max-width:1200px;margin:auto;min-height:68px;padding:10px 14px;display:flex;align-items:center;gap:12px}
+#menuToggle,#themeToggle{width:42px;height:42px;flex:0 0 42px;padding:0;border:1px solid #394963;border-radius:12px;background:#1b2940;color:#fff;font-size:21px;box-shadow:none}
+#siteHeader .site-brand{flex:1;min-width:0}
+#siteHeader .brand{color:#fff;font-weight:900;letter-spacing:.5px}
+#siteHeader .brand span{color:#ad86ff}
+#siteHeader .tag{color:#9aa9bf;font-size:9px;letter-spacing:1px}
+#siteHeader .header-actions{display:flex;align-items:center;gap:8px}
+#siteHeader .pill{background:#202d43;color:#dce5f5;border:1px solid #35445b}
+#menuBackdrop{position:fixed;inset:0;z-index:1190;background:#020617bb;backdrop-filter:blur(3px)}
+#menuBackdrop[hidden]{display:none}
+#sideMenu{position:fixed;z-index:1200;top:0;bottom:0;left:0;width:min(310px,86vw);padding:18px 15px;background:#111c2e;border-right:1px solid #34435b;box-shadow:15px 0 45px #0008;transform:translateX(-110%);transition:transform .25s ease;display:flex;flex-direction:column;gap:8px;visibility:hidden}
+#sideMenu.open{transform:translateX(0);visibility:visible}
+.drawer-head{display:flex;align-items:center;justify-content:space-between;padding:8px 5px 20px;color:#fff;font-size:17px}
+.drawer-head button{background:#26354d;color:#fff;border:1px solid #40516d;border-radius:10px;width:38px;height:38px;padding:0}
+.drawer-label{color:#8494ad;font-size:10px;font-weight:800;letter-spacing:1.5px;margin:8px}
+#sideMenu>button{display:flex;align-items:center;gap:13px;width:100%;min-height:49px;padding:10px 13px;text-align:left;background:#1b2940;color:#e7edf8;border:1px solid #2d3c55;border-radius:12px;box-shadow:none;font-size:17px}
+#sideMenu>button span{font-size:14px;font-weight:700}
+#sideMenu>button:active{background:#45356c;border-color:#a879ff}
+.drawer-footer{margin-top:auto;padding:18px 5px 8px;color:#73839d;font-size:11px}
+
+/* ===== DARK PREMIUM GAMING THEME ===== */
+body:not(.light-theme){background:#0b1220!important;color:#e7edf8!important}
+body:not(.light-theme) main.wrap>section,
+body:not(.light-theme) #referSection,
+body:not(.light-theme) #gameCatalogSection,
+body:not(.light-theme) #gameDetailSection{background:#121e31!important;color:#e7edf8!important;border-color:#2b3a53!important}
+body:not(.light-theme) .card,
+body:not(.light-theme) #accountSection,
+body:not(.light-theme) #referSection .card{background:#121e31!important;color:#e7edf8!important;border-color:#2b3a53!important}
+body:not(.light-theme) .section-title,
+body:not(.light-theme) #gameDetailTitle,
+body:not(.light-theme) h1,
+body:not(.light-theme) h2,
+body:not(.light-theme) h3,
+body:not(.light-theme) h4{color:#f1f5ff!important}
+body:not(.light-theme) p,
+body:not(.light-theme) .note,
+body:not(.light-theme) .featured-sub{color:#aab8cc!important}
+body:not(.light-theme) #gameDetailSection #gameDetailTitle{background:#1b2940!important;border-color:#35445b!important}
+body:not(.light-theme) #gameDetailSection #backToGames{background:#26354d!important;color:#e6ddff!important;border-color:#465575!important}
+body:not(.light-theme) #orderForm label{color:#cbd5e5!important}
+body:not(.light-theme) #orderForm input,
+body:not(.light-theme) #orderForm select,
+body:not(.light-theme) #loginForm input,
+body:not(.light-theme) #registerForm input,
+body:not(.light-theme) #walletDepositForm input{background:#0d1728!important;color:#f1f5f9!important;border-color:#3a4b65!important}
+body:not(.light-theme) #orderForm input::placeholder,
+body:not(.light-theme) input::placeholder{color:#8292aa!important}
+body:not(.light-theme) #orderForm #serverIdField{background:#18263b!important;border-color:#34465f!important}
+body:not(.light-theme) #walletSection{background:#17253a!important;border-color:#34465f!important}
+body:not(.light-theme) #walletSection>div{background:#202f47!important}
+body:not(.light-theme) #walletSection h2{color:#d9c6ff!important}
+body:not(.light-theme) #walletSection .note,
+body:not(.light-theme) #walletMessage,
+body:not(.light-theme) #walletDeposits,
+body:not(.light-theme) #walletTransactions{color:#c1cde0!important}
+body:not(.light-theme) #walletDeposits>div,
+body:not(.light-theme) #walletTransactions>div{background:#1a2940!important;border-color:#35445b!important;color:#e7edf8!important}
+body:not(.light-theme) .wallet-pay-card{background:#1a2940!important;border-color:#35445b!important}
+body:not(.light-theme) .wallet-pay-card b{color:#f1f5ff!important}
+body:not(.light-theme) .wallet-pay-card small{color:#aab8cc!important}
+body:not(.light-theme) .wallet-payment-details{background:#1a2940!important;color:#dce5f5!important;border-color:#35445b!important}
+body:not(.light-theme) .wallet-quick-amounts button{background:#26354d!important;color:#e7edf8!important;border-color:#40516d!important}
+body:not(.light-theme) .game{background:#19273c!important;color:#f1f5ff!important;border:1px solid #35445b!important}
+body:not(.light-theme) .game.active{border-color:#a879ff!important}
+body:not(.light-theme) #bottomNavigation{background:#101827;border-color:#34435b;box-shadow:0 -5px 22px #0006}
+body:not(.light-theme) #bottomNavigation button{color:#9aa9bf}
+body:not(.light-theme) #bottomNavigation button.active{color:#d8c2ff;background:#30264c}
+body:not(.light-theme) footer{background:#0b1220;color:#8494ad;border-color:#29364d}
+body:not(.light-theme) .show-more-button{background:#1b2940;color:#d8c2ff;border-color:#35445b}
+body:not(.light-theme) .order-card{background:#1a2940!important;color:#e7edf8!important;border-color:#35445b!important}
+body:not(.light-theme) #referSection strong{color:#e7d7ff}
+body:not(.light-theme) #referSection button{background:#26354d;color:#e7edf8;border-color:#40516d}
+body:not(.light-theme) #referSection button:focus{border-color:#a879ff}
+@media(max-width:360px){#siteHeader .site-nav{padding-left:9px;padding-right:9px;gap:7px}#siteHeader .tag{font-size:8px}#siteHeader .pill{font-size:10px;padding:6px}}
+
+
+/* ===== MMGS BLUE CARD DESIGN V2 ===== */
+:root{
+ --primary:#168cff;
+ --primary-dark:#0866c5;
+ --ink:#eaf3ff;
+ --muted:#9aadc5;
+ --line:#2b405c;
+ --surface:#14243a;
+ --soft:#101d30;
+}
+#siteHeader .brand span{color:#27c9ff!important}
+#menuToggle,#themeToggle{background:#142b46!important;border-color:#2875ad!important}
+#sideMenu>button:active{background:#123b61!important;border-color:#25c8ff!important}
+#sideMenu>button{color:#eaf5ff!important}
+#siteHeader .pill{background:#142b46!important;border-color:#2875ad!important}
+#bottomNavigation button.active{color:#24c9ff!important;background:#12395a!important}
+#referSection button:focus{border-color:#22caff!important}
+#referSection strong{color:#65d9ff!important}
+.package-card.selected{
+ border-color:#20caff!important;
+ background:#172f4b!important;
+ box-shadow:0 0 0 2px #20caff44!important;
+}
+#gameDetailSection #backToGames{
+ background:#12395a!important;color:#c9efff!important;border-color:#247db4!important;
+}
+button{background:linear-gradient(110deg,#0878e8,#12b8e8)}
+button:hover{filter:brightness(1.12)}
+#showLogin,#showRegister{background:#12395a!important;color:#bdeaff!important}
+#gameDetailSection{background:linear-gradient(180deg,#102b49,#101d30 240px)!important;border-color:#25496c!important}
+#gameDetailSection #gameDetailTitle{background:#173653!important;border-color:#28618a!important}
+#orderNotification{background:#102e4c!important;border-color:#1c6a9c!important}
+
+/* Game artwork cards - Home and Games */
+#games .game,#homeGames .game{
+ display:flex!important;
+ flex-direction:column!important;
+ align-items:stretch!important;
+ justify-content:flex-start!important;
+ gap:10px!important;
+ min-width:0!important;
+ min-height:168px!important;
+ padding:10px!important;
+ overflow:hidden!important;
+ text-align:center!important;
+ border:1px solid #294968!important;
+ border-radius:17px!important;
+ background:linear-gradient(155deg,#193653,#101d30)!important;
+ color:#edf7ff!important;
+ box-shadow:0 7px 20px #0004!important;
+ transition:transform .18s,border-color .18s,box-shadow .18s!important;
+}
+#games .game img,#homeGames .game img{
+ display:block!important;
+ width:100%!important;
+ height:112px!important;
+ max-width:none!important;
+ object-fit:contain!important;
+ object-position:center!important;
+ border-radius:11px!important;
+ background:linear-gradient(145deg,#0b1b2e,#1b3b5c)!important;
+}
+#games .game .game-fallback-icon,
+#homeGames .game .game-fallback-icon{
+ display:flex!important;
+ align-items:center!important;
+ justify-content:center!important;
+ width:100%!important;
+ height:112px!important;
+ border-radius:11px!important;
+ background:linear-gradient(145deg,#0b1b2e,#1b3b5c)!important;
+ font-size:42px!important;
+}
+#games .game b,#homeGames .game b{
+ display:block!important;
+ color:#f1f8ff!important;
+ font-size:13px!important;
+ font-weight:800!important;
+ line-height:1.4!important;
+}
+#games .game:hover,#homeGames .game:hover{
+ transform:translateY(-3px)!important;
+ border-color:#20caff!important;
+ box-shadow:0 10px 25px #008cff30!important;
+}
+#games .game.active,#homeGames .game.active{
+ border:2px solid #20caff!important;
+ background:linear-gradient(155deg,#16466b,#10253d)!important;
+ box-shadow:0 0 0 2px #20caff30!important;
+}
+@media(max-width:480px){
+ #games .game,#homeGames .game{min-height:150px!important;padding:8px!important}
+ #games .game img,#homeGames .game img,
+ #games .game .game-fallback-icon,
+ #homeGames .game .game-fallback-icon{height:100px!important}
+}
+
+/* Dark theme surfaces */
+body:not(.light-theme){
+ background:#091525!important;color:#eaf3ff!important;
+}
+body:not(.light-theme) .card,
+body:not(.light-theme) #accountSection,
+body:not(.light-theme) #referSection,
+body:not(.light-theme) #gameCatalogSection{
+ background:#102138!important;color:#eaf3ff!important;border-color:#29435f!important;
+}
+body:not(.light-theme) .section-title,
+body:not(.light-theme) h1,
+body:not(.light-theme) h2,
+body:not(.light-theme) h3,
+body:not(.light-theme) h4{color:#f0f8ff!important}
+body:not(.light-theme) p,
+body:not(.light-theme) .note{color:#a9bfd5!important}
+body:not(.light-theme) input,
+body:not(.light-theme) select,
+body:not(.light-theme) textarea{
+ background:#0b1b2e!important;color:#eff8ff!important;border-color:#31516f!important;
+}
+body:not(.light-theme) #bottomNavigation{
+ background:#0d1b2d!important;border-color:#29435f!important;
+}
+body:not(.light-theme) #bottomNavigation button.active{
+ color:#27caff!important;background:#12395a!important;
+}
+body:not(.light-theme) footer{background:#091525!important;color:#91a9c3!important}
+body:not(.light-theme) .package-card.selected{
+ border-color:#20caff!important;background:#173653!important;
+}
+
+/* Light theme also uses blue, never purple */
+body.light-theme #siteHeader{background:#fff!important;border-color:#d8e7f5!important}
+body.light-theme #siteHeader .brand{color:#075da9!important}
+body.light-theme #siteHeader .brand span{color:#078bc9!important}
+body.light-theme #menuToggle,
+body.light-theme #themeToggle{background:#eaf5ff!important;color:#0866b5!important;border-color:#b8d8f2!important}
+body.light-theme #sideMenu{background:#f4f9ff!important;border-color:#cbdff0!important}
+body.light-theme #sideMenu .drawer-head{color:#12395a!important}
+body.light-theme #sideMenu>button{background:#eaf4ff!important;color:#16466d!important;border-color:#c8dfef!important}
+body.light-theme #sideMenu>button:active{background:#d6efff!important;border-color:#078bc9!important}
+body.light-theme .game.active{border-color:#078bc9!important;background:#e5f5ff!important;color:#075da9!important}
+body.light-theme .package-card.selected{border-color:#078bc9!important}
+body.light-theme #bottomNavigation button.active{color:#0878c8!important;background:#e4f4ff!important}
+body.light-theme #referSection strong{color:#0878c8!important}
+
+
+/* Unified theme-aware cards and artwork */
+body:not(.light-theme) .package-card{
+ background:#14243a!important;
+ color:#edf6ff!important;
+ border-color:#34516e!important;
+ box-shadow:0 6px 18px #0005!important;
+}
+body:not(.light-theme) .package-card.selected{
+ background:#193653!important;
+ border-color:#20caff!important;
+}
+body:not(.light-theme) .package-art{
+ background:linear-gradient(145deg,#10243a,#1b3854)!important;
+}
+body:not(.light-theme) .package-overlay{
+ background:linear-gradient(transparent,#091525f2 45%)!important;
+}
+body:not(.light-theme) .package-card .package-name{color:#f3f9ff!important}
+body:not(.light-theme) .package-card .package-price{color:#55d7ff!important}
+body:not(.light-theme) .package-meta .package-currency{color:#a9bfd5!important}
+body:not(.light-theme) .package-card .package-hint{
+ color:#dceeff!important;border-color:#52718f!important;
+}
+body:not(.light-theme) .package-art-placeholder{color:#65d8ff!important}
+body:not(.light-theme) .package-art-placeholder small{color:#b7c9dc!important}
+body:not(.light-theme) .package-art .package-game-image,
+body:not(.light-theme) .game img{
+ background:#1b3049!important;
+ box-shadow:0 4px 12px #0005!important;
+}
+
+body.light-theme .card,
+body.light-theme #accountSection,
+body.light-theme #referSection,
+body.light-theme #gameCatalogSection,
+body.light-theme #gameDetailSection,
+body.light-theme #walletSection{
+ background:#fff!important;color:#20364d!important;border-color:#d8e7f5!important;
+}
+body.light-theme .package-card{
+ background:#fff!important;color:#20364d!important;
+ border-color:#d5e5f3!important;
+ box-shadow:0 5px 16px #24496812!important;
+}
+body.light-theme .package-card.selected{
+ background:#f0f8ff!important;border-color:#078bc9!important;
+ box-shadow:0 0 0 2px #078bc922!important;
+}
+body.light-theme .package-art{
+ background:linear-gradient(145deg,#f5faff,#e5f3ff)!important;
+}
+body.light-theme .package-overlay{
+ background:linear-gradient(transparent,#e8f4ffed 48%)!important;
+}
+body.light-theme .package-card .package-name{color:#16466d!important}
+body.light-theme .package-card .package-price{color:#0878c8!important}
+body.light-theme .package-meta .package-currency{color:#66839c!important}
+body.light-theme .package-card .package-hint{
+ color:#17649b!important;border-color:#b9d8ef!important;
+}
+body.light-theme .package-art-placeholder{color:#287fc4!important}
+body.light-theme .package-art-placeholder small{color:#66839c!important}
+body.light-theme .package-art .package-game-image,
+body.light-theme .game img{
+ background:#eaf4ff!important;
+ box-shadow:0 4px 12px #2878c71a!important;
+}
+body.light-theme .game,
+body.light-theme .order-card,
+body.light-theme .profile-panel,
+body.light-theme .account-stats>div{
+ background:#fff!important;color:#20364d!important;border-color:#d8e7f5!important;
+}
+body.light-theme #walletSection>div,
+body.light-theme #walletDeposits>div,
+body.light-theme #walletTransactions>div,
+body.light-theme .wallet-pay-card,
+body.light-theme .wallet-payment-details{
+ background:#f4f9ff!important;color:#20364d!important;border-color:#d8e7f5!important;
+}
+body.light-theme #walletSection h2,
+body.light-theme #walletSection h3,
+body.light-theme label{color:#244968!important}
+
+
+/* Final responsive game cards for both themes */
+body:not(.light-theme) #games .game,
+body:not(.light-theme) #homeGames .game{
+ background:linear-gradient(155deg,#193653,#101d30)!important;
+ color:#edf7ff!important;
+ border:1px solid #294968!important;
+ box-shadow:0 7px 20px #0004!important;
+}
+body:not(.light-theme) #games .game img,
+body:not(.light-theme) #homeGames .game img,
+body:not(.light-theme) #games .game-fallback-icon,
+body:not(.light-theme) #homeGames .game-fallback-icon{
+ background:linear-gradient(145deg,#0b1b2e,#1b3b5c)!important;
+}
+body:not(.light-theme) #games .game b,
+body:not(.light-theme) #homeGames .game b{color:#f1f8ff!important}
+body:not(.light-theme) #games .game.active,
+body:not(.light-theme) #homeGames .game.active{
+ border:2px solid #20caff!important;
+ background:linear-gradient(155deg,#16466b,#10253d)!important;
+}
+
+body.light-theme #games .game,
+body.light-theme #homeGames .game{
+ background:linear-gradient(155deg,#ffffff,#f0f7ff)!important;
+ color:#193d5b!important;
+ border:1px solid #d4e5f4!important;
+ box-shadow:0 6px 18px #24496812!important;
+}
+body.light-theme #games .game img,
+body.light-theme #homeGames .game img,
+body.light-theme #games .game-fallback-icon,
+body.light-theme #homeGames .game-fallback-icon{
+ background:linear-gradient(145deg,#eaf4ff,#dceeff)!important;
+}
+body.light-theme #games .game b,
+body.light-theme #homeGames .game b{color:#244663!important}
+body.light-theme #games .game.active,
+body.light-theme #homeGames .game.active{
+ border:2px solid #078bc9!important;
+ background:linear-gradient(145deg,#e5f5ff,#ffffff)!important;
+ box-shadow:0 5px 18px #078bc922!important;
+}
+body.light-theme .featured-kicker{color:#0878c8!important}
+body.light-theme .featured-sub{color:#71869b!important}
+
+
+/* Profile and Wallet: complete dark mode surface fix */
+body:not(.light-theme) #accountSection .profile-panel{
+ background:linear-gradient(120deg,#142d48,#102238)!important;
+ border-color:#31516f!important;color:#eaf3ff!important;
+}
+body:not(.light-theme) #accountSection .profile-avatar{
+ background:#1d4264!important;color:#eaf3ff!important;
+}
+body:not(.light-theme) #accountSection .profile-panel small,
+body:not(.light-theme) #accountSection .account-stats small{
+ color:#a9bfd5!important;
+}
+body:not(.light-theme) #accountSection .profile-panel p,
+body:not(.light-theme) #accountSection .profile-panel strong{
+ color:#eaf3ff!important;
+}
+body:not(.light-theme) #accountSection .account-stats>div{
+ background:#14263d!important;color:#eaf3ff!important;
+ border-color:#304a67!important;
+}
+body:not(.light-theme) #accountSection .account-stats strong{
+ color:#55cfff!important;
+}
+body:not(.light-theme) #accountSection #walletSection{
+ background:#101f33!important;color:#eaf3ff!important;
+ border-color:#304a67!important;
+}
+body:not(.light-theme) #walletSection h3,
+body:not(.light-theme) #walletSection h4{
+ color:#eaf3ff!important;
+}
+body:not(.light-theme) #walletSection>div:first-of-type{
+ background:linear-gradient(120deg,#1769c2,#238fe0)!important;
+}
+body:not(.light-theme) #walletDepositForm{
+ background:#14263d!important;color:#eaf3ff!important;
+ border-color:#304a67!important;
+}
+body:not(.light-theme) #walletDepositForm label{
+ color:#c6d8eb!important;
+}
+body:not(.light-theme) #walletDepositForm input,
+body:not(.light-theme) #walletDepositForm select,
+body:not(.light-theme) #walletDepositForm textarea{
+ background:#0b192b!important;color:#edf6ff!important;
+ border-color:#365472!important;
+}
+body:not(.light-theme) #walletDepositForm input[type=file]::file-selector-button{
+ background:#203b59!important;color:#d9efff!important;
+}
+body:not(.light-theme) .wallet-pay-card{
+ background:#172b43!important;color:#eaf3ff!important;
+ border-color:#365472!important;
+}
+body:not(.light-theme) .wallet-pay-card b,
+body:not(.light-theme) .wallet-pay-card small{
+ color:#d9e8f7!important;
+}
+body:not(.light-theme) .wallet-pay-card.selected{
+ background:#193b59!important;border-color:#20caff!important;
+}
+body:not(.light-theme) #walletDeposits>div,
+body:not(.light-theme) #walletTransactions>div{
+ background:#172b43!important;color:#eaf3ff!important;
+ border-color:#365472!important;
+}
+body:not(.light-theme) #walletSection .note,
+body:not(.light-theme) #walletMessage{
+ color:#b9cde1!important;
+}
+body:not(.light-theme) #walletSection #refreshWallet{
+ background:#203b59!important;color:#d9efff!important;
+ border-color:#365472!important;
+}
+
 </style>
 </head>
 <body>
-<header>
-<nav>
-<div><div class="brand">MM <span>GAME STORE</span></div><div class="tag">YOUR GAME TOP-UP PARTNER</div></div>
+<header id="siteHeader">
+<nav class="site-nav">
+<button type="button" id="menuToggle" aria-label="Open menu">☰</button>
+<div class="site-brand"><div class="brand">MM <span>GAME STORE</span></div><div class="tag">YOUR GAME TOP-UP PARTNER</div></div>
+<div class="header-actions">
+<button type="button" id="themeToggle" aria-label="Toggle theme">☀️</button>
 <div class="pill">Myanmar 🇲🇲</div>
+</div>
 </nav>
 </header>
+<div id="menuBackdrop" hidden></div>
+<aside id="sideMenu" aria-label="Main menu" aria-hidden="true">
+<div class="drawer-head"><strong>MM GAME STORE</strong><button type="button" id="menuClose">✕</button></div>
+<p class="drawer-label">MAIN MENU</p>
+<button type="button" data-menu-page="home">⌂ <span>Home</span></button>
+<button type="button" data-menu-page="games">🎮 <span>Games</span></button>
+<button type="button" data-menu-page="refer">🤝 <span>Referral & Rankings</span></button>
+<button type="button" data-menu-page="wallet">💰 <span>My Wallet</span></button>
+<button type="button" data-menu-page="orders">📦 <span>My Orders</span></button>
+<button type="button" data-menu-page="account">👤 <span>My Profile</span></button>
+<div class="drawer-footer">© 2026 MM GAME STORE</div>
+</aside>
 <div id="homePage" class="app-page">
 <section class="hero">
 <div class="hero-inner">
@@ -738,12 +1274,13 @@ align-items:center;gap:3px;min-height:48px}
 <label>Username</label><input name="username" minlength="3" maxlength="30" required>
 <label>Email</label><input name="email" type="email" required>
 <label>Password (အနည်းဆုံး ၈ လုံး)</label><input name="password" type="password" minlength="8" maxlength="72" required>
+<label>Referral Code (မဖြည့်လည်းရသည်)</label><input name="referralCode" type="text" maxlength="32" placeholder="ဖိတ်ခေါ်သူ၏ Code ရှိမှထည့်ပါ">
 <button type="submit">CREATE ACCOUNT</button></form>
 </div>
 <div id="accountMember" style="display:none">
 <div class="profile-panel">
 <div class="profile-avatar">👤</div>
-<div><small>CUSTOMER PROFILE</small><p id="accountWelcome"></p><span class="profile-active">● Active Account</span></div>
+<div><small>CUSTOMER PROFILE</small><p id="accountWelcome"></p><span class="profile-active">● Active Account</span><p>My Referral Code: <strong id="myReferralCode">—</strong></p></div>
 </div>
 <div class="account-stats" id="accountStats">
 <div><strong id="totalOrders">0</strong><small>Total Orders</small></div>
@@ -763,12 +1300,26 @@ align-items:center;gap:3px;min-height:48px}
 <form id="walletDepositForm" enctype="multipart/form-data">
 <label>ငွေဖြည့်ပမာဏ (MMK)</label>
 <input name="amount" type="number" min="5000" max="1000000" step="1" required placeholder="ဥပမာ - 10000">
+<div class="wallet-quick-amounts">
+<button type="button" data-wallet-amount="5000">5,000</button>
+<button type="button" data-wallet-amount="10000">10,000</button>
+<button type="button" data-wallet-amount="20000">20,000</button>
+<button type="button" data-wallet-amount="50000">50,000</button>
+</div>
 <label>Payment Method</label>
-<select name="payment" required>
-<option value="">ငွေပေးချေမှု ရွေးပါ</option>
-<option value="KBZPay">KBZPay</option>
-<option value="WavePay">WavePay</option>
-</select>
+<div class="wallet-payment-options">
+<label class="wallet-pay-card">
+<input type="radio" name="payment" value="KBZPay" required>
+<span class="wallet-pay-icon">K</span>
+<span><b>KBZPay</b><small>KBZPay ဖြင့် ငွေလွှဲမည်</small></span>
+</label>
+<label class="wallet-pay-card">
+<input type="radio" name="payment" value="WavePay" required>
+<span class="wallet-pay-icon wave">W</span>
+<span><b>WavePay</b><small>WavePay ဖြင့် ငွေလွှဲမည်</small></span>
+</label>
+</div>
+<div id="walletPaymentDetails" class="wallet-payment-details" aria-live="polite" style="margin:12px 0;padding:13px;background:#f0f7ff;border:1px solid #d8e9fa;border-radius:10px;color:#294b70">ငွေပေးချေမှုနည်းလမ်း ရွေးချယ်ပါ။</div>
 <label>ငွေလွှဲ Screenshot</label>
 <input name="proof" type="file" accept="image/jpeg,image/png,image/webp" required>
 <button type="submit">SUBMIT DEPOSIT / ငွေဖြည့်တင်မည်</button>
@@ -785,6 +1336,27 @@ align-items:center;gap:3px;min-height:48px}
 </div>
 <div id="accountMessage" style="display:none;padding:12px;border-radius:9px;margin-top:12px"></div>
 </section>
+<section class="card" id="referSection" style="display:none">
+  <h2 class="section-title">🤝 Referral & Rankings</h2>
+  <div class="card" style="padding:14px;margin:12px 0">
+    <h3>My Referral Code</h3>
+    <strong id="referPageCode">—</strong>
+    <p class="note">ဒီကုဒ်ကို မိတ်ဆွေများထံ မျှဝေပြီး ဖိတ်ခေါ်နိုင်ပါတယ်။</p>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0">
+    <button type="button" data-ranking-period="daily">Daily</button>
+    <button type="button" data-ranking-period="weekly">Weekly</button>
+    <button type="button" data-ranking-period="monthly">Monthly</button>
+  </div>
+  <h3>🏆 Referral Ranking — Top 10</h3>
+  <p class="note">အပ်ငွေအတည်ပြုပြီးသော ဖိတ်ခေါ်ခံအကောင့် အရေအတွက်သာ ပြသပါမည်။</p>
+  <div id="referralRankingList" class="note">Ranking ရယူနေသည်...</div>
+  <h3 style="margin-top:22px">🎮 Package Purchase Ranking — Top 10</h3>
+  <p class="note">Completed ဖြစ်သော Package အော်ဒါများကိုသာ ရေတွက်ပါမည်။</p>
+  <div id="packageRankingList" class="note">Ranking ရယူနေသည်...</div>
+  <div id="rankingMessage" role="status"></div>
+</section>
+
 <section id="gameCatalogSection">
 <h2 class="section-title">ဂိမ်းရွေးချယ်ပါ <span class="sub">/ Select Your Game</span></h2>
 <div class="games" id="games"><p>ဂိမ်းများ ရယူနေသည်... Loading games...</p></div>
@@ -802,11 +1374,12 @@ align-items:center;gap:3px;min-height:48px}
 <select id="packageSelect" name="packageId" required><option value="">Package ရွေးပါ</option></select>
 <div id="packageCards" aria-label="Choose a package"></div>
 
-<label>Player ID / ကစားသမား ID</label>
-<input name="playerId" placeholder="Enter your Player ID" required>
+<label id="playerIdLabel">Player ID / ကစားသမား ID</label>
+<input id="playerIdInput" name="playerId" placeholder="Enter your Player ID" required>
 <div id="serverIdField" style="display:none">
-<label>Server ID / ဆာဗာ ID</label>
+<label id="serverIdLabel">Server ID / ဆာဗာ ID</label>
 <input id="serverIdInput" name="serverId" placeholder="ဥပမာ - 1234">
+<select id="serverIdSelect" style="display:none"><option value="">Server ရွေးပါ / Select server</option></select>
 </div>
 
 
@@ -830,9 +1403,9 @@ align-items:center;gap:3px;min-height:48px}
 <nav id="bottomNavigation" aria-label="Main navigation">
 <button type="button" data-page="home" class="active">⌂<small>Home</small></button>
 <button type="button" data-page="games">🎮<small>Games</small></button>
+<button type="button" data-page="refer">🤝<small>Refer</small></button>
 <button type="button" data-page="wallet">💰<small>Wallet</small></button>
-<button type="button" data-page="orders">📋<small>Orders</small></button>
-<button type="button" data-page="account">👤<small>Account</small></button>
+<button type="button" data-page="account">👤<small>Profile</small></button>
 </nav>
 
 <footer>© 2026 MM GAME STORE. All Rights Reserved.</footer>
@@ -866,6 +1439,23 @@ $('gameSelect').onchange=()=>chooseGame($('gameSelect').value);
 }
 function chooseGame(id){
 selectedGame=String(id);
+const selectedGameInfo=games.find(g=>String(g.id)===selectedGame);
+const playerRequired=selectedGameInfo?.player_id_required!==false;
+const serverRequired=selectedGameInfo?.server_id_required===true;
+const serverType=selectedGameInfo?.server_input_type==='select'?'select':'text';
+const serverOptions=Array.isArray(selectedGameInfo?.server_options)?selectedGameInfo.server_options:[];
+$('playerIdLabel').style.display=playerRequired?'':'none';
+$('playerIdInput').style.display=playerRequired?'':'none';
+$('playerIdInput').required=playerRequired;
+$('serverIdField').style.display=serverRequired?'block':'none';
+$('serverIdLabel').textContent=selectedGameInfo?.server_label||'Server ID / ဆာဗာ ID';
+$('serverIdInput').style.display=serverType==='text'?'':'none';
+$('serverIdInput').required=serverRequired&&serverType==='text';
+$('serverIdSelect').style.display=serverType==='select'?'':'none';
+$('serverIdSelect').required=serverRequired&&serverType==='select';
+$('serverIdSelect').innerHTML='<option value="">Server ရွေးပါ / Select server</option>'+serverOptions.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');
+$('serverIdInput').value='';
+$('serverIdSelect').value='';
 $('gameSelect').value=selectedGame;
 $('games').querySelectorAll('.game').forEach(el=>el.classList.toggle('active',el.dataset.id===selectedGame));
 const list=packages.filter(p=>String(p.game_id)===selectedGame);
@@ -919,13 +1509,12 @@ if(!game)return;
 const currentPage=document.querySelector('#bottomNavigation button.active')?.dataset.page||'games';
 if(!fromPop)history.pushState({mmCustomer:true,page:currentPage,detailGameId:String(id)},'','#game-'+id);
 chooseGame(id);
-const isMLBB=/mobile legends|mlbb|magic chess|mcgg/i.test(game.name);
 $('gameCatalogSection').style.display='none';
 $('gameDetailSection').style.display='block';
 $('gameDetailTitle').textContent=game.name+' — Top Up';
-$('serverIdField').style.display=isMLBB?'block':'none';
-$('serverIdInput').required=isMLBB;
 $('serverIdInput').value='';
+$('serverIdSelect').value='';
+$('playerIdInput').value='';
 $('gameDetailSection').scrollIntoView({behavior:'smooth',block:'start'});
 }
 $('backToGames').onclick=()=>{
@@ -958,7 +1547,7 @@ const data={
  gameId:selectedGame,
  packageId:form.packageId.value,
  playerId:form.playerId.value,
- serverId:form.serverId.value,
+ serverId:$('serverIdSelect').style.display!=='none' ? $('serverIdSelect').value : form.serverId.value,
 };
 
 if(!selectedGame){
@@ -1002,6 +1591,7 @@ msg.textContent='အော်ဒါတင်ခြင်း အောင်မ�
 form.reset();
 $('gameSelect').value=selectedGame;
 $('serverIdInput').value='';
+$('serverIdSelect').value='';
 $('packageSelect').selectedIndex=0;
 $('packageCards').querySelectorAll('.package-card').forEach(c=>{c.classList.remove('selected');c.querySelector('.package-hint').textContent='ရွေးချယ်ရန် / Select'});
 
@@ -1020,14 +1610,19 @@ btn.textContent='အော်ဒါတင်မည် / SUBMIT ORDER';
 };
 
 let csrfToken='';
+let csrfPromise=null;
 async function ensureCsrfToken(){
-  if(!csrfToken){
-    const r=await fetch('/api/csrf-token');
-    const d=await r.json();
-    if(!r.ok)throw Error(d.error||'Security token မရပါ');
-    csrfToken=d.csrfToken;
-  }
+ if(csrfToken)return csrfToken;
+ if(csrfPromise)return csrfPromise;
+ csrfPromise=(async()=>{
+  const r=await fetch('/api/csrf-token',{credentials:'same-origin',cache:'no-store'});
+  const d=await r.json();
+  if(!r.ok||!d.csrfToken)throw Error(d.error||'Security token မရပါ');
+  csrfToken=d.csrfToken;
   return csrfToken;
+ })();
+ try{return await csrfPromise}
+ finally{csrfPromise=null}
 }
 const accountMsg=(t,ok=false)=>{let e=$('accountMessage');e.style.display='block';e.style.background=ok?'#173d32':'#4b202e';e.style.color=ok?'#aaffd8':'#ffd5df';e.textContent=t};
 
@@ -1056,6 +1651,50 @@ $('showLogin').onclick=()=>accountMode('login');
 $('showRegister').onclick=()=>accountMode('register');
 $('loginForm').onsubmit=async e=>{e.preventDefault();try{await accountPost('/api/customer/login',Object.fromEntries(new FormData(e.target)));e.target.reset();accountMsg('Login အောင်မြင်ပါပြီ။',true);await loadCustomer()}catch(x){accountMsg(x.message)}};
 $('registerForm').onsubmit=async e=>{e.preventDefault();try{await accountPost('/api/customer/register',Object.fromEntries(new FormData(e.target)));e.target.reset();accountMsg('Account ဖွင့်ပြီးပါပြီ။',true);await loadCustomer()}catch(x){accountMsg(x.message)}};
+let currentRankingPeriod='daily';
+
+async function loadCustomerRankings(period=currentRankingPeriod){
+  currentRankingPeriod=period;
+  const referral=$('referralRankingList');
+  const purchases=$('packageRankingList');
+  const message=$('rankingMessage');
+
+  referral.textContent='Ranking ရယူနေသည်...';
+  purchases.textContent='Ranking ရယူနေသည်...';
+  message.textContent='';
+
+  try{
+    const r=await fetch('/api/customer/rankings?period='+encodeURIComponent(period));
+    const d=await r.json();
+    if(!r.ok)throw Error(d.error||'Ranking load failed');
+
+    referral.innerHTML=d.referral.length
+      ? d.referral.map(x=>'<div class="order-card record-reveal"><b>#'+
+        Number(x.rank)+'</b> — '+esc(x.username)+'<br><small>အတည်ပြုဖိတ်ခေါ်အကောင့်: '+
+        Number(x.referred_accounts).toLocaleString()+'</small></div>').join('')
+      : 'ဒီကာလအတွင်း Ranking မရှိသေးပါ။';
+
+    purchases.innerHTML=d.purchases.length
+      ? d.purchases.map(x=>'<div class="order-card record-reveal"><b>#'+
+        Number(x.rank)+'</b> — '+esc(x.username)+'<br><small>Completed Packages: '+
+        Number(x.completed_orders).toLocaleString()+' · စုစုပေါင်း: '+
+        Number(x.purchase_total).toLocaleString()+' MMK</small></div>').join('')
+      : 'ဒီကာလအတွင်း Ranking မရှိသေးပါ။';
+
+    document.querySelectorAll('[data-ranking-period]').forEach(b=>{
+      b.classList.toggle('active',b.dataset.rankingPeriod===period);
+    });
+  }catch(e){
+    referral.textContent='Ranking ရယူ၍မရပါ။';
+    purchases.textContent='Ranking ရယူ၍မရပါ။';
+    message.textContent=e.message;
+  }
+}
+
+document.querySelectorAll('[data-ranking-period]').forEach(b=>{
+  b.addEventListener('click',()=>loadCustomerRankings(b.dataset.rankingPeriod));
+});
+
 async function loadCustomer(){
   try{
     const r=await fetch('/api/customer/me');
@@ -1066,7 +1705,7 @@ async function loadCustomer(){
     $('accountMember').style.display=d.loggedIn?'block':'none';
 
     if(d.loggedIn){
-      $('accountWelcome').textContent='မင်္ဂလာပါ၊ '+d.customer.username;
+      $('accountWelcome').textContent='မင်္ဂလာပါ၊ '+d.customer.username; $('myReferralCode').textContent=d.customer.referral_code||'—';
       Promise.allSettled([loadMyOrders(),loadWallet()]);
     }
   }catch(e){
@@ -1100,14 +1739,33 @@ function resetRecordPage(id,items){
   recordPages[id]={shown:5,items};
 }
 
+
+let walletPaymentSettings=[];
+function renderWalletPaymentDetails(){
+ const selected=document.querySelector('.wallet-pay-card input:checked');
+ const box=$('walletPaymentDetails');
+ if(!selected){box.textContent='ငွေပေးချေမှုနည်းလမ်း ရွေးချယ်ပါ။';return;}
+ const item=walletPaymentSettings.find(x=>x.payment_method===selected.value);
+ if(!item||(!item.account_name&&!item.phone_number)){
+  box.textContent='Admin မှ ငွေလက်ခံအကောင့် အချက်အလက် မထည့်ရသေးပါ။';
+  return;
+ }
+ box.innerHTML='<b>'+esc(selected.value)+' ငွေလက်ခံအကောင့်</b><br>'+
+  'အကောင့်အမည်: '+esc(item.account_name||'မရှိသေးပါ')+'<br>'+
+  'ဖုန်းနံပါတ်: <strong>'+esc(item.phone_number||'မရှိသေးပါ')+'</strong>';
+}
+
 async function loadWallet(){
   try{
     const [br,dr,tr]=await Promise.all([
       fetch('/api/customer/wallet',{cache:'no-store'}),
       fetch('/api/customer/wallet/deposits',{cache:'no-store'}),
-      fetch('/api/customer/wallet/transactions',{cache:'no-store'})
+      fetch('/api/customer/wallet/transactions',{cache:'no-store'}),
+      fetch('/api/customer/wallet/payment-settings',{cache:'no-store'})
     ]);
-    const [b,d,t]=await Promise.all([br.json(),dr.json(),tr.json()]);
+    const [b,d,t,p]=await Promise.all([br.json(),dr.json(),tr.json(),fetch("/api/customer/wallet/payment-settings",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("Payment settings load failed");return r.json()})]);
+    walletPaymentSettings=p;
+    renderWalletPaymentDetails();
     if(!br.ok||!dr.ok||!tr.ok)
       throw Error(b.error||d.error||t.error||'Wallet load failed');
 
@@ -1130,11 +1788,15 @@ async function loadWallet(){
     );
 
     resetRecordPage('walletTransactions',t);
-    renderRecordPage('walletTransactions',t,x=>
-      '<div class="order-card record-reveal"><b>'+esc(x.transaction_type)+'</b> — '+
-      Number(x.amount).toLocaleString()+' MMK<br>'+
-      esc(x.description||'')+'<br><small>'+
-      new Date(x.created_at).toLocaleString()+'</small></div>',
+    renderRecordPage('walletTransactions',t,x=>{
+      const isReferral=x.transaction_type==='REFERRAL_BONUS';
+      const label=isReferral?'Refer Bonus':x.transaction_type;
+      const amount=(isReferral?'+':'')+Number(x.amount).toLocaleString();
+      return '<div class="order-card record-reveal"><b>'+label+'</b> — '+
+        amount+' MMK<br>'+
+        esc(x.description||'')+'<br><small>'+
+        new Date(x.created_at).toLocaleString()+'</small></div>';
+    },
       'Transaction မရှိသေးပါ။'
     );
   }catch(e){
@@ -1144,6 +1806,23 @@ async function loadWallet(){
 }
 
 $('refreshWallet').onclick=loadWallet;
+
+
+document.querySelectorAll('[data-wallet-amount]').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const input=document.querySelector('#walletDepositForm [name="amount"]');
+    input.value=btn.dataset.walletAmount;
+    document.querySelectorAll('[data-wallet-amount]').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+  });
+});
+document.querySelectorAll('.wallet-pay-card input').forEach(input=>{
+  input.addEventListener('change',()=>{
+    document.querySelectorAll('.wallet-pay-card').forEach(card=>card.classList.remove('selected'));
+    input.closest('.wallet-pay-card').classList.add('selected');
+    renderWalletPaymentDetails();
+  });
+});
 
 $('walletDepositForm').onsubmit=async e=>{
   e.preventDefault();
@@ -1181,7 +1860,7 @@ async function loadMyOrders(){
     if(!r.ok)throw Error(a.error||'မရပါ');
 
     $('totalOrders').textContent=a.length;
-    $('completedOrders').textContent=a.length;
+    $('completedOrders').textContent=a.filter(o=>['Completed','Approved'].includes(String(o.status||''))).length;
     $('orderNotification').style.display='none';
 
     if(!a.length){
@@ -1190,13 +1869,17 @@ async function loadMyOrders(){
     }
 
     resetRecordPage('myOrders',a);
-    renderRecordPage('myOrders',a,o=>
-      '<div class="order-card record-reveal"><div class="order-top"><span class="order-id">Order #'+
-      Number(o.id)+'</span><span class="order-status" style="color:#15945b;background:#e8f7ef">Completed</span></div><b>'+
+    renderRecordPage('myOrders',a,o=>{
+      const status=o.status==='Approved'?'Completed':(o.status||'Pending');
+      const colors={Pending:['#d99000','#fff6df'],Processing:['#2563eb','#eff6ff'],Completed:['#15945b','#e8f7ef'],Rejected:['#d34b5b','#fff0f1']};
+      const color=colors[status]||['#64748b','#f1f5f9'];
+      return '<div class="order-card record-reveal"><div class="order-top"><span class="order-id">Order #'+
+      Number(o.id)+'</span><span class="order-status" style="color:'+color[0]+';background:'+color[1]+'">'+esc(status)+'</span></div><b>'+
       esc(o.game_name)+'</b><br>'+esc(o.package_name)+'<br><span class="order-price">'+
       Number(o.price).toLocaleString()+' MMK</span><br>Player ID: '+esc(o.player_id)+
       (o.server_id?'<br>Server ID: '+esc(o.server_id):'')+'<br><small>'+
-      new Date(o.created_at).toLocaleString()+'</small></div>',
+      new Date(o.created_at).toLocaleString()+'</small></div>';
+    },
       'အော်ဒါမှတ်တမ်း မရှိသေးပါ။'
     );
   }catch(e){
@@ -1236,6 +1919,8 @@ function showAppPage(page,fromPop=false){
   const detail=$('gameDetailSection');
   home.hidden=page!=='home';
   account.classList.toggle('app-hidden',!['account','wallet','orders'].includes(page));
+  const refer=$('referSection');
+  refer.style.display=page==='refer'?'block':'none';
   catalog.style.display=page==='games'?'block':'none';
   if(page!=='games')detail.style.display='none';
 
@@ -1264,6 +1949,7 @@ function showAppPage(page,fromPop=false){
     if(orderHeading)orderHeading.classList.toggle('app-hidden',page!=='orders');
     notification.classList.toggle('app-hidden',page!=='orders');
     orders.classList.toggle('app-hidden',page!=='orders');
+    logout.classList.toggle('app-hidden',page==='wallet');
 
     if(!loggedIn){guest.classList.remove('app-hidden');}
     if(page==='wallet'&&loggedIn)loadWallet();
@@ -1279,6 +1965,12 @@ function showAppPage(page,fromPop=false){
     notification.classList.remove('app-hidden');
     orders.classList.remove('app-hidden');
     logout.classList.remove('app-hidden');
+  }
+  if(page==='refer'){
+    const code=$('myReferralCode')?.textContent||'—';
+    $('referPageCode').textContent=code;
+    if(loggedIn)loadCustomerRankings('daily');
+    else $('rankingMessage').textContent='Ranking ကြည့်ရန် Login ဝင်ပါ။';
   }
   document.querySelectorAll('#bottomNavigation button').forEach(b=>
     b.classList.toggle('active',b.dataset.page===page)
@@ -1311,6 +2003,49 @@ ensureCsrfToken()
     loadCustomer();
   });
 loadCatalog();
+
+/* ===== MM GAME STORE MENU + THEME CONTROLS ===== */
+(()=>{
+ const menu=$('sideMenu');
+ const backdrop=$('menuBackdrop');
+ const openMenu=()=>{
+   menu.classList.add('open');
+   menu.setAttribute('aria-hidden','false');
+   backdrop.hidden=false;
+ };
+ const closeMenu=()=>{
+   menu.classList.remove('open');
+   menu.setAttribute('aria-hidden','true');
+   backdrop.hidden=true;
+ };
+ $('menuToggle').addEventListener('click',openMenu);
+ $('menuClose').addEventListener('click',closeMenu);
+ backdrop.addEventListener('click',closeMenu);
+ document.querySelectorAll('[data-menu-page]').forEach(button=>{
+   button.addEventListener('click',()=>{
+     closeMenu();
+     showAppPage(button.dataset.menuPage);
+   });
+ });
+ document.addEventListener('keydown',event=>{
+   if(event.key==='Escape')closeMenu();
+ });
+
+ const themeButton=$('themeToggle');
+ let savedTheme='dark';
+ try{savedTheme=localStorage.getItem('mmgs-theme')||'dark';}catch(e){}
+ const applyTheme=theme=>{
+   document.body.classList.toggle('light-theme',theme==='light');
+   themeButton.textContent=theme==='light'?'🌙':'☀️';
+   themeButton.setAttribute('aria-label',theme==='light'?'Switch to dark theme':'Switch to light theme');
+   try{localStorage.setItem('mmgs-theme',theme);}catch(e){}
+ };
+ applyTheme(savedTheme==='light'?'light':'dark');
+ themeButton.addEventListener('click',()=>{
+   applyTheme(document.body.classList.contains('light-theme')?'dark':'light');
+ });
+})();
+
 </script>
 <div id="globalToast" role="alert" aria-live="polite"></div>
 </body>

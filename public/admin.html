@@ -5,131 +5,106 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MM GAME STORE Admin</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f4f9ff;color:#23384d;font-family:Arial,sans-serif}
-main{max-width:650px;margin:25px auto;padding:14px}
-.card{background:#ffffff;border:1px solid #d5e7f8;border-radius:14px;padding:18px;margin:14px 0}
-h2{color:#397fbd}h3{color:#5b91c2}
-input,select,button{width:100%;padding:12px;margin:6px 0;border-radius:8px}
-input,select{background:#f5faff;color:#23384d;border:1px solid #c5d9ea}
-button{background:#5b9bd5;color:#23384d;border:0;font-weight:bold}
-button.secondary{background:#79a9d1}button.danger{background:#d66b7b}
-.item{border-top:1px solid #d5e7f8;padding:12px 0}
-a{color:#397fbd}small{color:#6c849b}#msg{color:#c34b61}
-.hidden{display:none}.row{display:flex;gap:8px}.row button{width:auto;flex:1}
-
-/* MM GAME STORE - Clean Professional Admin UI */
 :root{
- --primary:#2878c7;
- --ink:#20364d;
- --muted:#71869b;
- --line:#e0eaf3;
+ --bg:#07111f;--panel:#101e30;--panel2:#14263b;
+ --line:#243b55;--text:#e8f2ff;--muted:#91a8c1;
+ --blue:#1687ff;--cyan:#20d9e8;--green:#20c997;
+ --red:#ff647c;--gold:#f4bd52;
 }
-body{background:#f4f8fc;color:var(--ink);font-family:Arial,sans-serif}
-main{max-width:1050px;margin:28px auto;padding:16px}
-.card{background:#fff;border:1px solid var(--line);border-radius:17px;padding:21px;margin:17px 0;box-shadow:0 6px 22px #2449680a}
-h2{color:#1d568b}
-h3{color:#326fA8}
-input,select{background:#f8fbfe;color:var(--ink);border:1px solid #d6e2ed;min-height:44px}
-input:focus,select:focus{outline:3px solid #2878c71c;border-color:#6aa5dc}
-button{background:linear-gradient(110deg,#2878c7,#4a9add);color:#fff;border:0;font-weight:700;cursor:pointer;transition:filter .2s}
-button:hover{filter:brightness(1.06)}
-button.secondary{background:#eaf3fc;color:#245b8e;border:1px solid #d4e5f5}
-button.danger{background:#c94f62;color:#fff}
-.item{border-top:1px solid var(--line);padding:14px 2px}
-a{color:var(--primary)}
-small{color:var(--muted)}
-#msg{color:#c34b61}
-#loginBox{max-width:460px;margin:9vh auto}
-#panel>.card:first-child{background:linear-gradient(120deg,#fff,#f2f8ff)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,sans-serif}
+main{max-width:100%;margin:0 auto;padding:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;margin:14px 0}
+h2,h3,h4{color:var(--text)}
+p{color:var(--muted)}
+input,select,textarea{
+ width:100%;min-height:44px;padding:12px;margin:6px 0;
+ border-radius:9px;background:#091727;color:var(--text);
+ border:1px solid #29435f
+}
+input:focus,select:focus,textarea:focus{outline:2px solid #1687ff55;border-color:var(--cyan)}
+button{
+ padding:12px 15px;margin:6px 0;border-radius:9px;
+ background:linear-gradient(110deg,var(--blue),#1265d8);
+ color:white;border:1px solid #299aff55;font-weight:700;cursor:pointer
+}
+button:hover{filter:brightness(1.13)}
+button.secondary{background:#18334e;color:#bde7ff;border:1px solid #315778}
+button.danger{background:#792b42;color:#ffe4e9;border:1px solid #a8445c}
+a{color:var(--cyan)}small{color:var(--muted)}
+#msg{color:var(--red)}
+.hidden{display:none}
 .row{display:flex;gap:10px;flex-wrap:wrap}
-.row button{min-width:100px}
-@media(max-width:600px){
- main{margin:12px auto;padding:10px}
- .card{padding:16px;border-radius:14px}
- #loginBox{margin:5vh auto}
+.row button{flex:1;min-width:100px}
+#loginBox{max-width:460px;margin:9vh auto;background:var(--panel);border:1px solid #285174;box-shadow:0 20px 70px #0008}
+#loginBox h2{color:var(--cyan);letter-spacing:1px}
+.admin-shell{display:flex;min-height:calc(100vh - 28px);background:var(--bg);gap:16px}
+.admin-sidebar{
+ width:245px;flex-shrink:0;background:var(--panel);
+ border:1px solid var(--line);border-radius:17px;padding:20px 13px;
+ display:flex;flex-direction:column;gap:7px
 }
-
-
-/* MM GAME STORE - Admin Dashboard Summary Cards */
-.stats-grid{
- display:grid;
- grid-template-columns:repeat(4,minmax(0,1fr));
- gap:12px;
- margin:16px 0;
-}
-.stat-card{
- min-width:0;
- padding:16px 13px;
- border:1px solid #dce9f5;
- border-radius:13px;
- background:linear-gradient(145deg,#fff,#f5faff);
-}
-.stat-card span{display:block;color:#647d96;font-size:13px;font-weight:700}
-.stat-card h2{font-size:clamp(17px,2.5vw,24px);margin:10px 0 5px;overflow-wrap:anywhere}
-.stat-card small{font-size:11px}
-.stat-card.completed{border-left:4px solid #15945b}
-.stat-card.pending{border-left:4px solid #d99000}
-.stat-card.approved{border-left:4px solid #2878c7}
-.stat-card.rejected{border-left:4px solid #d34b5b}
-@media(max-width:650px){
- .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
- .stat-card{padding:13px 10px}
-}
-
-
-/* MM GAME STORE - Admin Website Layout */
-.admin-shell{display:flex;min-height:100vh;background:#f4f8fc}
-.admin-sidebar{width:245px;flex-shrink:0;background:#fff;border-right:1px solid #e0eaf3;padding:24px 15px;display:flex;flex-direction:column;gap:8px}
-.admin-brand{font-size:18px;font-weight:900;color:#175b9e;padding:8px 10px 25px;letter-spacing:.2px}
-.admin-brand span{background:linear-gradient(120deg,#2878c7,#83b9e8);color:white;padding:7px;border-radius:9px;margin-right:5px}
-.admin-brand small{display:block;font-size:9px;color:#71869b;letter-spacing:1.5px;margin-top:12px}
-.sidebar-label{font-size:10px;font-weight:bold;color:#91a4b6;letter-spacing:1.5px;padding:8px 12px}
-.nav-item{width:100%;text-align:left;background:transparent;color:#526d86;border-radius:10px;padding:13px 14px;margin:2px 0;font-size:14px;font-weight:700}
-.nav-item:hover,.nav-item.active{background:linear-gradient(100deg,#e7f3ff,#f2f8ff);color:#2169aa}
-.nav-item.active{box-shadow:inset 3px 0 #2878c7}
-.sidebar-footer{margin-top:auto;padding:18px 10px 5px;border-top:1px solid #e8eff6;color:#397fbd;font-size:12px;font-weight:bold;line-height:1.8}
-.sidebar-footer small{font-weight:normal}
-.admin-main{flex:1;min-width:0;padding:25px clamp(14px,3vw,35px);max-width:1500px;margin:0 auto;width:100%}
-.admin-topbar{display:flex;justify-content:space-between;align-items:center;gap:15px;background:#fff;border:1px solid #e0eaf3;border-radius:16px;padding:17px 21px;margin-bottom:22px;box-shadow:0 5px 20px #193d5b08}
-.admin-topbar h2{font-size:21px;margin:5px 0;color:#203f5e}
-.admin-topbar small,.page-heading small{font-size:10px;letter-spacing:1.4px;font-weight:bold;color:#7e98af}
+.admin-brand{font-size:18px;font-weight:900;color:#eaf6ff;padding:8px 10px 22px}
+.admin-brand span{background:linear-gradient(120deg,var(--blue),var(--cyan));color:#061322;padding:8px;border-radius:9px;margin-right:5px}
+.admin-brand small{display:block;font-size:9px;color:var(--muted);letter-spacing:1.5px;margin-top:12px}
+.sidebar-label{font-size:10px;font-weight:bold;color:#66839f;letter-spacing:1.5px;padding:8px 12px}
+.nav-item{width:100%;text-align:left;background:transparent;color:#a8bfd5;border:1px solid transparent;border-radius:10px;padding:13px 14px;margin:2px 0;font-size:14px;font-weight:700}
+.nav-item:hover,.nav-item.active{background:#12304a;color:var(--cyan);border-color:#245477}
+.nav-item.active{box-shadow:inset 3px 0 var(--cyan)}
+.sidebar-footer{margin-top:auto;padding:18px 10px 5px;border-top:1px solid var(--line);color:var(--cyan);font-size:12px;font-weight:bold;line-height:1.8}
+.admin-main{flex:1;min-width:0;padding:8px 12px;max-width:1500px;margin:0 auto;width:100%}
+.admin-topbar{display:flex;justify-content:space-between;align-items:center;gap:15px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:17px 21px;margin-bottom:22px;box-shadow:0 8px 30px #0003}
+.admin-topbar h2{font-size:21px;margin:5px 0}
+.admin-topbar small,.page-heading small{font-size:10px;letter-spacing:1.4px;font-weight:bold;color:var(--cyan)}
 .top-actions{display:flex;gap:8px}
 .top-actions button{width:auto;margin:0;padding:10px 15px}
-.admin-main .card{border-radius:17px;padding:22px;margin:0 0 20px;box-shadow:0 5px 22px #193d5b08}
+.admin-main .card{border-radius:17px;padding:22px;margin:0 0 20px;box-shadow:0 8px 28px #0003}
 .admin-page{display:block}
 .admin-page.hidden{display:none}
 .page-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
-.page-heading h2{font-size:23px;margin:7px 0;color:#244968}
-.page-heading p{font-size:13px;color:#71869b;margin:5px 0}
-#gameSection form,#packageSection form{background:#f5f9fd;border:1px solid #e0eaf3;border-radius:13px;padding:14px;margin:15px 0}
-#gameSection #games{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;margin-top:20px}
-#gameSection .game-admin-card{background:#fff;border:1px solid #dce8f3;border-radius:16px;padding:17px;box-shadow:0 5px 18px #193d5b0a;min-width:0}
-#gameSection .game-admin-icon{width:58px;height:58px;border-radius:15px;background:#eaf4ff;display:grid;place-items:center;font-size:30px;margin-bottom:12px}
-#gameSection .game-admin-card h4{margin:5px 0 8px;color:#244968;font-size:16px;overflow-wrap:anywhere}
-#gameSection .game-admin-card .game-admin-status{font-size:12px;color:#71869b;margin:0 0 12px}
+.page-heading h2{font-size:23px;margin:7px 0}
+.page-heading p{font-size:13px;margin:5px 0}
+#gameSection form,#packageSection form{background:#0b1a2b;border:1px solid var(--line);border-radius:13px;padding:14px;margin:15px 0}
+#gameSection #games{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:20px}
+#gameSection .game-admin-card{background:linear-gradient(145deg,#142940,#0d1b2c);border:1px solid #294762;border-radius:16px;padding:17px;box-shadow:0 8px 25px #0003;min-width:0}
+#gameSection .game-admin-card:hover{border-color:var(--cyan);box-shadow:0 0 0 1px #20d9e833,0 10px 30px #0005}
+#gameSection .game-admin-icon{width:58px;height:58px;border-radius:15px;background:#183c59;border:1px solid #286083;display:grid;place-items:center;font-size:30px;margin-bottom:12px}
+#gameSection .game-admin-card h4{margin:5px 0 8px;font-size:16px;overflow-wrap:anywhere}
+#gameSection .game-admin-card .game-admin-status{font-size:12px;color:var(--muted);margin:0 0 12px}
 #gameSection .game-admin-card button{width:100%;margin:5px 0}
-#packageSection .item{background:#fbfdff;border-radius:12px;padding:15px;margin:10px 0;border:1px solid #e2edf6}
+#packageSection .item,#ordersPage .item,#customersPage .item,#walletPage .item{background:#0d1c2d;border:1px solid var(--line);border-radius:12px;padding:15px;margin:10px 0}
 #packageSection .item .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 #packageSection .item .row button{flex:1;min-width:110px}
+.stat-card{min-width:0;padding:16px 13px;border:1px solid #29445e;border-radius:14px;background:linear-gradient(145deg,#142940,#0c1a2a)}
+.stat-card span{display:block;color:#9ab4ce;font-size:13px;font-weight:700}
+.stat-card h2{font-size:clamp(17px,2.5vw,24px);margin:10px 0 5px;overflow-wrap:anywhere;color:var(--cyan)}
+.stat-card small{font-size:11px}
+.stats-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0}
+.stat-card.completed{border-left:4px solid var(--green)}
+.stat-card.pending{border-left:4px solid var(--gold)}
+.stat-card.approved{border-left:4px solid var(--blue)}
+.stat-card.rejected{border-left:4px solid var(--red)}
 #dashboardPage .stats-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
-#dashboardPage .stat-card{border-radius:14px}
-#ordersPage .item,#customersPage .item,#walletPage .item{background:#fbfdff;border:1px solid #e2edf6;border-radius:12px;padding:16px;margin:11px 0}
 #ordersPage select{max-width:240px}
-#salesChart{background:linear-gradient(180deg,#f7fbff,#fff);border-radius:12px;margin-top:15px}
+#salesChart{background:#0b1a2b;border:1px solid var(--line);border-radius:12px;margin-top:15px}
+.status-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 20px}
+.status-tab{flex:1;min-width:95px;border:1px solid #29445e;background:#10243a;color:#a9c1d8;border-radius:10px;padding:12px 10px;font-weight:700}
+.status-tab b{display:inline-block;margin-left:5px;background:#203b55;border-radius:20px;padding:2px 7px;font-size:11px}
+.status-tab.active{background:#123b58;border-color:var(--cyan);color:var(--cyan)}
+.empty-status{padding:22px;text-align:center;color:var(--muted);background:#0d1c2d;border-radius:12px}
+.item{border-top:1px solid var(--line);padding:14px 2px}
 @media(max-width:800px){
  .admin-shell{display:block}
- .admin-sidebar{width:100%;padding:12px;position:static;border-right:0;border-bottom:1px solid #e0eaf3}
- .admin-brand{padding:7px 8px 12px}
+ .admin-sidebar{width:100%;padding:12px;position:static;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-bottom:12px}
+ .admin-brand{grid-column:1/-1;padding:7px 8px 12px}
  .admin-brand small{display:inline-block;margin-left:8px}
  .sidebar-label,.sidebar-footer{display:none}
- .admin-sidebar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
- .admin-brand{grid-column:1/-1}
  .nav-item{font-size:12px;padding:11px 7px;text-align:center}
- .admin-main{padding:14px 10px}
+ .admin-main{padding:8px 2px}
  .admin-topbar{padding:14px;align-items:flex-start}
  .admin-topbar h2{font-size:17px}
  .top-actions button{padding:9px;font-size:12px}
- #dashboardPage .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #dashboardPage .stats-grid,.stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:390px){
  .admin-sidebar{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -137,14 +112,225 @@ small{color:var(--muted)}
  .top-actions{width:100%}
  .top-actions button{flex:1}
  .admin-main .card{padding:15px}
+ #gameSection #games{gap:9px}
+ #gameSection .game-admin-card{padding:12px}
 }
 
 
-.status-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 20px}
-.status-tab{flex:1;min-width:95px;border:1px solid #d9e6f1;background:#f5f9fd;color:#49647d;border-radius:10px;padding:12px 10px;font-weight:700}
-.status-tab b{display:inline-block;margin-left:5px;background:#e5edf5;border-radius:20px;padding:2px 7px;font-size:11px}
-.status-tab.active{background:#e5f1ff;border-color:#80b8ef;color:#1769b0}
-.empty-status{padding:22px;text-align:center;color:#7b8da0;background:#f8fbfe;border-radius:12px}
+
+
+
+/* Premium Sales Chart */
+#salesChart{
+ background:linear-gradient(145deg,#102a43,#091827)!important;
+ border:1px solid #285174!important;
+ border-radius:15px!important;
+ padding:20px 12px 12px!important;
+ gap:12px!important;
+ box-shadow:0 8px 25px #0004;
+ overflow:hidden;
+}
+#salesChart>div{display:flex;flex-direction:column;justify-content:flex-end;gap:9px}
+#salesChart>div>div{
+ background:linear-gradient(180deg,#39d5f2 0%,#1684e8 55%,#1455a0 100%)!important;
+ border:1px solid #56dcff66;
+ box-shadow:0 0 12px #16a5ed44;
+ min-height:4px;
+ transition:filter .2s ease;
+}
+#salesChart>div>div:hover{filter:brightness(1.3)}
+#salesChart small{color:#a9c9e5;font-weight:700}
+@media(max-width:480px){
+ #salesChart{gap:7px!important;padding:16px 7px 10px!important}
+ #salesChart small{font-size:9px!important}
+}
+
+/* Dashboard Order Status Visual Summary */
+#salesSummary .stat-card.completed{
+ background:linear-gradient(135deg,#123b35,#102b2a);
+ border:1px solid #20b486;
+ border-left:5px solid var(--green);
+}
+#salesSummary .stat-card.pending{
+ background:linear-gradient(135deg,#44351a,#292719);
+ border:1px solid #c69b35;
+ border-left:5px solid var(--gold);
+}
+#salesSummary .stat-card.approved{
+ background:linear-gradient(135deg,#123a60,#10263d);
+ border:1px solid #278de0;
+ border-left:5px solid var(--blue);
+}
+#salesSummary .stat-card.rejected{
+ background:linear-gradient(135deg,#492326,#2b1922);
+ border:1px solid #d64d58;
+ border-left:5px solid var(--red);
+}
+#salesSummary .stat-card.completed h2{color:#55e0ad}
+#salesSummary .stat-card.pending h2{color:#ffd166}
+#salesSummary .stat-card.approved h2{color:#65baff}
+#salesSummary .stat-card.rejected h2{color:#ff7b85}
+
+/* Dashboard Premium Design */
+#dashboardPage{
+ background:
+ radial-gradient(ellipse at 90% 0%,#1265d822,transparent 38%),
+ linear-gradient(145deg,#101f33,#0b1727);
+ border-color:#285174;
+}
+#dashboardPage>.page-heading{
+ padding:18px 18px 20px;
+ border:1px solid #285174;
+ border-radius:15px;
+ background:linear-gradient(110deg,#123451,#10243a 65%,#0d1b2c);
+}
+#dashboardPage>.page-heading h2{
+ font-size:clamp(22px,3vw,29px);
+ letter-spacing:.2px;
+}
+#dashboardQuickActions{
+ background:linear-gradient(145deg,#142d47,#0c1b2c);
+ border:1px solid #285174;
+ border-radius:15px;
+ box-shadow:0 8px 25px #0004;
+}
+#dashboardQuickActions h3,
+#dashboardRecentOrders h3{
+ color:var(--cyan);
+ margin:0 0 13px;
+}
+#dashboardQuickActions .stats-grid button{
+ min-width:0;
+ min-height:52px;
+ margin:0;
+ border-radius:11px;
+ background:linear-gradient(115deg,#176fc5,#104b83);
+ border:1px solid #299aff66;
+ box-shadow:0 4px 12px #0003;
+ transition:transform .18s ease,filter .18s ease;
+}
+#dashboardQuickActions .stats-grid button:hover{
+ transform:translateY(-2px);
+ filter:brightness(1.18);
+}
+#dashboardRecentOrders{
+ background:linear-gradient(145deg,#122940,#0c1b2b);
+ border:1px solid #285174;
+ border-radius:15px;
+ box-shadow:0 8px 25px #0004;
+}
+#dashboardRecentOrders .item{
+ background:#0b1b2c;
+ border:1px solid #29445e;
+ border-radius:11px;
+ padding:13px;
+}
+#dashboardPage #salesSummary .stat-card{
+ background:linear-gradient(145deg,#173653,#0c1b2c);
+ border-color:#315574;
+ box-shadow:0 7px 20px #0003;
+}
+@media(max-width:480px){
+ #dashboardPage>.page-heading{padding:15px}
+ #dashboardQuickActions{padding:13px!important}
+ #dashboardQuickActions .stats-grid{gap:8px!important}
+ #dashboardQuickActions .stats-grid button{
+  font-size:12px;
+  padding:10px 7px;
+  line-height:1.4;
+ }
+ #dashboardRecentOrders{padding:14px!important}
+}
+
+/* Quick Actions Mobile Full Width */
+@media(max-width:480px){
+ #dashboardQuickActions .stats-grid button:last-child{
+  grid-column:1/-1;
+  width:100%;
+ }
+}
+/* Customer Detail Mobile Responsive */
+@media(max-width:600px){
+ #customerDetail .stats-grid{
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:10px;
+ }
+ #customerDetail .stat-card{
+  min-width:0;
+  padding:13px 10px;
+ }
+ #customerDetail .stat-card h3{
+  font-size:clamp(12px,3.5vw,17px);
+  overflow-wrap:anywhere;
+  word-break:break-word;
+ }
+ #customerDetail .stat-card h2{
+  font-size:clamp(16px,4vw,21px);
+  overflow-wrap:anywhere;
+ }
+ #customerDetail table{
+  display:block;
+  width:100%!important;
+  min-width:0!important;
+  border-collapse:separate;
+ }
+ #customerDetail thead{display:none}
+ #customerDetail tbody{
+  display:grid;
+  gap:10px;
+ }
+ #customerDetail tbody tr{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:8px;
+  padding:12px;
+  border:1px solid #29445e;
+  border-radius:12px;
+  background:#102337;
+ }
+ #customerDetail tbody td{
+  display:block;
+  min-width:0;
+  padding:5px!important;
+  overflow-wrap:anywhere;
+  word-break:break-word;
+  border:0;
+  font-size:13px;
+ }
+ #customerDetail tbody td:before{
+  display:block;
+  margin-bottom:4px;
+  color:#63dce8;
+  font-size:11px;
+  font-weight:700;
+ }
+ #customerDetail tbody td:nth-child(1):before{content:"Order"}
+ #customerDetail tbody td:nth-child(2):before{content:"Game / Package"}
+ #customerDetail tbody td:nth-child(3):before{content:"Player / Server ID"}
+ #customerDetail tbody td:nth-child(4):before{content:"Amount"}
+ #customerDetail tbody td:nth-child(5):before{content:"Status"}
+ #customerDetail tbody td:nth-child(6):before{content:"Date"}
+}
+
+
+/* AMI Companion — independent visual identity */
+#amiCompanion{position:fixed;right:18px;bottom:18px;z-index:10000;font-family:Arial,sans-serif;color:#f8efff}
+#amiLauncher{display:flex;align-items:center;gap:10px;padding:9px 14px 9px 9px;border:1px solid #a56bd8;border-radius:999px;background:linear-gradient(135deg,#21142f,#100d19 70%);box-shadow:0 8px 30px #0009,0 0 18px #a855f744;cursor:grab;user-select:none;touch-action:none}
+#amiLauncher:active{cursor:grabbing}
+#amiAvatar{display:grid;place-items:center;width:44px;height:44px;flex:0 0 44px;border-radius:50%;background:radial-gradient(circle at 35% 25%,#f3b5ff,#a855d8 48%,#39204f 82%);border:2px solid #e8b7ff;color:#fff;font-size:17px;font-weight:800;box-shadow:0 0 16px #c084fc88}
+#amiLauncherText{display:flex;flex-direction:column;gap:3px}
+#amiLauncherText strong{font-size:14px;letter-spacing:.7px}
+#amiLauncherText small{font-size:11px;color:#d5b8e8}
+#amiChat{display:none;position:absolute;right:0;bottom:68px;width:min(360px,calc(100vw - 28px));height:min(480px,calc(100dvh - 120px));min-height:280px;overflow:hidden;border:1px solid #754b91;border-radius:18px;background:linear-gradient(155deg,#1d1428,#100d18 68%);box-shadow:0 18px 55px #000b,0 0 25px #a855d833}
+#amiChat.open{display:flex;flex-direction:column}
+#amiChatHeader{display:flex;align-items:center;gap:10px;padding:13px;border-bottom:1px solid #4b315e;background:#241832}
+#amiChatHeader strong{font-size:14px;letter-spacing:.6px}
+#amiChatHeader small{display:block;margin-top:3px;color:#c9addb;font-size:11px}
+#amiChatClose{margin:0 0 0 auto;padding:7px 10px;background:#382448;border:1px solid #67477e;border-radius:9px;color:#f8efff}
+#amiChatBody{flex:1;overflow:auto;padding:15px;color:#eadcf4;font-size:13px;line-height:1.6}
+#amiWelcome{padding:12px;border:1px solid #503664;border-radius:13px;background:#21172c}
+#amiChatFooter{padding:10px 13px;border-top:1px solid #4b315e;color:#bda5cc;font-size:11px}
+@media(max-width:480px){#amiCompanion{right:12px;bottom:12px}#amiChat{right:0;width:calc(100vw - 24px);height:min(440px,calc(100dvh - 100px))}}
 
 </style>
 </head>
@@ -165,6 +351,8 @@ small{color:var(--muted)}
  <div class="sidebar-label">MAIN MENU</div>
  <button class="nav-item active" onclick="showAdminPage('dashboard',this)">▦ Dashboard</button>
  <button class="nav-item" onclick="showAdminPage('games',this)">🎮 Games</button>
+ <button class="nav-item" onclick="showAdminPage('suppliers',this)">🔌 Suppliers</button>
+ <button class="nav-item" onclick="showAdminPage('supplier-cost-changes',this)">📉 Supplier Cost Changes</button>
  <button class="nav-item" onclick="showAdminPage('wallet',this)">💰 Wallet</button>
  <button class="nav-item" onclick="showAdminPage('customers',this)">👥 Customers</button>
  <button class="nav-item" onclick="showAdminPage('orders',this)">📦 Orders</button>
@@ -183,24 +371,91 @@ small{color:var(--muted)}
 <h3>Game အသစ်ထည့်ရန်</h3>
 <form id="gameForm">
 <input name="name" placeholder="Game အမည်" required>
+<div class="game-settings" style="display:grid;gap:10px;margin:12px 0">
+<label style="display:flex;align-items:center;gap:9px">
+<input type="checkbox" name="playerIdRequired" checked style="width:auto">
+Player ID လိုအပ်သည်
+</label>
+<label style="display:flex;align-items:center;gap:9px">
+<input type="checkbox" name="serverIdRequired" style="width:auto">
+Server ID လိုအပ်သည်
+</label>
+<label style="display:flex;align-items:center;gap:9px">
+<input type="checkbox" name="accountVerificationEnabled" style="width:auto">
+API ချိတ်ပြီးနောက် Account Name စစ်ဆေးမှု အသုံးပြုရန်
+</label>
+</div>
 <button>Game ထည့်မည်</button>
 </form>
 <div id="games"></div>
 </section>
 <section class="card admin-page hidden" id="packageSection">
 <button type="button" class="secondary" onclick="backToAdminGames()">← Game စာရင်းသို့ပြန်သွားမည်</button>
-<h3 id="adminGameTitle">Package Management</h3>
+<h3 id="adminGameTitle">Game Management</h3>
+<div class="item" id="gameSettingsPanel" style="margin:14px 0;padding:18px">
+ <h3>⚙️ Game Settings</h3>
+ <form id="gameSettingsForm">
+  <label><input type="checkbox" id="settingGameActive"> Game ဖွင့်ထားမည်</label>
+  <label><input type="checkbox" id="settingPlayerRequired"> Player ID လိုအပ်သည်</label>
+  <label><input type="checkbox" id="settingServerRequired"> Server ID လိုအပ်သည်</label>
+  <label>Server ID အမည်</label>
+  <input id="settingServerLabel" type="text" placeholder="ဥပမာ - Server ID">
+  <label>Server ထည့်သွင်းပုံ</label>
+  <select id="settingServerType">
+   <option value="text">Text Input</option>
+   <option value="select">Dropdown</option>
+  </select>
+  <div id="serverOptionsWrap">
+   <label>Server ရွေးချယ်စရာများ (တစ်ကြောင်းတစ်ခုစီ)</label>
+   <textarea id="settingServerOptions" rows="4" placeholder="Asia&#10;Europe&#10;America"></textarea>
+  </div>
+  <label><input type="checkbox" id="settingAccountVerification"> Account Verification ဖွင့်မည်</label>
+  <button type="submit">Settings သိမ်းမည်</button>
+  <small id="gameSettingsMessage"></small>
+ </form>
+</div>
 <form id="packageForm">
 <select name="gameId" id="gameSelect" required style="display:none"></select>
 <input name="title" placeholder="ဥပမာ - 86 Diamonds" required>
-<input name="price" type="number" min="1" placeholder="ဈေးနှုန်း (MMK)" required>
+<input name="priceUsd" type="number" min="0.000001" step="0.000001" placeholder="ဈေးနှုန်း (USD)" required>
 <button>Package ထည့်မည်</button>
 </form>
 <div id="packages"></div>
 </section>
 <section class="card admin-page active" id="dashboardPage">
  <div class="page-heading"><div><small>OVERVIEW</small><h2>Dashboard Overview</h2><p>MM GAME STORE ရဲ့ လုပ်ငန်းအခြေအနေ</p></div></div>
+ <div class="item" id="dashboardQuickActions" style="margin:16px 0;padding:16px">
+  <h3>⚡ Quick Actions</h3>
+  <div class="stats-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+   <button type="button" onclick="showAdminPage('orders',null)">📦 Orders Management</button>
+   <button type="button" onclick="showAdminPage('customers',null)">👥 Customers</button>
+   <button type="button" onclick="showAdminPage('wallet',null)">💰 Wallet Management</button>
+   <button type="button" onclick="showAdminPage('games',null)">🎮 Game Management</button>
+   <button type="button" onclick="showAdminPage('reports',null)">📊 Sales Reports</button>
+  </div>
+ </div>
  <div id="salesSummary">Loading sales report...</div>
+ <div class="item" id="dashboardRecentOrders" style="margin-top:18px;padding:18px">
+  <h3>🕒 Recent Orders</h3>
+  <div id="dashboardRecentOrdersList">Loading recent orders...</div>
+ </div>
+ <div class="item" style="margin-top:18px;padding:18px">
+  <h3>USD → MMK Exchange Rate</h3>
+  <p>1 USD ကို MMK ဘယ်လောက်နဲ့တွက်မလဲ သတ်မှတ်ပါ။</p>
+  <form id="pricingRateForm" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+   <input id="usdMmkRate" type="number" min="0.0001" step="0.0001" placeholder="ဥပမာ 6000" required style="max-width:220px">
+   <button type="submit">Exchange Rate သိမ်းမည်</button>
+  </form>
+  <small id="pricingRateMessage">လက်ရှိ Rate ကို ဖတ်နေသည်...</small>
+  <hr style="border-color:#29445e;margin:18px 0">
+  <h3>Profit Margin (%)</h3>
+  <p>Customer MMK ဈေးတွက်ရာတွင် ထည့်သွင်းမည့် အမြတ်ရာခိုင်နှုန်း သတ်မှတ်ပါ။</p>
+  <form id="profitMarginForm" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+   <input id="profitMarginPercent" type="number" min="0" max="100" step="0.01" placeholder="ဥပမာ 3.5" required style="max-width:220px">
+   <button type="submit">Profit Margin သိမ်းမည်</button>
+  </form>
+  <small id="profitMarginMessage">လက်ရှိ Margin ကို ဖတ်နေသည်...</small>
+ </div>
 </section>
 
 <section class="card admin-page hidden" id="reportsPage">
@@ -208,27 +463,160 @@ small{color:var(--muted)}
  <h3>Daily Sales (Last 7 Days)</h3>
  <div id="dailySales"></div>
  <div id="salesChart" style="display:flex;align-items:flex-end;gap:10px;height:190px;padding:15px 5px;border-bottom:1px solid #c5d9ea"></div>
+
+ <h3>Game အလိုက် အရောင်းစာရင်း</h3>
+ <div id="gameSales"></div>
 </section>
 
 <section class="card admin-page hidden" id="walletPage">
  <div class="page-heading"><div><small>PAYMENT CENTER</small><h2>Wallet Management</h2><p>Customer ငွေဖြည့်တောင်းဆိုမှုများ</p></div></div>
  <p><small>ငွေလွှဲ Screenshot စစ်ဆေးပြီး အခြေအနေအလိုက် စစ်ဆေးနိုင်ပါသည်။</small></p>
+ <div class="item" id="walletPaymentSettings">
+  <h3>💳 Payment Account Settings</h3>
+  <p><small>Customer Wallet တွင် ပြသမည့် ငွေလက်ခံအကောင့်များ</small></p>
+  <label>KBZPay Account Name</label>
+  <input id="adminKbzName" maxlength="100" placeholder="KBZPay အကောင့်အမည်">
+  <label>KBZPay Phone Number</label>
+  <input id="adminKbzPhone" maxlength="30" inputmode="tel" placeholder="KBZPay ဖုန်းနံပါတ်">
+  <hr>
+  <label>WavePay Account Name</label>
+  <input id="adminWaveName" maxlength="100" placeholder="WavePay အကောင့်အမည်">
+  <label>WavePay Phone Number</label>
+  <input id="adminWavePhone" maxlength="30" inputmode="tel" placeholder="WavePay ဖုန်းနံပါတ်">
+  <button type="button" id="saveWalletPaymentSettings" onclick="saveWalletPaymentSettings()">Save Payment Settings</button>
+  <div id="walletPaymentSettingsMessage" role="status"></div>
+ </div>
  <div class="status-tabs" id="walletTabs">
   <button class="status-tab active" onclick="filterWallet('Pending',this)">Pending <b id="walletPendingCount">0</b></button>
   <button class="status-tab" onclick="filterWallet('Completed',this)">Completed <b id="walletCompletedCount">0</b></button>
   <button class="status-tab" onclick="filterWallet('Rejected',this)">Rejected <b id="walletRejectedCount">0</b></button>
  </div>
  <div id="walletDeposits">Loading wallet deposits...</div>
+ <div class="item" id="walletHistorySection">
+  <h3>📜 Wallet Transaction History</h3>
+  <p><small>Deposit, Refer Bonus, Purchase, Refund မှတ်တမ်းအားလုံး</small></p>
+  <input id="walletHistorySearch" type="search" placeholder="Customer ID, Username, Email ရှာရန်..." oninput="walletHistorySearchChanged()" style="width:100%;margin:10px 0;padding:12px;border-radius:10px">
+  <select id="walletHistoryType" onchange="loadWalletHistory(1)" style="width:100%;margin:8px 0;padding:12px;border-radius:10px">
+   <option value="">Transaction အားလုံး</option>
+   <option value="DEPOSIT">Deposit</option>
+   <option value="REFERRAL_BONUS">Refer Bonus</option>
+   <option value="PURCHASE">Purchase</option>
+   <option value="REFUND">Refund</option>
+   <option value="ADJUSTMENT">Adjustment</option>
+  </select>
+  <div id="walletHistoryList">မှတ်တမ်းဖတ်ရှုနေပါသည်...</div>
+  <div id="walletHistoryPagination" style="display:flex;align-items:center;justify-content:center;gap:12px;margin:14px 0">
+   <button type="button" onclick="changeWalletHistoryPage(-1)">အရင်</button>
+   <span id="walletHistoryPageInfo">Page 1</span>
+   <button type="button" onclick="changeWalletHistoryPage(1)">နောက်</button>
+  </div>
+ </div>
+</section>
+
+<section class="card admin-page hidden" id="suppliersPage">
+ <div class="page-heading">
+  <div>
+   <small>SUPPLIER MANAGEMENT</small>
+   <h2>Suppliers</h2>
+   <p>Supplier API ချိတ်ဆက်မှုများနှင့် လက်ရှိအခြေအနေ</p>
+  </div>
+ </div>
+ <div class="item" style="margin:12px 0;padding:16px">
+  <strong>သတိပြုရန်</strong>
+  <p>လက်ရှိ Supplier များအားလုံး Disabled ဖြစ်နေပါသည်။ API ချိတ်ဆက်မှု၊ Account Setup နှင့် Deposit မပြုလုပ်ရသေးပါ။</p>
+ </div>
+ <div id="supplierList">Supplier စာရင်းဖတ်ရှုနေပါသည်...</div>
+ <div id="supplierDetail" class="hidden">
+  <button type="button" class="secondary" onclick="closeSupplierDetail()">← Supplier စာရင်းသို့ ပြန်သွားမည်</button>
+  <div class="item" style="margin:14px 0;padding:18px">
+   <h2 id="supplierDetailName">Supplier</h2>
+   <p id="supplierDetailCode"></p>
+   <div class="status-tabs" id="supplierDetailTabs" style="margin:16px 0">
+    <button type="button" class="status-tab active" onclick="showSupplierTab('details',this)">Supplier Details</button>
+    <button type="button" class="status-tab" onclick="showSupplierTab('catalog',this)">Supplier Catalog</button>
+    <button type="button" class="status-tab" onclick="showSupplierTab('games',this)">Game Mapping</button>
+    <button type="button" class="status-tab" onclick="showSupplierTab('packages',this)">Package Mapping</button>
+    <button type="button" class="status-tab" onclick="showSupplierTab('pricing',this)">Pricing</button>
+   </div>
+   <div id="supplierTabDetails"></div>
+   <div id="supplierTabCatalog" class="hidden"></div>
+   <div id="supplierTabGames" class="hidden"></div>
+   <div id="supplierTabPackages" class="hidden"></div>
+   <div id="supplierTabPricing" class="hidden"></div>
+  </div>
+ </div>
+</section>
+
+<section class="card admin-page hidden" id="supplierCostChangesPage">
+ <div class="page-heading">
+  <div>
+   <small>SUPPLIER PRICE MONITOR</small>
+   <h2>Supplier Cost Changes</h2>
+   <p>Supplier Cost တက်/ကျ မှတ်တမ်း (နောက်ဆုံး ၂၀၀ ခုအထိ)</p>
+  </div>
+  <button type="button" class="secondary" onclick="loadSupplierCostChanges()">↻ Refresh</button>
+ </div>
+ <div class="row" style="margin:14px 0">
+  <select id="supplierCostSupplierFilter" onchange="renderSupplierCostChanges()" style="flex:1;min-width:180px">
+   <option value="all">Supplier အားလုံး</option>
+  </select>
+  <select id="supplierCostTypeFilter" onchange="renderSupplierCostChanges()" style="flex:1;min-width:160px">
+   <option value="all">တက်/ကျ အားလုံး</option>
+   <option value="increase">Cost တက်</option>
+   <option value="decrease">Cost ကျ</option>
+   <option value="other">အခြားပြောင်းလဲမှု</option>
+  </select>
+ </div>
+ <div id="supplierCostChangesList">Supplier Cost History ဖတ်ရှုနေပါသည်...</div>
+ <div style="margin-top:28px;padding-top:22px;border-top:1px solid #29445e">
+  <div class="page-heading">
+   <div>
+    <small>STORE PACKAGE PRICE MONITOR</small>
+    <h2>Store Package Price Changes</h2>
+    <p>Supplier Cost နှင့် Store Package Price အဟောင်း/အသစ် နှိုင်းယှဉ်မှတ်တမ်း (နောက်ဆုံး ၂၀၀ ခု)</p>
+   </div>
+   <button type="button" class="secondary" onclick="loadStorePackagePriceChanges()">↻ Refresh</button>
+  </div>
+  <div id="storePackagePriceChangesList">Store Package Price History ဖတ်ရှုနေပါသည်...</div>
+ </div>
+ <div style="margin-top:28px;padding-top:22px;border-top:1px solid #29445e">
+  <div class="page-heading">
+   <div>
+    <small>MANUAL ADMIN PRICE MONITOR</small>
+    <h2>Manual Package Price Changes</h2>
+    <p>Admin ကိုယ်တိုင် ပြင်ဆင်ခဲ့သော Package USD/MMK ဈေးနှုန်းမှတ်တမ်း</p>
+   </div>
+   <button type="button" class="secondary" onclick="loadManualPackagePriceChanges()">↻ Refresh</button>
+  </div>
+  <div id="manualPackagePriceChangesList">Manual Package Price History ဖတ်ရှုနေပါသည်...</div>
+ </div>
+ <div style="margin-top:28px;padding-top:22px;border-top:1px solid #29445e">
+  <div class="page-heading">
+   <div>
+    <small>PRICING SETTINGS MONITOR</small>
+    <h2>Pricing Settings Changes</h2>
+    <p>USD/MMK Rate နှင့် Profit Margin အဟောင်း/အသစ် မှတ်တမ်း</p>
+   </div>
+   <button type="button" class="secondary" onclick="loadPricingSettingsHistory()">↻ Refresh</button>
+  </div>
+  <div id="pricingSettingsHistoryList">Pricing Settings History ဖတ်ရှုနေပါသည်...</div>
+ </div>
 </section>
 
 <section class="card admin-page hidden" id="customersPage">
  <div class="page-heading"><div><small>USER MANAGEMENT</small><h2>Customers</h2><p>Customer စာရင်းနှင့် ဝယ်ယူမှုမှတ်တမ်း</p></div></div>
- <div id="customers">Loading customers...</div>
+ <input id="customerSearch" type="search" placeholder="🔍 Customer ID, Username သို့မဟုတ် Email ရှာရန်..." oninput="customerSearchChanged()" style="width:100%;margin:12px 0;padding:14px;border-radius:10px">
+<div id="customers">Loading customers...</div>
+<div id="customerDetail" class="item hidden" style="margin-top:16px;padding:20px">
+ <button type="button" class="secondary" onclick="closeCustomerDetail()">← Customer စာရင်းသို့ ပြန်သွားမည်</button>
+ <div id="customerDetailContent" style="margin-top:18px"></div>
+</div>
 </section>
 <section class="card admin-page hidden" id="ordersPage">
 <div class="page-heading"><div><small>ORDER MANAGEMENT</small><h2>Customer Orders</h2><p>Order များကို အခြေအနေအလိုက် သီးခြားစစ်ဆေးရန်</p></div></div>
 <div class="status-tabs" id="orderTabs">
  <button class="status-tab active" onclick="filterOrders('Pending',this)">Pending <b id="orderPendingCount">0</b></button>
+ <button class="status-tab" onclick="filterOrders('Processing',this)">Processing <b id="orderProcessingCount">0</b></button>
  <button class="status-tab" onclick="filterOrders('Completed',this)">Completed <b id="orderCompletedCount">0</b></button>
  <button class="status-tab" onclick="filterOrders('Rejected',this)">Rejected <b id="orderRejectedCount">0</b></button>
 </div>
@@ -236,18 +624,42 @@ small{color:var(--muted)}
 </section>
 </div></div></div>
 </main>
+
+<div id="amiCompanion" aria-label="AMI AI Companion">
+  <div id="amiChat" role="dialog" aria-label="AMI Chat" aria-hidden="true">
+    <div id="amiChatHeader">
+      <div id="amiAvatar">A</div>
+      <div><strong>AMI</strong><small>AI Partner · MM GAME STORE</small></div>
+      <button id="amiChatClose" type="button" aria-label="Close AMI">×</button>
+    </div>
+    <div id="amiChatBody">
+      <div id="amiWelcome">မင်္ဂလာပါ အမီဂါ 💜<br>ဒါက AMI ရဲ့ ကိုယ်ပိုင်နေရာလေးပါ။ လက်ရှိမှာ UI ကို စတင်တည်ဆောက်နေဆဲဖြစ်ပြီး AI Core မချိတ်ဆက်ရသေးပါ။</div>
+    </div>
+    <div id="amiChatFooter">AMI Core မချိတ်ဆက်ရသေးပါ · Admin data access requires login</div>
+  </div>
+  <div id="amiLauncher" role="button" tabindex="0" aria-label="Open AMI chat">
+    <div id="amiAvatar">A</div>
+    <div id="amiLauncherText"><strong>AMI</strong><small>AI Partner</small></div>
+  </div>
+</div>
+
 <script>
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let csrfToken='';
+let csrfPromise=null;
 async function ensureCsrfToken(){
- if(!csrfToken){
-  const r=await fetch('/api/csrf-token');
+ if(csrfToken)return csrfToken;
+ if(csrfPromise)return csrfPromise;
+ csrfPromise=(async()=>{
+  const r=await fetch('/api/csrf-token',{credentials:'same-origin',cache:'no-store'});
   const d=await r.json();
-  if(!r.ok)throw Error(d.error||'Security token မရပါ');
+  if(!r.ok||!d.csrfToken)throw Error(d.error||'Security token မရပါ');
   csrfToken=d.csrfToken;
- }
- return csrfToken;
+  return csrfToken;
+ })();
+ try{return await csrfPromise}
+ finally{csrfPromise=null}
 }
 async function api(url,options={}){
  const method=(options.method||'GET').toUpperCase();
@@ -266,10 +678,41 @@ async function api(url,options={}){
 async function loadSalesReport(){
   const box=document.getElementById('salesSummary');
   const daily=document.getElementById('dailySales');
+  const gameSales=document.getElementById('gameSales');
   try{
     const r=await api('/api/admin/reports/sales');
+    const c=await api('/api/admin/reports/customer-stats');
     const x=r.summary;
+    const customerStatsHtml=`
+      <h3>👥 Customer & Website Statistics</h3>
+      <div class="stats-grid">
+        <div class="stat-card"><span>စုစုပေါင်း Registered Customers</span><h2>${Number(c.total_customers).toLocaleString()}</h2></div>
+        <div class="stat-card"><span>စုစုပေါင်း Wallet Balance</span><h2>${Number(c.wallet_total).toLocaleString()} MMK</h2><small>Deposit + Referral Bonus</small></div>
+      </div>
+      <h4>🌐 Unique Website Visitors</h4>
+      <div class="stats-grid">
+        <div class="stat-card"><span>ဒီနေ့</span><h2>${Number(c.visits_today).toLocaleString()}</h2><small>Unique Customers</small></div>
+        <div class="stat-card"><span>၇ ရက်အတွင်း</span><h2>${Number(c.visits_7d).toLocaleString()}</h2><small>Unique Customers</small></div>
+        <div class="stat-card"><span>၃၀ ရက်အတွင်း</span><h2>${Number(c.visits_30d).toLocaleString()}</h2><small>Unique Customers</small></div>
+      </div>
+      <h4>🛒 Unique Package Buyers</h4>
+      <div class="stats-grid">
+        <div class="stat-card"><span>ဒီနေ့</span><h2>${Number(c.purchasers_today).toLocaleString()}</h2><small>Unique Customers</small></div>
+        <div class="stat-card"><span>၇ ရက်အတွင်း</span><h2>${Number(c.purchasers_7d).toLocaleString()}</h2><small>Unique Customers</small></div>
+        <div class="stat-card"><span>၃၀ ရက်အတွင်း</span><h2>${Number(c.purchasers_30d).toLocaleString()}</h2><small>Unique Customers</small></div>
+      </div>
+      <small>Customer တစ်ယောက်ကို ကာလတစ်ခုအတွင်း တစ်ကြိမ်သာ ရေတွက်ထားသည်။ Rejected Orders များကို ဝယ်ယူသူစာရင်းမှ ဖယ်ထားသည်။</small>
+    `;
     box.innerHTML=`
+      <div class="item" style="margin:0 0 16px;padding:16px;border:1px solid #285174;border-radius:14px;background:linear-gradient(120deg,#123451,#10243a)">
+        <h3 style="color:var(--cyan);margin:0 0 12px">📅 Today's Summary</h3>
+        <div class="stats-grid">
+          <div class="stat-card"><span>📦 Today Orders</span><h2>${Number(x.today_orders||0).toLocaleString()}</h2></div>
+          <div class="stat-card"><span>💰 Today Revenue</span><h2>${Number(x.today_revenue||0).toLocaleString()} MMK</h2></div>
+        </div>
+      </div>
+      `+customerStatsHtml+`
+      <h3>📊 Sales Overview</h3>
       <div class="stats-grid">
         <div class="stat-card"><span>စုစုပေါင်းဝင်ငွေ</span><h2>${Number(x.total_revenue).toLocaleString()} MMK</h2></div>
         <div class="stat-card"><span>ဒီနေ့ရောင်းအား</span><h2>${Number(x.today_revenue).toLocaleString()} MMK</h2></div>
@@ -281,9 +724,10 @@ async function loadSalesReport(){
         <div class="stat-card rejected"><span>Rejected</span><h2>${x.rejected_orders}</h2><small>ပယ်ချထားသော Order</small></div>
       </div>
       <small>ဝင်ငွေကို Completed Orders များမှသာ တွက်ထားပါသည်။</small>`;
-    daily.innerHTML=r.daily.length?r.daily.map(d=>`
-      <p>${new Date(d.day).toLocaleDateString()} — ${Number(d.revenue).toLocaleString()} MMK</p>
-    `).join(''):'<p>Order မရှိသေးပါ။</p>';
+
+    daily.innerHTML=r.daily.length?r.daily.map(d=>
+      `<p>${new Date(d.day).toLocaleDateString()} — ${Number(d.revenue).toLocaleString()} MMK</p>`
+    ).join(''):'<p>Order မရှိသေးပါ။</p>';
 
     const chart=document.getElementById('salesChart');
     const rows=r.daily||[];
@@ -292,34 +736,155 @@ async function loadSalesReport(){
       const amount=Number(d.revenue);
       const height=Math.max(4,amount/max*130);
       return `<div style="flex:1;text-align:center;min-width:0">
+        <strong style="display:block;font-size:10px;line-height:1.3;color:#e3f7ff;margin-bottom:5px;white-space:nowrap">${amount.toLocaleString()}<small style="font-size:8px"> MMK</small></strong>
         <div title="${amount.toLocaleString()} MMK" style="height:${height}px;background:#5b9bd5;border-radius:6px 6px 0 0;width:100%"></div>
         <small style="font-size:10px">${new Date(d.day).toLocaleDateString('en-GB',{day:'2-digit',month:'2-digit'})}</small>
       </div>`;
     }).join('');
+
+    gameSales.innerHTML=(r.byGame||[]).length?`
+      <div style="overflow-x:auto">
+      <table style="width:100%;border-collapse:collapse;min-width:480px">
+        <thead><tr>
+          <th style="text-align:left;padding:10px;border-bottom:1px solid #ddd">Game</th>
+          <th style="padding:10px;border-bottom:1px solid #ddd">Orders</th>
+          <th style="padding:10px;border-bottom:1px solid #ddd">Completed</th>
+          <th style="text-align:right;padding:10px;border-bottom:1px solid #ddd">Revenue (MMK)</th>
+        </tr></thead>
+        <tbody>${r.byGame.map(g=>`
+          <tr>
+            <td style="padding:10px;border-bottom:1px solid #eee">${esc(g.game_name)}</td>
+            <td style="text-align:center;padding:10px;border-bottom:1px solid #eee">${Number(g.total_orders)}</td>
+            <td style="text-align:center;padding:10px;border-bottom:1px solid #eee">${Number(g.completed_orders)}</td>
+            <td style="text-align:right;padding:10px;border-bottom:1px solid #eee">${Number(g.revenue).toLocaleString()} MMK</td>
+          </tr>`).join('')}
+        </tbody>
+      </table></div>`:'<p>Order မရှိသေးပါ။</p>';
   }catch(e){
     box.textContent='Sales Report ဖတ်မရပါ။ Admin Login ဝင်ထားကြောင်း စစ်ပါ။';
     daily.textContent='';
+    if(gameSales)gameSales.textContent='';
   }
 }
+let allCustomers=[];
+let customerPage=1;
+let customerTotalPages=1;
+let customerTotal=0;
+let customerSearchTimer=null;
 
-async function loadCustomers(){
-try{
-const a=await api('/api/admin/customers');
-$('customers').innerHTML=a.length?a.map(c=>`<div class="item">
-<b>${esc(c.username)}</b><br>
-<small>${esc(c.email)}</small>
-<p>Orders: ${Number(c.order_count)} ခု</p>
-<p>Completed ဝယ်ယူငွေ: ${Number(c.completed_total).toLocaleString()} MMK</p>
-<button class="secondary" onclick="viewCustomerOrders(${c.id},'${esc(c.username).replace(/'/g,"&#39;")}')">Order History ကြည့်ရန်</button>
-</div>`).join(''):'<p>Customer မရှိသေးပါ။</p>';
-}catch(e){$('customers').textContent=e.message}
+function renderCustomers(){
+ const box=$('customers');
+ box.innerHTML=allCustomers.length?allCustomers.map(c=>`<div class="item">
+  <b>${esc(c.username)}</b><br>
+  <small>Customer ID: #${Number(c.id)} · ${esc(c.email)}</small>
+  <p>Wallet Balance: <b>${Number(c.wallet_balance).toLocaleString()} MMK</b></p>
+  <p>Orders: ${Number(c.order_count)} ခု</p>
+  <p>Completed ဝယ်ယူငွေ: ${Number(c.completed_total).toLocaleString()} MMK</p>
+  <button class="secondary" onclick="openCustomerDetail(${c.id})">Customer အသေးစိတ် ကြည့်ရန် →</button>
+ </div>`).join(''):'<p>ရှာဖွေမှုနှင့် ကိုက်ညီသော Customer မရှိပါ။</p>';
+
+ box.innerHTML+=`<div class="item" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+  <span>စုစုပေါင်း ${Number(customerTotal).toLocaleString()} ယောက် · စာမျက်နှာ ${customerPage} / ${customerTotalPages}</span>
+  <div style="display:flex;gap:8px">
+   <button class="secondary" type="button" onclick="changeCustomerPage(-1)" ${customerPage<=1?'disabled':''}>← Previous</button>
+   <button class="secondary" type="button" onclick="changeCustomerPage(1)" ${customerPage>=customerTotalPages?'disabled':''}>Next →</button>
+  </div>
+ </div>`;
 }
-async function viewCustomerOrders(id,username){
-try{
-const a=await api('/api/admin/customers/'+id+'/orders');
-alert(username+' ၏ Order History\\n'+(a.length?a.map(o=>'#'+o.id+' | '+o.game_name+' | '+o.package_name+' | '+Number(o.price).toLocaleString()+' MMK | '+o.status).join('\\n'):'Order မရှိသေးပါ။'));
-}catch(e){alert(e.message)}
+
+async function loadCustomers(page=1){
+ try{
+  customerPage=Math.max(1,page);
+  const term=$('customerSearch')?.value.trim()||'';
+  $('customers').textContent='Customer စာရင်း ရှာဖွေနေပါသည်...';
+  const result=await api('/api/admin/customers?search='+encodeURIComponent(term)+'&page='+customerPage);
+  allCustomers=result.customers||[];
+  customerTotal=Number(result.total)||0;
+  customerTotalPages=Math.max(1,Number(result.totalPages)||1);
+  customerPage=Number(result.page)||1;
+  renderCustomers();
+ }catch(e){
+  $('customers').textContent='Customer စာရင်း ဖတ်မရပါ: '+e.message;
+ }
 }
+
+function customerSearchChanged(){
+ clearTimeout(customerSearchTimer);
+ customerSearchTimer=setTimeout(()=>loadCustomers(1),300);
+}
+
+function changeCustomerPage(direction){
+ const next=customerPage+direction;
+ if(next>=1&&next<=customerTotalPages)loadCustomers(next);
+}
+async function openCustomerDetail(id){
+ const customer=allCustomers.find(c=>Number(c.id)===Number(id));
+ if(!customer)return;
+ $('customers').classList.add('hidden');
+ $('customerSearch').classList.add('hidden');
+ $('customerDetail').classList.remove('hidden');
+ $('customerDetailContent').innerHTML='<p>Customer အသေးစိတ် ဖတ်ရှုနေပါသည်...</p>';
+ try{
+  const [orders,walletData]=await Promise.all([
+   api('/api/admin/customers/'+id+'/orders'),
+   api('/api/admin/customers/'+id+'/wallet')
+  ]);
+  const w=walletData.customer;
+  const transactions=walletData.transactions||[];
+  const labels={
+   DEPOSIT:'Deposit',
+   REFERRAL_BONUS:'Refer Bonus',
+   PURCHASE:'Purchase',
+   REFUND:'Refund',
+   ADJUSTMENT:'Adjustment'
+  };
+  $('customerDetailContent').innerHTML=`
+   <div class="page-heading"><div><small>CUSTOMER PROFILE</small><h2>${esc(customer.username)}</h2><p>Customer ID: #${Number(customer.id)}</p></div></div>
+   <div class="stats-grid">
+    <div class="stat-card"><span>Email</span><h3>${esc(customer.email||'—')}</h3></div>
+    <div class="stat-card"><span>Wallet Balance</span><h2>${Number(w.wallet_balance||0).toLocaleString()} MMK</h2></div>
+    <div class="stat-card"><span>Total Orders</span><h2>${Number(customer.order_count).toLocaleString()}</h2></div>
+    <div class="stat-card"><span>Completed Purchase</span><h2>${Number(customer.completed_total).toLocaleString()} MMK</h2></div>
+   </div>
+   <p><b>Registered:</b> ${esc(customer.created_at?new Date(customer.created_at).toLocaleString():'—')}</p>
+   <h3 style="margin-top:22px">💰 Wallet Summary</h3>
+   <div class="stats-grid">
+    <div class="stat-card"><span>Deposit စုစုပေါင်း</span><h2>${Number(w.deposit_total||0).toLocaleString()} MMK</h2></div>
+    <div class="stat-card"><span>Refer Bonus စုစုပေါင်း</span><h2>${Number(w.referral_bonus_total||0).toLocaleString()} MMK</h2></div>
+    <div class="stat-card"><span>Purchase စုစုပေါင်း</span><h2>${Number(w.purchase_total||0).toLocaleString()} MMK</h2></div>
+    <div class="stat-card"><span>Refund စုစုပေါင်း</span><h2>${Number(w.refund_total||0).toLocaleString()} MMK</h2></div>
+   </div>
+   <h3 style="margin-top:22px">💳 Wallet Transaction History (${transactions.length})</h3>
+   ${transactions.length?transactions.map(t=>`
+    <div class="item">
+     <b>${esc(labels[t.transaction_type]||t.transaction_type||'')}</b>
+     <p>ပမာဏ: <b>${Number(t.amount||0).toLocaleString()} MMK</b></p>
+     <p><small>${esc(t.description||'')}${t.reference_id?' · Ref: '+esc(t.reference_id):''}</small></p>
+     <p><small>${esc(t.created_at?new Date(t.created_at).toLocaleString():'—')}</small></p>
+    </div>
+   `).join(''):'<p>Wallet Transaction မရှိသေးပါ။</p>'}
+   <h3 style="margin-top:22px">📦 Order History (${orders.length})</h3>
+   ${orders.length?`<div style="overflow-x:auto"><table style="width:100%;min-width:650px">
+    <thead><tr><th>Order</th><th>Game / Package</th><th>Player ID</th><th>Amount</th><th>Status</th><th>Date</th></tr></thead>
+    <tbody>${orders.map(o=>`<tr>
+     <td>#${Number(o.id)}</td>
+     <td>${esc(o.game_name||'')}<br><small>${esc(o.package_name||'')}</small></td>
+     <td>${esc(o.player_id||'—')}<br><small>${esc(o.server_id||'')}</small></td>
+     <td>${Number(o.price).toLocaleString()} MMK</td>
+     <td>${esc(o.status||'')}</td>
+     <td>${esc(o.created_at?new Date(o.created_at).toLocaleString():'—')}</td>
+    </tr>`).join('')}</tbody></table></div>`:'<p>Order မရှိသေးပါ။</p>'}
+  `;
+ }catch(e){
+  $('customerDetailContent').innerHTML='<p>Customer Detail ဖတ်မရပါ: '+esc(e.message)+'</p>';
+ }
+}
+function closeCustomerDetail(){
+ $('customerDetail').classList.add('hidden');
+ $('customers').classList.remove('hidden');
+ $('customerSearch').classList.remove('hidden');
+}
+
 
 let allWalletDeposits=[];
 let walletFilter='Pending';
@@ -391,6 +956,62 @@ async function reviewWalletDeposit(id,status){
  }
 }
 
+
+let walletHistoryPage=1;
+let walletHistoryTotalPages=1;
+let walletHistorySearchTimer=null;
+
+function walletHistorySearchChanged(){
+ clearTimeout(walletHistorySearchTimer);
+ walletHistorySearchTimer=setTimeout(()=>loadWalletHistory(1),300);
+}
+
+function changeWalletHistoryPage(direction){
+ const next=walletHistoryPage+direction;
+ if(next>=1&&next<=walletHistoryTotalPages)loadWalletHistory(next);
+}
+
+async function loadWalletHistory(page=1){
+ const list=$('walletHistoryList');
+ if(!list)return;
+ walletHistoryPage=page;
+ list.innerHTML='<p>Wallet မှတ်တမ်းဖတ်ရှုနေပါသည်...</p>';
+ try{
+  const search=$('walletHistorySearch').value.trim();
+  const type=$('walletHistoryType').value;
+  const params=new URLSearchParams({search,page:String(page),type});
+  const data=await api('/api/admin/wallet/transactions?'+params.toString());
+  const rows=data.transactions||[];
+  walletHistoryTotalPages=Math.max(1,Number(data.totalPages)||1);
+  $('walletHistoryPageInfo').textContent='Page '+walletHistoryPage+' / '+walletHistoryTotalPages+' · စုစုပေါင်း '+Number(data.total||0);
+  $('walletHistoryPagination').style.display=Number(data.total||0)>0?'flex':'none';
+  const labels={
+   DEPOSIT:'Deposit',
+   REFERRAL_BONUS:'Refer Bonus',
+   PURCHASE:'Purchase',
+   REFUND:'Refund',
+   ADJUSTMENT:'Adjustment'
+  };
+  if(!rows.length){
+   list.innerHTML='<p class="empty-status">Wallet Transaction မှတ်တမ်း မရှိသေးပါ။</p>';
+   return;
+  }
+  list.innerHTML=rows.map(t=>`
+   <div class="item">
+    <b>${esc(t.username||'Customer')} · #${Number(t.customer_id)}</b>
+    <p><small>${esc(t.email||'')}</small></p>
+    <p>အမျိုးအစား: <b>${esc(labels[t.transaction_type]||t.transaction_type||'')}</b></p>
+    <p>ပမာဏ: <b>${Number(t.amount||0).toLocaleString()} MMK</b></p>
+    <p>လက်ရှိ Wallet Balance: <b>${Number(t.wallet_balance||0).toLocaleString()} MMK</b></p>
+    <p><small>${esc(t.description||'')}${t.reference_id?' · Ref: '+esc(t.reference_id):''}</small></p>
+    <p><small>${esc(t.created_at?new Date(t.created_at).toLocaleString():'—')}</small></p>
+   </div>
+  `).join('');
+ }catch(e){
+  list.innerHTML='<p>Wallet History ဖတ်မရပါ: '+esc(e.message)+'</p>';
+ }
+}
+
 let allAdminOrders=[];
 let orderFilter='Pending';
 
@@ -401,11 +1022,78 @@ function filterOrders(status,button){
  renderAdminOrders();
 }
 
+async function reconcileSupplierAttempt(orderId,attemptId,attemptNumber){
+ const status=prompt(
+  `Order #${orderId} — Supplier Attempt #${attemptNumber}\\n`+
+  `အတည်ပြုမည့် Result ကို ရွေးပါ: Completed သို့မဟုတ် Failed`,
+  ''
+ );
+ if(status===null)return;
+ const nextStatus=status.trim();
+ if(!['Completed','Failed'].includes(nextStatus)){
+  alert('Completed သို့မဟုတ် Failed ကိုသာ ထည့်နိုင်ပါသည်။');
+  return;
+ }
+ const reason=prompt('Reconciliation အကြောင်းပြချက် (အနည်းဆုံး စာလုံး 10 လုံး):');
+ if(reason===null)return;
+ if(reason.trim().length<10||reason.trim().length>500){
+  alert('အကြောင်းပြချက်ကို စာလုံး 10 မှ 500 အတွင်း ထည့်ပါ။');
+  return;
+ }
+ if(!confirm(
+  `Order #${orderId} / Attempt #${attemptNumber} ကို ${nextStatus} အဖြစ် အတည်ပြုမှာ သေချာပါသလား?\\n`+
+  `ဤလုပ်ဆောင်ချက်ကို ပြန်ပြင်၍မရပါ။`
+ ))return;
+ try{
+  await api(`/api/admin/orders/${orderId}/supplier-attempts/${attemptId}/reconcile`,{
+   method:'POST',
+   body:JSON.stringify({status:nextStatus,reason:reason.trim()})
+  });
+  alert('Supplier Attempt ကို '+nextStatus+' အဖြစ် Reconcile လုပ်ပြီးပါပြီ။');
+  await loadAll();
+ }catch(e){
+  alert(e.message||'Reconciliation မအောင်မြင်ပါ။');
+ }
+}
+
+async function previewNextSupplier(orderId){
+ try{
+  const x=await api(`/api/admin/orders/${orderId}/next-supplier-preview`);
+  if(x.supplier){
+   alert(
+    `Order #${x.order_id} — Next Supplier Preview\\n`+
+    `Supplier: ${x.supplier.provider_name}\\n`+
+    `Cost: ${x.supplier.cost} ${x.supplier.currency}\\n`+
+    `Attempt: #${x.attempt_number}\\n`+
+    `Read-only: ${x.read_only?'Yes':'No'}`
+   );
+  }else{
+   const reasons={
+    order_not_found:'Order မတွေ့ပါ။',
+    order_terminal:'Order သည် Completed သို့မဟုတ် Rejected ဖြစ်ပြီးသားပါ။',
+    package_not_found_or_ambiguous:'Game / Package ကို တစ်ခုတည်း အတိအကျ မသတ်မှတ်နိုင်ပါ။',
+    supplier_already_completed:'Supplier တစ်ခုက Completed ဖြစ်ပြီးသားပါ။',
+    supplier_attempt_unresolved:'ယခင် Supplier Attempt ရလဒ်ကို အရင်စစ်ဆေးရန် လိုအပ်ပါသည်။',
+    all_suppliers_failed_or_exhausted:'Eligible Supplier များအားလုံးကို စမ်းပြီးပါပြီ။',
+    no_eligible_supplier:'လက်ရှိ Eligible Supplier မရှိပါ။'
+   };
+   alert(
+    `Order #${x.order_id} — Next Supplier Preview\\n`+
+    `အခြေအနေ: ${reasons[x.reason]||x.reason}\\n`+
+    `Read-only: ${x.read_only?'Yes':'No'}`
+   );
+  }
+ }catch(e){
+  alert(e.message||'Supplier Preview မရနိုင်ပါ။');
+ }
+}
+
 function renderAdminOrders(){
  const normalized=allAdminOrders.map(x=>({...x,status:x.status==='Approved'?'Completed':x.status}));
- const counts={Pending:0,Completed:0,Rejected:0};
+ const counts={Pending:0,Processing:0,Completed:0,Rejected:0};
  normalized.forEach(x=>{if(counts[x.status]!==undefined)counts[x.status]++});
  $('orderPendingCount').textContent=counts.Pending;
+ $('orderProcessingCount').textContent=counts.Processing;
  $('orderCompletedCount').textContent=counts.Completed;
  $('orderRejectedCount').textContent=counts.Rejected;
 
@@ -415,13 +1103,33 @@ function renderAdminOrders(){
    <b>Order #${x.id}</b>
    <p>${esc(x.game_name)} — ${esc(x.package_name)}</p>
    <p>Player ID: ${esc(x.player_id)}</p>
+   ${x.server_id?`<p>Server ID: ${esc(x.server_id)}</p>`:'' }
    <p>${esc(x.contact)} | ${esc(x.payment)}</p>
    <p><b>${Number(x.price).toLocaleString()} MMK</b></p>
    <p>Status: <strong>${esc(x.status)}</strong></p>
+   <button type="button" onclick="previewNextSupplier(${x.id})">Next Supplier Preview</button>
+   ${Array.isArray(x.supplier_attempts)&&x.supplier_attempts.length?`
+    <div style="margin:12px 0;padding:12px;border:1px solid #29445d;border-radius:10px;background:#0b1928">
+     <b>Supplier Attempt History (${x.supplier_attempts.length})</b>
+     ${x.supplier_attempts.map(a=>`
+      <div style="margin-top:10px;padding:10px;border-left:3px solid ${a.status==='Completed'?'#15945b':a.status==='Failed'?'#d34b5b':a.status==='Unknown'?'#d99000':'#20b8d0'};background:#102235;border-radius:6px">
+       <b>Attempt #${Number(a.attempt_number)||1} — ${esc(a.provider_name||'Unknown Supplier')}</b>
+       <p style="margin:6px 0">Status: <strong>${esc(a.status)}</strong> | Retry: ${Number(a.attempts)||0}</p>
+       ${a.supplier_order_id?`<p style="margin:4px 0">Supplier Order ID: ${esc(a.supplier_order_id)}</p>`:''}
+       ${a.last_error?`<p style="margin:4px 0;color:#ff9b9b">Error: ${esc(a.last_error)}</p>`:''}
+       <small>Created: ${esc(a.created_at?new Date(a.created_at).toLocaleString():'—')}<br>Updated: ${esc(a.updated_at?new Date(a.updated_at).toLocaleString():'—')}</small>
+       ${a.status==='Unknown'?`
+        <p style="margin:6px 0;color:#f5b942">သတိပြုရန် — Result မသေချာသေးပါ။ Failover / Refund မလုပ်ရပါ။</p>
+        <button type="button" onclick="reconcileSupplierAttempt(${x.id},${Number(a.id)},${Number(a.attempt_number)||1})">Reconcile Unknown Attempt</button>
+       `:''}
+      </div>
+     `).join('')}
+    </div>
+   `:''}
    ${x.proof_file?`<p><a href="/api/orders/${x.id}/proof" target="_blank">ငွေလွှဲ Screenshot ကြည့်ရန်</a></p>`:'<small>Screenshot မတင်ထားပါ</small>'}
-   ${x.status==='Pending'?`
+   ${['Pending','Processing'].includes(x.status)?`
     <select onchange="updateStatus(${x.id},this.value)">
-     <option value="Pending" selected>Pending</option>
+     ${x.status==='Pending'?'<option value="Pending" selected>Pending</option><option value="Processing">Processing</option>':'<option value="Processing" selected>Processing</option>'}
      <option value="Completed">Completed</option>
      <option value="Rejected">Rejected</option>
     </select>
@@ -429,7 +1137,9 @@ function renderAdminOrders(){
   </div>`).join(''):'<p class="empty-status">ဒီအမျိုးအစားမှာ Order မရှိသေးပါ။</p>';
 }
 
+let currentAdminPage='dashboard';
 function showAdminPage(name,button,fromPop=false){
+ currentAdminPage=name;
  if(!fromPop){
   const state={mmAdmin:true,page:name,gameId:null};
   if(history.state?.mmAdmin)history.pushState(state,'','#admin-'+name);
@@ -438,6 +1148,8 @@ function showAdminPage(name,button,fromPop=false){
  const pages={
   dashboard:'dashboardPage',
   games:'gameSection',
+  suppliers:'suppliersPage',
+  'supplier-cost-changes':'supplierCostChangesPage',
   wallet:'walletPage',
   customers:'customersPage',
   orders:'ordersPage',
@@ -446,25 +1158,662 @@ function showAdminPage(name,button,fromPop=false){
  document.querySelectorAll('.admin-page').forEach(el=>el.classList.add('hidden'));
  const target=$(pages[name]);
  if(target)target.classList.remove('hidden');
+ loadAdminPageData(name);
  document.querySelectorAll('.nav-item').forEach(el=>el.classList.remove('active'));
  if(button)button.classList.add('active');
  else{
   const nav=[...document.querySelectorAll('.nav-item')];
-  const index={dashboard:0,games:1,wallet:2,customers:3,orders:4,reports:5}[name];
+  const index={dashboard:0,games:1,suppliers:2,'supplier-cost-changes':3,wallet:4,customers:5,orders:6,reports:7}[name];
   if(nav[index])nav[index].classList.add('active');
  }
 }
 let adminGames=[];
 let adminPackages=[];
 let selectedAdminGameId=null;
+let selectedSupplierId=null;
+let currentSupplierDetail=null;
+let currentSupplierCatalog={games:[],packages:[]};
+let currentSupplierSourceCatalog={games:[],packages:[]};
+let currentSupplierPriceHistory=[];
+
+function closeSupplierDetail(){
+ selectedSupplierId=null;
+ currentSupplierDetail=null;
+ $('supplierDetail').classList.add('hidden');
+ $('supplierList').classList.remove('hidden');
+}
+
+function showSupplierTab(tab,button){
+ ['details','catalog','games','packages','pricing'].forEach(name=>{
+  $('supplierTab'+name.charAt(0).toUpperCase()+name.slice(1)).classList.toggle('hidden',name!==tab);
+ });
+ document.querySelectorAll('#supplierDetailTabs .status-tab').forEach(el=>el.classList.remove('active'));
+ if(button)button.classList.add('active');
+}
+
+async function toggleSupplierStatus(){
+ const d=currentSupplierDetail;
+ if(!d||!d.supplier||!selectedSupplierId)return;
+ const supplier=d.supplier;
+ const enabled=!Boolean(supplier.enabled);
+ const action=enabled?'Enable':'Disable';
+ const warning=enabled
+  ?'Enable '+supplier.name+' for supplier pricing eligibility?\\n\\nEligible active mappings may automatically affect Store Package Prices. This does NOT connect the API or submit orders.'
+  :'Disable '+supplier.name+'?\\n\\nAnother eligible supplier may become the cheapest source and Store Package Prices may be recalculated. If no eligible supplier remains, prices will stay unchanged.';
+ if(!confirm(warning))return;
+ try{
+  await api('/api/admin/suppliers/'+encodeURIComponent(selectedSupplierId)+'/status',{
+   method:'PUT',
+   body:JSON.stringify({enabled})
+  });
+  await openSupplierDetail(selectedSupplierId);
+  await loadSuppliers();
+  alert(supplier.name+' ကို '+(enabled?'Enabled':'Disabled')+' ပြောင်းပြီးပါပြီ။');
+ }catch(e){
+  alert(e.message||'Supplier Status ပြောင်းလဲမရပါ။');
+ }
+}
+
+async function openSupplierDetail(id){
+ selectedSupplierId=Number(id);
+ $('supplierList').classList.add('hidden');
+ $('supplierDetail').classList.remove('hidden');
+ $('supplierDetailName').textContent='Loading supplier...';
+ $('supplierDetailCode').textContent='';
+ $('supplierTabDetails').textContent='အသေးစိတ်ဖတ်ရှုနေပါသည်...';
+ try{
+  const supplierId=encodeURIComponent(selectedSupplierId);
+  const [d,catalog,sourceCatalog,historyResult]=await Promise.all([
+   api('/api/admin/suppliers/'+supplierId),
+   api('/api/admin/catalog'),
+   api('/api/admin/suppliers/'+supplierId+'/catalog'),
+   api('/api/admin/suppliers/'+supplierId+'/price-history')
+    .then(result=>({ok:true,result}))
+    .catch(error=>({ok:false,error}))
+  ]);
+  if(selectedSupplierId!==Number(id))return;
+  currentSupplierDetail=d;
+  currentSupplierCatalog={
+   games:Array.isArray(catalog.games)?catalog.games:[],
+   packages:Array.isArray(catalog.packages)?catalog.packages:[]
+  };
+  currentSupplierSourceCatalog={
+   games:Array.isArray(sourceCatalog.games)?sourceCatalog.games:[],
+   packages:Array.isArray(sourceCatalog.packages)?sourceCatalog.packages:[]
+  };
+  currentSupplierPriceHistory=historyResult.ok&&Array.isArray(historyResult.result.history)
+   ?historyResult.result.history:[];
+  if(!historyResult.ok)console.error('Supplier price history load failed:',historyResult.error);
+  const x=d.supplier;
+  $('supplierDetailName').textContent=x.name;
+  $('supplierDetailCode').textContent='Code: '+x.code;
+  $('supplierTabDetails').innerHTML=`
+   <h3>Supplier Information</h3>
+   <p><b>Name:</b> ${esc(x.name)}</p>
+   <p><b>Code:</b> ${esc(x.code)}</p>
+   <p><b>API URL:</b> ${esc(x.base_url||'Not configured')}</p>
+   <p><b>Status:</b> ${x.enabled?'Enabled':'Disabled'}</p>
+   <button type="button" onclick="toggleSupplierStatus()" style="margin:10px 0;padding:10px 16px;border:0;border-radius:8px;background:${x.enabled?'#b42318':'#087e8b'};color:#fff;font-weight:600;cursor:pointer">${x.enabled?'Disable Supplier':'Enable Supplier'}</button>
+   <p><b>Created:</b> ${esc(x.created_at?new Date(x.created_at).toLocaleString():'—')}</p>
+   <p>ဤခလုတ်သည် Supplier Pricing Eligibility ကိုသာ ပြောင်းလဲပါသည်။ API ချိတ်ဆက်ခြင်း၊ Order ပို့ခြင်း မလုပ်ပါ။</p>`;
+  renderSupplierSourceCatalog();
+  renderSupplierMappingTabs();
+  showSupplierTab('details',document.querySelector('#supplierDetailTabs .status-tab'));
+ }catch(e){
+  $('supplierTabDetails').innerHTML=`<p class="empty-status">${esc(e.message||'Supplier အသေးစိတ်ဖတ်မရပါ။')}</p>`;
+ }
+}
+
+
+
+async function reloadSupplierSourceCatalog(){
+ const result=await api('/api/admin/suppliers/'+encodeURIComponent(selectedSupplierId)+'/catalog');
+ currentSupplierSourceCatalog={
+  games:Array.isArray(result.games)?result.games:[],
+  packages:Array.isArray(result.packages)?result.packages:[]
+ };
+ renderSupplierSourceCatalog();
+}
+
+function resetSupplierSourceGame(){
+ $('sourceGameId').value='';
+ $('sourceGameName').value='';
+ $('sourceGameCode').value='';
+ $('sourceGameActive').checked=false;
+ $('sourceGameFormTitle').textContent='Supplier Game အသစ်ထည့်ရန်';
+ $('sourceGameMessage').textContent='';
+}
+
+async function saveSupplierSourceGame(){
+ const id=$('sourceGameId').value;
+ const name=$('sourceGameName').value.trim();
+ const code=$('sourceGameCode').value.trim();
+ const message=$('sourceGameMessage');
+ if(!name){message.textContent='Supplier Game Name ဖြည့်ပါ။';return;}
+ try{
+  await api('/api/admin/suppliers/'+encodeURIComponent(selectedSupplierId)+'/catalog/games'+(id?'/'+encodeURIComponent(id):''),{
+   method:id?'PUT':'POST',
+   body:JSON.stringify({
+    name,
+    supplier_game_code:code,
+    active:$('sourceGameActive').checked
+   })
+  });
+  await reloadSupplierSourceCatalog();
+  $('sourceGameMessage').textContent='Supplier Game သိမ်းပြီးပါပြီ။';
+  resetSupplierSourceGame();
+ }catch(e){message.textContent=e.message||'Supplier Game သိမ်းမရပါ။';}
+}
+
+function editSupplierSourceGame(id){
+ const g=(currentSupplierSourceCatalog.games||[]).find(x=>Number(x.id)===Number(id));
+ if(!g)return;
+ $('sourceGameId').value=g.id;
+ $('sourceGameName').value=g.name||'';
+ $('sourceGameCode').value=g.supplier_game_code||'';
+ $('sourceGameActive').checked=!!g.active;
+ $('sourceGameFormTitle').textContent='Supplier Game ပြင်ဆင်ရန်';
+ $('sourceGameMessage').textContent='ပြင်ဆင်ပြီး Save ကိုနှိပ်ပါ။';
+}
+
+async function deleteSupplierSourceGame(id){
+ if(!confirm('ဒီ Supplier Game နှင့် ၎င်း၏ Package Catalog များကို ဖျက်မှာ သေချာပါသလား။'))return;
+ try{
+  await api('/api/admin/suppliers/'+encodeURIComponent(selectedSupplierId)+'/catalog/games/'+encodeURIComponent(id),{method:'DELETE'});
+  await reloadSupplierSourceCatalog();
+  resetSupplierSourceGame();
+  resetSupplierSourcePackage();
+ }catch(e){alert(e.message||'Supplier Game ဖျက်မရပါ။');}
+}
+
+function resetSupplierSourcePackage(){
+ $('sourcePackageId').value='';
+ $('sourcePackageGame').value=$('sourcePackageGame').options.length?$('sourcePackageGame').options[0].value:'';
+ $('sourcePackageName').value='';
+ $('sourcePackageCode').value='';
+ $('sourcePackageCost').value='';
+ $('sourcePackageCurrency').value='USD';
+ $('sourcePackageActive').checked=false;
+ $('sourcePackageFormTitle').textContent='Supplier Package အသစ်ထည့်ရန်';
+ $('sourcePackageMessage').textContent='';
+}
+
+async function saveSupplierSourcePackage(){
+ const id=$('sourcePackageId').value;
+ const gameId=Number($('sourcePackageGame').value);
+ const name=$('sourcePackageName').value.trim();
+ const code=$('sourcePackageCode').value.trim();
+ const costText=$('sourcePackageCost').value.trim();
+ const cost=costText===''?null:Number(costText);
+ const currency=$('sourcePackageCurrency').value;
+ const message=$('sourcePackageMessage');
+ if(!gameId){message.textContent='Supplier Game ရွေးပါ။';return;}
+ if(!name){message.textContent='Supplier Package Name ဖြည့်ပါ။';return;}
+ if(cost!==null&&(!Number.isFinite(cost)||cost<0)){message.textContent='Supplier Cost မှန်ကန်စွာ ဖြည့်ပါ။';return;}
+ try{
+  await api('/api/admin/suppliers/'+encodeURIComponent(selectedSupplierId)+'/catalog/packages'+(id?'/'+encodeURIComponent(id):''),{
+   method:id?'PUT':'POST',
+   body:JSON.stringify({
+    supplier_game_id:gameId,
+    name,
+    supplier_package_code:code,
+    cost,
+    currency,
+    active:$('sourcePackageActive').checked
+   })
+  });
+  await reloadSupplierSourceCatalog();
+  $('sourcePackageMessage').textContent='Supplier Package သိမ်းပြီးပါပြီ။';
+  resetSupplierSourcePackage();
+ }catch(e){message.textContent=e.message||'Supplier Package သိမ်းမရပါ။';}
+}
+
+function editSupplierSourcePackage(id){
+ const pkg=(currentSupplierSourceCatalog.packages||[]).find(x=>Number(x.id)===Number(id));
+ if(!pkg)return;
+ $('sourcePackageId').value=pkg.id;
+ $('sourcePackageGame').value=String(pkg.supplier_game_id);
+ $('sourcePackageName').value=pkg.name||'';
+ $('sourcePackageCode').value=pkg.supplier_package_code||'';
+ $('sourcePackageCost').value=pkg.cost==null?'':pkg.cost;
+ $('sourcePackageCurrency').value=pkg.currency||'USD';
+ $('sourcePackageActive').checked=!!pkg.active;
+ $('sourcePackageFormTitle').textContent='Supplier Package ပြင်ဆင်ရန်';
+ $('sourcePackageMessage').textContent='ပြင်ဆင်ပြီး Save ကိုနှိပ်ပါ။';
+}
+
+async function deleteSupplierSourcePackage(id){
+ if(!confirm('ဒီ Supplier Package ကို ဖျက်မှာ သေချာပါသလား။'))return;
+ try{
+  await api('/api/admin/suppliers/'+encodeURIComponent(selectedSupplierId)+'/catalog/packages/'+encodeURIComponent(id),{method:'DELETE'});
+  await reloadSupplierSourceCatalog();
+  resetSupplierSourcePackage();
+ }catch(e){alert(e.message||'Supplier Package ဖျက်မရပါ။');}
+}
+
+function renderSupplierSourceCatalog(){
+ const box=$('supplierTabCatalog');
+ if(!box)return;
+ const data=currentSupplierSourceCatalog||{games:[],packages:[]};
+ const games=data.games||[];
+ const packages=data.packages||[];
+
+ box.innerHTML=`
+  <h3>Supplier Game Catalog</h3>
+  <p>Supplier မှရရှိထားသော Game စာရင်းကို သီးခြားမှတ်တမ်းတင်ရန်</p>
+  <div class="item" style="padding:14px;margin:10px 0">
+   <h4 id="sourceGameFormTitle">Supplier Game အသစ်ထည့်ရန်</h4>
+   <input type="hidden" id="sourceGameId">
+   <label>Supplier Game Name</label>
+   <input id="sourceGameName" maxlength="255" placeholder="ဥပမာ - Mobile Legends" style="width:100%;margin:6px 0 10px">
+   <label>Supplier Game Code (မရှိသေးလျှင် အလွတ်ထားနိုင်သည်)</label>
+   <input id="sourceGameCode" maxlength="255" placeholder="Supplier Game Code" style="width:100%;margin:6px 0 10px">
+   <label style="display:flex;gap:8px;align-items:center">
+    <input id="sourceGameActive" type="checkbox"> Catalog Active
+   </label>
+   <button type="button" onclick="saveSupplierSourceGame()">Save Supplier Game</button>
+   <button type="button" class="secondary" onclick="resetSupplierSourceGame()">Clear</button>
+   <p id="sourceGameMessage"></p>
+  </div>
+  <div id="sourceGameList">
+   ${games.map(g=>`
+    <div class="item" style="padding:12px;margin:8px 0">
+     <b>${esc(g.name)}</b>
+     <p>Code: ${esc(g.supplier_game_code||'မထည့်ရသေးပါ')}</p>
+     <small>${g.active?'Active':'Inactive'}</small>
+     <div class="row">
+      <button type="button" class="secondary" onclick="editSupplierSourceGame(${Number(g.id)})">Edit</button>
+      <button type="button" class="secondary" onclick="deleteSupplierSourceGame(${Number(g.id)})">Delete</button>
+     </div>
+    </div>`).join('')||'<p>Supplier Game မရှိသေးပါ။</p>'}
+  </div>
+  <hr style="margin:20px 0">
+  <h3>Supplier Package Catalog</h3>
+  <p>Supplier Game တစ်ခုချင်းစီအောက်တွင် Package နှင့် ကုန်ကျစရိတ်ကို မှတ်တမ်းတင်ရန်</p>
+  <div class="item" style="padding:14px;margin:10px 0">
+   <h4 id="sourcePackageFormTitle">Supplier Package အသစ်ထည့်ရန်</h4>
+   <input type="hidden" id="sourcePackageId">
+   <label>Supplier Game</label>
+   <select id="sourcePackageGame" style="width:100%;margin:6px 0 10px">
+    ${games.map(g=>`<option value="${Number(g.id)}">${esc(g.name)}</option>`).join('')}
+   </select>
+   <label>Supplier Package Name</label>
+   <input id="sourcePackageName" maxlength="255" placeholder="ဥပမာ - 86 Diamonds" style="width:100%;margin:6px 0 10px">
+   <label>Supplier Package Code (မရှိသေးလျှင် အလွတ်ထားနိုင်သည်)</label>
+   <input id="sourcePackageCode" maxlength="255" placeholder="Supplier Package Code" style="width:100%;margin:6px 0 10px">
+   <label>Supplier Cost</label>
+   <input id="sourcePackageCost" type="number" min="0" step="0.000001" placeholder="ဥပမာ - 1.250000" style="width:100%;margin:6px 0 10px">
+   <label>Currency</label>
+   <select id="sourcePackageCurrency" style="width:100%;margin:6px 0 10px">
+    <option value="USD">USD</option>
+    <option value="MMK">MMK</option>
+    <option value="THB">THB</option>
+    <option value="SGD">SGD</option>
+    <option value="MYR">MYR</option>
+    <option value="PHP">PHP</option>
+    <option value="IDR">IDR</option>
+   </select>
+   <label style="display:flex;gap:8px;align-items:center">
+    <input id="sourcePackageActive" type="checkbox"> Catalog Active
+   </label>
+   <button type="button" onclick="saveSupplierSourcePackage()">Save Supplier Package</button>
+   <button type="button" class="secondary" onclick="resetSupplierSourcePackage()">Clear</button>
+   <p id="sourcePackageMessage"></p>
+  </div>
+  <div id="sourcePackageList">
+   ${packages.map(pkg=>`
+    <div class="item" style="padding:12px;margin:8px 0">
+     <b>${esc(pkg.supplier_game_name)} — ${esc(pkg.name)}</b>
+     <p>Code: ${esc(pkg.supplier_package_code||'မထည့်ရသေးပါ')}</p>
+     <p>Cost: ${pkg.cost==null?'မထည့်ရသေးပါ':Number(pkg.cost).toFixed(6)} ${esc(pkg.currency)}</p>
+     <small>${pkg.active?'Active':'Inactive'}</small>
+     <div class="row">
+      <button type="button" class="secondary" onclick="editSupplierSourcePackage(${Number(pkg.id)})">Edit</button>
+      <button type="button" class="secondary" onclick="deleteSupplierSourcePackage(${Number(pkg.id)})">Delete</button>
+     </div>
+    </div>`).join('')||'<p>Supplier Package မရှိသေးပါ။</p>'}
+  </div>`;
+}
+
+function renderSupplierMappingTabs(){
+ const d=currentSupplierDetail;
+ if(!d)return;
+ const games=currentSupplierCatalog.games;
+ const packages=currentSupplierCatalog.packages;
+ const gameMap=Array.isArray(d.gameMappings)?d.gameMappings:[];
+ const packageMap=Array.isArray(d.packageMappings)?d.packageMappings:[];
+
+ $('supplierTabGames').innerHTML=`
+  <h3>Game Mapping</h3>
+  <p>လက်ရှိ Mapping: ${gameMap.length}</p>
+  <div class="item" style="padding:14px;margin:10px 0">
+   <h4>Game Mapping အသစ်ထည့်ရန် / ပြင်ရန်</h4>
+   <label>Game ရွေးပါ</label>
+   <select id="supplierGameSelect" style="width:100%;margin:6px 0 10px">
+    ${games.map(g=>`<option value="${Number(g.id)}">${esc(g.name)}</option>`).join('')}
+   </select>
+   <label>Supplier Catalog Game ရွေးပါ</label>
+   <select id="supplierGameCatalogSelect" onchange="selectSupplierGameCatalogForMapping()" style="width:100%;margin:6px 0 10px">
+    <option value="">-- Catalog Game မရွေးပါ (Manual Code) --</option>
+    ${(currentSupplierSourceCatalog.games||[]).map(g=>`<option value="${Number(g.id)}">${esc(g.name)}${g.supplier_game_code?' — '+esc(g.supplier_game_code):' — Code မရှိသေးပါ'}</option>`).join('')}
+   </select>
+   <label>Supplier Game Code (လိုအပ်ပါက ကိုယ်တိုင်ထည့်နိုင်သည်)</label>
+   <input id="supplierGameCode" type="text" maxlength="255" placeholder="Supplier Game Code" style="width:100%;margin:6px 0 10px">
+   <label style="display:flex;gap:8px;align-items:center">
+    <input id="supplierGameActive" type="checkbox"> Mapping Active
+   </label>
+   <button type="button" onclick="saveSupplierGameMapping()">Save Game Mapping</button>
+   <button type="button" class="secondary" onclick="resetSupplierGameForm()">Clear</button>
+   <p id="supplierGameMessage"></p>
+  </div>
+  <h4>Game ရှာရန်</h4>
+  <input id="supplierGameSearch" type="search" placeholder="Game နာမည် ရိုက်ရှာပါ..." oninput="renderSupplierGameResults()" style="width:100%;margin:6px 0">
+  <select id="supplierGameStatusFilter" onchange="renderSupplierGameResults()" style="width:100%;margin:6px 0 12px">
+   <option value="all">All Games</option>
+   <option value="mapped">Mapped သာပြရန်</option>
+   <option value="unmapped">Not Mapped သာပြရန်</option>
+  </select>
+  <p id="supplierGameResultCount"></p>
+  <div id="supplierGameResults"></div>`;
+
+ $('supplierTabPackages').innerHTML=`
+  <h3>Package Mapping</h3>
+  <p>လက်ရှိ Mapping: ${packageMap.length}</p>
+  <div class="item" style="padding:14px;margin:10px 0">
+   <h4>Package Mapping အသစ်ထည့်ရန် / ပြင်ရန်</h4>
+   <label>Package ရွေးပါ</label>
+   <select id="supplierPackageSelect" style="width:100%;margin:6px 0 10px">
+    ${packages.map(pkg=>{
+     const g=games.find(v=>Number(v.id)===Number(pkg.game_id));
+     return `<option value="${Number(pkg.id)}">${esc(g?.name||'Unknown Game')} — ${esc(pkg.title)}</option>`;
+    }).join('')}
+   </select>
+   <label>Supplier Catalog Package ရွေးပါ</label>
+   <select id="supplierPackageCatalogSelect" onchange="selectSupplierPackageCatalogForMapping()" style="width:100%;margin:6px 0 10px">
+    <option value="">-- Catalog Package မရွေးပါ (Manual Code) --</option>
+    ${(currentSupplierSourceCatalog.packages||[]).map(pkg=>`<option value="${Number(pkg.id)}">${esc(pkg.supplier_game_name||'Unknown Game')} — ${esc(pkg.name)} — ${pkg.cost==null?'Cost မရှိသေးပါ':Number(pkg.cost).toFixed(6)+' '+esc(pkg.currency)}${pkg.supplier_package_code?' — '+esc(pkg.supplier_package_code):' — Code မရှိသေးပါ'}</option>`).join('')}
+   </select>
+   <label>Supplier Package Code (လိုအပ်ပါက ကိုယ်တိုင်ထည့်နိုင်သည်)</label>
+   <input id="supplierPackageCode" type="text" maxlength="255" placeholder="Supplier Package Code" style="width:100%;margin:6px 0 10px">
+   <label style="display:flex;gap:8px;align-items:center">
+    <input id="supplierPackageActive" type="checkbox"> Mapping Active
+   </label>
+   <button type="button" onclick="saveSupplierPackageMapping()">Save Package Mapping</button>
+   <button type="button" class="secondary" onclick="resetSupplierPackageForm()">Clear</button>
+   <p id="supplierPackageMessage"></p>
+  </div>
+  <h4>Package ရှာရန်</h4>
+  <input id="supplierPackageSearch" type="search" placeholder="Package နာမည် သို့မဟုတ် Supplier Code ရိုက်ရှာပါ..." oninput="renderSupplierPackageResults()" style="width:100%;margin:6px 0">
+  <select id="supplierPackageGameFilter" onchange="renderSupplierPackageResults()" style="width:100%;margin:6px 0">
+   <option value="all">Game အားလုံး</option>
+   ${games.map(g=>`<option value="${Number(g.id)}">${esc(g.name)}</option>`).join('')}
+  </select>
+  <select id="supplierPackageStatusFilter" onchange="renderSupplierPackageResults()" style="width:100%;margin:6px 0 12px">
+   <option value="all">All Packages</option>
+   <option value="mapped">Mapped သာပြရန်</option>
+   <option value="unmapped">Not Mapped သာပြရန်</option>
+  </select>
+  <p id="supplierPackageResultCount"></p>
+  <div id="supplierPackageResults"></div>`;
+
+ $('supplierTabPricing').innerHTML=`
+  <h3>Supplier Pricing</h3>
+  <p>Store ရောင်းဈေးနှင့် Supplier ကုန်ကျစရိတ်ကို သီးခြားစစ်ဆေးရန်</p>
+  ${packageMap.length?packageMap.map(m=>{
+   const storePrice=Number(m.price_usd);
+   const supplierCost=m.supplier_cost==null?null:Number(m.supplier_cost);
+   const currency=String(m.supplier_currency||'USD').toUpperCase();
+   const comparable=Number.isFinite(storePrice)&&supplierCost!==null&&Number.isFinite(supplierCost)&&currency==='USD';
+   const loss=comparable&&storePrice<supplierCost;
+   return `
+   <div class="item" style="padding:14px;margin:10px 0">
+    <b>${esc(m.game_name)} — ${esc(m.package_title)}</b>
+    <p>Supplier Catalog: ${m.supplier_catalog_package_name?esc(m.supplier_catalog_game_name||'')+' — '+esc(m.supplier_catalog_package_name):'မချိတ်ဆက်ရသေးပါ'}</p>
+    <p>Supplier Code: ${esc(m.mapped_supplier_package_code||'မထည့်ရသေးပါ')}</p>
+    <p>Store Package Price: ${Number.isFinite(storePrice)?'$'+storePrice.toFixed(4):'မရှိသေးပါ'} USD</p>
+    <p>Supplier Cost: ${supplierCost===null||!Number.isFinite(supplierCost)?'မထည့်ရသေးပါ':supplierCost.toFixed(6)+' '+esc(currency)}</p>
+    ${loss?'<p style="color:#ef4444;font-weight:700">သတိပေးချက် — Supplier Cost သည် Store USD Price ထက် မြင့်နေပါသည်။</p>':''}
+    ${supplierCost!==null&&currency!=='USD'?'<small>Currency မတူသောကြောင့် USD Store Price နှင့် တိုက်ရိုက်မနှိုင်းယှဉ်ထားပါ။</small>':''}
+   </div>`;
+  }).join(''):'<p>Supplier Package Mapping မရှိသေးပါ။</p>'}
+  <small>Store Package Price သည် Customer ရောင်းဈေးတွက်ချက်ရာတွင် အသုံးပြုသော USD တန်ဖိုးဖြစ်ပြီး Supplier Cost နှင့် မတူပါ။ ဤနှိုင်းယှဉ်မှုသည် USD တန်ဖိုးများအတွက်သာ ဖြစ်သည်။</small>
+
+  <h3 style="margin-top:24px">Supplier Cost Change History</h3>
+  <p>Supplier Package Cost ပြောင်းလဲမှုမှတ်တမ်း (နောက်ဆုံး ၂၀၀ ခု)</p>
+  ${(currentSupplierPriceHistory||[]).length?currentSupplierPriceHistory.map(h=>`
+   <div class="item" style="padding:14px;margin:10px 0">
+    <b>${esc(h.supplier_game_name||'Unknown Game')} — ${esc(h.package_name)}</b>
+    <p>Cost အဟောင်း: ${h.old_cost==null?'မရှိသေးပါ':Number(h.old_cost).toFixed(6)+' '+esc(h.old_currency)}</p>
+    <p>Cost အသစ်: ${h.new_cost==null?'မရှိတော့ပါ':Number(h.new_cost).toFixed(6)+' '+esc(h.new_currency)}</p>
+    <small>ပြောင်းလဲသည့်အချိန်: ${esc(h.changed_at?new Date(h.changed_at).toLocaleString():'—')}</small>
+   </div>`).join(''):'<p>Supplier Cost ပြောင်းလဲမှုမှတ်တမ်း မရှိသေးပါ။</p>'}
+  <small>မှတ်ချက်: Cost သို့မဟုတ် Currency ပြောင်းလဲသည့်အခါမှသာ History မှတ်တမ်းအသစ် ထည့်သွင်းပါသည်။</small>`;
+
+ renderSupplierGameResults();
+ renderSupplierPackageResults();
+}
+
+function renderSupplierGameResults(){
+ const box=$('supplierGameResults');
+ if(!box)return;
+ const games=currentSupplierCatalog.games;
+ const mappings=currentSupplierDetail?.gameMappings||[];
+ const query=($('supplierGameSearch')?.value||'').trim().toLowerCase();
+ const status=$('supplierGameStatusFilter')?.value||'all';
+ const filtered=games.filter(g=>{
+  const m=mappings.find(v=>Number(v.game_id)===Number(g.id));
+  const matchesName=String(g.name||'').toLowerCase().includes(query);
+  const matchesStatus=status==='all'||(status==='mapped'?!!m:!m);
+  return matchesName&&matchesStatus;
+ });
+ $('supplierGameResultCount').textContent=`တွေ့ရှိမှု ${filtered.length} / ${games.length}`;
+ box.innerHTML=filtered.map(g=>{
+  const m=mappings.find(v=>Number(v.game_id)===Number(g.id));
+  return `<div class="item" style="padding:12px;margin:8px 0">
+   <b>${esc(g.name)}</b>
+   <p>Supplier Code: ${esc(m?.supplier_game_code||'Not mapped')}</p>
+   <small>${m?(m.active?'Active':'Inactive'):'Mapping မရှိသေးပါ'}</small>
+   <button type="button" onclick="selectSupplierGameForMapping(${Number(g.id)})">ရွေးမည်</button>
+   ${m?`<div class="row">
+    <button type="button" class="secondary" onclick="editSupplierGameMapping(${Number(g.id)})">Edit</button>
+    <button type="button" class="secondary" onclick="deleteSupplierGameMapping(${Number(m.id)})">Delete</button>
+   </div>`:''}
+  </div>`;
+ }).join('')||'<p>ရှာဖွေမှုနှင့် ကိုက်ညီသော Game မရှိပါ။</p>';
+}
+
+function renderSupplierPackageResults(){
+ const box=$('supplierPackageResults');
+ if(!box)return;
+ const packages=currentSupplierCatalog.packages;
+ const games=currentSupplierCatalog.games;
+ const mappings=currentSupplierDetail?.packageMappings||[];
+ const query=($('supplierPackageSearch')?.value||'').trim().toLowerCase();
+ const gameFilter=$('supplierPackageGameFilter')?.value||'all';
+ const status=$('supplierPackageStatusFilter')?.value||'all';
+ const filtered=packages.filter(pkg=>{
+  const m=mappings.find(v=>Number(v.package_id)===Number(pkg.id));
+  const g=games.find(v=>Number(v.id)===Number(pkg.game_id));
+  const searchable=[pkg.title,m?.supplier_package_code,g?.name].join(' ').toLowerCase();
+  const matchesSearch=searchable.includes(query);
+  const matchesGame=gameFilter==='all'||Number(pkg.game_id)===Number(gameFilter);
+  const matchesStatus=status==='all'||(status==='mapped'?!!m:!m);
+  return matchesSearch&&matchesGame&&matchesStatus;
+ });
+ $('supplierPackageResultCount').textContent=`တွေ့ရှိမှု ${filtered.length} / ${packages.length}`;
+ box.innerHTML=filtered.map(pkg=>{
+  const m=mappings.find(v=>Number(v.package_id)===Number(pkg.id));
+  const g=games.find(v=>Number(v.id)===Number(pkg.game_id));
+  return `<div class="item" style="padding:12px;margin:8px 0">
+   <b>${esc(g?.name||'Unknown Game')} — ${esc(pkg.title)}</b>
+   <p>Supplier Code: ${esc(m?.supplier_package_code||'Not mapped')}</p>
+   <small>${m?(m.active?'Active':'Inactive'):'Mapping မရှိသေးပါ'}</small>
+   <button type="button" onclick="selectSupplierPackageForMapping(${Number(pkg.id)})">ရွေးမည်</button>
+   ${m?`<div class="row">
+    <button type="button" class="secondary" onclick="editSupplierPackageMapping(${Number(pkg.id)})">Edit</button>
+    <button type="button" class="secondary" onclick="deleteSupplierPackageMapping(${Number(m.id)})">Delete</button>
+   </div>`:''}
+  </div>`;
+ }).join('')||'<p>ရှာဖွေမှုနှင့် ကိုက်ညီသော Package မရှိပါ။</p>';
+}
+
+
+function selectSupplierGameForMapping(gameId){
+ const select=$('supplierGameSelect');
+ if(!select)return;
+ select.value=String(gameId);
+ const m=(currentSupplierDetail?.gameMappings||[]).find(v=>Number(v.game_id)===Number(gameId));
+ $('supplierGameCode').value=m?.supplier_game_code||'';
+ $('supplierGameActive').checked=!!m?.active;
+ $('supplierGameMessage').textContent='Game ကို ရွေးပြီးပါပြီ။ Supplier Code ထည့်ပြီး Save လုပ်နိုင်ပါပြီ။';
+ $('supplierGameCode').focus();
+}
+
+function selectSupplierPackageForMapping(packageId){
+ const select=$('supplierPackageSelect');
+ if(!select)return;
+ select.value=String(packageId);
+ const m=(currentSupplierDetail?.packageMappings||[]).find(v=>Number(v.package_id)===Number(packageId));
+ $('supplierPackageCode').value=m?.supplier_package_code||'';
+ $('supplierPackageActive').checked=!!m?.active;
+ $('supplierPackageMessage').textContent='Package ကို ရွေးပြီးပါပြီ။ Supplier Code ထည့်ပြီး Save လုပ်နိုင်ပါပြီ။';
+ $('supplierPackageCode').focus();
+}
+
+function selectSupplierGameCatalogForMapping(){
+ const id=Number($('supplierGameCatalogSelect')?.value||0);
+ const item=(currentSupplierSourceCatalog.games||[]).find(v=>Number(v.id)===id);
+ if(item){
+  $('supplierGameCode').value=item.supplier_game_code||'';
+  $('supplierGameMessage').textContent='Supplier Catalog Game ရွေးပြီးပါပြီ။';
+ }
+}
+
+function selectSupplierPackageCatalogForMapping(){
+ const id=Number($('supplierPackageCatalogSelect')?.value||0);
+ const item=(currentSupplierSourceCatalog.packages||[]).find(v=>Number(v.id)===id);
+ if(item){
+  $('supplierPackageCode').value=item.supplier_package_code||'';
+  $('supplierPackageMessage').textContent='Supplier Catalog Package ရွေးပြီးပါပြီ။';
+ }
+}
+
+function resetSupplierGameForm(){
+ if($('supplierGameCatalogSelect'))$('supplierGameCatalogSelect').value='';
+ if($('supplierGameCode'))$('supplierGameCode').value='';
+ if($('supplierGameActive'))$('supplierGameActive').checked=false;
+ if($('supplierGameMessage'))$('supplierGameMessage').textContent='';
+}
+
+function resetSupplierPackageForm(){
+ if($('supplierPackageCatalogSelect'))$('supplierPackageCatalogSelect').value='';
+ if($('supplierPackageCode'))$('supplierPackageCode').value='';
+ if($('supplierPackageActive'))$('supplierPackageActive').checked=false;
+ if($('supplierPackageMessage'))$('supplierPackageMessage').textContent='';
+}
+
+function editSupplierGameMapping(gameId){
+ const m=(currentSupplierDetail?.gameMappings||[]).find(v=>Number(v.game_id)===Number(gameId));
+ if(!m)return;
+ $('supplierGameSelect').value=String(gameId);
+ $('supplierGameCatalogSelect').value=m.supplier_catalog_game_id?String(m.supplier_catalog_game_id):'';
+ $('supplierGameCode').value=m.supplier_game_code||'';
+ $('supplierGameActive').checked=!!m.active;
+ $('supplierGameMessage').textContent='ပြင်ဆင်ပြီး Save ကိုနှိပ်ပါ။';
+}
+
+function editSupplierPackageMapping(packageId){
+ const m=(currentSupplierDetail?.packageMappings||[]).find(v=>Number(v.package_id)===Number(packageId));
+ if(!m)return;
+ $('supplierPackageSelect').value=String(packageId);
+ $('supplierPackageCatalogSelect').value=m.supplier_catalog_package_id?String(m.supplier_catalog_package_id):'';
+ $('supplierPackageCode').value=m.mapped_supplier_package_code||m.supplier_package_code||'';
+ $('supplierPackageActive').checked=!!m.active;
+ $('supplierPackageMessage').textContent='ပြင်ဆင်ပြီး Save ကိုနှိပ်ပါ။';
+}
+
+async function saveSupplierGameMapping(){
+ const gameId=Number($('supplierGameSelect').value);
+ const catalogId=Number($('supplierGameCatalogSelect')?.value||0)||null;
+ const code=$('supplierGameCode').value.trim();
+ const message=$('supplierGameMessage');
+ if(!gameId||(!catalogId&&!code)){
+  message.textContent='Game ရွေးပြီး Supplier Catalog Game သို့မဟုတ် Supplier Code ဖြည့်ပါ။';
+  return;
+ }
+ try{
+  await api('/api/admin/suppliers/'+selectedSupplierId+'/game-mappings',{
+   method:'POST',
+   body:JSON.stringify({
+    game_id:gameId,
+    supplier_catalog_game_id:catalogId,
+    supplier_game_code:code,
+    active:$('supplierGameActive').checked
+   })
+  });
+  await openSupplierDetail(selectedSupplierId);
+  showSupplierTab('games',document.querySelectorAll('#supplierDetailTabs .status-tab')[2]);
+ }catch(e){message.textContent=e.message||'Game Mapping သိမ်းမရပါ။';}
+}
+
+async function deleteSupplierGameMapping(mappingId){
+ if(!confirm('ဒီ Game Mapping ကို ဖျက်မှာ သေချာပါသလား။'))return;
+ try{
+  await api('/api/admin/suppliers/'+selectedSupplierId+'/game-mappings/'+mappingId,{method:'DELETE'});
+  await openSupplierDetail(selectedSupplierId);
+  showSupplierTab('games',document.querySelectorAll('#supplierDetailTabs .status-tab')[2]);
+ }catch(e){alert(e.message||'Game Mapping ဖျက်မရပါ။');}
+}
+
+async function saveSupplierPackageMapping(){
+ const packageId=Number($('supplierPackageSelect').value);
+ const catalogId=Number($('supplierPackageCatalogSelect')?.value||0)||null;
+ const code=$('supplierPackageCode').value.trim();
+ const message=$('supplierPackageMessage');
+ if(!packageId||(!catalogId&&!code)){
+  message.textContent='Package ရွေးပြီး Supplier Catalog Package သို့မဟုတ် Supplier Code ဖြည့်ပါ။';
+  return;
+ }
+ try{
+  await api('/api/admin/suppliers/'+selectedSupplierId+'/package-mappings',{
+   method:'POST',
+   body:JSON.stringify({
+    package_id:packageId,
+    supplier_catalog_package_id:catalogId,
+    supplier_package_code:code,
+    active:$('supplierPackageActive').checked
+   })
+  });
+  await openSupplierDetail(selectedSupplierId);
+  showSupplierTab('packages',document.querySelectorAll('#supplierDetailTabs .status-tab')[3]);
+ }catch(e){message.textContent=e.message||'Package Mapping သိမ်းမရပါ။';}
+}
+
+async function deleteSupplierPackageMapping(mappingId){
+ if(!confirm('ဒီ Package Mapping ကို ဖျက်မှာ သေချာပါသလား။'))return;
+ try{
+  await api('/api/admin/suppliers/'+selectedSupplierId+'/package-mappings/'+mappingId,{method:'DELETE'});
+  await openSupplierDetail(selectedSupplierId);
+  showSupplierTab('packages',document.querySelectorAll('#supplierDetailTabs .status-tab')[3]);
+ }catch(e){alert(e.message||'Package Mapping ဖျက်မရပါ။');}
+}
 
 function openAdminGame(id,fromPop=false){
  const game=adminGames.find(g=>Number(g.id)===Number(id));
  if(!game)return;
  if(!fromPop)history.pushState({mmAdmin:true,page:'games',gameId:Number(id)},'','#admin-game-'+id);
  selectedAdminGameId=Number(id);
- $('adminGameTitle').textContent=game.name+' — Package Management';
+ $('adminGameTitle').textContent=game.name+' — Game & Package Management';
  $('gameSelect').value=String(id);
+ $('settingGameActive').checked=!!Number(game.active);
+ $('settingPlayerRequired').checked=!!game.player_id_required;
+ $('settingServerRequired').checked=!!game.server_id_required;
+ $('settingServerLabel').value=game.server_label||'Server ID';
+ $('settingServerType').value=game.server_input_type==='select'?'select':'text';
+ $('settingServerOptions').value=Array.isArray(game.server_options)?game.server_options.join('\n'):'';
+ $('settingAccountVerification').checked=!!game.account_verification_enabled;
+ $('gameSettingsMessage').textContent='';
+ $('serverOptionsWrap').style.display=$('settingServerType').value==='select'?'block':'none';
  document.querySelectorAll('.admin-page').forEach(section=>section.classList.add('hidden'));
  $('packageSection').classList.remove('hidden');
  renderAdminPackages();
@@ -478,21 +1827,361 @@ function backToAdminGames(){
 
 function renderAdminPackages(){
  const list=adminPackages.filter(p=>Number(p.game_id)===Number(selectedAdminGameId));
- $('packages').innerHTML=list.length ? list.map(p=>`<div class="item"><b>${esc(p.title)}</b> — ${Number(p.price).toLocaleString()} MMK<br><small>Package ID: ${p.id} | ${p.active?'ဖွင့်ထားသည်':'ပိတ်ထားသည်'}</small><div class="row"><button onclick="editPackage(${p.id},'${esc(p.title).replace(/'/g,"&#39;")}',${p.price})">အမည်/ဈေးပြင်</button><button class="secondary" onclick="togglePackage(${p.id},${!p.active})">${p.active?'ပိတ်မည်':'ပြန်ဖွင့်မည်'}</button></div></div>`).join('') : '<p>ဒီ Game အတွက် Package မရှိသေးပါ။ အပေါ်က Form မှာ အသစ်ထည့်နိုင်ပါတယ်။';
+ $('packages').innerHTML=list.length ? list.map(p=>`<div class="item" id="store-package-${Number(p.id)}"><b>${esc(p.title)}</b> — $${Number(p.price_usd||0).toFixed(6)} USD<br><strong>${Number(p.price).toLocaleString()} MMK</strong><br><small>Package ID: ${p.id} | ${p.active?'ဖွင့်ထားသည်':'ပိတ်ထားသည်'}</small><div class="row"><button onclick="editPackage(${p.id},'${esc(p.title).replace(/'/g,"&#39;")}',${Number(p.price_usd||0)})">အမည်/USD ဈေးပြင်</button><button class="secondary" onclick="togglePackage(${p.id},${!p.active})">${p.active?'ပိတ်မည်':'ပြန်ဖွင့်မည်'}</button></div></div>`).join('') : '<p>ဒီ Game အတွက် Package မရှိသေးပါ။ အပေါ်က Form မှာ အသစ်ထည့်နိုင်ပါတယ်။';
 }
 
 function renderAdminGames(){
- $('games').innerHTML=adminGames.map(g=>`<div class="game-admin-card" data-game-id="${g.id}"><div class="game-admin-icon">🎮</div><h4>${esc(g.name)}</h4><p class="game-admin-status">${g.active?'● ဖွင့်ထားသည်':'○ ပိတ်ထားသည်'}</p><button type="button" onclick="openAdminGame(${g.id})">Package စီမံရန် →</button><button type="button" class="secondary" onclick="toggleGame(${g.id},${!g.active})">${g.active?'Game ပိတ်မည်':'Game ပြန်ဖွင့်မည်'}</button></div>`).join('')||'Game မရှိပါ';
+ $('games').innerHTML=adminGames.map(g=>`<div class="game-admin-card" data-game-id="${g.id}" onclick="openAdminGame(${g.id})" style="cursor:pointer"><div class="game-admin-icon">🎮</div><h4>${esc(g.name)}</h4><p class="game-admin-status">${Number(g.active)?'● ဖွင့်ထားသည်':'○ ပိတ်ထားသည်'}</p><button type="button" onclick="event.stopPropagation();openAdminGame(${g.id})">Game စီမံရန် →</button></div>`).join('')||'Game မရှိပါ';
+}
+
+async function loadWalletPaymentSettings(){
+ const data=await api('/api/admin/wallet/payment-settings');
+ const map=Object.fromEntries(data.map(x=>[x.payment_method,x]));
+ $('adminKbzName').value=map.KBZPay?.account_name||'';
+ $('adminKbzPhone').value=map.KBZPay?.phone_number||'';
+ $('adminWaveName').value=map.WavePay?.account_name||'';
+ $('adminWavePhone').value=map.WavePay?.phone_number||'';
+}
+
+async function saveWalletPaymentSettings(){
+ const btn=$('saveWalletPaymentSettings');
+ const msg=$('walletPaymentSettingsMessage');
+ const payload={
+  KBZPay:{account_name:$('adminKbzName').value.trim(),phone_number:$('adminKbzPhone').value.trim()},
+  WavePay:{account_name:$('adminWaveName').value.trim(),phone_number:$('adminWavePhone').value.trim()}
+ };
+ btn.disabled=true;
+ msg.textContent='သိမ်းဆည်းနေပါသည်...';
+ try{
+  await api('/api/admin/wallet/payment-settings',{method:'PUT',body:JSON.stringify(payload)});
+  msg.textContent='အကောင့်အချက်အလက်များ သိမ်းဆည်းပြီးပါပြီ။';
+ }catch(e){
+  msg.textContent=e.message;
+ }finally{
+  btn.disabled=false;
+ }
+}
+
+
+let supplierCostChangeHistory=[];
+
+async function loadSupplierCostChanges(){
+ const box=$('supplierCostChangesList');
+ if(!box)return;
+ box.textContent='Supplier Cost History ဖတ်ရှုနေပါသည်...';
+ try{
+  const data=await api('/api/admin/suppliers');
+  const suppliers=Array.isArray(data.suppliers)?data.suppliers:[];
+  const results=await Promise.all(suppliers.map(async supplier=>{
+   try{
+    const d=await api('/api/admin/suppliers/'+encodeURIComponent(supplier.id)+'/price-history');
+    return (Array.isArray(d.history)?d.history:[]).map(h=>({...h,supplier_id:String(supplier.id),supplier_name:supplier.name}));
+   }catch(e){
+    console.error('Supplier history load failed:',supplier.name,e);
+    return [];
+   }
+  }));
+  supplierCostChangeHistory=results.flat()
+   .sort((a,b)=>new Date(b.changed_at||0)-new Date(a.changed_at||0))
+   .slice(0,200);
+
+  const filter=$('supplierCostSupplierFilter');
+  if(filter){
+   const selected=filter.value||'all';
+   filter.innerHTML='<option value="all">Supplier အားလုံး</option>'+
+    suppliers.map(x=>`<option value="${esc(String(x.id))}">${esc(x.name)}</option>`).join('');
+   filter.value=suppliers.some(x=>String(x.id)===selected)?selected:'all';
+  }
+  renderSupplierCostChanges();
+ }catch(e){
+  console.error(e);
+  box.innerHTML=`<p class="empty-status">${esc(e.message||'History ဖတ်မရပါ။')}</p>`;
+ }
+}
+
+function reviewSupplierStorePackage(packageId){
+ const pkg=adminPackages.find(p=>Number(p.id)===Number(packageId));
+ if(!pkg){
+  alert('သက်ဆိုင်ရာ Store Package မတွေ့ပါ။ Package စာရင်းကို Refresh လုပ်ပြီး ပြန်စမ်းပါ။');
+  return;
+ }
+ openAdminGame(Number(pkg.game_id));
+ setTimeout(()=>{
+  const card=document.getElementById('store-package-'+Number(packageId));
+  if(card)card.scrollIntoView({behavior:'smooth',block:'center'});
+ },150);
+}
+
+function renderSupplierCostChanges(){
+ const box=$('supplierCostChangesList');
+ if(!box)return;
+ const supplier=$('supplierCostSupplierFilter')?.value||'all';
+ const type=$('supplierCostTypeFilter')?.value||'all';
+ const rows=supplierCostChangeHistory.filter(h=>{
+  const old=h.old_cost==null?null:Number(h.old_cost);
+  const next=h.new_cost==null?null:Number(h.new_cost);
+  const same=old!==null&&next!==null&&(h.old_currency||'')===(h.new_currency||'');
+  const kind=same&&next>old?'increase':same&&next<old?'decrease':'other';
+  return (supplier==='all'||String(h.supplier_id)===supplier)&&(type==='all'||kind===type);
+ });
+ if(!rows.length){
+  box.innerHTML='<p class="empty-status">ရွေးချယ်ထားသော Filter အတွက် မှတ်တမ်းမရှိသေးပါ။</p>';
+  return;
+ }
+ box.innerHTML=rows.map(h=>{
+  const old=h.old_cost==null?null:Number(h.old_cost);
+  const next=h.new_cost==null?null:Number(h.new_cost);
+  const oc=h.old_currency||'', nc=h.new_currency||'';
+  const same=old!==null&&next!==null&&oc===nc;
+  const up=same&&next>old, down=same&&next<old;
+  const color=up?'#ff7b85':down?'#55e0ad':'#9ab4ce';
+  const label=up?'▲ Cost တက်':down?'▼ Cost ကျ':'Cost / Currency ပြောင်းလဲ';
+  const oldText=old===null?'မရှိသေးပါ':old.toFixed(6)+' '+oc;
+  const newText=next===null?'မရှိတော့ပါ':next.toFixed(6)+' '+nc;
+  const diff=same?Math.abs(next-old).toFixed(6)+' '+nc:'—';
+  return `<div class="item" style="margin:10px 0;padding:15px;border:1px solid #29445e;border-radius:12px;background:#0d1c2d">
+   <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">
+    <b>${esc(h.supplier_name||'Supplier')} · ${esc(h.supplier_game_name||'Unknown Game')} — ${esc(h.package_name||'—')}</b>
+    <strong style="color:${color}">${label}</strong>
+   </div>
+   <p>Cost အဟောင်း: <b>${esc(oldText)}</b></p>
+   <p>Cost အသစ်: <b>${esc(newText)}</b></p>
+   <p>ပြောင်းလဲပမာဏ: <b style="color:${color}">${esc(diff)}</b></p>
+   <small>${esc(h.changed_at?new Date(h.changed_at).toLocaleString():'—')}</small>
+   ${h.store_package_id?`<div style="margin-top:12px"><button type="button" class="secondary" onclick="reviewSupplierStorePackage(${Number(h.store_package_id)})">Review Price →</button></div>`:''}
+  </div>`;
+ }).join('');
+}
+
+let storePackagePriceChangeHistory=[];
+
+async function loadStorePackagePriceChanges(){
+ const box=$('storePackagePriceChangesList');
+ if(!box)return;
+ box.textContent='Store Package Price History ဖတ်ရှုနေပါသည်...';
+ try{
+  const data=await api('/api/admin/store-package-price-history');
+  storePackagePriceChangeHistory=Array.isArray(data.history)?data.history:[];
+  renderStorePackagePriceChanges();
+ }catch(e){
+  console.error(e);
+  box.innerHTML=`<p class="empty-status">${esc(e.message||'Store Price History ဖတ်မရပါ။')}</p>`;
+ }
+}
+
+function renderStorePackagePriceChanges(){
+ const box=$('storePackagePriceChangesList');
+ if(!box)return;
+ const rows=storePackagePriceChangeHistory.filter(h=>h.change_source!=='manual_admin');
+ if(!rows.length){
+  box.innerHTML='<p class="empty-status">Store Package Price ပြောင်းလဲမှု မှတ်တမ်းမရှိသေးပါ။</p>';
+  return;
+ }
+ const usd=v=>v==null?'—':'$'+Number(v).toFixed(6);
+ const mmk=v=>v==null?'—':Number(v).toLocaleString()+' MMK';
+ box.innerHTML=rows.map(h=>{
+  const oldPrice=Number(h.old_price_usd),newPrice=Number(h.new_price_usd);
+  const up=newPrice>oldPrice,down=newPrice<oldPrice;
+  const color=up?'#ff7b85':down?'#55e0ad':'#9ab4ce';
+  const label=up?'▲ Store Price တက်':down?'▼ Store Price ကျ':'Store Price ပြောင်းလဲ';
+  return `<div class="item" style="margin:10px 0;padding:15px;border:1px solid #29445e;border-radius:12px;background:#0d1c2d">
+   <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">
+    <b>${esc(h.game_name||'—')} — ${esc(h.package_title||'—')}</b>
+    <strong style="color:${color}">${label}</strong>
+   </div>
+   <p>Store Price: <b>${usd(h.old_price_usd)} → ${usd(h.new_price_usd)}</b></p>
+   <p>Customer Price: <b>${mmk(h.old_price_mmk)} → ${mmk(h.new_price_mmk)}</b></p>
+   <p>Cheapest Supplier Cost: <b>${usd(h.old_supplier_cost_usd)} → ${usd(h.new_supplier_cost_usd)}</b></p>
+   <small>${esc(h.changed_at?new Date(h.changed_at).toLocaleString():'—')}</small>
+  </div>`;
+ }).join('');
+}
+
+let manualPackagePriceHistory=[];
+let pricingSettingsHistory=[];
+
+async function loadManualPackagePriceChanges(){
+ const box=$('manualPackagePriceChangesList');
+ if(!box)return;
+ box.textContent='Manual Package Price History ဖတ်ရှုနေပါသည်...';
+ try{
+  const data=await api('/api/admin/store-package-price-history');
+  manualPackagePriceHistory=(Array.isArray(data.history)?data.history:[])
+   .filter(h=>h.change_source==='manual_admin');
+  renderManualPackagePriceChanges();
+ }catch(e){
+  console.error(e);
+  box.innerHTML=`<p class="empty-status">${esc(e.message||'Manual Package Price History ဖတ်မရပါ။')}</p>`;
+ }
+}
+
+function renderManualPackagePriceChanges(){
+ const box=$('manualPackagePriceChangesList');
+ if(!box)return;
+ if(!manualPackagePriceHistory.length){
+  box.innerHTML='<p class="empty-status">Manual Package Price ပြောင်းလဲမှု မှတ်တမ်းမရှိသေးပါ။</p>';
+  return;
+ }
+ const usd=v=>v==null?'—':'$'+Number(v).toFixed(6);
+ const mmk=v=>v==null?'—':Number(v).toLocaleString()+' MMK';
+ box.innerHTML=manualPackagePriceHistory.map(h=>`
+  <div class="item" style="margin:10px 0;padding:15px;border:1px solid #29445e;border-radius:12px;background:#0d1c2d">
+   <b>${esc(h.game_name||'—')} — ${esc(h.old_package_title||h.package_title||'—')} → ${esc(h.package_title||'—')}</b>
+   <p>Store USD: <b>${usd(h.old_price_usd)} → ${usd(h.new_price_usd)}</b></p>
+   <p>Customer MMK: <b>${mmk(h.old_price_mmk)} → ${mmk(h.new_price_mmk)}</b></p>
+   <small>Manual Admin · ${esc(h.changed_at?new Date(h.changed_at).toLocaleString():'—')}</small>
+  </div>
+ `).join('');
+}
+
+async function loadPricingSettingsHistory(){
+ const box=$('pricingSettingsHistoryList');
+ if(!box)return;
+ box.textContent='Pricing Settings History ဖတ်ရှုနေပါသည်...';
+ try{
+  const data=await api('/api/admin/pricing-settings-history');
+  pricingSettingsHistory=Array.isArray(data.history)?data.history:[];
+  renderPricingSettingsHistory();
+ }catch(e){
+  console.error(e);
+  box.innerHTML=`<p class="empty-status">${esc(e.message||'Pricing Settings History ဖတ်မရပါ။')}</p>`;
+ }
+}
+
+function renderPricingSettingsHistory(){
+ const box=$('pricingSettingsHistoryList');
+ if(!box)return;
+ if(!pricingSettingsHistory.length){
+  box.innerHTML='<p class="empty-status">Pricing Settings ပြောင်းလဲမှု မှတ်တမ်းမရှိသေးပါ။</p>';
+  return;
+ }
+ const rate=v=>v==null?'—':Number(v).toLocaleString(undefined,{maximumFractionDigits:4});
+ const margin=v=>v==null?'—':Number(v).toFixed(2)+'%';
+ box.innerHTML=pricingSettingsHistory.map(h=>`
+  <div class="item" style="margin:10px 0;padding:15px;border:1px solid #29445e;border-radius:12px;background:#0d1c2d">
+   <b>USD / MMK Rate</b>
+   <p><b>${rate(h.old_usd_mmk_rate)} → ${rate(h.new_usd_mmk_rate)}</b></p>
+   <b>Profit Margin</b>
+   <p><b>${margin(h.old_profit_margin_percent)} → ${margin(h.new_profit_margin_percent)}</b></p>
+   <small>${esc(h.changed_at?new Date(h.changed_at).toLocaleString():'—')}</small>
+  </div>
+ `).join('');
+}
+
+function renderDashboardRecentOrders(){
+ const box=$('dashboardRecentOrdersList');
+ if(!box)return;
+ const rows=[...allAdminOrders]
+  .sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0))
+  .slice(0,5);
+ if(!rows.length){
+  box.innerHTML='<p>Order မရှိသေးပါ။</p>';
+  return;
+ }
+ box.innerHTML=rows.map(x=>{
+  const status=x.status==='Approved'?'Completed':(x.status||'Pending');
+  return `<div class="item" style="margin:10px 0;padding:13px">
+   <b>Order #${Number(x.id)}</b>
+   <p>${esc(x.game_name||'—')} — ${esc(x.package_name||'—')}</p>
+   <p>Player ID: ${esc(x.player_id||'—')}</p>
+   <p><b>${Number(x.price||0).toLocaleString()} MMK</b>
+   · <strong>${esc(status)}</strong></p>
+   <small>${esc(x.created_at?new Date(x.created_at).toLocaleString():'—')}</small>
+  </div>`;
+ }).join('');
+}
+
+async function loadSuppliers(){
+ const box=$('supplierList');
+ if(!box)return;
+ box.textContent='Supplier စာရင်းဖတ်ရှုနေပါသည်...';
+ try{
+  const d=await api('/api/admin/suppliers');
+  const suppliers=Array.isArray(d.suppliers)?d.suppliers:[];
+  box.innerHTML=suppliers.length?suppliers.map(x=>`
+   <div class="item" role="button" tabindex="0" onclick="openSupplierDetail(${Number(x.id)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openSupplierDetail(${Number(x.id)})}" style="margin:12px 0;padding:16px;cursor:pointer">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+     <div>
+      <h3 style="margin:0 0 6px">${esc(x.name)}</h3>
+      <small>Code: ${esc(x.code)}</small>
+     </div>
+     <strong style="color:${x.enabled?'#16a34a':'#f59e0b'}">${x.enabled?'Enabled':'Disabled'}</strong>
+    </div>
+    <p style="margin:12px 0 0">API URL: ${esc(x.base_url||'Not configured')}</p>
+    <small>Connection: ${x.enabled?'Configuration enabled':'No API connection configured'}</small>
+   </div>
+  `).join(''):'<p class="empty-status">Supplier မရှိသေးပါ။</p>';
+ }catch(e){
+  box.innerHTML=`<p class="empty-status">${esc(e.message||'Supplier စာရင်းဖတ်မရပါ။')}</p>`;
+ }
+}
+
+async function loadPricingSettings(){
+ const d=await api('/api/admin/pricing-settings');
+ $('usdMmkRate').value=d.rate;
+ $('profitMarginPercent').value=d.marginPercent??3.5;
+ $('pricingRateMessage').textContent='လက်ရှိနှုန်း: 1 USD = '+Number(d.rate).toLocaleString()+' MMK';
+ $('profitMarginMessage').textContent='လက်ရှိ Profit Margin: '+Number(d.marginPercent??3.5)+'%';
+}
+async function loadAdminCatalog(){
+ const c=await api('/api/admin/catalog');
+ adminGames=c.games||[];
+ adminPackages=c.packages||[];
+ renderAdminGames();
+ $('gameSelect').innerHTML=adminGames.map(g=>`<option value="${g.id}">${esc(g.name)}</option>`).join('');
+ renderAdminPackages();
+}
+
+async function loadAdminOrders(){
+ allAdminOrders=await api('/api/admin/orders');
+ renderAdminOrders();
+ renderDashboardRecentOrders();
+}
+
+async function loadAdminPageData(name=currentAdminPage){
+ try{
+  switch(name){
+   case 'dashboard':
+    await Promise.all([loadSalesReport(),loadPricingSettings(),loadAdminOrders()]);
+    break;
+   case 'games':
+    await loadAdminCatalog();
+    break;
+   case 'suppliers':
+    await loadSuppliers();
+    break;
+   case 'supplier-cost-changes':
+    await Promise.all([
+     loadSupplierCostChanges(),
+     loadStorePackagePriceChanges(),
+     loadManualPackagePriceChanges(),
+     loadPricingSettingsHistory()
+    ]);
+    break;
+   case 'wallet':
+    await Promise.all([
+     loadWalletDeposits(),
+     loadWalletPaymentSettings(),
+     loadWalletHistory(1)
+    ]);
+    break;
+   case 'customers':
+    await loadCustomers();
+    break;
+   case 'orders':
+    await loadAdminOrders();
+    break;
+   case 'reports':
+    await loadSalesReport();
+    break;
+  }
+ }catch(e){
+  $('msg').textContent=e.message||'ဒီစာမျက်နှာ၏ Data ကို ဖတ်မရပါ။';
+ }
 }
 
 async function loadAll(){
-try{
-const [c,o]=await Promise.all([api('/api/admin/catalog'),api('/api/admin/orders')]);adminGames=c.games;adminPackages=c.packages;await loadCustomers();await loadSalesReport();await loadWalletDeposits();
-renderAdminGames();
-$('gameSelect').innerHTML=c.games.map(g=>`<option value="${g.id}">${esc(g.name)}</option>`).join('');
-renderAdminPackages();
-allAdminOrders=o;renderAdminOrders();
-}catch(e){$('msg').textContent=e.message}
+ return loadAdminPageData(currentAdminPage);
 }
 async function toggleGame(id,active){
  try{
@@ -501,14 +2190,80 @@ async function toggleGame(id,active){
   if(game){game.active=active?1:0;renderAdminGames();}
  }catch(e){alert(e.message)}
 }
+$('settingServerType').onchange=()=>{
+ $('serverOptionsWrap').style.display=$('settingServerType').value==='select'?'block':'none';
+};
+$('gameSettingsForm').onsubmit=async e=>{
+ e.preventDefault();
+ if(!selectedAdminGameId)return;
+ const form=e.target;
+ const btn=form.querySelector('button[type="submit"]');
+ const status=$('gameSettingsMessage');
+ const type=$('settingServerType').value;
+ const options=type==='select'?$ ('settingServerOptions').value.split('\n').map(x=>x.trim()).filter(Boolean):[];
+
+ if(type==='select'&&$('settingServerRequired').checked&&!options.length){
+  status.textContent='✖ မအောင်မြင်ပါ — Server Dropdown ရွေးချယ်စရာများ ထည့်ပါ။';
+  status.style.color='#ff6677';
+  return;
+ }
+ if(btn){btn.disabled=true;btn.textContent='သိမ်းဆည်းနေသည်...';}
+ status.textContent='⏳ Settings သိမ်းဆည်းနေပါသည်...';
+ status.style.color='#20d9e8';
+
+ try{
+  const currentGame=adminGames.find(g=>Number(g.id)===Number(selectedAdminGameId));
+  const desiredActive=$('settingGameActive').checked;
+  if(currentGame&&!!Number(currentGame.active)!==desiredActive){
+   await api('/api/admin/games/'+selectedAdminGameId,{
+    method:'PATCH',body:JSON.stringify({active:desiredActive})
+   });
+  }
+  await api('/api/admin/games/'+selectedAdminGameId+'/settings',{
+   method:'PATCH',
+   body:JSON.stringify({
+    playerIdRequired:$('settingPlayerRequired').checked,
+    serverIdRequired:$('settingServerRequired').checked,
+    accountVerificationEnabled:$('settingAccountVerification').checked,
+    serverInputType:type,
+    serverOptions:options,
+    serverLabel:$('settingServerLabel').value.trim()||'Server ID'
+   })
+  });
+  await loadAll();
+  const game=adminGames.find(g=>Number(g.id)===Number(selectedAdminGameId));
+  if(game){
+   $('settingGameActive').checked=!!Number(game.active);
+   $('settingPlayerRequired').checked=!!game.player_id_required;
+   $('settingServerRequired').checked=!!game.server_id_required;
+   $('settingAccountVerification').checked=!!game.account_verification_enabled;
+   $('settingServerLabel').value=game.server_label||'Server ID';
+   $('settingServerType').value=game.server_input_type==='select'?'select':'text';
+   $('settingServerOptions').value=Array.isArray(game.server_options)?game.server_options.join('\n'):'';
+   $('serverOptionsWrap').style.display=game.server_input_type==='select'?'block':'none';
+  }
+  status.textContent='✔ အောင်မြင်ပါသည် — Settings သိမ်းဆည်းပြီးပါပြီ။';
+  status.style.color='#35d995';
+ }catch(err){
+  status.textContent='✖ မအောင်မြင်ပါ — '+(err.message||'သိမ်းဆည်းရာတွင် ပြဿနာရှိနေပါသည်။');
+  status.style.color='#ff6677';
+ }finally{
+  if(btn){btn.disabled=false;btn.textContent='Settings သိမ်းမည်';}
+ }
+};
 async function togglePackage(id,active){try{await api('/api/admin/packages/'+id,{method:'PATCH',body:JSON.stringify({active})});await loadAll()}catch(e){alert(e.message)}}
-async function editPackage(id,title,price){
-const t=prompt('Package အမည်',title);if(t===null)return;
-const p=prompt('ဈေးနှုန်း (MMK)',price);if(p===null)return;
-try{await api('/api/admin/packages/'+id+'/details',{method:'PATCH',body:JSON.stringify({title:t,price:p})});alert('ဈေးနှုန်း ပြင်ပြီးပါပြီ');await loadAll()}catch(e){alert(e.message)}
+async function editPackage(id,title,priceUsd){
+ const t=prompt('Package အမည်',title);if(t===null)return;
+ const p=prompt('ဈေးနှုန်း (USD)',priceUsd);if(p===null)return;
+ try{
+  await api('/api/admin/packages/'+id+'/details',{method:'PATCH',body:JSON.stringify({title:t,priceUsd:p})});
+  alert('USD ဈေးနှုန်း ပြင်ပြီးပါပြီ');
+  await loadAll();
+ }catch(e){alert(e.message)}
 }
+
 async function updateStatus(id,status){
- if(!['Completed','Rejected'].includes(status))return;
+ if(!['Processing','Completed','Rejected'].includes(status))return;
  if(!confirm('Order #'+id+' ကို '+status+' လုပ်မှာ သေချာပါသလား?')){await loadAll();return}
  try{
   await api('/api/admin/orders/'+id,{method:'PATCH',body:JSON.stringify({status})});
@@ -516,11 +2271,78 @@ async function updateStatus(id,status){
  }catch(e){alert(e.message);await loadAll()}
 }
 $('login').onsubmit=async e=>{
-e.preventDefault();$('msg').textContent='စစ်ဆေးနေသည်...';
-try{await api('/api/admin/login',{method:'POST',body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});$('loginBox').classList.add('hidden');$('panel').classList.remove('hidden');showAdminPage('dashboard');$('msg').textContent='';await loadAll()}catch(err){$('msg').textContent=err.message}
+e.preventDefault();
+const btn=e.target.querySelector('button[type="submit"]');
+if(btn){btn.disabled=true;btn.textContent='ဝင်ရောက်နေသည်...';}
+$('msg').textContent='Login စစ်ဆေးနေပါသည်...';
+try{
+await api('/api/admin/login',{method:'POST',body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});
+$('loginBox').classList.add('hidden');
+$('panel').classList.remove('hidden');
+showAdminPage('dashboard');
+$('msg').textContent='';
+
+}catch(err){
+$('msg').textContent=err.message;
+}finally{
+if(btn){btn.disabled=false;btn.textContent='Login';}
+}
 };
-$('gameForm').onsubmit=async e=>{e.preventDefault();try{await api('/api/admin/games',{method:'POST',body:JSON.stringify({name:new FormData(e.target).get('name')})});e.target.reset();alert('Game ထည့်ပြီးပါပြီ');await loadAll()}catch(err){alert(err.message)}};
-$('packageForm').onsubmit=async e=>{e.preventDefault();if(!selectedAdminGameId){alert('Game တစ်ခုကို အရင်ရွေးပါ။');return}try{const data=Object.fromEntries(new FormData(e.target));data.gameId=String(selectedAdminGameId);await api('/api/admin/packages',{method:'POST',body:JSON.stringify(data)});e.target.reset();alert('Package ထည့်ပြီးပါပြီ');await loadAll()}catch(err){alert(err.message)}};
+$('gameForm').onsubmit=async e=>{
+e.preventDefault();
+try{
+const form=e.target;
+await api('/api/admin/games',{
+method:'POST',
+body:JSON.stringify({
+name:new FormData(form).get('name'),
+playerIdRequired:form.elements.playerIdRequired.checked,
+serverIdRequired:form.elements.serverIdRequired.checked,
+accountVerificationEnabled:form.elements.accountVerificationEnabled.checked
+})
+});
+form.reset();
+form.elements.playerIdRequired.checked=true;
+alert('Game နှင့် ID Settings ထည့်ပြီးပါပြီ');
+await loadAll();
+}catch(err){alert(err.message)}
+};
+$('packageForm').onsubmit=async e=>{
+ e.preventDefault();
+ if(!selectedAdminGameId){alert('Game တစ်ခုကို အရင်ရွေးပါ။');return}
+ try{
+  const data=Object.fromEntries(new FormData(e.target));
+  data.gameId=String(selectedAdminGameId);
+  await api('/api/admin/packages',{method:'POST',body:JSON.stringify(data)});
+  e.target.reset();
+  alert('USD Package ထည့်ပြီးပါပြီ');
+  await loadAll();
+ }catch(err){alert(err.message)}
+};
+$('pricingRateForm').onsubmit=async e=>{
+ e.preventDefault();
+ try{
+  const rate=$('usdMmkRate').value;
+  await api('/api/admin/pricing-settings',{method:'PATCH',body:JSON.stringify({rate})});
+  alert('Exchange Rate ပြင်ပြီးပါပြီ။ Package MMK ဈေးများလည်း အလိုအလျောက်ပြောင်းပြီးပါပြီ။');
+  await loadAll();
+ }catch(err){alert(err.message)}
+};
+
+$('profitMarginForm').onsubmit=async e=>{
+ e.preventDefault();
+ try{
+  const marginPercent=$('profitMarginPercent').value;
+  const d=await api('/api/admin/pricing-settings',{
+   method:'PATCH',
+   body:JSON.stringify({marginPercent})
+  });
+  $('profitMarginMessage').textContent='လက်ရှိ Profit Margin: '+Number(d.marginPercent).toFixed(2)+'%';
+  alert('Profit Margin ပြင်ပြီးပါပြီ။ Package MMK ဈေးများလည်း အလိုအလျောက်ပြောင်းပြီးပါပြီ။');
+  await loadAll();
+ }catch(err){alert(err.message)}
+};
+
 async function logout(){try{await api('/api/admin/logout',{method:'POST'});location.reload()}catch(e){alert(e.message)}}
 window.addEventListener('popstate',e=>{
  const state=e.state;
@@ -528,7 +2350,115 @@ window.addEventListener('popstate',e=>{
  if(state.gameId)openAdminGame(state.gameId,true);
  else{selectedAdminGameId=null;showAdminPage(state.page||'dashboard',null,true);}
 });
-api('/api/admin/me').then(d=>{if(d.loggedIn){$('loginBox').classList.add('hidden');$('panel').classList.remove('hidden');showAdminPage('dashboard');loadAll()}});
+api('/api/admin/me').then(d=>{
+if(d.loggedIn){
+$('loginBox').classList.add('hidden');
+$('panel').classList.remove('hidden');
+showAdminPage('dashboard');
+
+}
+}).catch(e=>{
+$('loginBox').classList.remove('hidden');
+$('panel').classList.add('hidden');
+$('msg').textContent='Session စစ်ဆေးမရပါ။ Login ပြန်ဝင်ပါ။';
+});
+
+/* AMI_COMPANION_INTERACTIONS */
+(()=>{
+ const root=document.getElementById('amiCompanion');
+ const launcher=document.getElementById('amiLauncher');
+ const chat=document.getElementById('amiChat');
+ const close=document.getElementById('amiChatClose');
+ if(!root||!launcher||!chat||!close)return;
+
+ const storageKey='mmgs_ami_position_v1';
+ let startX=0,startY=0,originX=0,originY=0,dragging=false,moved=false;
+
+ function openChat(){
+  chat.classList.add('open');
+  chat.setAttribute('aria-hidden','false');
+ }
+ function closeChat(){
+  chat.classList.remove('open');
+  chat.setAttribute('aria-hidden','true');
+ }
+ function toggleChat(){
+  if(chat.classList.contains('open'))closeChat();
+  else openChat();
+ }
+ function clampPosition(x,y){
+  const maxX=Math.max(0,window.innerWidth-root.offsetWidth);
+  const maxY=Math.max(0,window.innerHeight-root.offsetHeight);
+  return {
+   x:Math.min(Math.max(0,x),maxX),
+   y:Math.min(Math.max(0,y),maxY)
+  };
+ }
+ function setPosition(x,y,save=true){
+  const pos=clampPosition(Number(x)||0,Number(y)||0);
+  root.style.left=pos.x+'px';
+  root.style.top=pos.y+'px';
+  root.style.right='auto';
+  root.style.bottom='auto';
+  if(save){
+   try{localStorage.setItem(storageKey,JSON.stringify(pos));}catch(e){}
+  }
+ }
+ window.amiSetPosition=(x,y)=>setPosition(x,y);
+ window.amiReturnToPreferredPosition=()=>{
+  try{localStorage.removeItem(storageKey);}catch(e){}
+  root.style.left='';
+  root.style.top='';
+  root.style.right='';
+  root.style.bottom='';
+ };
+
+ try{
+  const saved=JSON.parse(localStorage.getItem(storageKey)||'null');
+  if(saved&&Number.isFinite(saved.x)&&Number.isFinite(saved.y)){
+   requestAnimationFrame(()=>setPosition(saved.x,saved.y,false));
+  }
+ }catch(e){}
+
+ launcher.addEventListener('pointerdown',e=>{
+  if(e.button!==undefined&&e.button!==0)return;
+  const rect=root.getBoundingClientRect();
+  startX=e.clientX;
+  startY=e.clientY;
+  originX=rect.left;
+  originY=rect.top;
+  dragging=true;
+  moved=false;
+  try{launcher.setPointerCapture(e.pointerId);}catch(err){}
+ });
+ launcher.addEventListener('pointermove',e=>{
+  if(!dragging)return;
+  const dx=e.clientX-startX;
+  const dy=e.clientY-startY;
+  if(Math.abs(dx)>5||Math.abs(dy)>5)moved=true;
+  if(moved)setPosition(originX+dx,originY+dy);
+ });
+ function finishDrag(){
+  if(!dragging)return;
+  dragging=false;
+  if(!moved)toggleChat();
+ }
+ launcher.addEventListener('pointerup',finishDrag);
+ launcher.addEventListener('pointercancel',()=>{dragging=false;});
+ launcher.addEventListener('keydown',e=>{
+  if(e.key==='Enter'||e.key===' '){
+   e.preventDefault();
+   toggleChat();
+  }
+ });
+ close.addEventListener('click',closeChat);
+ window.addEventListener('resize',()=>{
+  const left=parseFloat(root.style.left);
+  const top=parseFloat(root.style.top);
+  if(Number.isFinite(left)&&Number.isFinite(top))setPosition(left,top);
+ });
+})();
+
 </script>
 </body>
 </html>

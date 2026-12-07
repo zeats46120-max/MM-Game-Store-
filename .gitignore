@@ -26,3 +26,11 @@ data.json.backup
 migrate-data.js
 mmgs_frontend_patch.py
 patch-status-tabs.py
+
+# Local validation and backup artifacts
+.admin-syntax.js
+.mm-admin-check.*
+.mm-customer-check.js
+public/admin.html.*-backup
+server.pg.js.*-backup
+public/images/currency/backup/
