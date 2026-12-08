@@ -33,3 +33,5 @@ jobs:
       - run: npm ci
       - name: Run PostgreSQL transaction tests
         run: node --test tests/postgres-transactions.test.js
+      - name: Run wallet withdrawal API integration tests
+        run: node --test tests/wallet-withdrawals.api.test.js
