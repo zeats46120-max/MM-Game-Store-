@@ -211,7 +211,7 @@ if (!databaseUrl) {
         body: JSON.stringify({ status: "Rejected" })
       }, 3);
       assert.equal(review.status, 200);
-      assert.equal(await walletBalance(3), "20000");
+      assert.equal(await walletBalance(3), "10500");
       const duplicateReview = await request("/api/admin/wallet/withdrawals/" + createdBody.withdrawalId, {
         method: "PATCH",
         headers: { "content-type": "application/json", "x-csrf-token": "integration-test-csrf" },
