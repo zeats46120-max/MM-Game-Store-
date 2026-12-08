@@ -152,9 +152,16 @@ function registerWalletWithdrawalRoutes(app,{pool,customer,admin,customerLimiter
       }
       if(status==="Rejected"){
         await client.query(
-          "UPDATE wallets SET balance=balance+$1,updated_at=NOW() WHERE customer_id=$2",
+          "INSERT INTO wallets(customer_id) VALUES($1) ON CONFLICT(customer_id) DO NOTHING",
+          [w.customer_id]
+        );
+        const refunded=await client.query(
+          "UPDATE wallets SET balance=balance+$1,updated_at=NOW() WHERE customer_id=$2 RETURNING balance",
           [w.total_debit,w.customer_id]
         );
+        if(refunded.rowCount!==1){
+          throw new Error("Withdrawal refund wallet update failed");
+        }
         await client.query(
           `INSERT INTO wallet_transactions(customer_id,transaction_type,amount,reference_id,description)
            VALUES($1,'WITHDRAWAL_REFUND',$2,$3,$4)`,
