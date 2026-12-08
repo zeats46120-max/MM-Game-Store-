@@ -492,6 +492,16 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
   <button class="status-tab" onclick="filterWallet('Rejected',this)">Rejected <b id="walletRejectedCount">0</b></button>
  </div>
  <div id="walletDeposits">Loading wallet deposits...</div>
+ <div class="item" id="walletWithdrawalsSection">
+  <h3>💸 Customer Withdrawal Requests</h3>
+  <p><small>ထုတ်ယူငွေ၊ 5% ဝန်ဆောင်ခနှင့် စုစုပေါင်းဖြတ်ငွေကို စစ်ဆေးပြီး KBZPay / WavePay သို့ ငွေလွှဲပြီးမှ Completed လုပ်ပါ။ Rejected လုပ်ပါက စုစုပေါင်းဖြတ်ထားသောငွေ အပြည့်ပြန်အမ်းပါမည်။</small></p>
+  <div class="status-tabs" id="withdrawalTabs">
+   <button class="status-tab active" onclick="filterWithdrawals('Pending',this)">Pending <b id="withdrawalPendingCount">0</b></button>
+   <button class="status-tab" onclick="filterWithdrawals('Completed',this)">Completed <b id="withdrawalCompletedCount">0</b></button>
+   <button class="status-tab" onclick="filterWithdrawals('Rejected',this)">Rejected <b id="withdrawalRejectedCount">0</b></button>
+  </div>
+  <div id="walletWithdrawalRequests">Withdrawal requests loading...</div>
+ </div>
  <div class="item" id="walletHistorySection">
   <h3>📜 Wallet Transaction History</h3>
   <p><small>Deposit, Refer Bonus, Purchase, Refund မှတ်တမ်းအားလုံး</small></p>
@@ -503,6 +513,10 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
    <option value="PURCHASE">Purchase</option>
    <option value="REFUND">Refund</option>
    <option value="ADJUSTMENT">Adjustment</option>
+   <option value="WITHDRAWAL_DEBIT">Withdrawal Debit</option>
+   <option value="WITHDRAWAL_PAYOUT">Withdrawal Payout</option>
+   <option value="WITHDRAWAL_FEE">Withdrawal Fee</option>
+   <option value="WITHDRAWAL_REFUND">Withdrawal Refund</option>
   </select>
   <div id="walletHistoryList">မှတ်တမ်းဖတ်ရှုနေပါသည်...</div>
   <div id="walletHistoryPagination" style="display:flex;align-items:center;justify-content:center;gap:12px;margin:14px 0">
@@ -836,7 +850,11 @@ async function openCustomerDetail(id){
    REFERRAL_BONUS:'Refer Bonus',
    PURCHASE:'Purchase',
    REFUND:'Refund',
-   ADJUSTMENT:'Adjustment'
+   ADJUSTMENT:'Adjustment',
+   WITHDRAWAL_DEBIT:'Withdrawal Debit',
+   WITHDRAWAL_PAYOUT:'Withdrawal Payout',
+   WITHDRAWAL_FEE:'Withdrawal Fee',
+   WITHDRAWAL_REFUND:'Withdrawal Refund'
   };
   $('customerDetailContent').innerHTML=`
    <div class="page-heading"><div><small>CUSTOMER PROFILE</small><h2>${esc(customer.username)}</h2><p>Customer ID: #${Number(customer.id)}</p></div></div>
@@ -956,6 +974,59 @@ async function reviewWalletDeposit(id,status){
  }
 }
 
+
+let allWalletWithdrawals=[];
+let withdrawalFilter='Pending';
+function filterWithdrawals(status,button){
+ withdrawalFilter=status;
+ document.querySelectorAll('#withdrawalTabs .status-tab').forEach(x=>x.classList.remove('active'));
+ if(button)button.classList.add('active');
+ renderWalletWithdrawals();
+}
+function renderWalletWithdrawals(){
+ const counts={Pending:0,Completed:0,Rejected:0};
+ allWalletWithdrawals.forEach(w=>{if(counts[w.status]!==undefined)counts[w.status]++;});
+ $('withdrawalPendingCount').textContent=counts.Pending;
+ $('withdrawalCompletedCount').textContent=counts.Completed;
+ $('withdrawalRejectedCount').textContent=counts.Rejected;
+ const rows=allWalletWithdrawals.filter(w=>w.status===withdrawalFilter);
+ const box=$('walletWithdrawalRequests');
+ if(!rows.length){box.innerHTML='<p class="empty-status">ဒီအမျိုးအစားမှာ Withdrawal မှတ်တမ်းမရှိသေးပါ။</p>';return;}
+ const colors={Pending:'#d99000',Completed:'#15945b',Rejected:'#d34b5b'};
+ box.innerHTML=rows.map(w=>{
+  const id=Number(w.id);
+  return `<div class="item">
+   <b>Withdrawal #${id} · Customer ${Number(w.customer_id)}</b>
+   <p>Customer: ${esc(w.username||'')} (${esc(w.email||'')})</p>
+   <p>ထုတ်ယူမည့်ငွေ: <b>${Number(w.payout_amount).toLocaleString()} MMK</b></p>
+   <p>ဝန်ဆောင်ခ 5%: <b>${Number(w.fee_amount).toLocaleString()} MMK</b></p>
+   <p>Wallet မှ ဖြတ်ထားသော စုစုပေါင်း: <b>${Number(w.total_debit).toLocaleString()} MMK</b></p>
+   <p>Payment: <b>${esc(w.payment_method)}</b></p>
+   <p>လက်ခံသူ: <b>${esc(w.account_name)}</b> · ${esc(w.account_number)}</p>
+   <p>Status: <strong style="color:${colors[w.status]||'#64748b'}">${esc(w.status)}</strong></p>
+   <p><small>${new Date(w.created_at).toLocaleString()}</small></p>
+   ${w.status==='Pending'?`
+    <button onclick="reviewWalletWithdrawal(${id},'Completed')">ငွေလွှဲပြီးပါပြီ / Completed</button>
+    <button class="danger" onclick="reviewWalletWithdrawal(${id},'Rejected')">ပယ်ချပြီး ငွေအပြည့်ပြန်အမ်းမည် / Reject</button>
+   `:''}
+  </div>`;
+ }).join('');
+}
+async function loadWalletWithdrawals(){
+ try{allWalletWithdrawals=await api('/api/admin/wallet/withdrawals');renderWalletWithdrawals();}
+ catch(e){$('walletWithdrawalRequests').textContent=e.message;}
+}
+async function reviewWalletWithdrawal(id,status){
+ const action=status==='Completed'
+  ?'KBZPay / WavePay သို့ ထုတ်ယူငွေကို အမှန်တကယ် လွှဲပြီးပြီလား။ Completed လုပ်မည်။'
+  :'ပယ်ချပြီး ထုတ်ယူငွေ + 5% ဝန်ဆောင်ခ စုစုပေါင်းကို Customer Wallet ထဲ အပြည့်ပြန်အမ်းမည်။';
+ if(!confirm('Withdrawal #'+id+' — '+action))return;
+ try{
+  await api('/api/admin/wallet/withdrawals/'+id,{method:'PATCH',body:JSON.stringify({status})});
+  alert('Withdrawal #'+id+' ကို '+status+' လုပ်ပြီးပါပြီ။');
+  await Promise.all([loadWalletWithdrawals(),loadWalletHistory(1)]);
+ }catch(e){alert(e.message);await loadWalletWithdrawals();}
+}
 
 let walletHistoryPage=1;
 let walletHistoryTotalPages=1;
@@ -2161,6 +2232,7 @@ async function loadAdminPageData(name=currentAdminPage){
    case 'wallet':
     await Promise.all([
      loadWalletDeposits(),
+     loadWalletWithdrawals(),
      loadWalletPaymentSettings(),
      loadWalletHistory(1)
     ]);
