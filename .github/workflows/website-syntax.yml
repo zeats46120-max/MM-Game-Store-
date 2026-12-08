@@ -1,0 +1,35 @@
+name: Website syntax checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [website/wallet-referral-withdrawal-v1]
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check server syntax
+        run: node --check server.pg.js
+      - name: Check inline browser JavaScript syntax
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const vm = require('node:vm');
+          for (const file of ['public/index.html', 'public/admin.html']) {
+            const html = fs.readFileSync(file, 'utf8');
+            const scripts = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)];
+            if (!scripts.length) throw new Error(`No inline scripts found in ${file}`);
+            scripts.forEach((match, index) => {
+              new vm.Script(match[1], { filename: `${file}#script-${index + 1}` });
+            });
+            console.log(`Syntax OK: ${file} (${scripts.length} script block(s))`);
+          }
+          NODE
