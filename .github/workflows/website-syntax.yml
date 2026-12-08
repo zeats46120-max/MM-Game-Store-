@@ -33,11 +33,11 @@ jobs:
           const vm = require('node:vm');
           for (const file of ['public/index.html', 'public/admin.html']) {
             const html = fs.readFileSync(file, 'utf8');
-            const scripts = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)];
-            if (!scripts.length) throw new Error(`No inline scripts found in ${file}`);
+            const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
+            if (!scripts.length) throw new Error(\`No inline scripts found in \${file}\`);
             scripts.forEach((match, index) => {
-              new vm.Script(match[1], { filename: `${file}#script-${index + 1}` });
+              new vm.Script(match[1], { filename: \`\${file}#script-\${index + 1}\` });
             });
-            console.log(`Syntax OK: ${file} (${scripts.length} script block(s))`);
+            console.log(\`Syntax OK: \${file} (\${scripts.length} script block(s))\`);
           }
           NODE
