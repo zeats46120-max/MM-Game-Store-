@@ -204,6 +204,7 @@ if (!databaseUrl) {
         body: JSON.stringify(withdrawalBody(key))
       }, 3);
       const createdBody = await created.json();
+      await appPool.query("DELETE FROM wallets WHERE customer_id=3");
       const review = await request("/api/admin/wallet/withdrawals/" + createdBody.withdrawalId, {
         method: "PATCH",
         headers: { "content-type": "application/json", "x-csrf-token": "integration-test-csrf" },
