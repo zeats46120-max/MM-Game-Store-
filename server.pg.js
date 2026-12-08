@@ -3681,6 +3681,15 @@ async function start(){
     )
   `);
   await pool.query(`
+    ALTER TABLE wallet_withdrawals
+    ADD COLUMN IF NOT EXISTS request_key TEXT
+  `);
+  await pool.query(`
+    CREATE UNIQUE INDEX IF NOT EXISTS wallet_withdrawals_customer_request_key_uidx
+    ON wallet_withdrawals(customer_id,request_key)
+    WHERE request_key IS NOT NULL
+  `);
+  await pool.query(`
     CREATE INDEX IF NOT EXISTS wallet_withdrawals_customer_idx
     ON wallet_withdrawals(customer_id,id DESC)
   `);
