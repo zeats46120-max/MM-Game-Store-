@@ -184,6 +184,7 @@ if (!databaseUrl) {
     });
 
     await t.test("concurrent requests cannot overdraw one wallet", async () => {
+      await appPool.query("UPDATE wallets SET balance=15000 WHERE customer_id=2");
       const keys = [crypto.randomUUID(), crypto.randomUUID()];
       const send = key => request("/api/customer/wallet/withdrawals", {
         method: "POST",
@@ -192,7 +193,7 @@ if (!databaseUrl) {
       }, 2);
       const responses = await Promise.all(keys.map(send));
       assert.deepEqual(responses.map(x => x.status).sort(), [200, 400]);
-      assert.equal(await walletBalance(2), "10000");
+      assert.equal(await walletBalance(2), "4500");
     });
 
     await t.test("admin rejection refunds the full debit exactly once", async () => {
@@ -252,8 +253,8 @@ if (!databaseUrl) {
       const response = await request("/api/customer/wallet/withdrawals", {}, 4);
       const rows = await response.json();
       assert.equal(response.status, 200);
-      assert.ok(rows.length > 0);
-      assert.ok(rows.every(row => Number(row.customer_id || 4) === 4));
+      const expected = await appPool.query("SELECT id FROM wallet_withdrawals WHERE customer_id=4 ORDER BY id DESC");
+      assert.deepEqual(rows.map(row => Number(row.id)), expected.rows.map(row => row.id));
     });
   });
 }
