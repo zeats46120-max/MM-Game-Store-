@@ -18,6 +18,10 @@ jobs:
           node-version: 22
       - name: Check server syntax
         run: node --check server.pg.js
+      - name: Check referral module syntax
+        run: node --check referral-rewards.js
+      - name: Run unit tests
+        run: npm test
       - name: Check inline browser JavaScript syntax
         run: |
           node <<'NODE'
