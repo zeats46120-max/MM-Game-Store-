@@ -862,7 +862,7 @@ app.post("/api/customer/wallet/withdrawals",customer,customerLimiter,async(q,s)=
   if(accountName.length<2||accountName.length>100||accountNumber.length<3||accountNumber.length>30){
     return s.status(400).json({error:"လက်ခံမည့်အကောင့်အမည်နှင့် ဖုန်းနံပါတ်ကို မှန်ကန်စွာ ဖြည့်ပါ။"});
   }
-  const feeAmount=Math.round(payoutAmount*0.05);
+  const feeAmount=Number((BigInt(payoutAmount)*5n+50n)/100n);
   const totalDebit=payoutAmount+feeAmount;
   if(!Number.isSafeInteger(feeAmount)||!Number.isSafeInteger(totalDebit)){
     return s.status(400).json({error:"ထုတ်ယူမည့်ပမာဏ အလွန်များနေပါသည်။"});
