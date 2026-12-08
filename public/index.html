@@ -1784,7 +1784,7 @@ function updateWithdrawalSummary(){
  if(!form)return;
  const payout=Number(form.elements.amount.value);
  const valid=Number.isSafeInteger(payout)&&payout>0;
- const fee=valid?Math.round(payout*0.05):0;
+ const fee=valid?Number((BigInt(payout)*5n+50n)/100n):0;
  const total=valid?payout+fee:0;
  const enough=valid&&Number.isSafeInteger(total)&&walletBalanceValue>=total;
  const summary=$('withdrawalSummary');
@@ -1863,7 +1863,7 @@ $('walletWithdrawalForm').onsubmit=async e=>{
  e.preventDefault();
  const form=e.target;
  const payout=Number(form.elements.amount.value);
- const fee=Number.isSafeInteger(payout)&&payout>0?Math.round(payout*0.05):0;
+ const fee=Number.isSafeInteger(payout)&&payout>0?Number((BigInt(payout)*5n+50n)/100n):0;
  const total=payout+fee;
  if(!Number.isSafeInteger(payout)||payout<1||!Number.isSafeInteger(total)||walletBalanceValue<total){
   $('withdrawalMessage').textContent='5% ဝန်ဆောင်ခအပါအဝင် စုစုပေါင်း '+(Number.isFinite(total)?total.toLocaleString():'—')+' MMK လိုအပ်ပါသည်။';
