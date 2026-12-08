@@ -28,7 +28,7 @@ if (!databaseUrl) {
     });
 
     await appPool.query("CREATE TABLE customers (id INTEGER PRIMARY KEY, username TEXT NOT NULL, email TEXT NOT NULL)");
-    await appPool.query("CREATE TABLE wallets (customer_id INTEGER PRIMARY KEY REFERENCES customers(id), balance BIGINT NOT NULL CHECK(balance >= 0), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
+    await appPool.query("CREATE TABLE wallets (customer_id INTEGER PRIMARY KEY REFERENCES customers(id), balance BIGINT NOT NULL DEFAULT 0 CHECK(balance >= 0), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
     await appPool.query("CREATE TABLE wallet_withdrawals (id SERIAL PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES customers(id), payout_amount BIGINT NOT NULL CHECK(payout_amount > 0), fee_amount BIGINT NOT NULL CHECK(fee_amount >= 0), total_debit BIGINT NOT NULL CHECK(total_debit = payout_amount + fee_amount), payment_method TEXT NOT NULL CHECK(payment_method IN ('KBZPay','WavePay')), account_name TEXT NOT NULL, account_number TEXT NOT NULL, request_key TEXT, status TEXT NOT NULL DEFAULT 'Pending' CHECK(status IN ('Pending','Completed','Rejected')), created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), reviewed_at TIMESTAMPTZ)");
     await appPool.query("CREATE UNIQUE INDEX wallet_withdrawals_customer_request_key_uidx ON wallet_withdrawals(customer_id,request_key) WHERE request_key IS NOT NULL");
     await appPool.query("CREATE TABLE wallet_transactions (id SERIAL PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES customers(id), transaction_type TEXT NOT NULL CHECK(transaction_type IN ('WITHDRAWAL_DEBIT','WITHDRAWAL_PAYOUT','WITHDRAWAL_FEE','WITHDRAWAL_REFUND')), amount BIGINT NOT NULL CHECK(amount > 0), reference_id TEXT, description TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
