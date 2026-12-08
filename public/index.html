@@ -707,13 +707,17 @@ align-items:center;gap:3px;min-height:48px}
  border:1px solid #d9eaff!important;border-radius:10px;
  padding:9px 14px;box-shadow:none;
 }
-#walletDepositForm{
+#walletDepositForm,
+#walletWithdrawalForm{
  background:#f8fbff;border:1px solid #e3edf8;
  border-radius:17px;padding:16px;margin-top:12px;
 }
-#walletDepositForm label{color:#294b70;font-weight:700}
+#walletDepositForm label,
+#walletWithdrawalForm label{color:#294b70;font-weight:700}
 #walletDepositForm input[type=number],
-#walletDepositForm input[type=file]{
+#walletDepositForm input[type=file],
+#walletWithdrawalForm input,
+#walletWithdrawalForm select{
  background:#fff;border:1px solid #d8e4f1;color:#24364b;
  border-radius:11px;padding:12px;
 }
@@ -751,7 +755,8 @@ align-items:center;gap:3px;min-height:48px}
  background:#e8f2ff;color:#2169b5;border:0;border-radius:8px;
  padding:8px;margin-right:8px;
 }
-#walletDepositForm button[type=submit]{
+#walletDepositForm button[type=submit],
+#walletWithdrawalForm button[type=submit]{
  background:linear-gradient(100deg,#1769c2,#398fe8)!important;
  color:#fff;border:0;border-radius:12px;min-height:49px;
  font-weight:800;box-shadow:0 7px 16px #2679cc30;
@@ -817,11 +822,14 @@ body:not(.light-theme) #orderForm input,
 body:not(.light-theme) #orderForm select,
 body:not(.light-theme) #loginForm input,
 body:not(.light-theme) #registerForm input,
-body:not(.light-theme) #walletDepositForm input{background:#0d1728!important;color:#f1f5f9!important;border-color:#3a4b65!important}
+body:not(.light-theme) #walletDepositForm input,
+body:not(.light-theme) #walletWithdrawalForm input,
+body:not(.light-theme) #walletWithdrawalForm select{background:#0d1728!important;color:#f1f5f9!important;border-color:#3a4b65!important}
 body:not(.light-theme) #orderForm input::placeholder,
 body:not(.light-theme) input::placeholder{color:#8292aa!important}
 body:not(.light-theme) #orderForm #serverIdField{background:#18263b!important;border-color:#34465f!important}
 body:not(.light-theme) #walletSection{background:#17253a!important;border-color:#34465f!important}
+body:not(.light-theme) #withdrawalSummary{background:#1a2b43!important;color:#dceaff!important;border-color:#365472!important}
 body:not(.light-theme) #walletSection>div{background:#202f47!important}
 body:not(.light-theme) #walletSection h2{color:#d9c6ff!important}
 body:not(.light-theme) #walletSection .note,
@@ -1161,16 +1169,20 @@ body:not(.light-theme) #walletSection h4{
 body:not(.light-theme) #walletSection>div:first-of-type{
  background:linear-gradient(120deg,#1769c2,#238fe0)!important;
 }
-body:not(.light-theme) #walletDepositForm{
+body:not(.light-theme) #walletDepositForm,
+body:not(.light-theme) #walletWithdrawalForm{
  background:#14263d!important;color:#eaf3ff!important;
  border-color:#304a67!important;
 }
-body:not(.light-theme) #walletDepositForm label{
+body:not(.light-theme) #walletDepositForm label,
+body:not(.light-theme) #walletWithdrawalForm label{
  color:#c6d8eb!important;
 }
 body:not(.light-theme) #walletDepositForm input,
 body:not(.light-theme) #walletDepositForm select,
-body:not(.light-theme) #walletDepositForm textarea{
+body:not(.light-theme) #walletDepositForm textarea,
+body:not(.light-theme) #walletWithdrawalForm input,
+body:not(.light-theme) #walletWithdrawalForm select{
  background:#0b192b!important;color:#edf6ff!important;
  border-color:#365472!important;
 }
