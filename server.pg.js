@@ -11,6 +11,7 @@ const path=require("path");
 const fs=require("fs");
 const crypto=require("crypto");
 const {Pool}=require("pg");
+const {calculateReferralRewards}=require("./referral-rewards");
 
 if(!process.env.DATABASE_URL||!process.env.SESSION_SECRET){
   throw new Error("DATABASE_URL or SESSION_SECRET missing in .env");
@@ -1423,58 +1424,45 @@ app.patch("/api/admin/wallet/deposits/:id",admin,async(q,s)=>{
         [d.rows[0].customer_id,id,d.rows[0].amount,String(id),"Admin completed wallet deposit"]
       );
 
-      // Referral rewards: direct referrer 1%, second-level referrer 0.5%.
-      // Only the actual completed deposit is used as the reward basis.
-      const depositor=await client.query(
-        "SELECT referred_by_customer_id FROM customers WHERE id=$1",
-        [d.rows[0].customer_id]
-      );
-      const directId=depositor.rows[0]?.referred_by_customer_id||null;
+      // Referral rewards are credited to up to four ancestors at the agreed rates.
+      // The depositor and already visited ancestors are excluded to prevent cycles.
+      const rewards=calculateReferralRewards(d.rows[0].amount);
+      const visited=new Set([String(d.rows[0].customer_id)]);
+      let ancestorId=depositor.rows[0]?.referred_by_customer_id||null;
 
-      if(directId){
-        const directBonus=BigInt(String(d.rows[0].amount))/100n;
-        if(directBonus>0n){
+      for(const reward of rewards){
+        if(!ancestorId)break;
+        const ancestorKey=String(ancestorId);
+        if(visited.has(ancestorKey))break;
+        visited.add(ancestorKey);
+
+        if(reward.amount>0n){
           await client.query(
             "INSERT INTO wallets(customer_id) VALUES($1) ON CONFLICT(customer_id) DO NOTHING",
-            [directId]
+            [ancestorId]
           );
           await client.query(
             "UPDATE wallets SET balance=balance+$1,updated_at=NOW() WHERE customer_id=$2",
-            [directBonus.toString(),directId]
+            [reward.amount.toString(),ancestorId]
           );
           await client.query(
             `INSERT INTO wallet_transactions
              (customer_id,transaction_type,amount,reference_id,description)
              VALUES($1,'REFERRAL_BONUS',$2,$3,$4)`,
-            [directId,directBonus.toString(),`REFERRAL:${id}:L1:${directId}`,`Refer Bonus 1% from deposit #${id}`]
+            [
+              ancestorId,
+              reward.amount.toString(),
+              `REFERRAL:${id}:L${reward.level}:${ancestorId}`,
+              `Referral Bonus L${reward.level} ${reward.rate}% from deposit #${id}`
+            ]
           );
         }
 
-        const second=await client.query(
+        const next=await client.query(
           "SELECT referred_by_customer_id FROM customers WHERE id=$1",
-          [directId]
+          [ancestorId]
         );
-        const secondId=second.rows[0]?.referred_by_customer_id||null;
-
-        if(secondId && secondId!==directId && secondId!==d.rows[0].customer_id){
-          const secondBonus=BigInt(String(d.rows[0].amount))/200n;
-          if(secondBonus>0n){
-            await client.query(
-              "INSERT INTO wallets(customer_id) VALUES($1) ON CONFLICT(customer_id) DO NOTHING",
-              [secondId]
-            );
-            await client.query(
-              "UPDATE wallets SET balance=balance+$1,updated_at=NOW() WHERE customer_id=$2",
-              [secondBonus.toString(),secondId]
-            );
-            await client.query(
-              `INSERT INTO wallet_transactions
-               (customer_id,transaction_type,amount,reference_id,description)
-               VALUES($1,'REFERRAL_BONUS',$2,$3,$4)`,
-              [secondId,secondBonus.toString(),`REFERRAL:${id}:L2:${secondId}`,`Refer Bonus 0.5% from deposit #${id}`]
-            );
-          }
-        }
+        ancestorId=next.rows[0]?.referred_by_customer_id||null;
       }
     }
 
