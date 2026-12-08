@@ -1324,7 +1324,30 @@ body:not(.light-theme) #walletSection #refreshWallet{
 <input name="proof" type="file" accept="image/jpeg,image/png,image/webp" required>
 <button type="submit">SUBMIT DEPOSIT / ငွေဖြည့်တင်မည်</button>
 </form>
+<h4>Wallet Withdrawal / ငွေထုတ်ရန်</h4>
+<p class="note">ငွေထုတ်ယူရာတွင် ထုတ်ယူမည့်ပမာဏ၏ 5% ကို ဝန်ဆောင်ခအဖြစ် သီးခြားကောက်ခံပါမည်။ Wallet ထဲတွင် ထုတ်ယူမည့်ငွေ + ဝန်ဆောင်ခ စုစုပေါင်း လုံလောက်ရပါမည်။</p>
+<form id="walletWithdrawalForm">
+ <label>ထုတ်ယူမည့်ပမာဏ (MMK)</label>
+ <input name="amount" type="number" min="1" step="1" required placeholder="ဥပမာ - 10000">
+ <div id="withdrawalSummary" aria-live="polite" style="margin:10px 0;padding:13px;border:1px solid #d8e9fa;border-radius:10px;background:#f0f7ff;color:#294b70">
+  ပမာဏထည့်လိုက်ပါက 5% ဝန်ဆောင်ခနှင့် စုစုပေါင်းဖြတ်မည့်ငွေကို ပြသပါမည်။
+ </div>
+ <label>ငွေလက်ခံမည့်နည်းလမ်း</label>
+ <select name="payment_method" required>
+  <option value="">ရွေးချယ်ပါ</option>
+  <option value="KBZPay">KBZPay</option>
+  <option value="WavePay">WavePay</option>
+ </select>
+ <label>အကောင့်ပိုင်ရှင်အမည်</label>
+ <input name="account_name" type="text" maxlength="100" required placeholder="အကောင့်အမည်">
+ <label>ငွေလက်ခံမည့် ဖုန်းနံပါတ်</label>
+ <input name="account_number" type="tel" maxlength="30" required placeholder="ဖုန်းနံပါတ်">
+ <button type="submit" id="submitWithdrawalBtn" disabled>SUBMIT WITHDRAWAL / ငွေထုတ်တင်မည်</button>
+</form>
+<div id="withdrawalMessage" role="status" style="margin-top:10px"></div>
 <div id="walletMessage" role="status" style="margin-top:10px"></div>
+<h4>Withdrawal History / ငွေထုတ်မှတ်တမ်း</h4>
+<div id="walletWithdrawals" class="note">Loading...</div>
 <h4>Deposit History / ငွေဖြည့်မှတ်တမ်း</h4>
 <div id="walletDeposits" class="note">Loading...</div>
 <h4>Wallet Transactions / ငွေဝင်ငွေထွက်မှတ်တမ်း</h4>
@@ -1755,55 +1778,126 @@ function renderWalletPaymentDetails(){
   'ဖုန်းနံပါတ်: <strong>'+esc(item.phone_number||'မရှိသေးပါ')+'</strong>';
 }
 
+let walletBalanceValue=0;
+function updateWithdrawalSummary(){
+ const form=$('walletWithdrawalForm');
+ if(!form)return;
+ const payout=Number(form.elements.amount.value);
+ const valid=Number.isSafeInteger(payout)&&payout>0;
+ const fee=valid?Math.round(payout*0.05):0;
+ const total=valid?payout+fee:0;
+ const enough=valid&&Number.isSafeInteger(total)&&walletBalanceValue>=total;
+ const summary=$('withdrawalSummary');
+ if(!valid){
+  summary.innerHTML='ပမာဏထည့်လိုက်ပါက 5% ဝန်ဆောင်ခနှင့် စုစုပေါင်းဖြတ်မည့်ငွေကို ပြသပါမည်။';
+ }else{
+  summary.innerHTML='<b>ထုတ်ယူမည့်ငွေ:</b> '+payout.toLocaleString()+' MMK<br>'+
+   '<b>ဝန်ဆောင်ခ (5%):</b> '+fee.toLocaleString()+' MMK<br>'+
+   '<b>Wallet မှ စုစုပေါင်းဖြတ်မည့်ငွေ:</b> '+total.toLocaleString()+' MMK<br>'+
+   '<small>လက်ရှိလက်ကျန်: '+walletBalanceValue.toLocaleString()+' MMK</small><br>'+
+   (enough?'<b>ငွေလက်ကျန် လုံလောက်ပါသည်။</b>':'<b style="color:#c0392b">သတိပေးချက် — 5% ဝန်ဆောင်ခအပါအဝင် '+total.toLocaleString()+' MMK လိုအပ်ပါသည်။ လက်ကျန်ငွေ မလုံလောက်ပါ။</b>');
+ }
+ $('submitWithdrawalBtn').disabled=!enough;
+}
 async function loadWallet(){
   try{
-    const [br,dr,tr]=await Promise.all([
+    const [br,dr,tr,wr,pr]=await Promise.all([
       fetch('/api/customer/wallet',{cache:'no-store'}),
       fetch('/api/customer/wallet/deposits',{cache:'no-store'}),
       fetch('/api/customer/wallet/transactions',{cache:'no-store'}),
+      fetch('/api/customer/wallet/withdrawals',{cache:'no-store'}),
       fetch('/api/customer/wallet/payment-settings',{cache:'no-store'})
     ]);
-    const [b,d,t,p]=await Promise.all([br.json(),dr.json(),tr.json(),fetch("/api/customer/wallet/payment-settings",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("Payment settings load failed");return r.json()})]);
+    const [b,d,t,w,p]=await Promise.all([br.json(),dr.json(),tr.json(),wr.json(),pr.json()]);
+    if(!br.ok||!dr.ok||!tr.ok||!wr.ok||!pr.ok)
+      throw Error(b.error||d.error||t.error||w.error||'Wallet load failed');
     walletPaymentSettings=p;
+    walletBalanceValue=Number(b.balance)||0;
+    $('walletBalance').textContent=walletBalanceValue.toLocaleString()+' MMK';
     renderWalletPaymentDetails();
-    if(!br.ok||!dr.ok||!tr.ok)
-      throw Error(b.error||d.error||t.error||'Wallet load failed');
+    updateWithdrawalSummary();
 
-    $('walletBalance').textContent=Number(b.balance).toLocaleString()+' MMK';
-
-    const statusColors={
-      Pending:'#d99000',Approved:'#15945b',
-      Completed:'#15945b',Rejected:'#d34b5b'
-    };
-
+    const statusColors={Pending:'#d99000',Approved:'#15945b',Completed:'#15945b',Rejected:'#d34b5b'};
     resetRecordPage('walletDeposits',d);
     renderRecordPage('walletDeposits',d,x=>
       '<div class="order-card record-reveal"><b>Deposit #'+Number(x.id)+'</b> — '+
       Number(x.amount).toLocaleString()+' MMK<br>'+
-      esc(x.payment_method)+' · <strong style="color:'+
-      (statusColors[x.status]||'#64748b')+'">'+esc(x.status)+'</strong><br>'+
+      esc(x.payment_method)+' · <strong style="color:'+(statusColors[x.status]||'#64748b')+'">'+esc(x.status)+'</strong><br>'+
       '<small>'+new Date(x.created_at).toLocaleString()+'</small>'+
       '<br><a href="/api/wallet/deposits/'+Number(x.id)+'/proof" target="_blank" rel="noopener">Screenshot ကြည့်ရန်</a></div>',
       'ငွေဖြည့်မှတ်တမ်း မရှိသေးပါ။'
     );
-
+    resetRecordPage('walletWithdrawals',w);
+    renderRecordPage('walletWithdrawals',w,x=>
+      '<div class="order-card record-reveal"><b>Withdrawal #'+Number(x.id)+'</b> · '+
+      esc(x.payment_method)+'<br>'+
+      'ထုတ်ယူငွေ: '+Number(x.payout_amount).toLocaleString()+' MMK<br>'+
+      'ဝန်ဆောင်ခ 5%: '+Number(x.fee_amount).toLocaleString()+' MMK<br>'+
+      'စုစုပေါင်းဖြတ်ငွေ: '+Number(x.total_debit).toLocaleString()+' MMK<br>'+
+      'လက်ခံအကောင့်: '+esc(x.account_name)+' · '+esc(x.account_number)+'<br>'+
+      '<strong style="color:'+(statusColors[x.status]||'#64748b')+'">'+esc(x.status)+'</strong><br>'+
+      '<small>'+new Date(x.created_at).toLocaleString()+'</small></div>',
+      'Withdrawal မှတ်တမ်း မရှိသေးပါ။'
+    );
     resetRecordPage('walletTransactions',t);
     renderRecordPage('walletTransactions',t,x=>{
-      const isReferral=x.transaction_type==='REFERRAL_BONUS';
-      const label=isReferral?'Refer Bonus':x.transaction_type;
-      const amount=(isReferral?'+':'')+Number(x.amount).toLocaleString();
-      return '<div class="order-card record-reveal"><b>'+label+'</b> — '+
-        amount+' MMK<br>'+
-        esc(x.description||'')+'<br><small>'+
-        new Date(x.created_at).toLocaleString()+'</small></div>';
-    },
-      'Transaction မရှိသေးပါ။'
-    );
+      const labels={
+       REFERRAL_BONUS:'Refer Bonus',WITHDRAWAL_DEBIT:'Withdrawal Debit',
+       WITHDRAWAL_PAYOUT:'Withdrawal Payout',WITHDRAWAL_FEE:'Withdrawal Fee',
+       WITHDRAWAL_REFUND:'Withdrawal Refund'
+      };
+      const label=labels[x.transaction_type]||x.transaction_type;
+      const amount=Number(x.amount).toLocaleString();
+      return '<div class="order-card record-reveal"><b>'+esc(label)+'</b> — '+amount+' MMK<br>'+
+       esc(x.description||'')+'<br><small>'+new Date(x.created_at).toLocaleString()+'</small></div>';
+    },'Transaction မရှိသေးပါ။');
   }catch(e){
     $('walletBalance').textContent='မရရှိနိုင်ပါ';
     $('walletDeposits').textContent=e.message;
+    $('walletWithdrawals').textContent=e.message;
   }
 }
+
+$('walletWithdrawalForm').elements.amount.addEventListener('input',updateWithdrawalSummary);
+$('walletWithdrawalForm').onsubmit=async e=>{
+ e.preventDefault();
+ const form=e.target;
+ const payout=Number(form.elements.amount.value);
+ const fee=Number.isSafeInteger(payout)&&payout>0?Math.round(payout*0.05):0;
+ const total=payout+fee;
+ if(!Number.isSafeInteger(payout)||payout<1||!Number.isSafeInteger(total)||walletBalanceValue<total){
+  $('withdrawalMessage').textContent='5% ဝန်ဆောင်ခအပါအဝင် စုစုပေါင်း '+(Number.isFinite(total)?total.toLocaleString():'—')+' MMK လိုအပ်ပါသည်။';
+  updateWithdrawalSummary();
+  return;
+ }
+ const btn=$('submitWithdrawalBtn');
+ btn.disabled=true;
+ btn.textContent='တင်နေသည်...';
+ try{
+  await ensureCsrfToken();
+  const r=await fetch('/api/customer/wallet/withdrawals',{
+   method:'POST',
+   headers:{'Content-Type':'application/json','x-csrf-token':csrfToken},
+   body:JSON.stringify({
+    amount:payout,
+    payment_method:form.elements.payment_method.value,
+    account_name:form.elements.account_name.value,
+    account_number:form.elements.account_number.value
+   })
+  });
+  const d=await r.json();
+  if(!r.ok)throw Error(d.error||'Withdrawal တင်မရပါ။');
+  $('withdrawalMessage').textContent='Withdrawal #'+d.withdrawalId+' တင်ပြီးပါပြီ။ ထုတ်ယူငွေ '+Number(d.payoutAmount).toLocaleString()+' MMK၊ ဝန်ဆောင်ခ '+Number(d.feeAmount).toLocaleString()+' MMK။ Admin စစ်ဆေးရန် စောင့်ပါ။';
+  form.reset();
+  await loadWallet();
+ }catch(err){
+  $('withdrawalMessage').textContent=err.message;
+  await loadWallet();
+ }finally{
+  btn.textContent='SUBMIT WITHDRAWAL / ငွေထုတ်တင်မည်';
+  updateWithdrawalSummary();
+ }
+};
 
 $('refreshWallet').onclick=loadWallet;
 
