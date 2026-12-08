@@ -17,6 +17,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
       - name: Check server syntax
         run: node --check server.pg.js
       - name: Check referral module syntax
@@ -30,7 +33,7 @@ jobs:
           const vm = require('node:vm');
           for (const file of ['public/index.html', 'public/admin.html']) {
             const html = fs.readFileSync(file, 'utf8');
-            const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
+            const scripts = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)];
             if (!scripts.length) throw new Error(`No inline scripts found in ${file}`);
             scripts.forEach((match, index) => {
               new vm.Script(match[1], { filename: `${file}#script-${index + 1}` });
