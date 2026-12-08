@@ -1791,7 +1791,22 @@ function renderWalletPaymentDetails(){
 }
 
 let walletBalanceValue=0;
-let withdrawalRequestKey=null;
+const withdrawalRequestStorageKey='mmgs.withdrawalRequestKey.v1';
+function readWithdrawalRequestKey(){
+ try{
+  const value=sessionStorage.getItem(withdrawalRequestStorageKey);
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value||'')?value:null;
+ }catch(_){return null;}
+}
+let withdrawalRequestKey=readWithdrawalRequestKey();
+function saveWithdrawalRequestKey(value){
+ withdrawalRequestKey=value;
+ try{sessionStorage.setItem(withdrawalRequestStorageKey,value);}catch(_){}
+}
+function clearWithdrawalRequestKey(){
+ withdrawalRequestKey=null;
+ try{sessionStorage.removeItem(withdrawalRequestStorageKey);}catch(_){}
+}
 function updateWithdrawalSummary(){
  const form=$('walletWithdrawalForm');
  if(!form)return;
@@ -1871,8 +1886,17 @@ async function loadWallet(){
   }
 }
 
-$('walletWithdrawalForm').elements.amount.addEventListener('input',updateWithdrawalSummary);
-$('walletWithdrawalForm').onsubmit=async e=>{
+const withdrawalForm=$('walletWithdrawalForm');
+withdrawalForm.elements.amount.addEventListener('input',updateWithdrawalSummary);
+['amount','account_name','account_number'].forEach(name=>{
+ withdrawalForm.elements[name].addEventListener('input',()=>{
+  if(withdrawalRequestKey)clearWithdrawalRequestKey();
+ });
+});
+withdrawalForm.elements.payment_method.addEventListener('change',()=>{
+ if(withdrawalRequestKey)clearWithdrawalRequestKey();
+});
+withdrawalForm.onsubmit=async e=>{
  e.preventDefault();
  const form=e.target;
  const payout=Number(form.elements.amount.value);
@@ -1884,7 +1908,7 @@ $('walletWithdrawalForm').onsubmit=async e=>{
   return;
  }
  const btn=$('submitWithdrawalBtn');
- if(!withdrawalRequestKey)withdrawalRequestKey=crypto.randomUUID();
+ if(!withdrawalRequestKey)saveWithdrawalRequestKey(crypto.randomUUID());
  btn.disabled=true;
  btn.textContent='တင်နေသည်...';
  try{
@@ -1903,7 +1927,7 @@ $('walletWithdrawalForm').onsubmit=async e=>{
   const d=await r.json();
   if(!r.ok)throw Error(d.error||'Withdrawal တင်မရပါ။');
   $('withdrawalMessage').textContent='Withdrawal #'+d.withdrawalId+' တင်ပြီးပါပြီ။ ထုတ်ယူငွေ '+Number(d.payoutAmount).toLocaleString()+' MMK၊ ဝန်ဆောင်ခ '+Number(d.feeAmount).toLocaleString()+' MMK။ Admin စစ်ဆေးရန် စောင့်ပါ။';
-  withdrawalRequestKey=null;
+  clearWithdrawalRequestKey();
   form.reset();
   await loadWallet();
  }catch(err){
