@@ -109,6 +109,85 @@ function registerWalletWithdrawalRoutes(app,{pool,customer,admin,customerLimiter
       client.release();
     }
   });
+
+  // Admin withdrawal queue
+  app.get("/api/admin/wallet/withdrawals",admin,async(q,s)=>{
+    try{
+      const r=await pool.query(
+        `SELECT w.id,w.customer_id,c.username,c.email,w.payout_amount,w.fee_amount,w.total_debit,
+                w.payment_method,w.account_name,w.account_number,w.status,w.created_at,w.reviewed_at
+         FROM wallet_withdrawals w
+         JOIN customers c ON c.id=w.customer_id
+         ORDER BY CASE WHEN w.status='Pending' THEN 0 ELSE 1 END,w.id DESC`
+      );
+      s.json(r.rows);
+    }catch(e){
+      console.error("Wallet withdrawals load failed:",e);
+      s.status(500).json({error:"Wallet withdrawals load failed"});
+    }
+  });
+  
+  // Admin marks an externally paid withdrawal as completed, or refunds the full debit on rejection.
+  app.patch("/api/admin/wallet/withdrawals/:id",admin,async(q,s)=>{
+    const id=Number(q.params.id);
+    const status=String(q.body.status||"");
+    if(!Number.isSafeInteger(id)||id<1||!["Completed","Rejected"].includes(status)){
+      return s.status(400).json({error:"Withdrawal အချက်အလက် မမှန်ပါ။"});
+    }
+    const client=await pool.connect();
+    try{
+      await client.query("BEGIN");
+      const found=await client.query(
+        "SELECT id,customer_id,payout_amount,fee_amount,total_debit,status FROM wallet_withdrawals WHERE id=$1 FOR UPDATE",
+        [id]
+      );
+      if(!found.rowCount){
+        await client.query("ROLLBACK");
+        return s.status(404).json({error:"Withdrawal မတွေ့ပါ။"});
+      }
+      const w=found.rows[0];
+      if(w.status!=="Pending"){
+        await client.query("ROLLBACK");
+        return s.status(409).json({error:"ဒီ Withdrawal ကို စစ်ဆေးပြီးသားဖြစ်ပါတယ်။"});
+      }
+      if(status==="Rejected"){
+        await client.query(
+          "UPDATE wallets SET balance=balance+$1,updated_at=NOW() WHERE customer_id=$2",
+          [w.total_debit,w.customer_id]
+        );
+        await client.query(
+          `INSERT INTO wallet_transactions(customer_id,transaction_type,amount,reference_id,description)
+           VALUES($1,'WITHDRAWAL_REFUND',$2,$3,$4)`,
+          [w.customer_id,w.total_debit,String(id),`Withdrawal #${id} rejected; full payout and fee refunded`]
+        );
+      }else{
+        await client.query(
+          `INSERT INTO wallet_transactions(customer_id,transaction_type,amount,reference_id,description)
+           VALUES($1,'WITHDRAWAL_PAYOUT',$2,$3,$4)`,
+          [w.customer_id,w.payout_amount,String(id),`Withdrawal #${id} payout completed via ${w.payment_method}`]
+        );
+        if(BigInt(String(w.fee_amount))>0n){
+          await client.query(
+            `INSERT INTO wallet_transactions(customer_id,transaction_type,amount,reference_id,description)
+             VALUES($1,'WITHDRAWAL_FEE',$2,$3,$4)`,
+            [w.customer_id,w.fee_amount,String(id),`Withdrawal #${id} 5% service fee collected`]
+          );
+        }
+      }
+      await client.query(
+        "UPDATE wallet_withdrawals SET status=$1,reviewed_at=NOW() WHERE id=$2",
+        [status,id]
+      );
+      await client.query("COMMIT");
+      s.json({ok:true,status});
+    }catch(e){
+      try{await client.query("ROLLBACK");}catch(_){}
+      console.error("Withdrawal review failed:",e);
+      s.status(500).json({error:"Withdrawal review failed"});
+    }finally{
+      client.release();
+    }
+  });
 }
 
 module.exports={registerWalletWithdrawalRoutes};
