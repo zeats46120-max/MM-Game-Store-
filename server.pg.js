@@ -1225,7 +1225,7 @@ app.get("/api/admin/wallet/transactions",admin,async(q,s)=>{
     const offset=(page-1)*limit;
     const pattern="%"+term+"%";
     const idTerm=/^\d+$/.test(term)?term:"";
-    const allowedTypes=["DEPOSIT","REFERRAL_BONUS","PURCHASE","REFUND","ADJUSTMENT"];
+    const allowedTypes=["DEPOSIT","REFERRAL_BONUS","PURCHASE","REFUND","ADJUSTMENT","WITHDRAWAL_DEBIT","WITHDRAWAL_PAYOUT","WITHDRAWAL_FEE","WITHDRAWAL_REFUND"];
     const type=allowedTypes.includes(String(q.query.type||""))?String(q.query.type):"";
 
     const [countResult,transactionResult]=await Promise.all([
