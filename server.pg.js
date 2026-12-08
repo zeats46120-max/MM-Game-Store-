@@ -853,6 +853,10 @@ app.post("/api/customer/wallet/withdrawals",customer,customerLimiter,async(q,s)=
   const paymentMethod=String(q.body.payment_method||"");
   const accountName=String(q.body.account_name||"").trim();
   const accountNumber=String(q.body.account_number||"").trim();
+  const requestKey=String(q.body.request_key||"");
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestKey)){
+    return s.status(400).json({error:"Withdrawal Request Key မမှန်ပါ။ Page ကို Refresh လုပ်ပြီး ပြန်ကြိုးစားပါ။"});
+  }
   if(!Number.isSafeInteger(payoutAmount)||payoutAmount<1||payoutAmount>Number.MAX_SAFE_INTEGER){
     return s.status(400).json({error:"ထုတ်ယူမည့်ငွေပမာဏကို မှန်ကန်သော ကိန်းပြည့်ဖြင့် ထည့်ပါ။"});
   }
@@ -879,6 +883,24 @@ app.post("/api/customer/wallet/withdrawals",customer,customerLimiter,async(q,s)=
       [q.session.customerId]
     );
     const balance=BigInt(String(wallet.rows[0].balance));
+    const prior=await client.query(
+      `SELECT id,payout_amount,fee_amount,total_debit,payment_method,account_name,account_number
+       FROM wallet_withdrawals WHERE customer_id=$1 AND request_key=$2`,
+      [q.session.customerId,requestKey]
+    );
+    if(prior.rowCount){
+      const existing=prior.rows[0];
+      const sameRequest=BigInt(String(existing.payout_amount))===BigInt(payoutAmount)&&
+        existing.payment_method===paymentMethod&&
+        existing.account_name===accountName&&existing.account_number===accountNumber;
+      await client.query("ROLLBACK");
+      if(!sameRequest)return s.status(409).json({error:"ဒီ Request Key ကို အခြား Withdrawal အတွက် အသုံးပြုပြီးပါပြီ။"});
+      return s.json({
+        ok:true,duplicate:true,withdrawalId:existing.id,
+        payoutAmount:Number(existing.payout_amount),feeAmount:Number(existing.fee_amount),
+        totalDebit:Number(existing.total_debit),balance:Number(balance)
+      });
+    }
     if(balance<BigInt(totalDebit)){
       await client.query("ROLLBACK");
       return s.status(400).json({
@@ -893,9 +915,9 @@ app.post("/api/customer/wallet/withdrawals",customer,customerLimiter,async(q,s)=
     );
     const withdrawal=await client.query(
       `INSERT INTO wallet_withdrawals
-       (customer_id,payout_amount,fee_amount,total_debit,payment_method,account_name,account_number)
-       VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
-      [q.session.customerId,payoutAmount,feeAmount,totalDebit,paymentMethod,accountName,accountNumber]
+       (customer_id,payout_amount,fee_amount,total_debit,payment_method,account_name,account_number,request_key)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
+      [q.session.customerId,payoutAmount,feeAmount,totalDebit,paymentMethod,accountName,accountNumber,requestKey]
     );
     const id=withdrawal.rows[0].id;
     await client.query(
@@ -3675,6 +3697,7 @@ async function start(){
       payment_method TEXT NOT NULL CHECK(payment_method IN ('KBZPay','WavePay')),
       account_name TEXT NOT NULL,
       account_number TEXT NOT NULL,
+      request_key TEXT,
       status TEXT NOT NULL DEFAULT 'Pending' CHECK(status IN ('Pending','Completed','Rejected')),
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       reviewed_at TIMESTAMPTZ
