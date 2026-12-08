@@ -1426,6 +1426,10 @@ app.patch("/api/admin/wallet/deposits/:id",admin,async(q,s)=>{
 
       // Referral rewards are credited to up to four ancestors at the agreed rates.
       // The depositor and already visited ancestors are excluded to prevent cycles.
+      const depositor=await client.query(
+        "SELECT referred_by_customer_id FROM customers WHERE id=$1",
+        [d.rows[0].customer_id]
+      );
       const rewards=calculateReferralRewards(d.rows[0].amount);
       const visited=new Set([String(d.rows[0].customer_id)]);
       let ancestorId=depositor.rows[0]?.referred_by_customer_id||null;
