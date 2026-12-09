@@ -415,6 +415,26 @@ if (!databaseUrl) {
     assert.equal(remaining.rows[0].count, 0);
   });
 
+  test("PostgreSQL orphan retry protects an object that is now referenced by a proof row", async () => {
+    const objectKey = "proofs/v1/" + "9".repeat(48) + ".webp";
+    const reference = "s3:v1:" + objectKey;
+    await appPool.query(
+      "INSERT INTO orders(proof_file,status,created_at) VALUES($1,'Completed',NOW())",
+      [reference]
+    );
+    await enqueueProofStorageOrphan(appPool, reference);
+    const deleted = [];
+    const result = await drainProofStorageOrphanOutbox(appPool, {
+      storage: { async delete(input) { deleted.push(input.key); } }
+    });
+    assert.deepEqual(result, { deleted: 0, failed: 0, protected: 1, processed: 1 });
+    assert.deepEqual(deleted, []);
+    const source = await appPool.query("SELECT proof_file FROM orders WHERE proof_file=$1", [reference]);
+    assert.equal(source.rowCount, 1);
+    const remaining = await appPool.query("SELECT count(*)::int AS count FROM proof_storage_orphan_outbox");
+    assert.equal(remaining.rows[0].count, 0);
+  });
+
   test("PostgreSQL commits the deletion intent before removing an expired deposit proof", async () => {
     const filename = "pg-deposit-proof.jpg";
     await fs.writeFile(path.join(integrationDir, filename), "proof");
