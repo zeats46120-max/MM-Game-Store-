@@ -62,7 +62,23 @@ test("enqueue stores stable order idempotency key and minimal payload", async ()
 test("enqueue accepts an identical existing row but rejects key mismatch", async () => {
   const client = fakeClient([
     { rowCount: 0, rows: [] },
-    { rowCount: 1, rows: [{ order_id: 42, idempotency_key: "mmgs-order-42" }] }
+    { rowCount: 1, rows: [{
+      order_id: 42,
+      idempotency_key: "mmgs-order-42",
+      payload: {
+        orderId: 42,
+        suppliers: [{
+          providerId: 3,
+          providerCode: "PACKETUP",
+          supplierGameCode: "pubg",
+          supplierPackageCode: "pubg-660",
+          catalogGameId: 11,
+          catalogPackageId: 22,
+          cost: "8.90",
+          currency: "USD"
+        }]
+      }
+    }] }
   ]);
   const row = await outbox.enqueueSupplierOrder(client, {
     orderId: 42,
