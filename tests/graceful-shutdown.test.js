@@ -1,0 +1,84 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { EventEmitter } = require("node:events");
+const { installGracefulShutdown } = require("../graceful-shutdown");
+
+function setup({ closeError = null, closeNever = false, poolError = null } = {}) {
+  const processRef = new EventEmitter();
+  const calls = [];
+  const server = {
+    close(callback) {
+      calls.push("server.close");
+      if (!closeNever) setImmediate(() => callback(closeError));
+    },
+    closeAllConnections() {
+      calls.push("server.closeAllConnections");
+    }
+  };
+  const pool = {
+    async end() {
+      calls.push("pool.end");
+      if (poolError) throw poolError;
+    }
+  };
+  const exits = [];
+  const logger = { info() {}, error() {} };
+  const controller = installGracefulShutdown({
+    server,
+    pool,
+    stopTasks: [() => calls.push("task.stop")],
+    processRef,
+    logger,
+    timeoutMs: 20,
+    exit: code => exits.push(code)
+  });
+  return { processRef, calls, exits, controller };
+}
+
+test("SIGTERM stops tasks, closes HTTP before PostgreSQL, and exits successfully", async () => {
+  const state = setup();
+  state.processRef.emit("SIGTERM");
+  await state.controller.shutdown("duplicate");
+  assert.deepEqual(state.calls, ["task.stop", "server.close", "pool.end"]);
+  assert.deepEqual(state.exits, [0]);
+});
+
+test("repeated shutdown signals share one shutdown operation", async () => {
+  const state = setup();
+  state.processRef.emit("SIGTERM");
+  state.processRef.emit("SIGINT");
+  await state.controller.shutdown("duplicate");
+  assert.equal(state.calls.filter(call => call === "server.close").length, 1);
+  assert.equal(state.calls.filter(call => call === "pool.end").length, 1);
+  assert.deepEqual(state.exits, [0]);
+});
+
+test("HTTP close errors still close PostgreSQL and return a failure exit code", async () => {
+  const state = setup({ closeError: new Error("close failed") });
+  await state.controller.shutdown("SIGTERM");
+  assert.ok(state.calls.includes("pool.end"));
+  assert.deepEqual(state.exits, [1]);
+});
+
+test("shutdown timeout closes remaining connections and still closes PostgreSQL", async () => {
+  const state = setup({ closeNever: true });
+  await state.controller.shutdown("SIGTERM");
+  assert.ok(state.calls.includes("server.closeAllConnections"));
+  assert.ok(state.calls.includes("pool.end"));
+  assert.deepEqual(state.exits, [1]);
+});
+
+test("PostgreSQL shutdown errors produce a failure exit code", async () => {
+  const state = setup({ poolError: new Error("pool failed") });
+  await state.controller.shutdown("SIGTERM");
+  assert.deepEqual(state.exits, [1]);
+});
+
+test("invalid server and timeout configuration are rejected", () => {
+  assert.throws(() => installGracefulShutdown({ server: {}, pool: { end() {} } }), /HTTP server/);
+  assert.throws(() => installGracefulShutdown({
+    server: { close() {} }, pool: { end() {} }, timeoutMs: 0
+  }), /timeout/);
+});
