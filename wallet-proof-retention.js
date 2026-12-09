@@ -5,13 +5,14 @@ const path = require("node:path");
 
 const RETENTION_DAYS = 15;
 const CLEANUP_INTERVAL_MS = 6 * 60 * 60 * 1000;
+const CLEANUP_BATCH_SIZE = 100;
 
 /**
  * Remove payment proof images 15 days after a deposit is reviewed.
  * Deposit rows and wallet transaction history are retained; only proof files
  * are removed. Pending deposits are never selected.
  */
-async function cleanupExpiredDepositProofs(pool, uploadDir, { batchSize = 100 } = {}) {
+async function cleanupExpiredDepositProofs(pool, uploadDir, { batchSize = CLEANUP_BATCH_SIZE } = {}) {
   if (!Number.isSafeInteger(batchSize) || batchSize < 1 || batchSize > 1000) {
     throw new TypeError("Invalid cleanup batch size");
   }
@@ -35,7 +36,7 @@ async function cleanupExpiredDepositProofs(pool, uploadDir, { batchSize = 100 } 
     for (const row of expired.rows) {
       const filename = String(row.proof_file || "");
       if (filename) {
-        if (path.basename(filename) !== filename || filename.includes("\\") || filename.includes("\0")) {
+        if (path.basename(filename) !== filename || filename.includes("\\\\") || filename.includes("\\0")) {
           throw new Error("Unsafe deposit proof filename for deposit " + row.id);
         }
         try {
@@ -61,6 +62,11 @@ async function cleanupExpiredDepositProofs(pool, uploadDir, { batchSize = 100 } 
   }
 }
 
+/**
+ * Drain expired proofs in small transactions. Each pass handles at most 100
+ * rows, then yields to the event loop before checking for another batch.
+ * This prevents a fixed per-run cap from allowing a backlog to accumulate.
+ */
 function scheduleDepositProofCleanup(pool, uploadDir, {
   intervalMs = CLEANUP_INTERVAL_MS,
   logger = console
@@ -69,10 +75,18 @@ function scheduleDepositProofCleanup(pool, uploadDir, {
   const run = async () => {
     if (running) return;
     running = true;
+    let totalRemoved = 0;
     try {
-      const result = await cleanupExpiredDepositProofs(pool, uploadDir);
-      if (result.removed > 0) {
-        logger.info("Expired deposit proof files removed:", result.removed);
+      while (true) {
+        const result = await cleanupExpiredDepositProofs(pool, uploadDir, {
+          batchSize: CLEANUP_BATCH_SIZE
+        });
+        totalRemoved += result.removed;
+        if (result.removed < CLEANUP_BATCH_SIZE) break;
+        await new Promise(resolve => setImmediate(resolve));
+      }
+      if (totalRemoved > 0) {
+        logger.info("Expired deposit proof files removed:", totalRemoved);
       }
     } catch (error) {
       logger.error("Deposit proof retention cleanup failed:", error.message);
