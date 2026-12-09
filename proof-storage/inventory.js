@@ -72,7 +72,12 @@ async function buildProofStorageInventory({ pool, uploadDir, fsImpl = fs }) {
     }
   }
 
-  const entries = await fsImpl.readdir(uploadDir, { withFileTypes: true });
+  let entries = [];
+  try {
+    entries = await fsImpl.readdir(uploadDir, { withFileTypes: true });
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
   for (const entry of entries) {
     if (!entry.isFile()) continue;
     summary.diskFiles++;
