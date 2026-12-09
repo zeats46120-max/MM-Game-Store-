@@ -3,7 +3,7 @@
 A checked item means evidence has been collected, not merely that code exists.
 
 ## Render service
-- [ ] Configure the HTTP health-check path as `/health`.
+- [ ] Configure the HTTP health-check path as `/health` in Render Dashboard → service → Settings → Health Check Path → Save (the service currently reports an empty healthCheckPath).
 - [ ] Change auto-deploy to wait for CI checks to pass.
 - [ ] Reassess the Free plan, single instance, and Ohio region against Myanmar customer load and latency.
 - [ ] Confirm graceful shutdown behavior for the web service and any future background worker.
@@ -26,7 +26,9 @@ A checked item means evidence has been collected, not merely that code exists.
 
 ## Database and recovery
 - [ ] Confirm Neon database region, plan limits, connection limits, and SSL requirements.
-- [ ] Confirm automated backup/PITR retention on the Neon plan.
+- [ ] Confirm automated backup/PITR retention on the Neon plan. Neon documents a 6-hour maximum history window on Free, up to 7 days on Launch, and up to 30 days on Scale; scheduled snapshot backups are not available on Free. Verify the actual account plan and project settings rather than assuming a tier.
+- [ ] For portable backups, use `pg_dump` with Neon's direct (unpooled) connection string; do not use the pooled/PgBouncer endpoint. Store the archive encrypted outside Render and outside the database provider.
+- [ ] Restore with `pg_restore` into a newly created, isolated staging database first. Never point a restore command at production during a drill.
 - [ ] Configure an independent encrypted backup destination with access restricted to the owner.
 - [ ] Document backup cadence, retention, encryption, and who can access recovery credentials.
 - [ ] Perform a restore drill into a separate staging database using a recent backup; never test restore over production.
