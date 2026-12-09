@@ -5,7 +5,7 @@
 - Wallet deposit uploads are received through Multer disk storage in the service-local `uploads/` directory, capped at 5 MiB, and then checked against JPEG, PNG, and WebP file signatures before the final filename is stored in `wallet_deposits.proof_file`.
 - Wallet deposit proof downloads query the database with either the admin session or the owning customer ID, then serve the local file with `private, no-store` and `nosniff` headers.
 - The `/api/orders/:id/proof` endpoint is a private read endpoint using the admin-or-owning-customer authorization pattern and the local upload directory. The current customer order flow does not expose an order-proof upload route; do not treat legacy `orders.proof_file` values as evidence that new order uploads are supported.
-- The scheduled 15-day cleanup handles both reviewed wallet deposits and non-Pending orders. Pending records are excluded from both paths. Deposit age is measured from `COALESCE(reviewed_at, created_at)`; order age is measured from `orders.created_at`. Cleanup processes one row per short transaction and currently unlinks the local file before updating the row and committing.
+- The scheduled 15-day cleanup handles both reviewed wallet deposits and non-Pending orders. Pending records are excluded from both paths. Deposit age is measured from `COALESCE(reviewed_at, created_at)`; order age is measured from `orders.created_at`. The deployed durable deletion outbox queues the deletion intent and clears the proof reference atomically, then drains idempotent local-file deletions with retry state.
 - Render's current Free service filesystem is ephemeral. A successful deployment does not make local proof files durable.
 
 
@@ -19,13 +19,9 @@ The current main-branch source has a private order-proof **download** endpoint, 
 - Do not add or advertise a new order screenshot upload flow as part of the R2 migration unless a separate product requirement is approved.
 - Inventory order proof references before migration; an empty inventory is valid and should be reported as such.
 
-### Cleanup transaction crash window — rollout blocker
+### Cleanup transaction crash window — addressed for local storage; R2 adapter still gated
 
-The current local cleanup sequence is: begin transaction, select and lock one eligible row, unlink the local file, update `proof_file`, then commit. If the unlink succeeds but the database update or COMMIT fails (including a process crash before commit), PostgreSQL can roll back while the original file is already gone. The row can then retain a reference to a missing file. Existing tests cover file deletion failures and earlier committed batches, but do not cover an UPDATE/COMMIT failure after a successful unlink.
-
-Before enabling R2-backed retention, replace this with a recoverable deletion protocol. Preferred design: a durable deletion outbox/tombstone committed with the cleared reference, followed by an idempotent backend delete worker and retry state; alternatively, use a carefully designed quarantine/restore protocol with crash recovery. Add fault-injection tests for update failure, commit failure, process restart/recovery, provider timeout, and repeated deletion. A failed or uncertain provider delete must never silently lose the only database reference needed to retry.
-
-This is a code-level rollout blocker, not merely a documentation concern. Keep production storage mode unchanged until the implementation and tests prove recovery.
+The deployed local cleanup path now uses `proof_deletion_outbox`: it commits a deletion intent and clears the matching proof reference atomically, then drains the outbox. If a local unlink succeeds but the process crashes before the outbox row is removed, retry treats an already-missing file as success. Failed deletions remain queued with retry state. The R2 implementation must preserve this protocol and add provider-timeout, restart/recovery, and repeated-delete coverage before object-storage mode is enabled.
 
 ## Non-negotiable invariants
 
@@ -70,6 +66,18 @@ After application adapter code and staging tests are ready, configure these as R
 - `PROOF_S3_SECRET_ACCESS_KEY=<R2 Secret Access Key>`
 
 Do not add any of these secrets until the adapter is implemented and tested in a separate staging service. The production driver must remain `local`/unset until the full migration and rollback gates below pass. Never ask the owner to send secret values in chat.
+
+## Owner setup status (2026-12-09)
+
+The owner completed the Cloudflare R2 dashboard setup during this work session:
+
+- R2 subscription activated.
+- Private bucket created: `mm-game-store-private-proofs`.
+- Bucket storage class: Standard; location selection: Automatic with Cloudflare showing Asia Pacific; jurisdiction left at the default.
+- Account API token created with Object Read & Write, scoped only to `mm-game-store-private-proofs`, with a one-year TTL. Client IP filtering was left unset because a stable Render egress IP has not been established.
+- The owner reports saving the credential details locally. No credential values were shared in chat or committed to GitHub.
+
+This confirms dashboard setup only. It does not prove API connectivity from the application, and it does not authorize adding production environment variables or switching the live service to R2. The bucket must remain private.
 
 ## Provider selection
 
