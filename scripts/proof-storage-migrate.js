@@ -28,6 +28,7 @@ async function main() {
   if (options.apply) {
     if (process.env.PROOF_MIGRATION_ENV !== "staging" ||
         process.env.PROOF_MIGRATION_ALLOW_WRITE !== "1" ||
+        process.env.PROOF_MIGRATION_CONFIRM !== "I_UNDERSTAND_STAGING_ONLY" ||
         process.env.PROOF_STORAGE_DRIVER !== "s3") {
       throw new Error("Apply mode requires explicit staging migration flags and S3 driver");
     }
