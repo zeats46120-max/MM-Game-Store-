@@ -84,7 +84,7 @@ async function prepareAttempt(pool, job, candidates, workerId) {
     // incorrectly treating that provider as permanently exhausted.
     const retryableRateLimits = attempted.rows.filter(row =>
       row.status === "Pending" && typeof row.last_error === "string" &&
-      /\\(HTTP 429\\)$/.test(row.last_error)
+      row.last_error.endsWith("(HTTP 429)")
     );
     const retryableIds = new Set(retryableRateLimits.map(row => Number(row.provider_id)));
     const attemptedIds = new Set(attempted.rows
