@@ -52,7 +52,7 @@ test("admin completion is blocked until supplier outbox and attempt state are sa
   const routeEnd = server.indexOf('app.', routeStart + 10);
   const route = server.slice(routeStart, routeEnd === -1 ? undefined : routeEnd);
   assert.match(route, /SELECT id,status\\s+FROM supplier_order_outbox\\s+WHERE order_id=\\$1\\s+FOR UPDATE/);
-  assert.match(route, /outboxState\\.rows\\[0\\]\\.status!==\\"Completed\\"/);
+  assert.match(route, /outboxState\\.rows\\[0\\]\\.status!=="Completed"/);
   assert.match(route, /outboxState\\.rowCount && attemptCount===0/);
   assert.match(route, /completed_count/);
 });
