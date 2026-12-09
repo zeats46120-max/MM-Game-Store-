@@ -5,7 +5,7 @@
 - Wallet deposit uploads are received through Multer disk storage in the service-local `uploads/` directory, capped at 5 MiB, and then checked against JPEG, PNG, and WebP file signatures before the final filename is stored in `wallet_deposits.proof_file`.
 - Wallet deposit proof downloads query the database with either the admin session or the owning customer ID, then serve the local file with `private, no-store` and `nosniff` headers.
 - Order proof downloads use the same admin-or-owning-customer authorization pattern and the same local upload directory.
-- The scheduled 15-day cleanup currently handles reviewed wallet deposits only. It excludes Pending deposits, deletes one file per short transaction, and clears `wallet_deposits.proof_file` only after local deletion succeeds or the file is already absent.
+- The scheduled 15-day cleanup handles both reviewed wallet deposits and non-Pending orders. Pending records are excluded from both paths. Deposit age is measured from `COALESCE(reviewed_at, created_at)`; order age is measured from `orders.created_at`. Cleanup deletes one file per short transaction and clears only the matching proof reference after local deletion succeeds or the file is already absent.
 - Render's current Free service filesystem is ephemeral. A successful deployment does not make local proof files durable.
 
 ## Non-negotiable invariants
