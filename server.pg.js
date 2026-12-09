@@ -1490,6 +1490,20 @@ app.patch("/api/admin/orders/:id",admin,async(q,s)=>{
         throw new Error("Invalid order refund data");
       }
 
+      const refundClaim=await client.query(
+        `INSERT INTO order_refund_ledger(order_id,customer_id,amount)
+         VALUES($1,$2,$3)
+         ON CONFLICT(order_id) DO NOTHING
+         RETURNING order_id`,
+        [order.id,order.customer_id,order.price]
+      );
+
+      if(!refundClaim.rowCount){
+        await client.query("ROLLBACK");
+        inTransaction=false;
+        return s.status(409).json({error:"ဒီ Order အတွက် Refund ပေးပြီးသား ဖြစ်ပါသည်။"});
+      }
+
       const refund=await client.query(
         "UPDATE wallets SET balance=balance+$1,updated_at=NOW() WHERE customer_id=$2 RETURNING balance",
         [order.price,order.customer_id]
@@ -1499,16 +1513,22 @@ app.patch("/api/admin/orders/:id",admin,async(q,s)=>{
         throw new Error("Wallet not found for order refund");
       }
 
-      await client.query(
+      const refundTransaction=await client.query(
         `INSERT INTO wallet_transactions
          (customer_id,transaction_type,amount,reference_id,description)
-         VALUES($1,'REFUND',$2,$3,$4)`,
+         VALUES($1,'REFUND',$2,$3,$4)
+         RETURNING id`,
         [
           order.customer_id,
           order.price,
           "ORDER_REFUND:"+order.id,
           "Refund for rejected game order #"+order.id
         ]
+      );
+
+      await client.query(
+        "UPDATE order_refund_ledger SET wallet_transaction_id=$1 WHERE order_id=$2",
+        [refundTransaction.rows[0].id,order.id]
       );
     }
 
@@ -3487,7 +3507,50 @@ async function start(){
 
   await runWalletMigrations(pool);
 
-  // Completed/rejected deposit screenshots are retained for 15 days only.
+  // One durable refund claim per customer order, including prior legacy refunds.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS order_refund_ledger (
+      order_id INTEGER PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE,
+      customer_id INTEGER NOT NULL REFERENCES customers(id),
+      amount BIGINT NOT NULL CHECK(amount > 0),
+      wallet_transaction_id INTEGER UNIQUE REFERENCES wallet_transactions(id),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+
+  await pool.query(`
+    WITH legacy_refunds AS (
+      SELECT
+        id,
+        customer_id,
+        amount,
+        CASE
+          WHEN reference_id LIKE 'ORDER_REFUND:%'
+            AND split_part(reference_id,':',1)='ORDER_REFUND'
+            AND char_length(split_part(reference_id,':',2)) BETWEEN 1 AND 10
+            AND translate(split_part(reference_id,':',2),'0123456789','')=''
+          THEN
+            CASE
+              WHEN split_part(reference_id,':',2)::NUMERIC BETWEEN 1 AND 2147483647
+              THEN split_part(reference_id,':',2)::INTEGER
+            END
+        END AS order_id
+      FROM wallet_transactions
+      WHERE transaction_type='REFUND'
+    )
+    INSERT INTO order_refund_ledger(order_id,customer_id,amount,wallet_transaction_id)
+    SELECT DISTINCT ON (legacy_refunds.order_id)
+      legacy_refunds.order_id,
+      legacy_refunds.customer_id,
+      legacy_refunds.amount,
+      legacy_refunds.id
+    FROM legacy_refunds
+    JOIN orders ON orders.id=legacy_refunds.order_id
+    WHERE legacy_refunds.order_id IS NOT NULL
+    ORDER BY legacy_refunds.order_id,legacy_refunds.id ASC
+    ON CONFLICT(order_id) DO NOTHING
+  `);
+
   scheduleDepositProofCleanup(pool,uploadDir);
 
   // Per-game player/server ID and account verification preferences.
