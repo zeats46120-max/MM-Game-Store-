@@ -1624,6 +1624,19 @@ else{$('gameDetailSection').style.display='none';showAppPage('games');}
 let pendingOrderKey='';
 let pendingOrderPayload='';
 
+try{
+const savedOrderRetry=JSON.parse(sessionStorage.getItem('mmgs_pending_order_retry')||'null');
+if(savedOrderRetry && typeof savedOrderRetry.key==='string' &&
+   typeof savedOrderRetry.payload==='string' &&
+   /^[A-Za-z0-9._:-]{16,100}$/.test(savedOrderRetry.key)){
+pendingOrderKey=savedOrderRetry.key;
+pendingOrderPayload=savedOrderRetry.payload;
+}
+}catch(_){
+pendingOrderKey='';
+pendingOrderPayload='';
+}
+
 $('orderForm').onsubmit=async e=>{
 e.preventDefault();
 
@@ -1663,6 +1676,12 @@ pendingOrderKey=(window.crypto?.randomUUID)
  ? window.crypto.randomUUID()
  : Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)+'-'+Math.random().toString(36).slice(2);
 pendingOrderPayload=serializedOrder;
+try{
+sessionStorage.setItem('mmgs_pending_order_retry',JSON.stringify({
+key:pendingOrderKey,
+payload:pendingOrderPayload
+}));
+}catch(_){}
 }
 
 btn.disabled=true;
@@ -1710,6 +1729,7 @@ await loadWallet();
 await loadMyOrders();
 pendingOrderKey='';
 pendingOrderPayload='';
+try{sessionStorage.removeItem('mmgs_pending_order_retry');}catch(_){}
 
 }catch(err){
 msg.style.display='block';
