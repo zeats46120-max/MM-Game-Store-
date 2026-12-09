@@ -118,7 +118,7 @@ test("head returns metadata without exposing a provider URL", async () => {
     contentType: "image/jpeg",
     contentLength: 25,
     etag: '"etag"',
-    lastModified: new Date("2026-12-09T00:00:00.000Z')
+    lastModified: new Date("2026-12-09T00:00:00.000Z")
   });
   assert.equal("url" in result, false);
 });
