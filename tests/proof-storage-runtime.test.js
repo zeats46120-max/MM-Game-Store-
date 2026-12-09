@@ -85,6 +85,23 @@ test("S3 runtime opens only strict references and checks stored MIME metadata", 
   await assert.rejects(badRuntime.openReference({
     reference: "s3:v1:proofs/v1/" + "d".repeat(48) + ".webp"
   }), { code: "PROOF_STORAGE_INVALID_METADATA" });
+  const oversizedRuntime = createProofStorageRuntime({
+    driver: "s3",
+    uploadDir: "/unused",
+    storage: {
+      ...storage,
+      async get() {
+        return {
+          body: { destroy() {} },
+          contentType: "image/webp",
+          contentLength: 5 * 1024 * 1024 + 1
+        };
+      }
+    }
+  });
+  await assert.rejects(oversizedRuntime.openReference({
+    reference: "s3:v1:proofs/v1/" + "e".repeat(48) + ".webp"
+  }), { code: "PROOF_STORAGE_INVALID_METADATA" });
 });
 
 test("runtime rejects incomplete S3 providers, unsafe temporary names, and unsupported extensions", async () => {
