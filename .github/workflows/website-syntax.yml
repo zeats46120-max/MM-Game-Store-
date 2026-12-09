@@ -40,6 +40,11 @@ jobs:
         run: node --check suppliers/packetup-webhook-processor.js
       - name: Check PacketUP webhook inbox syntax
         run: node --check suppliers/packetup-webhook-inbox.js
+      - name: Check private proof storage modules syntax
+        run: |
+          node --check proof-storage/references.js
+          node --check proof-storage/s3.js
+          node --check proof-storage/runtime.js
       - name: Run unit tests
         run: npm test
       - name: Check inline browser JavaScript syntax
