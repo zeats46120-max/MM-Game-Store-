@@ -130,6 +130,31 @@ test("PostgreSQL outbox migration, atomic enqueue and concurrent claim are safe"
     assert.equal(persisted.rows[0].status, "Unknown");
     assert.equal(Number(persisted.rows[0].attempts), 1);
     assert.equal(persisted.rows[0].payload.suppliers[0].providerCode, "PACKETUP");
+
+    const expiredOrder = await pool.query("INSERT INTO orders DEFAULT VALUES RETURNING id");
+    const expiredOrderId = expiredOrder.rows[0].id;
+    await pool.query(
+      "INSERT INTO supplier_order_outbox(order_id,payload,idempotency_key,status,lease_owner,lease_expires_at) VALUES($1,$2::jsonb,$3,'Processing','crashed-worker',NOW()-INTERVAL '1 minute')",
+      [expiredOrderId, JSON.stringify({ orderId: expiredOrderId, suppliers: [] }), "mmgs-order-" + expiredOrderId]
+    );
+    await pool.query(
+      "INSERT INTO supplier_orders(order_id,provider_id,idempotency_key,status) VALUES($1,1,$2,'Pending')",
+      [expiredOrderId, "mmgs-" + expiredOrderId + "-1"]
+    );
+
+    const noNewJob = await claimNextSupplierJob(pool, {
+      workerId: "integration-worker-c",
+      leaseSeconds: 30
+    });
+    assert.equal(noNewJob, null);
+    const quarantined = await pool.query(`
+      SELECT ob.status AS outbox_status, so.status AS attempt_status
+      FROM supplier_order_outbox ob
+      JOIN supplier_orders so ON so.order_id=ob.order_id
+      WHERE ob.order_id=$1
+    `, [expiredOrderId]);
+    assert.equal(quarantined.rows[0].outbox_status, "Unknown");
+    assert.equal(quarantined.rows[0].attempt_status, "Unknown");
   } finally {
     if (pool) await pool.end();
     try { await adminPool.query("DROP SCHEMA IF EXISTS " + schema + " CASCADE"); }
