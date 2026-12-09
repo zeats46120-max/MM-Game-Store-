@@ -600,7 +600,7 @@ app.get("/api/customer/rankings",customer,async(q,s)=>{
           ON referred.referred_by_customer_id=inviter.id
         JOIN wallet_deposits d
           ON d.customer_id=referred.id
-         AND d.status='Completed'
+         AND d.status IN ('Completed','Approved')
         CROSS JOIN bounds b
         WHERE d.reviewed_at >= b.start_at
           AND d.reviewed_at <= NOW()
