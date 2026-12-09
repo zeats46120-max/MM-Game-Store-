@@ -103,19 +103,54 @@ function createPacketUpClient({
 
     let responseText;
     try {
-      responseText = await response.text();
+      const declaredLength = Number(response.headers?.get?.("content-length"));
+      if (Number.isFinite(declaredLength) && declaredLength > MAX_RESPONSE_BYTES) {
+        throw new PacketUpApiError("PacketUP response exceeded the 1 MiB safety limit.", {
+          status: response.status,
+          code: "PACKETUP_RESPONSE_TOO_LARGE",
+          outcomeUnknown: verb === "POST"
+        });
+      }
+
+      if (response.body && typeof response.body.getReader === "function") {
+        const reader = response.body.getReader();
+        const chunks = [];
+        let totalBytes = 0;
+        try {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            const chunk = Buffer.from(value);
+            totalBytes += chunk.length;
+            if (totalBytes > MAX_RESPONSE_BYTES) {
+              await reader.cancel().catch(() => {});
+              throw new PacketUpApiError("PacketUP response exceeded the 1 MiB safety limit.", {
+                status: response.status,
+                code: "PACKETUP_RESPONSE_TOO_LARGE",
+                outcomeUnknown: verb === "POST"
+              });
+            }
+            chunks.push(chunk);
+          }
+        } finally {
+          reader.releaseLock?.();
+        }
+        responseText = Buffer.concat(chunks, totalBytes).toString("utf8");
+      } else {
+        responseText = await response.text();
+        if (Buffer.byteLength(responseText, "utf8") > MAX_RESPONSE_BYTES) {
+          throw new PacketUpApiError("PacketUP response exceeded the 1 MiB safety limit.", {
+            status: response.status,
+            code: "PACKETUP_RESPONSE_TOO_LARGE",
+            outcomeUnknown: verb === "POST"
+          });
+        }
+      }
     } catch (error) {
+      if (error instanceof PacketUpApiError) throw error;
       throw new PacketUpApiError("PacketUP response could not be read.", {
         status: response.status,
         code: "PACKETUP_RESPONSE_READ_FAILED",
-        outcomeUnknown: verb === "POST"
-      });
-    }
-
-    if (Buffer.byteLength(responseText, "utf8") > MAX_RESPONSE_BYTES) {
-      throw new PacketUpApiError("PacketUP response exceeded the 1 MiB safety limit.", {
-        status: response.status,
-        code: "PACKETUP_RESPONSE_TOO_LARGE",
         outcomeUnknown: verb === "POST"
       });
     }
