@@ -156,7 +156,7 @@ test("environment factory requires HTTPS endpoint and complete credentials", () 
   storage.close();
   assert.throws(() => createS3ProofStorageFromEnv({
     ...base, PROOF_S3_ENDPOINT: "http://account-id.r2.cloudflarestorage.com"
-  }), /HTTPS URL/);
+  }), /HTTPS origin/);
   assert.throws(() => createS3ProofStorageFromEnv({
     ...base, PROOF_S3_SECRET_ACCESS_KEY: ""
   }), /credentials are required/);
