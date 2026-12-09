@@ -45,6 +45,7 @@ jobs:
           node --check proof-storage/references.js
           node --check proof-storage/s3.js
           node --check proof-storage/runtime.js
+          node --check proof-storage/routes.js
       - name: Run unit tests
         run: npm test
       - name: Check inline browser JavaScript syntax
