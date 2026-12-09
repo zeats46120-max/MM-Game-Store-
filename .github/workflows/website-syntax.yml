@@ -5,7 +5,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [website/wallet-referral-withdrawal-v1]
+    branches: [main]
 
 jobs:
   syntax:
@@ -33,7 +33,7 @@ jobs:
           const vm = require('node:vm');
           for (const file of ['public/index.html', 'public/admin.html']) {
             const html = fs.readFileSync(file, 'utf8');
-            const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
+            const scripts = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)];
             if (!scripts.length) throw new Error('No inline scripts found in ' + file);
             scripts.forEach((match, index) => {
               new vm.Script(match[1], { filename: file + '#script-' + (index + 1) });
