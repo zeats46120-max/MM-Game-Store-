@@ -33,6 +33,18 @@ fs.mkdirSync(uploadDir,{recursive:true});
 pool.on("error",e=>console.error("PostgreSQL pool error:",e.message));
 
 app.use(helmet({contentSecurityPolicy:false}));
+
+// Render readiness: return healthy only when PostgreSQL answers a lightweight query.
+app.get("/health",async(q,s)=>{
+  s.set("Cache-Control","no-store");
+  try{
+    const result=await pool.query("SELECT 1 AS ok");
+    if(!result.rowCount) return s.status(503).json({ok:false});
+    return s.status(200).json({ok:true});
+  }catch(_){
+    return s.status(503).json({ok:false});
+  }
+});
 app.use(express.json());
 app.use(express.urlencoded({extended:true}));
 
