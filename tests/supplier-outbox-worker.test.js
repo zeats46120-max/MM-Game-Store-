@@ -54,7 +54,7 @@ function preparedClient() {
     if (query.includes("SELECT id,player_id,server_id,status FROM orders")) {
       return { rowCount: 1, rows: [{ id: 42, player_id: "player-123", server_id: "zone-1", status: "Pending" }] };
     }
-    if (query.includes("SELECT provider_id FROM supplier_orders")) {
+    if (query.includes("SELECT id,provider_id,status,last_error,idempotency_key FROM supplier_orders")) {
       return { rowCount: 0, rows: [] };
     }
     if (query.includes("MAX(attempt_number)")) {
@@ -202,12 +202,59 @@ test("definitive provider rejection marks attempt failed and schedules next supp
   assert.equal(retry.params[2], 2, "worker should honor the supplier Retry-After header");
 });
 
+test("HTTP 429 retries the same supplier attempt with the same idempotency key after Retry-After", async () => {
+  const prepare = makeClient(query => {
+    if (query.includes("SELECT id,player_id,server_id,status FROM orders")) {
+      return { rowCount: 1, rows: [{ id: 42, player_id: "player-123", server_id: null, status: "Pending" }] };
+    }
+    if (query.includes("SELECT id,provider_id,status,last_error,idempotency_key FROM supplier_orders")) {
+      return { rowCount: 1, rows: [{
+        id: 99, provider_id: 2, status: "Pending",
+        last_error: "PACKETUP_RATE_LIMITED (HTTP 429)",
+        idempotency_key: "mmgs-42-2"
+      }] };
+    }
+    if (query.includes("UPDATE supplier_orders") && query.includes("RETURNING id,idempotency_key")) {
+      return { rowCount: 1, rows: [{ id: 99, idempotency_key: "mmgs-42-2" }] };
+    }
+    throw new Error("Unexpected retry preparation query: " + query);
+  });
+  const settle = failedClient();
+  const pool = makePool([prepare, settle]);
+  let apiArgs;
+  const worker = createSupplierOutboxWorker({
+    pool,
+    workerId: "worker-1",
+    clients: {
+      PACKETUP: {
+        async createOrder(args) {
+          apiArgs = args;
+          const error = new Error("rate limited");
+          error.code = "PACKETUP_RATE_LIMITED";
+          error.status = 429;
+          error.outcomeUnknown = false;
+          error.retryAfterSeconds = 7;
+          throw error;
+        }
+      }
+    },
+    claim: async () => job({ orderId: 42, suppliers: [candidates[1]] })
+  });
+  const result = await worker.runOnce();
+  assert.equal(result.status, "retry_scheduled");
+  assert.equal(apiArgs.idempotencyKey, "mmgs-42-2");
+  assert.equal(prepare.calls.some(call => call.query.includes("INSERT INTO supplier_orders")), false);
+  assert.ok(prepare.calls.some(call => call.query.includes("attempts=attempts+1")));
+  const retry = settle.calls.find(call => call.query.includes("available_at=NOW()"));
+  assert.equal(retry.params[2], 7);
+});
+
 test("worker does not call a supplier when no configured candidate remains", async () => {
   const prepare = makeClient(query => {
     if (query.includes("SELECT id,player_id,server_id,status FROM orders")) {
       return { rowCount: 1, rows: [{ id: 42, player_id: "player-123", server_id: null, status: "Pending" }] };
     }
-    if (query.includes("SELECT provider_id FROM supplier_orders")) return { rowCount: 0, rows: [] };
+    if (query.includes("SELECT id,provider_id,status,last_error,idempotency_key FROM supplier_orders")) return { rowCount: 0, rows: [] };
     if (query.includes("MAX(attempt_number)")) return { rowCount: 1, rows: [{ next_attempt: 1 }] };
     if (query.includes("UPDATE supplier_order_outbox")) return { rowCount: 1, rows: [{ id: 7, status: "Failed" }] };
     throw new Error("Unexpected query: " + query);
