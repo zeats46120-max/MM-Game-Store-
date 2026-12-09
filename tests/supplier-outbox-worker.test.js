@@ -170,6 +170,7 @@ test("ambiguous network outcome is quarantined and never retried", async () => {
   const result = await worker.runOnce();
   assert.equal(result.status, "unknown");
   assert.ok(settle.calls.some(x => x.query.includes("status='Unknown'")));
+  assert.ok(settle.calls.some(x => x.query.includes("attempts=GREATEST(attempts,1)")));
 });
 
 test("definitive provider rejection marks attempt failed and schedules next supplier", async () => {
@@ -186,6 +187,7 @@ test("definitive provider rejection marks attempt failed and schedules next supp
           error.code = "INVALID_SKU";
           error.status = 400;
           error.outcomeUnknown = false;
+          error.retryAfterSeconds = 2;
           throw error;
         }
       }
@@ -196,6 +198,8 @@ test("definitive provider rejection marks attempt failed and schedules next supp
   const result = await worker.runOnce();
   assert.equal(result.status, "retry_scheduled");
   assert.ok(settle.calls.some(x => x.query.includes("SET status='Failed'")));
+  const retry = settle.calls.find(x => x.query.includes("available_at=NOW()"));
+  assert.equal(retry.params[2], 2, "worker should honor the supplier Retry-After header");
 });
 
 test("worker does not call a supplier when no configured candidate remains", async () => {
