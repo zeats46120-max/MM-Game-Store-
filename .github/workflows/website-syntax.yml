@@ -3,7 +3,7 @@ name: Website syntax checks
 on:
   workflow_dispatch:
   pull_request:
-    branches: [main]
+    branches: [main, safety/customer-order-idempotency-v1]
   push:
     branches: [website/wallet-referral-withdrawal-v1]
 
