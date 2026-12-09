@@ -60,13 +60,16 @@ async function migrateLocalProofReferences({
   }
 
   for (const table of TABLES) {
-    const result = await pool.query(
-      "SELECT id,proof_file FROM " + table +
-      " WHERE proof_file IS NOT NULL AND proof_file<>'' ORDER BY id LIMIT $1",
-      [limit]
-    );
+    let afterId = "0";
+    while (true) {
+      const result = await pool.query(
+        "SELECT id,proof_file FROM " + table +
+        " WHERE proof_file IS NOT NULL AND proof_file<>'' AND id>$1 ORDER BY id LIMIT $2",
+        [afterId, limit]
+      );
+      if (!result.rows.length) break;
 
-    for (const row of result.rows) {
+      for (const row of result.rows) {
       summary.scanned++;
       let reference;
       try {
@@ -150,6 +153,9 @@ async function migrateLocalProofReferences({
         continue;
       }
       summary.migrated++;
+      }
+      afterId = result.rows[result.rows.length - 1].id;
+      if (result.rows.length < limit) break;
     }
   }
 
