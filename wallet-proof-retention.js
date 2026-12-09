@@ -31,6 +31,21 @@ async function runProofRetentionMigration(pool) {
     CREATE INDEX IF NOT EXISTS proof_deletion_outbox_created_idx
     ON proof_deletion_outbox(created_at,id)
   `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS proof_storage_orphan_outbox (
+      id BIGSERIAL PRIMARY KEY,
+      storage_ref TEXT NOT NULL UNIQUE,
+      attempts INTEGER NOT NULL DEFAULT 0 CHECK(attempts >= 0),
+      last_error_code TEXT,
+      next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await pool.query(`
+    CREATE INDEX IF NOT EXISTS proof_storage_orphan_outbox_created_idx
+    ON proof_storage_orphan_outbox(created_at,id)
+  `);
+
 }
 
 function validateLocalProofReference(value, table, id) {
@@ -116,6 +131,76 @@ async function drainProofDeletionOutbox(pool, uploadDir, {
             source: row.source_table,
             errorCode: code
           });
+        }
+        processed++;
+      } catch (error) {
+        try { await client.query("ROLLBACK"); } catch (_) {}
+        throw error;
+      }
+    }
+    return { deleted, failed, processed };
+  } finally {
+    client.release();
+  }
+}
+
+
+async function enqueueProofStorageOrphan(pool, storageReference) {
+  const reference = parseProofStorageReference(storageReference, "orphan", 0);
+  if (reference.driver !== "s3") {
+    throw new TypeError("Only S3 object references can enter the orphan outbox");
+  }
+  await pool.query(
+    "INSERT INTO proof_storage_orphan_outbox(storage_ref) VALUES($1) ON CONFLICT(storage_ref) DO NOTHING",
+    [reference.reference]
+  );
+}
+
+async function drainProofStorageOrphanOutbox(pool, {
+  storage = null,
+  batchSize = CLEANUP_BATCH_SIZE,
+  logger = console
+} = {}) {
+  if (!Number.isSafeInteger(batchSize) || batchSize < 1 || batchSize > 1000) {
+    throw new TypeError("Invalid orphan outbox batch size");
+  }
+  const client = await pool.connect();
+  let deleted = 0;
+  let failed = 0;
+  let processed = 0;
+  try {
+    while (processed < batchSize) {
+      await client.query("BEGIN");
+      try {
+        const result = await client.query(
+          "SELECT id,storage_ref FROM proof_storage_orphan_outbox " +
+          "WHERE next_attempt_at <= NOW() ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED"
+        );
+        if (!result.rowCount) {
+          await client.query("COMMIT");
+          break;
+        }
+        const row = result.rows[0];
+        try {
+          const reference = parseProofStorageReference(row.storage_ref, "orphan", row.id);
+          if (!storage || typeof storage.delete !== "function") {
+            const error = new Error("S3 proof storage is not configured for orphan deletion");
+            error.code = "STORAGE_UNAVAILABLE";
+            throw error;
+          }
+          await storage.delete({ key: reference.key });
+          await client.query("DELETE FROM proof_storage_orphan_outbox WHERE id=$1", [row.id]);
+          await client.query("COMMIT");
+          deleted++;
+        } catch (error) {
+          const code = String(error.code || "DELETE_FAILED").slice(0, 64);
+          await client.query(
+            "UPDATE proof_storage_orphan_outbox SET attempts=attempts+1,last_error_code=$2,next_attempt_at=NOW()+INTERVAL '15 minutes' WHERE id=$1",
+            [row.id, code]
+          );
+          await client.query("COMMIT");
+          failed++;
+          logger.error?.("Orphan proof deletion deferred for retry:", { errorCode: code });
         }
         processed++;
       } catch (error) {
@@ -261,10 +346,16 @@ function scheduleDepositProofCleanup(pool, uploadDir, {
       depositsRemoved += 0;
       ordersRemoved += 0;
       failed += retry.failed;
-      if (queued || depositsRemoved || ordersRemoved || failed || retry.deleted) {
+      const orphanRetry = await drainProofStorageOrphanOutbox(pool, {
+        batchSize: CLEANUP_BATCH_SIZE,
+        logger,
+        storage
+      });
+      failed += orphanRetry.failed;
+      if (queued || depositsRemoved || ordersRemoved || failed || retry.deleted || orphanRetry.deleted) {
         logger.info("Proof retention cleanup:", {
           queued,
-          deleted: depositsRemoved + ordersRemoved + retry.deleted,
+          deleted: depositsRemoved + ordersRemoved + retry.deleted + orphanRetry.deleted,
           failed
         });
       }
@@ -286,6 +377,8 @@ module.exports = {
   CLEANUP_INTERVAL_MS,
   runProofRetentionMigration,
   drainProofDeletionOutbox,
+  enqueueProofStorageOrphan,
+  drainProofStorageOrphanOutbox,
   cleanupExpiredDepositProofs,
   cleanupExpiredOrderProofs,
   scheduleDepositProofCleanup
