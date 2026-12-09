@@ -27,20 +27,6 @@ async function sendPrivateProof(response, runtime, reference, table, id, fallbac
     response.set("Content-Length", String(opened.contentLength));
   }
 
-  if (opened.driver === "local") {
-    return new Promise(resolve => {
-      response.sendFile(opened.path, error => {
-        if (error && !response.headersSent) {
-          response.status(error.statusCode === 404 ? 404 : 500)
-            .json({ error: fallbackMessage });
-        } else if (error && response.headersSent) {
-          response.destroy(error);
-        }
-        resolve();
-      });
-    });
-  }
-
   try {
     await pipeline(opened.body, response);
   } catch (error) {
