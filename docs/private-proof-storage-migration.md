@@ -203,3 +203,11 @@ The feature branch adds `npm run proofs:inventory` (`scripts/proof-storage-inven
 ## Guarded local-to-R2 migration command
 
 The feature branch also adds `npm run proofs:migrate`. It is dry-run by default and reports counts only. Apply mode requires `--apply` plus all explicit guards: `PROOF_MIGRATION_ENV=staging`, `PROOF_MIGRATION_ALLOW_WRITE=1`, `PROOF_MIGRATION_CONFIRM=I_UNDERSTAND_STAGING_ONLY`, and `PROOF_STORAGE_DRIVER=s3`, plus the R2 credentials. It processes bounded batches, validates the actual image signature and extension, uploads to a random key, verifies object MIME/size with `HeadObject`, and conditionally updates only the matching `proof_file` value. A concurrent reference change causes the new object to be deleted or queued as an orphan. Original local files are never deleted by this command. It must first be exercised against a staging database and bucket; do not run apply mode against production.
+
+
+### Migration CLI safety
+
+- `npm run proofs:inventory` is read-only and prints aggregate counts only.
+- `npm run proofs:migrate` defaults to dry-run and reads `DATABASE_URL`.
+- Apply mode requires `--apply`, `PROOF_MIGRATION_ENV=staging`, `PROOF_MIGRATION_ALLOW_WRITE=1`, `PROOF_MIGRATION_CONFIRM=I_UNDERSTAND_STAGING_ONLY`, `PROOF_STORAGE_DRIVER=s3`, and a separate `PROOF_MIGRATION_DATABASE_URL`. It refuses to use the same URL as `DATABASE_URL`.
+- Never set the apply flags or migration database URL on the production Render service. Apply mode has not been run; the operator must first create and verify a separate staging database and test backups/rollback.
