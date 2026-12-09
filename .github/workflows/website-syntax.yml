@@ -26,6 +26,8 @@ jobs:
         run: node --check referral-rewards.js
       - name: Check PacketUP adapter syntax
         run: node --check suppliers/packetup-client.js
+      - name: Check PacketUP webhook syntax
+        run: node --check suppliers/packetup-webhook.js
       - name: Run unit tests
         run: npm test
       - name: Check inline browser JavaScript syntax
