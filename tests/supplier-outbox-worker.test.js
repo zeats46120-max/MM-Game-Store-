@@ -254,7 +254,7 @@ test("retry cap does not refund while another supplier candidate remains", async
     pool,
     workerId: "worker-1",
     clients: {
-      PACKETUP: {
+      HEXZ: {
         async createOrder() {
           const error = new Error("invalid sku");
           error.code = "INVALID_SKU";
@@ -262,7 +262,8 @@ test("retry cap does not refund while another supplier candidate remains", async
           error.outcomeUnknown = false;
           throw error;
         }
-      }
+      },
+      PACKETUP: { async createOrder() { return { id: "pkt-42" }; } }
     },
     claim: async () => job()
   });
