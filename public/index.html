@@ -1699,8 +1699,6 @@ msg.style.background='#173d32';
 msg.style.color='#aaffd8';
 msg.textContent='အော်ဒါတင်ခြင်း အောင်မြင်ပါသည်။';
 
-pendingOrderKey='';
-pendingOrderPayload='';
 form.reset();
 $('gameSelect').value=selectedGame;
 $('serverIdInput').value='';
@@ -1710,6 +1708,8 @@ $('packageCards').querySelectorAll('.package-card').forEach(c=>{c.classList.remo
 
 await loadWallet();
 await loadMyOrders();
+pendingOrderKey='';
+pendingOrderPayload='';
 
 }catch(err){
 msg.style.display='block';
