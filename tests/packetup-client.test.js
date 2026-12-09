@@ -1,0 +1,185 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const {
+  PacketUpApiError,
+  createSignature,
+  createPacketUpClient
+} = require("../suppliers/packetup-client");
+
+function response(status, body) {
+  return {
+    status,
+    ok: status >= 200 && status < 300,
+    text: async () => typeof body === "string" ? body : JSON.stringify(body)
+  };
+}
+
+test("PacketUP HMAC-SHA256 signature matches the published test vector", () => {
+  const body = '{"sku":"pubg-660","quantity":1,"uid":"5123456789"}';
+  assert.equal(
+    createSignature({
+      secret: "sk_example",
+      timestamp: "1793088000",
+      method: "POST",
+      path: "/v1/orders",
+      bodyText: body,
+      idempotencyKey: "shop-58213"
+    }),
+    "d2c0d0811a93df7401fa5a02a7e2817450ccaeeb43cc68c04b79c25491f1dc56"
+  );
+});
+
+test("createOrder signs and sends the exact JSON bytes with a stable idempotency key", async () => {
+  let captured;
+  const client = createPacketUpClient({
+    apiKey: "kh_test",
+    secret: "sk_test",
+    now: () => 1793088000000,
+    fetchImpl: async (url, options) => {
+      captured = { url: String(url), options };
+      return response(201, { id: "order-123", status: "processing" });
+    }
+  });
+
+  const result = await client.createOrder({
+    sku: "pubg-660",
+    quantity: 1,
+    uid: "5123456789",
+    idempotencyKey: "store-order-42"
+  });
+
+  assert.deepEqual(result, { id: "order-123", status: "processing" });
+  assert.equal(captured.url, "https://packetuphub.com/v1/orders");
+  assert.equal(captured.options.method, "POST");
+  assert.equal(captured.options.body, '{"sku":"pubg-660","quantity":1,"uid":"5123456789"}');
+  assert.equal(captured.options.headers["X-Api-Key"], "kh_test");
+  assert.equal(captured.options.headers["X-Timestamp"], "1793088000");
+  assert.equal(captured.options.headers["Idempotency-Key"], "store-order-42");
+  assert.equal(
+    captured.options.headers["X-Signature"],
+    createSignature({
+      secret: "sk_test",
+      timestamp: "1793088000",
+      method: "POST",
+      path: "/v1/orders",
+      bodyText: captured.options.body,
+      idempotencyKey: "store-order-42"
+    })
+  );
+});
+
+test("GET requests sign the empty body and do not send a body", async () => {
+  let captured;
+  const client = createPacketUpClient({
+    apiKey: "kh_test",
+    secret: "sk_test",
+    now: () => 1793088000000,
+    fetchImpl: async (url, options) => {
+      captured = { url: String(url), options };
+      return response(200, { balance: "12.34" });
+    }
+  });
+
+  assert.deepEqual(await client.getBalance(), { balance: "12.34" });
+  assert.equal(captured.url, "https://packetuphub.com/v1/balance");
+  assert.equal(captured.options.body, undefined);
+  assert.equal(captured.options.headers["Content-Type"], undefined);
+  assert.equal(
+    captured.options.headers["X-Signature"],
+    createSignature({
+      secret: "sk_test",
+      timestamp: "1793088000",
+      method: "GET",
+      path: "/v1/balance"
+    })
+  );
+});
+
+test("the client never retries an order automatically after an uncertain network failure", async () => {
+  let calls = 0;
+  const client = createPacketUpClient({
+    apiKey: "kh_test",
+    secret: "sk_test",
+    fetchImpl: async () => {
+      calls += 1;
+      throw new Error("socket reset");
+    }
+  });
+
+  await assert.rejects(
+    client.createOrder({ sku: "pubg-660", quantity: 1, idempotencyKey: "order-42" }),
+    error => error instanceof PacketUpApiError &&
+      error.code === "PACKETUP_NETWORK_ERROR" &&
+      error.outcomeUnknown === true
+  );
+  assert.equal(calls, 1);
+});
+
+test("API 409 is returned as a definitive idempotency conflict", async () => {
+  const client = createPacketUpClient({
+    apiKey: "kh_test",
+    secret: "sk_test",
+    fetchImpl: async () => response(409, { code: "idempotency_conflict", detail: "Different order data" })
+  });
+
+  await assert.rejects(
+    client.createOrder({ sku: "pubg-660", quantity: 1, idempotencyKey: "order-42" }),
+    error => error instanceof PacketUpApiError &&
+      error.status === 409 &&
+      error.code === "idempotency_conflict" &&
+      error.outcomeUnknown === false
+  );
+});
+
+test("server errors on an order are marked outcome-unknown for reconciliation", async () => {
+  const client = createPacketUpClient({
+    apiKey: "kh_test",
+    secret: "sk_test",
+    fetchImpl: async () => response(503, { code: "internal_error" })
+  });
+
+  await assert.rejects(
+    client.createOrder({ sku: "pubg-660", quantity: 1, idempotencyKey: "order-42" }),
+    error => error instanceof PacketUpApiError &&
+      error.status === 503 &&
+      error.outcomeUnknown === true
+  );
+});
+
+test("order lookup safely encodes the supplier order ID", async () => {
+  let requestedUrl;
+  const client = createPacketUpClient({
+    apiKey: "kh_test",
+    secret: "sk_test",
+    fetchImpl: async url => {
+      requestedUrl = String(url);
+      return response(200, { id: "id/with space", status: "processing" });
+    }
+  });
+
+  await client.getOrder("id/with space");
+  assert.equal(requestedUrl, "https://packetuphub.com/v1/orders/id%2Fwith%20space");
+});
+
+test("invalid credentials, non-HTTPS URLs, and invalid order payloads are rejected", () => {
+  assert.throws(() => createPacketUpClient({ apiKey: "", secret: "secret" }), /apiKey/);
+  assert.throws(() => createPacketUpClient({
+    apiKey: "kh_test",
+    secret: "sk_test",
+    baseUrl: "http://packetuphub.com"
+  }), /HTTPS/);
+
+  const client = createPacketUpClient({ apiKey: "kh_test", secret: "sk_test" });
+  assert.throws(() => client.createOrder({
+    sku: "pubg-660",
+    quantity: 0,
+    idempotencyKey: "order-42"
+  }), /quantity/);
+  assert.throws(() => client.createOrder({
+    sku: "pubg-660",
+    quantity: 1,
+    idempotencyKey: ""
+  }), /idempotencyKey/);
+});
