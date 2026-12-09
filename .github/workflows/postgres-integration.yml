@@ -37,3 +37,5 @@ jobs:
         run: node --test tests/wallet-withdrawals.api.test.js
       - name: Run referral deposit API integration tests
         run: node --test tests/wallet-deposits.api.test.js
+      - name: Run wallet migration compatibility tests
+        run: node --test tests/wallet-migrations.integration.test.js
