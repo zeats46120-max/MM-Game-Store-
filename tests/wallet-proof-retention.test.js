@@ -226,3 +226,144 @@ test("outbox retry treats an already-unlinked file as success after a crash", as
     await fs.rm(dir, { recursive: true, force: true });
   }
 });
+
+
+const crypto = require("node:crypto");
+const { Pool } = require("pg");
+
+const databaseUrl = process.env.TEST_DATABASE_URL;
+if (!databaseUrl) {
+  test("proof retention PostgreSQL integration needs TEST_DATABASE_URL", { skip: true }, () => {});
+} else {
+  const schema = "mmgs_proof_retention_" + crypto.randomBytes(6).toString("hex");
+  let adminPool;
+  let appPool;
+  let integrationDir;
+
+  test.before(async () => {
+    adminPool = new Pool({ connectionString: databaseUrl, max: 2 });
+    await adminPool.query("CREATE SCHEMA " + schema);
+    appPool = new Pool({
+      connectionString: databaseUrl,
+      options: "-c search_path=" + schema,
+      max: 4
+    });
+    integrationDir = await fs.mkdtemp(path.join(os.tmpdir(), "mmgs-proof-retention-pg-"));
+    await appPool.query(`
+      CREATE TABLE wallet_deposits (
+        id BIGSERIAL PRIMARY KEY,
+        proof_file TEXT NOT NULL,
+        status TEXT NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        reviewed_at TIMESTAMPTZ
+      )
+    `);
+    await appPool.query(`
+      CREATE TABLE orders (
+        id BIGSERIAL PRIMARY KEY,
+        proof_file TEXT NOT NULL,
+        status TEXT NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+    await runProofRetentionMigration(appPool);
+    await runProofRetentionMigration(appPool);
+  });
+
+  test.after(async () => {
+    if (appPool) await appPool.end();
+    if (adminPool) {
+      try { await adminPool.query("DROP SCHEMA IF EXISTS " + schema + " CASCADE"); }
+      finally { await adminPool.end(); }
+    }
+    if (integrationDir) await fs.rm(integrationDir, { recursive: true, force: true });
+  });
+
+  test("PostgreSQL proof outbox migration is repeatable and has retry metadata", async () => {
+    const columns = await appPool.query(
+      "SELECT column_name FROM information_schema.columns WHERE table_schema=$1 AND table_name='proof_deletion_outbox'",
+      [schema]
+    );
+    const names = columns.rows.map(row => row.column_name);
+    for (const required of ["source_table", "source_record_id", "storage_ref", "attempts", "last_error_code", "next_attempt_at"]) {
+      assert.ok(names.includes(required), "missing outbox column " + required);
+    }
+  });
+
+  test("PostgreSQL commits the deletion intent before removing an expired deposit proof", async () => {
+    const filename = "pg-deposit-proof.jpg";
+    await fs.writeFile(path.join(integrationDir, filename), "proof");
+    const inserted = await appPool.query(
+      "INSERT INTO wallet_deposits(proof_file,status,created_at,reviewed_at) VALUES($1,'Completed',NOW()-INTERVAL '30 days',NOW()-INTERVAL '20 days') RETURNING id",
+      [filename]
+    );
+    const result = await cleanupExpiredDepositProofs(appPool, integrationDir);
+    assert.deepEqual(result, { removed: 1, queued: 1, failed: 0 });
+    const source = await appPool.query("SELECT proof_file FROM wallet_deposits WHERE id=$1", [inserted.rows[0].id]);
+    assert.equal(source.rows[0].proof_file, "");
+    const outbox = await appPool.query("SELECT count(*)::int AS count FROM proof_deletion_outbox");
+    assert.equal(outbox.rows[0].count, 0);
+    await assert.rejects(fs.access(path.join(integrationDir, filename)));
+  });
+
+  test("PostgreSQL retains failed deletions and drains them safely on retry", async () => {
+    const blocked = "pg-blocked-proof.jpg";
+    await fs.mkdir(path.join(integrationDir, blocked));
+    const inserted = await appPool.query(
+      "INSERT INTO orders(proof_file,status,created_at) VALUES($1,'Completed',NOW()-INTERVAL '30 days') RETURNING id",
+      [blocked]
+    );
+    const first = await cleanupExpiredOrderProofs(appPool, integrationDir, { logger: { error() {} } });
+    assert.deepEqual(first, { removed: 0, queued: 1, failed: 1 });
+    const source = await appPool.query("SELECT proof_file FROM orders WHERE id=$1", [inserted.rows[0].id]);
+    assert.equal(source.rows[0].proof_file, "");
+    const pending = await appPool.query("SELECT attempts FROM proof_deletion_outbox");
+    assert.equal(pending.rows[0].attempts, 1);
+
+    await fs.rm(path.join(integrationDir, blocked), { recursive: true, force: true });
+    await appPool.query("UPDATE proof_deletion_outbox SET next_attempt_at=NOW()");
+    const retried = await drainProofDeletionOutbox(appPool, integrationDir);
+    assert.deepEqual(retried, { deleted: 1, failed: 0, processed: 1 });
+    const remaining = await appPool.query("SELECT count(*)::int AS count FROM proof_deletion_outbox");
+    assert.equal(remaining.rows[0].count, 0);
+  });
+
+  test("PostgreSQL rolls back the outbox intent when clearing the source reference fails", async () => {
+    const filename = "pg-rollback-proof.jpg";
+    await fs.writeFile(path.join(integrationDir, filename), "proof");
+    await appPool.query(`
+      CREATE FUNCTION reject_proof_reference_clear() RETURNS trigger
+      LANGUAGE plpgsql AS $$
+      BEGIN
+        IF NEW.proof_file = '' THEN
+          RAISE EXCEPTION 'injected proof reference update failure';
+        END IF;
+        RETURN NEW;
+      END;
+      $$
+    `);
+    await appPool.query(`
+      CREATE TRIGGER reject_proof_reference_clear
+      BEFORE UPDATE ON wallet_deposits
+      FOR EACH ROW EXECUTE FUNCTION reject_proof_reference_clear()
+    `);
+    const inserted = await appPool.query(
+      "INSERT INTO wallet_deposits(proof_file,status,created_at,reviewed_at) VALUES($1,'Rejected',NOW()-INTERVAL '30 days',NOW()-INTERVAL '20 days') RETURNING id",
+      [filename]
+    );
+    try {
+      await assert.rejects(
+        cleanupExpiredDepositProofs(appPool, integrationDir),
+        /injected proof reference update failure/
+      );
+      const source = await appPool.query("SELECT proof_file FROM wallet_deposits WHERE id=$1", [inserted.rows[0].id]);
+      assert.equal(source.rows[0].proof_file, filename);
+      const outbox = await appPool.query("SELECT count(*)::int AS count FROM proof_deletion_outbox");
+      assert.equal(outbox.rows[0].count, 0);
+      assert.equal(await fs.readFile(path.join(integrationDir, filename), "utf8"), "proof");
+    } finally {
+      await appPool.query("DROP TRIGGER reject_proof_reference_clear ON wallet_deposits");
+      await appPool.query("DROP FUNCTION reject_proof_reference_clear()");
+    }
+  });
+}
