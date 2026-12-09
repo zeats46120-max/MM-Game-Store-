@@ -197,7 +197,7 @@ test("definitive provider rejection marks attempt failed and schedules next supp
 
   const result = await worker.runOnce();
   assert.equal(result.status, "retry_scheduled");
-  assert.ok(settle.calls.some(x => x.query.includes("SET status='Failed'")));
+  assert.ok(settle.calls.some(x => x.query.includes("SET status=CASE WHEN $3 THEN 'Pending' ELSE 'Failed' END")));
   const retry = settle.calls.find(x => x.query.includes("available_at=NOW()"));
   assert.equal(retry.params[2], 2, "worker should honor the supplier Retry-After header");
 });
