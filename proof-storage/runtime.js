@@ -97,17 +97,16 @@ function createProofStorageRuntime({ driver = "local", uploadDir, storage = null
         throw error;
       }
       const result = await storage.get({ key: parsed.key });
-      if (result.contentType && result.contentType !== details.contentType) {
+      if (result.contentType !== details.contentType) {
         result.body?.destroy?.();
-        const error = new Error("Stored proof MIME metadata does not match its validated extension");
+        const error = new Error("Stored proof MIME metadata is missing or does not match its validated extension");
         error.code = "PROOF_STORAGE_INVALID_METADATA";
         throw error;
       }
-      if (result.contentLength !== null && result.contentLength !== undefined &&
-          (!Number.isSafeInteger(result.contentLength) ||
-           result.contentLength < 1 || result.contentLength > 5 * 1024 * 1024)) {
+      if (!Number.isSafeInteger(result.contentLength) ||
+          result.contentLength < 1 || result.contentLength > 5 * 1024 * 1024) {
         result.body?.destroy?.();
-        const error = new Error("Stored proof size is outside the allowed range");
+        const error = new Error("Stored proof size metadata is missing or outside the allowed range");
         error.code = "PROOF_STORAGE_INVALID_METADATA";
         throw error;
       }
