@@ -12,6 +12,7 @@ const {Pool}=require("pg");
 const {registerWalletWithdrawalRoutes}=require("./wallet-withdrawals");
 const {registerWalletDepositRoutes}=require("./wallet-deposits");
 const {runWalletMigrations}=require("./wallet-migrations");
+const {runPacketUpWebhookInboxMigration,acceptPacketUpWebhookEvent}=require("./suppliers/packetup-webhook-inbox");
 const {createSessionMiddleware,csrfTokenHandler,csrfProtection,admin,customer,startCustomerSession}=require("./session-security");
 
 if(!process.env.DATABASE_URL||!process.env.SESSION_SECRET){
@@ -32,6 +33,45 @@ fs.mkdirSync(uploadDir,{recursive:true});
 pool.on("error",e=>console.error("PostgreSQL pool error:",e.message));
 
 app.use(helmet({contentSecurityPolicy:false}));
+
+// Supplier webhook is authenticated by its raw-body HMAC, not browser sessions or CSRF.
+app.post("/webhooks/packetup",
+  rateLimit({windowMs:60000,limit:300,standardHeaders:true,legacyHeaders:false}),
+  express.raw({type:"application/json",limit:"1mb"}),
+  async(q,s)=>{
+    try{
+      const secrets=[
+        process.env.PACKETUP_WEBHOOK_SECRET,
+        process.env.PACKETUP_WEBHOOK_SECRET_PREVIOUS
+      ].filter(Boolean);
+      if(!secrets.length){
+        return s.status(503).json({error:"Supplier webhook is not configured"});
+      }
+      const result=await acceptPacketUpWebhookEvent(pool,{
+        secret:secrets.length===1?secrets[0]:secrets,
+        eventId:q.get("X-Webhook-Id"),
+        eventType:q.get("X-Webhook-Event"),
+        timestamp:q.get("X-Webhook-Timestamp"),
+        signature:q.get("X-Webhook-Signature"),
+        rawBody:q.body
+      });
+      return s.sendStatus(204);
+    }catch(error){
+      if(error.code==="PACKETUP_WEBHOOK_SIGNATURE_INVALID"){
+        return s.status(401).json({error:"Invalid supplier webhook signature"});
+      }
+      if(error.code==="PACKETUP_WEBHOOK_INVALID_EVENT"){
+        return s.status(400).json({error:"Invalid supplier webhook event"});
+      }
+      if(error.code==="PACKETUP_WEBHOOK_NOT_CONFIGURED"){
+        return s.status(503).json({error:"Supplier webhook is not configured"});
+      }
+      console.error("PacketUP webhook inbox error:",error.message);
+      return s.status(500).json({error:"Supplier webhook could not be stored"});
+    }
+  }
+);
+
 app.use(express.json());
 app.use(express.urlencoded({extended:true}));
 
@@ -3264,6 +3304,8 @@ async function start(){
     CREATE INDEX IF NOT EXISTS supplier_attempt_reconciliations_order_idx
     ON supplier_attempt_reconciliations(order_id, created_at DESC, id DESC)
   `);
+
+  await runPacketUpWebhookInboxMigration(pool);
 
   await pool.query(`
     CREATE INDEX IF NOT EXISTS supplier_package_mappings_package_idx

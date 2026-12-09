@@ -1,6 +1,8 @@
 "use strict";
 
-const { verifyWebhookSignature, MAX_WEBHOOK_BYTES } = require("./packetup-webhook");
+const { verifyWebhookSignature } = require("./packetup-webhook");
+
+const MAX_WEBHOOK_BYTES = 1024 * 1024;
 
 const ALLOWED_EVENTS = new Set([
   "order.completed",
