@@ -24,14 +24,14 @@ async function cleanupExpiredDepositProofs(pool, uploadDir, { batchSize = CLEANU
       await client.query("BEGIN");
       try {
         const expired = await client.query(
-          `SELECT id, proof_file
+          \`SELECT id, proof_file
            FROM wallet_deposits
            WHERE status IN ('Completed','Approved','Rejected')
              AND COALESCE(reviewed_at, created_at) <= NOW() - INTERVAL '15 days'
              AND proof_file <> ''
            ORDER BY COALESCE(reviewed_at, created_at), id
            LIMIT 1
-           FOR UPDATE SKIP LOCKED`
+           FOR UPDATE SKIP LOCKED\`
         );
 
         if (!expired.rowCount) {
@@ -41,7 +41,7 @@ async function cleanupExpiredDepositProofs(pool, uploadDir, { batchSize = CLEANU
 
         const row = expired.rows[0];
         const filename = String(row.proof_file || "");
-        if (path.basename(filename) !== filename || filename.includes("\\\\") || filename.includes("\\0")) {
+        if (path.basename(filename) !== filename || filename.includes("\\") || filename.includes("\0")) {
           throw new Error("Unsafe deposit proof filename for deposit " + row.id);
         }
 
