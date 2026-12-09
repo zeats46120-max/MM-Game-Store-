@@ -2003,7 +2003,7 @@ withdrawalForm.onsubmit=async e=>{
   form.reset();
   await loadWallet();
  }catch(err){
-  $('withdrawalMessage').textContent=err.message+' — Request အခြေအနေ မသေချာသေးပါက အချက်အလက်မပြောင်းဘဲ တူညီသော Request ကို ပြန်တင်ပါ။';
+  $('withdrawalMessage').textContent=err.message+(pendingWithdrawalRequest?' — Request အခြေအနေ မသေချာသေးပါက အချက်အလက်မပြောင်းဘဲ တူညီသော Request ကို ပြန်တင်ပါ။':'');
   await loadWallet();
  }finally{
   withdrawalSubmitting=false;
