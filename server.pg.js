@@ -12,6 +12,7 @@ const {Pool}=require("pg");
 const {registerWalletWithdrawalRoutes}=require("./wallet-withdrawals");
 const {registerWalletDepositRoutes}=require("./wallet-deposits");
 const {runWalletMigrations}=require("./wallet-migrations");
+const {runSupplierOutboxMigration,enqueueSupplierOrder}=require("./supplier-outbox");
 const {validateOrderIdempotencyKey,createOrderRequestHash}=require("./customer-order-idempotency");
 const {scheduleDepositProofCleanup}=require("./wallet-proof-retention");
 const {createSessionMiddleware,csrfTokenHandler,csrfProtection,admin,customer,startCustomerSession}=require("./session-security");
@@ -1074,6 +1075,20 @@ app.post("/api/orders",customer,async(q,s)=>{
       [customerId,idempotencyKey,requestHash,order.rows[0].id]
     );
 
+    // Queue only when an enabled, fully mapped supplier can receive this order.
+    // The outbox row commits atomically with the wallet debit and purchase ledger.
+    const dispatchableSuppliers=await getEligibleSuppliers(client,pid);
+    const mappedSuppliers=dispatchableSuppliers.filter(item=>
+      typeof item.supplier_game_code==="string" && item.supplier_game_code.trim() &&
+      typeof item.supplier_package_code==="string" && item.supplier_package_code.trim()
+    );
+    if(mappedSuppliers.length){
+      await enqueueSupplierOrder(client,{
+        orderId:Number(order.rows[0].id),
+        suppliers:mappedSuppliers
+      });
+    }
+
     await client.query("COMMIT");
     inTransaction=false;
 
@@ -1339,6 +1354,17 @@ app.patch("/api/admin/orders/:id",admin,async(q,s)=>{
     }
 
     if(status==="Completed"){
+      const outboxState=await client.query(`
+        SELECT id,status FROM supplier_order_outbox WHERE order_id=$1 FOR UPDATE
+      `,[orderId]);
+      if(outboxState.rowCount && outboxState.rows[0].status!=="Completed"){
+        await client.query("ROLLBACK");
+        inTransaction=false;
+        return s.status(409).json({
+          error:"Supplier submission မပြီးသေးပါ။ Supplier result အတည်ပြုပြီးမှ Completed လုပ်နိုင်ပါမည်။",
+          supplier_outbox_status:outboxState.rows[0].status
+        });
+      }
       const supplierState=await client.query(`
         SELECT
           COUNT(*)::int AS attempt_count,
@@ -1354,7 +1380,8 @@ app.patch("/api/admin/orders/:id",admin,async(q,s)=>{
       const completedCount=Number(supplierState.rows[0]?.completed_count||0);
       const unresolvedCount=Number(supplierState.rows[0]?.unresolved_count||0);
 
-      if(attemptCount>0 && (completedCount===0 || unresolvedCount>0)){
+      if((outboxState.rowCount && attemptCount===0) ||
+        (attemptCount>0 && (completedCount===0 || unresolvedCount>0))){
         await client.query("ROLLBACK");
         inTransaction=false;
         return s.status(409).json({
@@ -1364,6 +1391,26 @@ app.patch("/api/admin/orders/:id",admin,async(q,s)=>{
     }
 
     if(status==="Rejected"){
+      const outboxState=await client.query(`
+        SELECT id,status FROM supplier_order_outbox WHERE order_id=$1 FOR UPDATE
+      `,[orderId]);
+      if(outboxState.rowCount && outboxState.rows[0].status==="Pending"){
+        await client.query(`
+          UPDATE supplier_order_outbox
+          SET status='Failed',
+              last_error='Cancelled before supplier submission by admin rejection',
+              updated_at=NOW()
+          WHERE id=$1 AND status='Pending'
+        `,[outboxState.rows[0].id]);
+      }else if(outboxState.rowCount &&
+        !["Failed","Completed"].includes(outboxState.rows[0].status)){
+        await client.query("ROLLBACK");
+        inTransaction=false;
+        return s.status(409).json({
+          error:"Supplier result မသေချာသေးပါ။ Supplier Attempt ကို စစ်ဆေးပြီးမှ Refund လုပ်နိုင်ပါမည်။",
+          supplier_outbox_status:outboxState.rows[0].status
+        });
+      }
       const unresolved=await client.query(`
         SELECT id,status
         FROM supplier_orders
@@ -1380,6 +1427,21 @@ app.patch("/api/admin/orders/:id",admin,async(q,s)=>{
           error:"Supplier result မသေချာသေးပါ။ Supplier Attempt ကို စစ်ဆေးပြီးမှ Refund လုပ်နိုင်ပါမည်။",
           supplier_status:unresolved.rows[0].status
         });
+      }
+
+      if(outboxState.rowCount && outboxState.rows[0].status==="Completed"){
+        const attemptCount=await client.query(
+          "SELECT COUNT(*)::int AS count FROM supplier_orders WHERE order_id=$1",
+          [orderId]
+        );
+        if(Number(attemptCount.rows[0]?.count||0)===0){
+          await client.query("ROLLBACK");
+          inTransaction=false;
+          return s.status(409).json({
+            error:"Supplier submission လက်ခံထားကြောင်းရှိသော်လည်း Supplier Attempt မှတ်တမ်းမရှိသေးပါ။ Refund ကို ယာယီပိတ်ထားပါသည်။",
+            supplier_outbox_status:"Completed"
+          });
+        }
       }
 
       if(!order.customer_id || !Number.isSafeInteger(Number(order.price)) || Number(order.price)<=0){
@@ -1513,6 +1575,32 @@ app.post("/api/admin/orders/:orderId/supplier-attempts/:attemptId/reconcile",adm
 
     if(updated.rowCount!==1){
       const e=new Error("Supplier Attempt Status ပြောင်းလဲမှု မအောင်မြင်ပါ။"); e.statusCode=409; throw e;
+    }
+
+    const outboxState=await client.query(
+      "SELECT id,status FROM supplier_order_outbox WHERE order_id=$1 FOR UPDATE",
+      [orderId]
+    );
+    if(outboxState.rowCount && outboxState.rows[0].status==="Unknown"){
+      const outboxStatus=nextStatus==="Completed"?"Completed":"Failed";
+      const outboxUpdate=await client.query(`
+        UPDATE supplier_order_outbox
+        SET status=$2,
+            supplier_order_id=COALESCE(
+              (SELECT supplier_order_id FROM supplier_orders WHERE id=$3),
+              supplier_order_id
+            ),
+            lease_owner=NULL,
+            lease_expires_at=NULL,
+            last_error=CASE WHEN $2='Completed' THEN NULL ELSE 'Supplier attempt reconciled as failed by admin' END,
+            completed_at=CASE WHEN $2='Completed' THEN NOW() ELSE NULL END,
+            updated_at=NOW()
+        WHERE id=$1 AND status='Unknown'
+        RETURNING id
+      `,[outboxState.rows[0].id,outboxStatus,attemptId]);
+      if(outboxUpdate.rowCount!==1){
+        const e=new Error("Supplier Outbox Reconciliation ပြောင်းလဲမှု မအောင်မြင်ပါ။"); e.statusCode=409; throw e;
+      }
     }
 
     if(nextStatus==="Completed"){
@@ -3302,6 +3390,8 @@ async function start(){
     CREATE INDEX IF NOT EXISTS supplier_orders_order_history_idx
     ON supplier_orders(order_id, id DESC)
   `);
+
+  await runSupplierOutboxMigration(pool);
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS customer_order_idempotency (
