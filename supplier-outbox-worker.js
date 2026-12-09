@@ -6,6 +6,7 @@ const {
   markSupplierJobUnknown,
   retrySupplierJob
 } = require("./supplier-outbox");
+const { finalizeFailedSupplierOrder } = require("./order-refunds");
 
 function requiredText(value, name, maxLength = 200) {
   if (typeof value !== "string" || !value.trim() || value.length > maxLength) {
@@ -102,7 +103,8 @@ async function prepareAttempt(pool, job, candidates, workerId) {
             updated_at=NOW()
         WHERE id=$1 AND status='Processing' AND lease_owner=$2
       `, [job.id, workerId]);
-      return { exhausted: true };
+      const finalization = await finalizeFailedSupplierOrder(client, payload.orderId);
+      return { exhausted: true, finalization };
     }
 
     const retryRow = retryableRateLimits.find(row =>
@@ -169,12 +171,16 @@ async function settleDefinitiveFailure(pool, job, workerId, attemptId, error, re
           attempts=GREATEST(attempts,1), last_error=$2, updated_at=NOW()
       WHERE id=$1 AND status='Pending'
     `, [attemptId, errorSummary(error), Number(error?.status) === 429]);
-    return retrySupplierJob(client, {
+    const result = await retrySupplierJob(client, {
       jobId: Number(job.id),
       workerId,
       error: errorSummary(error),
       delaySeconds: retryDelaySeconds
     });
+    if (result.status === "Failed") {
+      result.finalization = await finalizeFailedSupplierOrder(client, Number(job.order_id));
+    }
+    return result;
   });
 }
 
@@ -251,7 +257,14 @@ function createSupplierOutboxWorker({
         return { status: "unknown", reason: "attempt_preparation_failed" };
       }
       if (prepared.terminal) return { status: "cancelled" };
-      if (prepared.exhausted) return { status: "failed", reason: "no_supplier_available" };
+      if (prepared.exhausted) {
+        const finalization = prepared.finalization || { status: "manual_review" };
+        return {
+          status: finalization.status === "manual_review" ? "unknown" : "failed",
+          reason: "no_supplier_available",
+          refundStatus: finalization.status
+        };
+      }
 
       const { candidate, order, attemptId, attemptKey, orderId } = prepared;
       const providerClient = clients[candidate.providerCode];
@@ -279,9 +292,12 @@ function createSupplierOutboxWorker({
           pool, job, owner, attemptId, error, retryDelay
         );
         return {
-          status: result.status === "Failed" ? "failed" : "retry_scheduled",
+          status: result.status === "Failed"
+            ? (result.finalization?.status === "manual_review" ? "unknown" : "failed")
+            : "retry_scheduled",
           orderId,
           providerCode: candidate.providerCode,
+          refundStatus: result.finalization?.status,
           error: summary
         };
       }
