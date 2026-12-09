@@ -171,3 +171,13 @@ A storage outage must fail the upload clearly. It must not create a database row
 ## Rollout gate
 
 The production switch is blocked until all tests above pass, existing files are migrated and verified, the provider and budget are chosen, secrets are installed securely, and a rollback drill is recorded. Supplier workers, payment processing, wallet logic, and customer order/refund behavior are outside this change and must remain unchanged.
+
+## Implementation integration notes (verified against current source)
+
+- The current runtime creates the local `uploads/` directory at startup and configures Multer disk storage in `server.pg.js`. The deposit upload route uses a shared upload helper and performs file-signature validation before inserting the database reference. A provider implementation must not replace this path until it can preserve the same validation and cleanup guarantees.
+- Private order and deposit proof downloads are currently implemented directly in `server.pg.js`. Both perform admin-or-owning-customer authorization before sending a local file. The R2 change must extract a shared private streaming path only after preserving these authorization queries and response headers; never move authorization into the storage adapter.
+- The retention module currently assumes every outbox reference is a local basename and drains it with `fs.promises.unlink`. R2 references therefore require a strict versioned reference parser and a provider-aware outbox worker. Unknown/malformed reference schemes must be retained for investigation, not interpreted as local paths or silently discarded.
+- The repository uses `npm ci` in both GitHub Actions workflows. Adding `@aws-sdk/client-s3` requires a real regenerated and committed `package-lock.json`; changing only `package.json` will make CI fail. Do not hand-edit lockfile dependency trees.
+- GitHub Actions already runs unit tests and PostgreSQL proof-retention integration tests on pull requests. Extend these checks with injected S3-client tests for private put/get/head/delete, not-found idempotency, provider timeout/retry, malformed references, and outbox crash/restart behavior. A live R2 connectivity check belongs only in a separate staging environment with secrets configured there.
+- The current workflows install dependencies with `npm ci`, so the adapter branch must be validated by the existing CI before it can be considered merge-ready. The production Render service must continue deploying only from `main`; do not add R2 secrets or change the production storage driver as part of this implementation PR.
+
