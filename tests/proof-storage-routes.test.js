@@ -197,3 +197,32 @@ test("invalid proof IDs are rejected and S3 read failures return 503", async () 
   });
   assert.equal(queries, 1);
 });
+
+test("local proof download refuses a symlink that points outside the uploads directory", async () => {
+  const fs = require("node:fs/promises");
+  const os = require("node:os");
+  const path = require("node:path");
+  const { createProofStorageRuntime } = require("../proof-storage/runtime");
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "mmgs-private-proof-symlink-"));
+  const outside = await fs.mkdtemp(path.join(os.tmpdir(), "mmgs-private-proof-outside-"));
+  try {
+    await fs.writeFile(path.join(outside, "secret.jpg"), "must-not-leak");
+    await fs.symlink(path.join(outside, "secret.jpg"), path.join(dir, "linked.jpg"));
+    const pool = {
+      async query() {
+        return { rowCount: 1, rows: [{ proof_file: "linked.jpg" }] };
+      }
+    };
+    const runtime = createProofStorageRuntime({ driver: "local", uploadDir: dir });
+    await withServer({ pool, runtime }, async base => {
+      const response = await fetch(base + "/api/wallet/deposits/10/proof", {
+        headers: { "x-test-session": JSON.stringify({ admin: true }) }
+      });
+      assert.equal(response.status, 404);
+      assert.equal(await response.text().then(text => text.includes("must-not-leak")), false);
+    });
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+    await fs.rm(outside, { recursive: true, force: true });
+  }
+});
