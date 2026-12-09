@@ -9,6 +9,8 @@ const {
   cleanupExpiredDepositProofs,
   cleanupExpiredOrderProofs,
   drainProofDeletionOutbox,
+  enqueueProofStorageOrphan,
+  drainProofStorageOrphanOutbox,
   runProofRetentionMigration
 } = require("../wallet-proof-retention");
 
@@ -98,6 +100,8 @@ test("retention migration creates the durable deletion outbox and index", async 
   assert.match(pool.calls[0].sql, /CREATE TABLE IF NOT EXISTS proof_deletion_outbox/);
   assert.match(pool.calls[1].sql, /ADD COLUMN IF NOT EXISTS next_attempt_at/);
   assert.match(pool.calls[2].sql, /CREATE INDEX IF NOT EXISTS proof_deletion_outbox_created_idx/);
+  assert.match(pool.calls[3].sql, /CREATE TABLE IF NOT EXISTS proof_storage_orphan_outbox/);
+  assert.match(pool.calls[4].sql, /CREATE INDEX IF NOT EXISTS proof_storage_orphan_outbox_created_idx/);
 });
 
 test("15-day deposit retention commits deletion intents before unlinking and preserves ledger rows", async () => {
@@ -362,13 +366,53 @@ if (!databaseUrl) {
 
   test("PostgreSQL proof outbox migration is repeatable and has retry metadata", async () => {
     const columns = await appPool.query(
-      "SELECT column_name FROM information_schema.columns WHERE table_schema=$1 AND table_name='proof_deletion_outbox'",
+      "SELECT table_name,column_name FROM information_schema.columns WHERE table_schema=$1 AND table_name IN ('proof_deletion_outbox','proof_storage_orphan_outbox')",
       [schema]
     );
-    const names = columns.rows.map(row => row.column_name);
-    for (const required of ["source_table", "source_record_id", "storage_ref", "attempts", "last_error_code", "next_attempt_at"]) {
-      assert.ok(names.includes(required), "missing outbox column " + required);
+    const names = new Map();
+    for (const row of columns.rows) {
+      if (!names.has(row.table_name)) names.set(row.table_name, new Set());
+      names.get(row.table_name).add(row.column_name);
     }
+    for (const required of ["source_table", "source_record_id", "storage_ref", "attempts", "last_error_code", "next_attempt_at"]) {
+      assert.ok(names.get("proof_deletion_outbox")?.has(required), "missing deletion outbox column " + required);
+    }
+    for (const required of ["storage_ref", "attempts", "last_error_code", "next_attempt_at"]) {
+      assert.ok(names.get("proof_storage_orphan_outbox")?.has(required), "missing orphan outbox column " + required);
+    }
+  });
+
+  test("PostgreSQL persists failed S3 orphan deletes and drains them on retry", async () => {
+    const objectKey = "proofs/v1/" + "f".repeat(48) + ".jpg";
+    const reference = "s3:v1:" + objectKey;
+    await enqueueProofStorageOrphan(appPool, reference);
+    const first = await drainProofStorageOrphanOutbox(appPool, {
+      storage: {
+        async delete() {
+          const error = new Error("simulated provider timeout");
+          error.code = "ETIMEDOUT";
+          throw error;
+        }
+      },
+      logger: { error() {} }
+    });
+    assert.deepEqual(first, { deleted: 0, failed: 1, processed: 1 });
+    const pending = await appPool.query(
+      "SELECT storage_ref,attempts,last_error_code FROM proof_storage_orphan_outbox"
+    );
+    assert.equal(pending.rows[0].storage_ref, reference);
+    assert.equal(pending.rows[0].attempts, 1);
+    assert.equal(pending.rows[0].last_error_code, "ETIMEDOUT");
+
+    await appPool.query("UPDATE proof_storage_orphan_outbox SET next_attempt_at=NOW()");
+    const deleted = [];
+    const retried = await drainProofStorageOrphanOutbox(appPool, {
+      storage: { async delete(input) { deleted.push(input.key); } }
+    });
+    assert.deepEqual(retried, { deleted: 1, failed: 0, processed: 1 });
+    assert.deepEqual(deleted, [objectKey]);
+    const remaining = await appPool.query("SELECT count(*)::int AS count FROM proof_storage_orphan_outbox");
+    assert.equal(remaining.rows[0].count, 0);
   });
 
   test("PostgreSQL commits the deletion intent before removing an expired deposit proof", async () => {
