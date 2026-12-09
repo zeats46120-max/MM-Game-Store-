@@ -16,7 +16,7 @@ const {runOrderRefundLedgerMigration}=require("./order-refunds");
 const {runSupplierOutboxMigration,enqueueSupplierOrder}=require("./supplier-outbox");
 const {runPacketUpWebhookInboxMigration,acceptPacketUpWebhookEvent}=require("./suppliers/packetup-webhook-inbox");
 const {validateOrderIdempotencyKey,createOrderRequestHash}=require("./customer-order-idempotency");
-const {scheduleDepositProofCleanup}=require("./wallet-proof-retention");
+const {runProofRetentionMigration,scheduleDepositProofCleanup}=require("./wallet-proof-retention");
 const {installGracefulShutdown}=require("./graceful-shutdown");
 const {createSessionMiddleware,csrfTokenHandler,csrfProtection,admin,customer,startCustomerSession}=require("./session-security");
 
@@ -3508,6 +3508,8 @@ async function start(){
 
 
   await runWalletMigrations(pool);
+
+  await runProofRetentionMigration(pool);
 
   await runOrderRefundLedgerMigration(pool);
 
