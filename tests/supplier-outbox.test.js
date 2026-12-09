@@ -103,11 +103,12 @@ test("enqueue accepts an identical existing row but rejects key mismatch", async
 
 test("claim uses SKIP LOCKED and turns expired in-flight work Unknown", async () => {
   const client = fakeClient([
-    { rowCount: 0, rows: [] },
-    { rowCount: 0, rows: [] },
-    { rowCount: 1, rows: [{ id: "7" }] },
-    { rowCount: 1, rows: [{ id: "7", status: "Processing", attempts: 1 }] },
-    { rowCount: 0, rows: [] }
+    { rowCount: 0, rows: [] }, // BEGIN
+    { rowCount: 0, rows: [] }, // expired supplier attempts
+    { rowCount: 0, rows: [] }, // expired outbox jobs
+    { rowCount: 1, rows: [{ id: "7" }] }, // candidate
+    { rowCount: 1, rows: [{ id: "7", status: "Processing", attempts: 1 }] }, // claim
+    { rowCount: 0, rows: [] } // COMMIT
   ]);
   const pool = { async connect() { return client; } };
   const job = await outbox.claimNextSupplierJob(pool, { workerId: "worker-a", leaseSeconds: 45 });
