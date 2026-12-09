@@ -34,6 +34,10 @@ test("deposit upload validates the actual image signature before storage and per
   assert.ok(signatureCheck >= 0 && storageWrite > signatureCheck);
   assert.ok(databaseWrite > storageWrite);
   assert.match(upload, /enqueueProofStorageOrphan\(pool,"s3:v1:"\+orphanKey\)/);
+  assert.match(upload, /proofInsertStarted=true/);
+  assert.match(upload, /proofInsertCompleted=true/);
+  assert.match(upload, /proofInsertStarted&&!proofInsertCompleted/);
+  assert.match(upload, /object preserved for reconciliation/);
 });
 
 test("both private proof routes retain admin-or-owner authorization before the shared storage read", () => {
