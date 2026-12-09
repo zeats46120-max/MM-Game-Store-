@@ -235,3 +235,25 @@ test("unverifiable database update outcome preserves the uploaded object for rec
     await fs.rm(dir, { recursive: true, force: true });
   }
 });
+
+test("migration rejects symlinked local proof files without reading their targets", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "mmgs-proof-migrate-symlink-"));
+  const outside = await fs.mkdtemp(path.join(os.tmpdir(), "mmgs-proof-migrate-outside-"));
+  try {
+    const target = path.join(outside, "private.jpg");
+    await fs.writeFile(target, jpegBytes());
+    await fs.symlink(target, path.join(dir, "linked.jpg"));
+    const summary = await migrateLocalProofReferences({
+      pool: fakePool([{ id: 11, proof_file: "linked.jpg" }]),
+      uploadDir: dir,
+      dryRun: true,
+      limit: 10
+    });
+    assert.equal(summary.scanned, 1);
+    assert.equal(summary.invalidFiles, 1);
+    assert.equal(summary.eligible, 0);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+    await fs.rm(outside, { recursive: true, force: true });
+  }
+});
