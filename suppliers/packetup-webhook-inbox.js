@@ -80,7 +80,88 @@ async function runPacketUpWebhookInboxMigration(pool) {
             'order.review','balance.credited','ping'
           )),
         payload JSONB NOT NULL,
-        payload_sha256 TEXT NOT NULL CHECK(payload_sha256 ~ '^[a-f0-9]{64} NOT NULL DEFAULT 'Pending'
+        payload_sha256 TEXT NOT NULL CHECK(payload_sha256 ~ '^[a-f0-9]{64}
+        attempts INTEGER NOT NULL DEFAULT 0 CHECK(attempts >= 0),
+        received_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        processed_at TIMESTAMPTZ,
+        last_error TEXT
+      )
+    `);
+    await client.query(`
+      CREATE INDEX IF NOT EXISTS supplier_webhook_events_pending_idx
+      ON supplier_webhook_events(received_at, event_id)
+      WHERE status = 'Pending'
+    `);
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function acceptPacketUpWebhookEvent(pool, {
+  secret,
+  eventId,
+  eventType,
+  timestamp,
+  signature,
+  rawBody,
+  now = () => Date.now()
+} = {}) {
+  if (!secret || (Array.isArray(secret) && !secret.length)) {
+    throw eventError("PACKETUP_WEBHOOK_NOT_CONFIGURED", "PacketUP webhook secret is not configured");
+  }
+  if (!verifyWebhookSignature({
+    secret,
+    timestamp,
+    rawBody,
+    signature,
+    now
+  })) {
+    throw eventError("PACKETUP_WEBHOOK_SIGNATURE_INVALID", "PacketUP webhook signature is invalid");
+  }
+
+  const event = validatePacketUpEvent({ eventId, eventType, rawBody });
+  const payloadHash = crypto.createHash("sha256").update(rawBody).digest("hex");
+  const inserted = await pool.query(`
+    INSERT INTO supplier_webhook_events
+      (event_id, provider_code, event_type, payload, payload_sha256, status)
+    VALUES ($1, 'PACKETUP', $2, $3::jsonb, $4, 'Pending')
+    ON CONFLICT (event_id) DO NOTHING
+    RETURNING event_id
+  `, [eventId, eventType, JSON.stringify(event), payloadHash]);
+
+  if (!inserted.rowCount) {
+    const existing = await pool.query(
+      "SELECT event_type,payload_sha256 FROM supplier_webhook_events WHERE event_id=$1",
+      [eventId]
+    );
+    if (!existing.rowCount ||
+        existing.rows[0].event_type !== eventType ||
+        existing.rows[0].payload_sha256 !== payloadHash) {
+      throw eventError("PACKETUP_WEBHOOK_EVENT_CONFLICT", "Webhook event ID was reused with different content");
+    }
+  }
+
+  return {
+    accepted: true,
+    duplicate: inserted.rowCount === 0,
+    eventId,
+    eventType
+  };
+}
+
+module.exports = {
+  ALLOWED_EVENTS,
+  validatePacketUpEvent,
+  runPacketUpWebhookInboxMigration,
+  acceptPacketUpWebhookEvent
+};
+),
+        status TEXT NOT NULL DEFAULT 'Pending'
           CHECK(status IN ('Pending','Processing','Processed','Failed')),
         attempts INTEGER NOT NULL DEFAULT 0 CHECK(attempts >= 0),
         received_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
