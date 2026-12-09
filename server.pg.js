@@ -884,6 +884,10 @@ app.post("/api/orders",customer,async(q,s)=>{
     const {gameId,packageId,playerId,serverId}=q.body || {};
     const gid=Number(gameId);
     const pid=Number(packageId);
+    const idempotencyKey=q.get("Idempotency-Key")||"";
+    if(!/^[A-Za-z0-9._:-]{16,100}$/.test(idempotencyKey)){
+      return s.status(400).json({error:"Order request key မမှန်ပါ။ ပြန်စမ်းကြည့်ပါ။"});
+    }
 
     if(!Number.isSafeInteger(gid)||gid<=0||
        !Number.isSafeInteger(pid)||pid<=0||
@@ -896,6 +900,46 @@ app.post("/api/orders",customer,async(q,s)=>{
     client=await pool.connect();
     await client.query("BEGIN");
     inTransaction=true;
+
+    const customerId=q.session.customerId;
+    const requestPayload=JSON.stringify({
+      gameId:gid,
+      packageId:pid,
+      playerId:(playerId||"").trim(),
+      serverId:serverId && serverId.trim() ? serverId.trim() : null
+    });
+    const requestHash=crypto.createHash("sha256").update(requestPayload).digest("hex");
+
+    // Serialize duplicate submissions for this customer/key before checking the ledger.
+    await client.query(
+      "SELECT pg_advisory_xact_lock(74125,hashtext($1))",
+      [String(customerId)+":"+idempotencyKey]
+    );
+
+    const priorRequest=await client.query(
+      "SELECT request_hash,order_id FROM customer_order_idempotency WHERE customer_id=$1 AND idempotency_key=$2",
+      [customerId,idempotencyKey]
+    );
+    if(priorRequest.rowCount){
+      if(priorRequest.rows[0].request_hash!==requestHash){
+        await client.query("ROLLBACK");
+        inTransaction=false;
+        return s.status(409).json({error:"ဒီ Order request key ကို အခြားအချက်အလက်နဲ့ အသုံးပြုပြီးသားပါ။"});
+      }
+      const currentWallet=await client.query(
+        "SELECT balance FROM wallets WHERE customer_id=$1",
+        [customerId]
+      );
+      await client.query("COMMIT");
+      inTransaction=false;
+      return s.json({
+        ok:true,
+        orderId:priorRequest.rows[0].order_id,
+        balance:currentWallet.rows[0]?.balance ?? null,
+        replayed:true
+      });
+    }
+
     await lockSupplierPricePackages(client,[pid]);
 
     const g=await client.query(
@@ -949,8 +993,6 @@ app.post("/api/orders",customer,async(q,s)=>{
     if(!Number.isSafeInteger(price)||price<=0){
       throw new Error("Invalid package price");
     }
-
-    const customerId=q.session.customerId;
 
     await client.query(
       "INSERT INTO wallets(customer_id,balance) VALUES($1,0) ON CONFLICT(customer_id) DO NOTHING",
@@ -1014,6 +1056,13 @@ app.post("/api/orders",customer,async(q,s)=>{
         String(order.rows[0].id),
         "Game package purchase"
       ]
+    );
+
+    await client.query(
+      `INSERT INTO customer_order_idempotency
+       (customer_id,idempotency_key,request_hash,order_id)
+       VALUES($1,$2,$3,$4)`,
+      [customerId,idempotencyKey,requestHash,order.rows[0].id]
     );
 
     await client.query("COMMIT");
@@ -3243,6 +3292,89 @@ async function start(){
   await pool.query(`
     CREATE INDEX IF NOT EXISTS supplier_orders_order_history_idx
     ON supplier_orders(order_id, id DESC)
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS customer_order_idempotency (
+      customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+      idempotency_key TEXT NOT NULL CHECK(char_length(idempotency_key) BETWEEN 16 AND 100),
+      request_hash TEXT NOT NULL CHECK(request_hash ~ '^[a-f0-9]{64}
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS supplier_attempt_reconciliations (
+      id BIGSERIAL PRIMARY KEY,
+      supplier_order_id INTEGER NOT NULL UNIQUE
+        REFERENCES supplier_orders(id) ON DELETE CASCADE,
+      order_id INTEGER NOT NULL
+        REFERENCES orders(id) ON DELETE CASCADE,
+      previous_status TEXT NOT NULL CHECK(previous_status='Unknown'),
+      new_status TEXT NOT NULL CHECK(new_status IN ('Completed','Failed')),
+      admin_actor TEXT NOT NULL,
+      reason TEXT NOT NULL CHECK(char_length(reason) BETWEEN 10 AND 500),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await pool.query(`
+    CREATE INDEX IF NOT EXISTS supplier_attempt_reconciliations_order_idx
+    ON supplier_attempt_reconciliations(order_id, created_at DESC, id DESC)
+  `);
+
+  await pool.query(`
+    CREATE INDEX IF NOT EXISTS supplier_package_mappings_package_idx
+
+    ON supplier_package_mappings(package_id)
+  `);
+
+  // Register supplier slots only. No API connection or credentials yet.
+  await pool.query(`
+    INSERT INTO supplier_providers (code, name, base_url, enabled)
+    VALUES
+      ('HEXZ', 'Hexz Distribution', NULL, FALSE),
+      ('PACKETUP', 'PacketUP', NULL, FALSE),
+      ('IMOTOP', 'iMo Top', NULL, FALSE)
+    ON CONFLICT(code) DO NOTHING
+  `);
+
+
+
+  await runWalletMigrations(pool);
+
+  // Per-game player/server ID and account verification preferences.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS game_topup_settings (
+      game_id INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,
+      player_id_required BOOLEAN NOT NULL DEFAULT TRUE,
+      server_id_required BOOLEAN NOT NULL DEFAULT FALSE,
+      account_verification_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+
+  await pool.query(`
+    ALTER TABLE game_topup_settings
+      ADD COLUMN IF NOT EXISTS server_input_type TEXT NOT NULL DEFAULT 'text',
+      ADD COLUMN IF NOT EXISTS server_options JSONB NOT NULL DEFAULT '[]'::jsonb,
+      ADD COLUMN IF NOT EXISTS server_label TEXT NOT NULL DEFAULT 'Server ID'
+  `);
+  await pool.query(`
+    INSERT INTO game_topup_settings(game_id)
+    SELECT id FROM games
+    ON CONFLICT(game_id) DO NOTHING
+  `);
+
+  app.listen(Number(process.env.PORT||3000),()=>{
+    console.log("MM GAME STORE PostgreSQL server ready at http://127.0.0.1:3000");
+  });
+}
+
+start().catch(e=>{
+  console.error("SERVER START FAILED:",e.message);
+  process.exit(1);
+});
+),
+      order_id INTEGER NOT NULL UNIQUE REFERENCES orders(id) ON DELETE CASCADE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY(customer_id,idempotency_key)
+    )
   `);
 
   // Audit trail for admin reconciliation of unknown supplier attempts.
