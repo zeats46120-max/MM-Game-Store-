@@ -7,6 +7,7 @@ const { Pool } = require("pg");
 const { createPacketUpClient } = require("./suppliers/packetup-client");
 const { createSupplierOutboxWorker } = require("./supplier-outbox-worker");
 const { processNextPacketUpWebhookEvent } = require("./suppliers/packetup-webhook-processor");
+const { runOrderRefundLedgerMigration } = require("./order-refunds");
 
 if (process.env.ENABLE_SUPPLIER_WORKER !== "true") {
   throw new Error("Supplier worker is disabled. Set ENABLE_SUPPLIER_WORKER=true only after staging approval.");
@@ -43,6 +44,7 @@ function delay(ms) {
 }
 
 async function main() {
+  await runOrderRefundLedgerMigration(pool);
   console.log("Supplier outbox worker started; PacketUP adapter configured.");
   try {
     while (!stopping) {
