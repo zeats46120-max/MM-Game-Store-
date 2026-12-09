@@ -1741,10 +1741,10 @@ async function loadCustomer(){
 
     if(d.loggedIn){
       $('accountWelcome').textContent='မင်္ဂလာပါ၊ '+d.customer.username; $('myReferralCode').textContent=d.customer.referral_code||'—';
-      restorePendingWithdrawalForCustomer(d.customer.username);
+      restorePendingWithdrawalForCustomer(d.customer.id);
       Promise.allSettled([loadMyOrders(),loadWallet()]);
     }else{
-      currentCustomerUsername='';
+      currentCustomerId='';
     }
   }catch(e){
     console.error(e);
@@ -1797,7 +1797,7 @@ let walletBalanceValue=0;
 const withdrawalRequestStorageKey='mmgs.withdrawalRequest.v2';
 const withdrawalUuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 let pendingWithdrawalRequest=null;
-let currentCustomerUsername='';
+let currentCustomerId='';
 let withdrawalSubmitting=false;
 function readPendingWithdrawalRequest(){
  try{
@@ -1833,11 +1833,11 @@ function lockWithdrawalFields(locked){
   withdrawalForm.elements[name].disabled=locked;
  });
 }
-function restorePendingWithdrawalForCustomer(username){
- currentCustomerUsername=String(username||'');
+function restorePendingWithdrawalForCustomer(customerId){
+ currentCustomerId=String(customerId||'');
  pendingWithdrawalRequest=readPendingWithdrawalRequest();
  if(!pendingWithdrawalRequest)return;
- if(pendingWithdrawalRequest.owner!==currentCustomerUsername){
+ if(pendingWithdrawalRequest.owner!==currentCustomerId){
   lockWithdrawalFields(true);
   $('submitWithdrawalBtn').disabled=true;
   $('withdrawalMessage').textContent='အခြားအကောင့်တစ်ခု၏ မပြီးဆုံးသေးသော Withdrawal Request ရှိနေပါသည်။ မူလအကောင့်သို့ ပြန်ဝင်ပြီး Request ကို အရင်အတည်ပြုပါ။';
@@ -1946,7 +1946,7 @@ withdrawalForm.onsubmit=async e=>{
  let record=pendingWithdrawalRequest;
  let payload;
  if(record){
-  if(record.owner!==currentCustomerUsername||!currentCustomerUsername){
+  if(record.owner!==currentCustomerId||!currentCustomerId){
    $('withdrawalMessage').textContent='မူလအကောင့်ဖြင့် Login ဝင်ပြီးမှ မပြီးဆုံးသေးသော Request ကို ပြန်တင်နိုင်ပါမည်။';
    return;
   }
@@ -1958,7 +1958,7 @@ withdrawalForm.onsubmit=async e=>{
   const accountNumber=form.elements.account_number.value.trim();
   const fee=Number.isSafeInteger(payout)&&payout>0?Number((BigInt(payout)*5n+50n)/100n):0;
   const total=payout+fee;
-  if(!currentCustomerUsername||!Number.isSafeInteger(payout)||payout<1||
+  if(!currentCustomerId||!Number.isSafeInteger(payout)||payout<1||
      !Number.isSafeInteger(total)||walletBalanceValue<total||
      !['KBZPay','WavePay'].includes(paymentMethod)||
      accountName.length<2||accountName.length>100||
@@ -1968,7 +1968,7 @@ withdrawalForm.onsubmit=async e=>{
    return;
   }
   payload={amount:payout,payment_method:paymentMethod,account_name:accountName,account_number:accountNumber};
-  record={key:crypto.randomUUID(),owner:currentCustomerUsername,payload};
+  record={key:crypto.randomUUID(),owner:currentCustomerId,payload};
   if(!savePendingWithdrawalRequest(record)){
    $('withdrawalMessage').textContent='ဒီ Browser Session မှာ Request ကို လုံခြုံစွာမသိမ်းနိုင်ပါ။ Storage ခွင့်ပြုချက်ဖွင့်ပြီးမှ ပြန်တင်ပါ။';
    return;
