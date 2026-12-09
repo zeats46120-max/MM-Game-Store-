@@ -133,6 +133,25 @@ test("API 409 is returned as a definitive idempotency conflict", async () => {
   );
 });
 
+test("rate limits expose a bounded Retry-After delay without marking order outcome unknown", async () => {
+  const client = createPacketUpClient({
+    apiKey: "kh_test",
+    secret: "sk_test",
+    fetchImpl: async () => ({
+      ...response(429, { code: "rate_limited" }),
+      headers: { get: name => name.toLowerCase() === "retry-after" ? "2" : null }
+    })
+  });
+
+  await assert.rejects(
+    client.createOrder({ sku: "pubg-660", quantity: 1, idempotencyKey: "order-42" }),
+    error => error instanceof PacketUpApiError &&
+      error.status === 429 &&
+      error.outcomeUnknown === false &&
+      error.retryAfterSeconds === 2
+  );
+});
+
 test("server errors on an order are marked outcome-unknown for reconciliation", async () => {
   const client = createPacketUpClient({
     apiKey: "kh_test",
