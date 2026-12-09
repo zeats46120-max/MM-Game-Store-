@@ -1871,7 +1871,7 @@ function updateWithdrawalSummary(){
    (enough?'<b>ငွေလက်ကျန် လုံလောက်ပါသည်။</b>':'<b style="color:#c0392b">သတိပေးချက် — 5% ဝန်ဆောင်ခအပါအဝင် '+total.toLocaleString()+' MMK လိုအပ်ပါသည်။ လက်ကျန်ငွေ မလုံလောက်ပါ။</b>');
  }
  $('submitWithdrawalBtn').disabled=withdrawalSubmitting||
-  (pendingWithdrawalRequest?pendingWithdrawalRequest.owner!==currentCustomerUsername:!enough);
+  (pendingWithdrawalRequest?pendingWithdrawalRequest.owner!==currentCustomerId:!enough);
 }
 async function loadWallet(){
   try{
