@@ -15,8 +15,8 @@ test("supplier selection resolves game and package codes from linked catalog rec
 });
 
 test("supplier mapping fallback remains constrained to the same provider catalog", () => {
-  assert.match(server, /scp\\.provider_id=pm\\.provider_id/);
-  assert.match(server, /scg\\.provider_id=pm\\.provider_id/);
+  assert.match(server, /scp\.provider_id=pm\.provider_id/);
+  assert.match(server, /scg\.provider_id=pm\.provider_id/);
 });
 
 test("blank or whitespace-only mapping codes fall back to catalog codes", () => {
