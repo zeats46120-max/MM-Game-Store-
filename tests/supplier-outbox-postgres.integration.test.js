@@ -27,7 +27,19 @@ test("PostgreSQL outbox migration, atomic enqueue and concurrent claim are safe"
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
-      const job = await enqueueSupplierOrder(client, { orderId });
+      const job = await enqueueSupplierOrder(client, {
+        orderId,
+        suppliers: [{
+          provider_id: 1,
+          provider_code: "PACKETUP",
+          supplier_game_code: "pubg",
+          supplier_package_code: "pubg-660",
+          supplier_catalog_game_id: 1,
+          supplier_catalog_package_id: 1,
+          cost: "8.90",
+          currency: "USD"
+        }]
+      });
       assert.equal(job.order_id, orderId);
       await client.query("COMMIT");
     } catch (error) {

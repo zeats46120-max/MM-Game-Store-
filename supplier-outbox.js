@@ -75,13 +75,50 @@ async function runSupplierOutboxMigration(pool) {
  * Enqueue in the SAME transaction as the wallet debit, order insert and
  * purchase ledger entry. This function never calls a supplier API.
  */
-async function enqueueSupplierOrder(client, { orderId, maxAttempts = DEFAULT_MAX_ATTEMPTS }) {
+function normalizeSupplierCandidates(suppliers) {
+  if (!Array.isArray(suppliers) || suppliers.length < 1 || suppliers.length > 20) {
+    throw new TypeError("suppliers must contain between 1 and 20 eligible providers");
+  }
+  const seen = new Set();
+  return suppliers.map((item) => {
+    if (!item || typeof item !== "object") throw new TypeError("supplier candidate is invalid");
+    const providerId = positiveInteger(Number(item.provider_id), "provider_id");
+    if (seen.has(providerId)) throw new TypeError("supplier provider_id must be unique");
+    seen.add(providerId);
+    const providerCode = requiredText(item.provider_code, "provider_code", 32);
+    const supplierGameCode = requiredText(item.supplier_game_code, "supplier_game_code", 200);
+    const supplierPackageCode = requiredText(item.supplier_package_code, "supplier_package_code", 200);
+    const catalogGameId = positiveInteger(Number(item.supplier_catalog_game_id), "supplier_catalog_game_id");
+    const catalogPackageId = positiveInteger(Number(item.supplier_catalog_package_id), "supplier_catalog_package_id");
+    const cost = requiredText(String(item.cost ?? ""), "cost", 32);
+    if (!/^\\d+(?:\\.\\d{1,6})?$/.test(cost)) throw new TypeError("supplier cost must be a decimal USD amount");
+    const currency = requiredText(item.currency, "currency", 3).toUpperCase();
+    if (currency !== "USD") throw new TypeError("supplier currency must be USD");
+    return {
+      providerId,
+      providerCode,
+      supplierGameCode,
+      supplierPackageCode,
+      catalogGameId,
+      catalogPackageId,
+      cost,
+      currency
+    };
+  });
+}
+
+async function enqueueSupplierOrder(client, {
+  orderId,
+  suppliers,
+  maxAttempts = DEFAULT_MAX_ATTEMPTS
+}) {
   positiveInteger(orderId, "orderId");
   if (!Number.isSafeInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 20) {
     throw new TypeError("maxAttempts must be an integer between 1 and 20");
   }
+  const candidates = normalizeSupplierCandidates(suppliers);
   const idempotencyKey = "mmgs-order-" + orderId;
-  const payload = JSON.stringify({ orderId });
+  const payload = JSON.stringify({ orderId, suppliers: candidates });
   const inserted = await client.query(`
     INSERT INTO supplier_order_outbox
       (order_id, event_type, payload, idempotency_key, max_attempts)

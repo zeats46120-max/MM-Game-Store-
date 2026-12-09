@@ -1073,7 +1073,13 @@ app.post("/api/orders",customer,async(q,s)=>{
       typeof item.supplier_game_code==="string" && item.supplier_game_code.trim() &&
       typeof item.supplier_package_code==="string" && item.supplier_package_code.trim()
     )){
-      await enqueueSupplierOrder(client,{orderId:Number(order.rows[0].id)});
+      await enqueueSupplierOrder(client,{
+        orderId:Number(order.rows[0].id),
+        suppliers:dispatchableSuppliers.filter(item=>
+          typeof item.supplier_game_code==="string" && item.supplier_game_code.trim() &&
+          typeof item.supplier_package_code==="string" && item.supplier_package_code.trim()
+        )
+      });
     }
 
     await client.query("COMMIT");

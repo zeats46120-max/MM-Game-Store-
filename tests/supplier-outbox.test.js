@@ -20,16 +20,41 @@ function fakeClient(responses = []) {
 
 test("outbox exports a bounded retry policy", async () => {
   assert.equal(outbox.DEFAULT_MAX_ATTEMPTS, 5);
-  await assert.rejects(outbox.enqueueSupplierOrder({ query() {} }, { orderId: 0 }), /orderId/);
+  await assert.rejects(outbox.enqueueSupplierOrder({ query() {} }, { orderId: 0, suppliers: [] }), /orderId/);
+  await assert.rejects(outbox.enqueueSupplierOrder({ query() {} }, { orderId: 1, suppliers: [] }), /suppliers/);
 });
 
 test("enqueue stores stable order idempotency key and minimal payload", async () => {
   const client = fakeClient([{ rowCount: 1, rows: [{ id: "9", order_id: 42 }] }]);
-  const row = await outbox.enqueueSupplierOrder(client, { orderId: 42 });
+  const row = await outbox.enqueueSupplierOrder(client, {
+    orderId: 42,
+    suppliers: [{
+      provider_id: 3,
+      provider_code: "PACKETUP",
+      supplier_game_code: "pubg",
+      supplier_package_code: "pubg-660",
+      supplier_catalog_game_id: 11,
+      supplier_catalog_package_id: 22,
+      cost: "8.90",
+      currency: "USD"
+    }]
+  });
   assert.equal(row.order_id, 42);
   assert.match(client.calls[0].sql, /ON CONFLICT \(order_id\) DO NOTHING/);
   assert.equal(client.calls[0].params[0], 42);
-  assert.deepEqual(JSON.parse(client.calls[0].params[1]), { orderId: 42 });
+  assert.deepEqual(JSON.parse(client.calls[0].params[1]), {
+    orderId: 42,
+    suppliers: [{
+      providerId: 3,
+      providerCode: "PACKETUP",
+      supplierGameCode: "pubg",
+      supplierPackageCode: "pubg-660",
+      catalogGameId: 11,
+      catalogPackageId: 22,
+      cost: "8.90",
+      currency: "USD"
+    }]
+  });
   assert.equal(client.calls[0].params[2], "mmgs-order-42");
   assert.equal(client.calls[0].params[3], 5);
 });
