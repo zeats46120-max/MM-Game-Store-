@@ -11,13 +11,23 @@ function jpegBytes() {
   return Buffer.from([0xff, 0xd8, 0xff, 0x00, 0x01]);
 }
 
-function fakePool(orderRows, { updateCount = 1 } = {}) {
+function fakePool(orderRows, {
+  updateCount = 1,
+  updateErrorAfterCommit = false,
+  confirmationError = false
+} = {}) {
   const updates = [];
   const orphanRows = [];
   return {
     updates,
     orphanRows,
     async query(sql, values = []) {
+      if (sql.startsWith("SELECT 1 FROM orders WHERE id=$1 AND proof_file=$2")) {
+        if (confirmationError) throw new Error("confirmation database unavailable");
+        const found = orderRows.some(row => String(row.id) === String(values[0]) &&
+          row.proof_file === values[1]);
+        return { rowCount: found ? 1 : 0, rows: found ? [{ "?column?": 1 }] : [] };
+      }
       if (sql.includes("FROM orders ")) {
         const rows = orderRows.filter(row => BigInt(row.id) > BigInt(values[0] || 0))
           .slice(0, values[1] || 100);
@@ -26,6 +36,12 @@ function fakePool(orderRows, { updateCount = 1 } = {}) {
       if (sql.includes("FROM wallet_deposits ")) return { rows: [], rowCount: 0 };
       if (sql.startsWith("UPDATE orders SET proof_file=")) {
         updates.push(values);
+        if (updateCount === 1) {
+          const row = orderRows.find(item => String(item.id) === String(values[1]) &&
+            item.proof_file === values[2]);
+          if (row) row.proof_file = values[0];
+        }
+        if (updateErrorAfterCommit) throw new Error("connection lost after commit");
         return { rowCount: updateCount, rows: [] };
       }
       if (sql.startsWith("INSERT INTO proof_storage_orphan_outbox")) {
@@ -161,6 +177,60 @@ test("migration paginates beyond the first batch without skipping or rescanning 
     assert.equal(summary.scanned, 5);
     assert.equal(summary.eligible, 5);
     assert.equal(summary.invalidFiles, 0);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("ambiguous database update confirms the reference and preserves the migrated object", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "mmgs-proof-migrate-ambiguous-"));
+  try {
+    await fs.writeFile(path.join(dir, "ambiguous.jpg"), jpegBytes());
+    const pool = fakePool(
+      [{ id: 8, proof_file: "ambiguous.jpg" }],
+      { updateErrorAfterCommit: true }
+    );
+    let deletes = 0;
+    const storage = {
+      async put() {},
+      async head() { return { contentType: "image/jpeg", contentLength: jpegBytes().length }; },
+      async delete() { deletes++; }
+    };
+    const summary = await migrateLocalProofReferences({
+      pool, uploadDir: dir, storage, dryRun: false,
+      randomBytes: () => Buffer.alloc(24, 0x12)
+    });
+    assert.equal(summary.migrated, 1);
+    assert.equal(summary.failed, 0);
+    assert.equal(deletes, 0);
+    assert.match(pool.updates[0][0], /^s3:v1:proofs\/v1\//);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("unverifiable database update outcome preserves the uploaded object for reconciliation", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "mmgs-proof-migrate-uncertain-"));
+  try {
+    await fs.writeFile(path.join(dir, "uncertain.jpg"), jpegBytes());
+    const pool = fakePool(
+      [{ id: 9, proof_file: "uncertain.jpg" }],
+      { updateErrorAfterCommit: true, confirmationError: true }
+    );
+    let deletes = 0;
+    const storage = {
+      async put() {},
+      async head() { return { contentType: "image/jpeg", contentLength: jpegBytes().length }; },
+      async delete() { deletes++; }
+    };
+    const summary = await migrateLocalProofReferences({
+      pool, uploadDir: dir, storage, dryRun: false,
+      randomBytes: () => Buffer.alloc(24, 0x34)
+    });
+    assert.equal(summary.uncertain, 1);
+    assert.equal(summary.failed, 0);
+    assert.equal(deletes, 0);
+    assert.equal(await fs.readFile(path.join(dir, "uncertain.jpg")).then(b => b.length), jpegBytes().length);
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }
