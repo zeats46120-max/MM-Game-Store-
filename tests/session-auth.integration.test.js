@@ -9,6 +9,7 @@ const {
   createSessionMiddleware,csrfTokenHandler,csrfProtection,
   customer,admin,startCustomerSession
 }=require("../session-security");
+const {registerWalletWithdrawalRoutes}=require("../wallet-withdrawals");
 
 const databaseUrl=process.env.TEST_DATABASE_URL;
 
@@ -30,6 +31,14 @@ if(!databaseUrl){
       max:4
     });
 
+    await appPool.query("CREATE TABLE customers(id INTEGER PRIMARY KEY,username TEXT NOT NULL,email TEXT NOT NULL)");
+    await appPool.query("INSERT INTO customers(id,username,email) VALUES(77,'session-customer','session@example.test')");
+    await appPool.query("CREATE TABLE wallets(customer_id INTEGER PRIMARY KEY REFERENCES customers(id),balance BIGINT NOT NULL DEFAULT 0 CHECK(balance>=0),updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
+    await appPool.query("INSERT INTO wallets(customer_id,balance) VALUES(77,20000)");
+    await appPool.query("CREATE TABLE wallet_withdrawals(id SERIAL PRIMARY KEY,customer_id INTEGER NOT NULL REFERENCES customers(id),payout_amount BIGINT NOT NULL CHECK(payout_amount>0),fee_amount BIGINT NOT NULL CHECK(fee_amount>=0),total_debit BIGINT NOT NULL CHECK(total_debit=payout_amount+fee_amount),payment_method TEXT NOT NULL CHECK(payment_method IN ('KBZPay','WavePay')),account_name TEXT NOT NULL,account_number TEXT NOT NULL,request_key TEXT,status TEXT NOT NULL DEFAULT 'Pending' CHECK(status IN ('Pending','Completed','Rejected')),created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),reviewed_at TIMESTAMPTZ)");
+    await appPool.query("CREATE UNIQUE INDEX wallet_withdrawals_customer_request_key_uidx ON wallet_withdrawals(customer_id,request_key) WHERE request_key IS NOT NULL");
+    await appPool.query("CREATE TABLE wallet_transactions(id SERIAL PRIMARY KEY,customer_id INTEGER NOT NULL REFERENCES customers(id),transaction_type TEXT NOT NULL CHECK(transaction_type IN ('WITHDRAWAL_DEBIT','WITHDRAWAL_PAYOUT','WITHDRAWAL_FEE','WITHDRAWAL_REFUND')),amount BIGINT NOT NULL CHECK(amount>0),reference_id TEXT,description TEXT,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
+
     const app=express();
     app.use(express.json());
     app.use(createSessionMiddleware({
@@ -40,9 +49,11 @@ if(!databaseUrl){
     app.get("/api/csrf-token",csrfTokenHandler);
     app.use("/api",csrfProtection);
 
+    registerWalletWithdrawalRoutes(app,{
+      pool:appPool,customer,admin,customerLimiter:(_req,_res,next)=>next()
+    });
     app.post("/api/test-customer-login",(req,res)=>startCustomerSession(req,res,77));
     app.get("/api/customer/private",customer,(req,res)=>res.json({customerId:req.session.customerId}));
-    app.post("/api/customer/action",customer,(req,res)=>res.json({ok:true}));
     app.get("/api/admin/private",admin,(req,res)=>res.json({admin:true}));
 
     server=app.listen(0);
@@ -106,24 +117,60 @@ if(!databaseUrl){
     });
     assert.equal(adminResponse.status,401);
 
-    const noCsrf=await fetch(baseUrl+"/api/customer/action",{
+    const requestKey=crypto.randomUUID();
+    const withdrawalBody={
+      amount:10000,request_key:requestKey,payment_method:"KBZPay",
+      account_name:"Session Customer",account_number:"09123456789"
+    };
+    const noCsrf=await fetch(baseUrl+"/api/customer/wallet/withdrawals",{
       method:"POST",
       headers:{Cookie:loginCookie,"Content-Type":"application/json"},
-      body:"{}"
+      body:JSON.stringify(withdrawalBody)
     });
     assert.equal(noCsrf.status,403);
 
-    const validCsrf=await fetch(baseUrl+"/api/customer/action",{
+    const validCsrf=await fetch(baseUrl+"/api/customer/wallet/withdrawals",{
       method:"POST",
       headers:{
         Cookie:loginCookie,
         "Content-Type":"application/json",
         "x-csrf-token":loginData.csrfToken
       },
-      body:"{}"
+      body:JSON.stringify(withdrawalBody)
     });
     assert.equal(validCsrf.status,200);
-    assert.deepEqual(await validCsrf.json(),{ok:true});
+    const firstWithdrawal=await validCsrf.json();
+    assert.equal(firstWithdrawal.ok,true);
+    assert.equal(firstWithdrawal.payoutAmount,10000);
+    assert.equal(firstWithdrawal.feeAmount,500);
+
+    const duplicate=await fetch(baseUrl+"/api/customer/wallet/withdrawals",{
+      method:"POST",
+      headers:{
+        Cookie:loginCookie,
+        "Content-Type":"application/json",
+        "x-csrf-token":loginData.csrfToken
+      },
+      body:JSON.stringify(withdrawalBody)
+    });
+    assert.equal(duplicate.status,200);
+    const duplicateData=await duplicate.json();
+    assert.equal(duplicateData.duplicate,true);
+    assert.equal(duplicateData.withdrawalId,firstWithdrawal.withdrawalId);
+
+    const history=await fetch(baseUrl+"/api/customer/wallet/withdrawals",{
+      headers:{Cookie:loginCookie}
+    });
+    assert.equal(history.status,200);
+    assert.equal((await history.json()).length,1);
+
+    const adminRoute=await fetch(baseUrl+"/api/admin/wallet/withdrawals",{
+      headers:{Cookie:loginCookie}
+    });
+    assert.equal(adminRoute.status,401);
+
+    const balance=await appPool.query("SELECT balance FROM wallets WHERE customer_id=77");
+    assert.equal(balance.rows[0].balance,"9500");
 
     const persisted=await appPool.query("SELECT COUNT(*)::int AS count FROM session");
     assert.ok(persisted.rows[0].count>=1);
