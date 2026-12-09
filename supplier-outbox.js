@@ -252,16 +252,18 @@ async function retrySupplierJob(pool, {
   jobId,
   workerId,
   error,
-  delaySeconds = 30
+  delaySeconds = 30,
+  forceRetry = false
 }) {
   positiveInteger(jobId, "jobId");
   const owner = requiredText(workerId, "workerId", 128);
   if (!Number.isSafeInteger(delaySeconds) || delaySeconds < 1 || delaySeconds > 3600) {
     throw new TypeError("delaySeconds must be between 1 and 3600");
   }
+  if (typeof forceRetry !== "boolean") throw new TypeError("forceRetry must be a boolean");
   const result = await pool.query(`
     UPDATE supplier_order_outbox
-    SET status=CASE WHEN attempts >= max_attempts THEN 'Failed' ELSE 'Pending' END,
+    SET status=CASE WHEN attempts >= max_attempts AND $5 = FALSE THEN 'Failed' ELSE 'Pending' END,
         available_at=NOW() + ($3::int * INTERVAL '1 second'),
         lease_owner=NULL,
         lease_expires_at=NULL,
@@ -269,7 +271,7 @@ async function retrySupplierJob(pool, {
         updated_at=NOW()
     WHERE id=$1 AND status='Processing' AND lease_owner=$2
     RETURNING id, order_id, status, attempts, max_attempts
-  `, [jobId, owner, delaySeconds, safeError(error)]);
+  `, [jobId, owner, delaySeconds, safeError(error), forceRetry]);
   if (!result.rowCount) throw new Error("SUPPLIER_OUTBOX_LEASE_LOST");
   return result.rows[0];
 }
