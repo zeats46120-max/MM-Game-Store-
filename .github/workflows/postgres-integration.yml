@@ -1,9 +1,9 @@
 name: PostgreSQL transaction tests
 on:
   pull_request:
-    branches: [main]
+    branches: [main, supplier/packetup-api-client-v1]
   push:
-    branches: [website/wallet-referral-withdrawal-v1, supplier/packetup-api-client-v1]
+    branches: [website/wallet-referral-withdrawal-v1, supplier/packetup-api-client-v1, safety/packetup-webhook-inbox-v1]
   workflow_dispatch:
 jobs:
   postgres:
