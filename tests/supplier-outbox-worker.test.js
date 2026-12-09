@@ -255,8 +255,17 @@ test("worker does not call a supplier when no configured candidate remains", asy
       return { rowCount: 1, rows: [{ id: 42, player_id: "player-123", server_id: null, status: "Pending" }] };
     }
     if (query.includes("SELECT id,provider_id,status,last_error,idempotency_key FROM supplier_orders")) return { rowCount: 0, rows: [] };
-    if (query.includes("MAX(attempt_number)")) return { rowCount: 1, rows: [{ next_attempt: 1 }] };
     if (query.includes("UPDATE supplier_order_outbox")) return { rowCount: 1, rows: [{ id: 7, status: "Failed" }] };
+    if (query.includes("SELECT id,customer_id,price,status FROM orders")) {
+      return { rowCount: 1, rows: [{ id: 42, customer_id: 5, price: "12000", status: "Pending" }] };
+    }
+    if (query.includes("SELECT id,status,last_error FROM supplier_orders")) return { rowCount: 0, rows: [] };
+    if (query.includes("INSERT INTO order_refund_ledger")) return { rowCount: 1, rows: [{ order_id: 42 }] };
+    if (query.includes("INSERT INTO wallets")) return { rowCount: 1, rows: [] };
+    if (query.includes("UPDATE wallets SET balance=balance+$1")) return { rowCount: 1, rows: [{ balance: "17000" }] };
+    if (query.includes("INSERT INTO wallet_transactions")) return { rowCount: 1, rows: [{ id: 123 }] };
+    if (query.includes("UPDATE order_refund_ledger SET")) return { rowCount: 1, rows: [] };
+    if (query.includes("UPDATE orders SET status='Rejected'")) return { rowCount: 1, rows: [] };
     throw new Error("Unexpected query: " + query);
   });
   const worker = createSupplierOutboxWorker({
@@ -267,7 +276,10 @@ test("worker does not call a supplier when no configured candidate remains", asy
   });
   const result = await worker.runOnce();
   assert.equal(result.status, "failed");
-  assert.equal(prepare.calls.some(x => x.query.includes("SET status='Failed'")), true);
+  assert.equal(result.refundStatus, "refunded");
+  assert.equal(prepare.calls.some(x => x.query.includes("INSERT INTO order_refund_ledger")), true);
+  assert.equal(prepare.calls.some(x => x.query.includes("INSERT INTO wallet_transactions")), true);
+  assert.equal(prepare.calls.some(x => x.query.includes("UPDATE orders SET status='Rejected'")), true);
 });
 
 test("idle worker does not open a database transaction", async () => {
