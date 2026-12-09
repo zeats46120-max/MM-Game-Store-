@@ -20,7 +20,7 @@ function fakeClient(responses = []) {
 
 test("outbox exports a bounded retry policy", () => {
   assert.equal(outbox.DEFAULT_MAX_ATTEMPTS, 5);
-  assert.throws(() => outbox.enqueueSupplierOrder({ query() {} }, { orderId: 0 }), /orderId/);
+  assert.rejects(outbox.enqueueSupplierOrder({ query() {} }, { orderId: 0 }), /orderId/);
 });
 
 test("enqueue stores stable order idempotency key and minimal payload", async () => {
@@ -54,6 +54,7 @@ test("enqueue accepts an identical existing row but rejects key mismatch", async
 
 test("claim uses SKIP LOCKED and turns expired in-flight work Unknown", async () => {
   const client = fakeClient([
+    { rowCount: 0, rows: [] },
     { rowCount: 0, rows: [] },
     { rowCount: 1, rows: [{ id: "7" }] },
     { rowCount: 1, rows: [{ id: "7", status: "Processing", attempts: 1 }] },
