@@ -198,3 +198,8 @@ The adapter is now wired into `server.pg.js` behind the explicit `PROOF_STORAGE_
 ## Read-only inventory command
 
 The feature branch adds `npm run proofs:inventory` (`scripts/proof-storage-inventory.js`). It reads only `orders.proof_file`, `wallet_deposits.proof_file`, and the local `uploads/` directory. It reports counts for local/S3/invalid/duplicate/missing references, disk file count/bytes, and unreferenced local files. It deliberately omits filenames, record IDs, customer data, and object keys from output. It does not modify the database or files and does not verify remote S3 objects; run it in staging first and retain its count-only report as migration evidence.
+
+
+## Guarded local-to-R2 migration command
+
+The feature branch also adds `npm run proofs:migrate`. It is dry-run by default and reports counts only. Apply mode requires all three explicit guards: `--apply`, `PROOF_MIGRATION_ENV=staging`, and `PROOF_MIGRATION_ALLOW_WRITE=1`, plus `PROOF_STORAGE_DRIVER=s3` and the R2 credentials. It processes bounded batches, validates the actual image signature and extension, uploads to a random key, verifies object MIME/size with `HeadObject`, and conditionally updates only the matching `proof_file` value. A concurrent reference change causes the new object to be deleted or queued as an orphan. Original local files are never deleted by this command. It must first be exercised against a staging database and bucket; do not run apply mode against production.
