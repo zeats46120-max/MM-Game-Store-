@@ -105,6 +105,7 @@ test("claim uses SKIP LOCKED and turns expired in-flight work Unknown", async ()
   const client = fakeClient([
     { rowCount: 0, rows: [] },
     { rowCount: 0, rows: [] },
+    { rowCount: 0, rows: [] },
     { rowCount: 1, rows: [{ id: "7" }] },
     { rowCount: 1, rows: [{ id: "7", status: "Processing", attempts: 1 }] },
     { rowCount: 0, rows: [] }
