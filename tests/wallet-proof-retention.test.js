@@ -270,6 +270,45 @@ test("malformed versioned storage references are retained and never treated as l
 });
 
 
+test("S3 provider timeout keeps the outbox intent for a later idempotent retry", async () => {
+  const objectKey = "proofs/v1/" + "e".repeat(48) + ".jpg";
+  const pool = fakePool([]);
+  pool.outbox.push({
+    id: 301,
+    source_table: "wallet_deposits",
+    source_record_id: 301,
+    storage_ref: "s3:v1:" + objectKey,
+    attempts: 0,
+    retry: false
+  });
+  const failedStorage = {
+    async delete() {
+      const error = new Error("provider timeout");
+      error.code = "ETIMEDOUT";
+      throw error;
+    }
+  };
+  const first = await drainProofDeletionOutbox(pool, "/unused", {
+    storage: failedStorage,
+    logger: { error() {} }
+  });
+  assert.deepEqual(first, { deleted: 0, failed: 1, processed: 1 });
+  assert.equal(pool.outbox.length, 1);
+  assert.equal(pool.outbox[0].attempts, 1);
+  assert.equal(pool.outbox[0].last_error_code, "ETIMEDOUT");
+
+  // Simulate the retry becoming due after the worker/process has restarted.
+  pool.outbox[0].retry = false;
+  const retriedKeys = [];
+  const second = await drainProofDeletionOutbox(pool, "/unused", {
+    storage: { async delete(input) { retriedKeys.push(input.key); } }
+  });
+  assert.deepEqual(second, { deleted: 1, failed: 0, processed: 1 });
+  assert.deepEqual(retriedKeys, [objectKey]);
+  assert.equal(pool.outbox.length, 0);
+});
+
+
 const crypto = require("node:crypto");
 const { Pool } = require("pg");
 
