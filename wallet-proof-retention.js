@@ -48,17 +48,6 @@ async function runProofRetentionMigration(pool) {
 
 }
 
-function validateLocalProofReference(value, table, id) {
-  const filename = String(value || "");
-  if (!filename || path.basename(filename) !== filename ||
-      filename.includes("\\") || filename.includes("\0") ||
-      filename === "." || filename === "..") {
-    const error = new Error("Unsafe " + table + " proof reference for record " + id);
-    error.code = "UNSAFE_REFERENCE";
-    throw error;
-  }
-  return filename;
-}
 
 /**
  * Drain durable deletion intents. The outbox row remains until unlink succeeds
