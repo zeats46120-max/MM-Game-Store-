@@ -26,6 +26,8 @@ jobs:
         run: node --check referral-rewards.js
       - name: Check supplier outbox syntax
         run: node --check supplier-outbox.js
+      - name: Check supplier webhook inbox syntax
+        run: node --check supplier-webhook-inbox.js
       - name: Run unit tests
         run: npm test
       - name: Check inline browser JavaScript syntax
