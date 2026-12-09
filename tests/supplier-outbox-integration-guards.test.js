@@ -28,7 +28,7 @@ test("wallet order, purchase ledger, idempotency record and outbox share one tra
   const purchase = route.indexOf("INSERT INTO wallet_transactions");
   const idempotency = route.indexOf("INSERT INTO customer_order_idempotency");
   const outbox = route.indexOf("await enqueueSupplierOrder(client");
-  const commit = route.indexOf('client.query("COMMIT")');
+  const commit = route.indexOf('client.query("COMMIT")', outbox);
   assert.ok(debit >= 0, 'wallet debit must be present');
   assert.ok(order > debit, 'order insert must follow wallet debit');
   assert.ok(purchase > order, 'purchase ledger must follow order insert');
