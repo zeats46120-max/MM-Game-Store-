@@ -42,7 +42,7 @@ function validatePutInput({ key, body, contentType, contentLength }) {
   if (!Number.isSafeInteger(contentLength) || contentLength < 1 || contentLength > MAX_PROOF_BYTES) {
     throw proofStorageError("PROOF_STORAGE_INVALID_SIZE", "Proof size must be between 1 byte and 5 MiB");
   }
-  if (body == null || (Buffer.isBuffer(body) && body.length !== contentLength)) {
+  if (!Buffer.isBuffer(body) || body.length !== contentLength) {
     throw proofStorageError("PROOF_STORAGE_INVALID_BODY", "Proof body is missing or its size does not match");
   }
 }
