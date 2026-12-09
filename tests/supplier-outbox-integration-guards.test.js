@@ -1,0 +1,40 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const server = fs.readFileSync(path.join(__dirname, "..", "server.pg.js"), "utf8");
+
+test("outbox eligibility resolves supplier codes from linked catalog records", () => {
+  assert.match(server, /COALESCE\(gm\.supplier_game_code,scg\.supplier_game_code\) AS supplier_game_code/);
+  assert.match(server, /COALESCE\(pm\.supplier_package_code,scp\.supplier_package_code\) AS supplier_package_code/);
+  assert.match(server, /await getEligibleSuppliers\(client,pid\)/);
+});
+
+test("outbox supplier mapping remains constrained to the same provider", () => {
+  assert.match(server, /scp\.provider_id=pm\.provider_id/);
+  assert.match(server, /scg\.provider_id=pm\.provider_id/);
+});
+
+test("wallet order, purchase ledger, idempotency record and outbox share one transaction", () => {
+  const routeStart = server.indexOf('app.post("/api/customer/orders"');
+  assert.notEqual(routeStart, -1);
+  const routeEnd = server.indexOf('\n});', routeStart);
+  const route = server.slice(routeStart, routeEnd === -1 ? undefined : routeEnd);
+  const debit = route.indexOf("UPDATE customers");
+  const order = route.indexOf("INSERT INTO orders");
+  const purchase = route.indexOf("INSERT INTO wallet_transactions");
+  const idempotency = route.indexOf("INSERT INTO customer_order_idempotency");
+  const outbox = route.indexOf("await enqueueSupplierOrder(client");
+  const commit = route.indexOf('client.query("COMMIT")');
+  assert.ok(debit >= 0 && order > debit && purchase > order && idempotency > purchase && outbox > idempotency && commit > outbox);
+  assert.match(route, /if\(dispatchableSuppliers\.some/);
+});
+
+test("outbox migration runs after orders table is established", () => {
+  const migration = server.indexOf("await runSupplierOutboxMigration(pool)");
+  const orders = server.indexOf("CREATE TABLE IF NOT EXISTS orders");
+  assert.ok(orders >= 0 && migration > orders);
+});
