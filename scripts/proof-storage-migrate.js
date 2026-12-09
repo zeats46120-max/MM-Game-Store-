@@ -22,21 +22,25 @@ function parseArgs(argv) {
 
 async function main() {
   const options = parseArgs(process.argv.slice(2));
-  if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required");
-
+  let connectionString = process.env.DATABASE_URL;
   let storage = null;
   if (options.apply) {
+    const migrationDatabaseUrl = process.env.PROOF_MIGRATION_DATABASE_URL;
     if (process.env.PROOF_MIGRATION_ENV !== "staging" ||
         process.env.PROOF_MIGRATION_ALLOW_WRITE !== "1" ||
         process.env.PROOF_MIGRATION_CONFIRM !== "I_UNDERSTAND_STAGING_ONLY" ||
-        process.env.PROOF_STORAGE_DRIVER !== "s3") {
-      throw new Error("Apply mode requires explicit staging migration flags and S3 driver");
+        process.env.PROOF_STORAGE_DRIVER !== "s3" ||
+        !migrationDatabaseUrl ||
+        migrationDatabaseUrl === process.env.DATABASE_URL) {
+      throw new Error("Apply mode requires a separate staging database URL, explicit staging flags, and S3 driver");
     }
+    connectionString = migrationDatabaseUrl;
     storage = createS3ProofStorageFromEnv();
   }
+  if (!connectionString) throw new Error("A database URL is required");
 
   const pool = new Pool({
-    connectionString: process.env.DATABASE_URL,
+    connectionString,
     max: 2,
     connectionTimeoutMillis: 10000,
     idleTimeoutMillis: 10000
