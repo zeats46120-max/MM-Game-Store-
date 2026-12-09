@@ -1,6 +1,7 @@
 "use strict";
 
 const fs = require("node:fs/promises");
+const fsConstants = require("node:fs").constants;
 const path = require("node:path");
 const crypto = require("node:crypto");
 const { parseProofStorageReference } = require("./references");
@@ -85,11 +86,37 @@ function createProofStorageRuntime({ driver = "local", uploadDir, storage = null
       const extension = path.extname(parsed.key).slice(1).toLowerCase();
       const details = extensionDetails(extension);
       if (parsed.driver === "local") {
-        return {
-          driver: "local",
-          path: path.join(uploadDir, parsed.key),
-          contentType: details.contentType
-        };
+        const localPath = path.join(uploadDir, parsed.key);
+        let fileHandle;
+        try {
+          fileHandle = await fs.open(
+            localPath,
+            fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW || 0)
+          );
+          const stat = await fileHandle.stat();
+          if (!stat.isFile() || stat.size < 1 || stat.size > 5 * 1024 * 1024) {
+            const error = new Error("Local proof file metadata is outside the allowed range");
+            error.code = "PROOF_STORAGE_INVALID_METADATA";
+            throw error;
+          }
+          return {
+            driver: "local",
+            path: localPath,
+            body: fileHandle.createReadStream({ autoClose: true }),
+            contentType: details.contentType,
+            contentLength: stat.size
+          };
+        } catch (error) {
+          if (fileHandle) {
+            try { await fileHandle.close(); } catch (_) {}
+          }
+          if (error.code === "ENOENT") {
+            error.code = "PROOF_OBJECT_NOT_FOUND";
+          } else if (error.code === "ELOOP" || error.code === "EMLINK") {
+            error.code = "UNSAFE_REFERENCE";
+          }
+          throw error;
+        }
       }
       if (!storage || typeof storage.get !== "function") {
         const error = new Error("S3 proof storage is not configured");
