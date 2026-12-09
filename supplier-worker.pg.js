@@ -6,6 +6,7 @@ const os = require("node:os");
 const { Pool } = require("pg");
 const { createPacketUpClient } = require("./suppliers/packetup-client");
 const { createSupplierOutboxWorker } = require("./supplier-outbox-worker");
+const { processNextPacketUpWebhookEvent } = require("./suppliers/packetup-webhook-processor");
 
 if (process.env.ENABLE_SUPPLIER_WORKER !== "true") {
   throw new Error("Supplier worker is disabled. Set ENABLE_SUPPLIER_WORKER=true only after staging approval.");
@@ -24,10 +25,11 @@ const packetup = createPacketUpClient({
   apiKey: process.env.PACKETUP_API_KEY,
   secret: process.env.PACKETUP_API_SECRET
 });
+const workerId = (process.env.SUPPLIER_WORKER_ID || os.hostname() + ":" + process.pid).slice(0, 128);
 const worker = createSupplierOutboxWorker({
   pool,
   clients: { PACKETUP: packetup },
-  workerId: (process.env.SUPPLIER_WORKER_ID || os.hostname() + ":" + process.pid).slice(0, 128),
+  workerId,
   leaseSeconds: 60,
   retryDelaySeconds: 15
 });
@@ -45,9 +47,13 @@ async function main() {
   try {
     while (!stopping) {
       try {
+        const webhookResult = await processNextPacketUpWebhookEvent(pool);
         const result = await worker.runOnce();
-        if (result.status === "idle") await delay(2000);
-        else if (result.status === "unknown") {
+        if (webhookResult.status === "idle" && result.status === "idle") await delay(2000);
+        else if (webhookResult.status === "unknown") {
+          console.error("Supplier webhook requires reconciliation:", webhookResult.reason || "UNKNOWN");
+        }
+        if (result.status === "unknown") {
           console.error("Supplier order requires reconciliation:", result.reason || "UNKNOWN");
         }
       } catch (error) {
