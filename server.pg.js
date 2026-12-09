@@ -1066,8 +1066,15 @@ app.post("/api/orders",customer,async(q,s)=>{
       [customerId,idempotencyKey,requestHash,order.rows[0].id]
     );
 
-    // Durable queue entry commits atomically with the wallet debit and order.
-    await enqueueSupplierOrder(client,{orderId:Number(order.rows[0].id)});
+    // Queue only when an enabled, fully mapped supplier can receive the order.
+    // The queue row commits atomically with the wallet debit and order.
+    const dispatchableSuppliers=await getEligibleSuppliers(client,pid);
+    if(dispatchableSuppliers.some(item=>
+      typeof item.supplier_game_code==="string" && item.supplier_game_code.trim() &&
+      typeof item.supplier_package_code==="string" && item.supplier_package_code.trim()
+    )){
+      await enqueueSupplierOrder(client,{orderId:Number(order.rows[0].id)});
+    }
 
     await client.query("COMMIT");
     inTransaction=false;
