@@ -12,6 +12,7 @@ const {Pool}=require("pg");
 const {registerWalletWithdrawalRoutes}=require("./wallet-withdrawals");
 const {registerWalletDepositRoutes}=require("./wallet-deposits");
 const {runWalletMigrations}=require("./wallet-migrations");
+const {scheduleDepositProofCleanup}=require("./wallet-proof-retention");
 const {createSessionMiddleware,csrfTokenHandler,csrfProtection,admin,customer,startCustomerSession}=require("./session-security");
 
 if(!process.env.DATABASE_URL||!process.env.SESSION_SECRET){
@@ -3284,6 +3285,9 @@ async function start(){
 
 
   await runWalletMigrations(pool);
+
+  // Completed/rejected deposit screenshots are retained for 15 days only.
+  scheduleDepositProofCleanup(pool,uploadDir);
 
   // Per-game player/server ID and account verification preferences.
   await pool.query(`
