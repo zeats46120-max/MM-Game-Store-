@@ -1754,7 +1754,7 @@ app.get("/api/admin/customers/:id/wallet",admin,async(q,s)=>{
           COALESCE(SUM(wt.amount) FILTER (WHERE wt.transaction_type='DEPOSIT'),0)::numeric AS deposit_total,
           COALESCE(SUM(wt.amount) FILTER (WHERE wt.transaction_type='REFERRAL_BONUS'),0)::numeric AS referral_bonus_total,
           COALESCE(SUM(wt.amount) FILTER (WHERE wt.transaction_type='PURCHASE'),0)::numeric AS purchase_total,
-          COALESCE(SUM(wt.amount) FILTER (WHERE wt.transaction_type='REFUND'),0)::numeric AS refund_total
+          COALESCE(SUM(wt.amount) FILTER (WHERE wt.transaction_type IN ('REFUND','WITHDRAWAL_REFUND')),0)::numeric AS refund_total
         FROM customers c
         LEFT JOIN wallets w ON w.customer_id=c.id
         LEFT JOIN wallet_transactions wt ON wt.customer_id=c.id
