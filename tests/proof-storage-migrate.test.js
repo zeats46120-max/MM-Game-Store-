@@ -18,7 +18,11 @@ function fakePool(orderRows, { updateCount = 1 } = {}) {
     updates,
     orphanRows,
     async query(sql, values = []) {
-      if (sql.includes("FROM orders ")) return { rows: orderRows, rowCount: orderRows.length };
+      if (sql.includes("FROM orders ")) {
+        const rows = orderRows.filter(row => BigInt(row.id) > BigInt(values[0] || 0))
+          .slice(0, values[1] || 100);
+        return { rows, rowCount: rows.length };
+      }
       if (sql.includes("FROM wallet_deposits ")) return { rows: [], rowCount: 0 };
       if (sql.startsWith("UPDATE orders SET proof_file=")) {
         updates.push(values);
@@ -133,6 +137,30 @@ test("ambiguous upload failure queues an orphan when idempotent delete also fail
     assert.deepEqual(deleted, [key]);
     assert.deepEqual(pool.orphanRows, ["s3:v1:" + key]);
     assert.equal(await fs.readFile(path.join(dir, "timeout.jpg")).then(b => b.length), jpegBytes().length);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("migration paginates beyond the first batch without skipping or rescanning earlier rows", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "mmgs-proof-migrate-pages-"));
+  try {
+    const rows = [];
+    for (let id = 1; id <= 5; id++) {
+      const filename = "page-" + id + ".jpg";
+      await fs.writeFile(path.join(dir, filename), jpegBytes());
+      rows.push({ id, proof_file: filename });
+    }
+    const pool = fakePool(rows);
+    const summary = await migrateLocalProofReferences({
+      pool,
+      uploadDir: dir,
+      dryRun: true,
+      limit: 2
+    });
+    assert.equal(summary.scanned, 5);
+    assert.equal(summary.eligible, 5);
+    assert.equal(summary.invalidFiles, 0);
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }
