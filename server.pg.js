@@ -66,6 +66,9 @@ app.post("/webhooks/packetup",
       if(error.code==="PACKETUP_WEBHOOK_NOT_CONFIGURED"){
         return s.status(503).json({error:"Supplier webhook is not configured"});
       }
+      if(error.code==="PACKETUP_WEBHOOK_EVENT_CONFLICT"){
+        return s.status(409).json({error:"Supplier webhook event ID conflict"});
+      }
       console.error("PacketUP webhook inbox error:",error.message);
       return s.status(500).json({error:"Supplier webhook could not be stored"});
     }
