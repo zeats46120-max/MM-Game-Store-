@@ -161,7 +161,7 @@ test("order lookup safely encodes the supplier order ID", async () => {
 
   await client.getOrder("id/with space");
   assert.equal(requestedUrl, "https://packetuphub.com/v1/orders/id%2Fwith%20space");
-  await assert.rejects(client.getOrder(undefined), /orderId/);
+  assert.throws(() => client.getOrder(undefined), /orderId/);
 });
 
 test("invalid credentials, non-HTTPS URLs, and invalid order payloads are rejected", () => {
