@@ -16,10 +16,12 @@ test("customer order retry key survives a page reload in tab-scoped session stor
 
 test("customer order retry key is retained on failed submission and cleared only after success", () => {
   const clearKey = html.indexOf("sessionStorage.removeItem('mmgs_pending_order_retry')");
-  const catchBlock = html.indexOf("}catch(err){", html.indexOf("$('orderForm').onsubmit"));
-  const refreshOrders = html.indexOf("await loadMyOrders();", html.indexOf("$('orderForm').onsubmit"));
+  const handlerStart = html.indexOf("$('orderForm').onsubmit=async e=>{");
+  const refreshOrders = html.indexOf("await loadMyOrders();", handlerStart);
+  const failureHandler = html.indexOf("catch(err){", refreshOrders);
+  assert.ok(handlerStart >= 0, "customer order submit handler must exist");
   assert.ok(clearKey > refreshOrders, "retry key must clear after wallet and order refresh");
-  assert.ok(catchBlock > clearKey, "failure handler must follow the success-only key clear");
+  assert.ok(failureHandler > clearKey, "failure handler must follow the success-only key clear");
 });
 
 test("customer order request fingerprint changes when submitted order data changes", () => {
