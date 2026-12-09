@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "start": "node server.pg.js",
-    "test": "node --test"
+    "test": "node --test",
+    "start:supplier-worker": "node supplier-worker.pg.js"
   },
   "engines": {
     "node": ">=20"
