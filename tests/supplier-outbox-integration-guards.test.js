@@ -8,9 +8,9 @@ const path = require("node:path");
 const server = fs.readFileSync(path.join(__dirname, "..", "server.pg.js"), "utf8");
 
 test("outbox eligibility resolves supplier codes from linked catalog records", () => {
-  assert.match(server, /COALESCE\(gm\.supplier_game_code,scg\.supplier_game_code\) AS supplier_game_code/);
-  assert.match(server, /COALESCE\(pm\.supplier_package_code,scp\.supplier_package_code\) AS supplier_package_code/);
-  assert.match(server, /await getEligibleSuppliers\(client,pid\)/);
+  assert.match(server, /COALESCE\(NULLIF\(BTRIM\(gm\.supplier_game_code\),\x27\x27\),scg\.supplier_game_code\) AS supplier_game_code/);
+  assert.match(server, /COALESCE\(NULLIF\(BTRIM\(pm\.supplier_package_code\),\x27\x27\),scp\.supplier_package_code\) AS supplier_package_code/);
+  assert.match(server, /const dispatchableSuppliers=await getEligibleSuppliers\(client,pid\)/);
 });
 
 test("outbox supplier mapping remains constrained to the same provider", () => {
@@ -35,7 +35,7 @@ test("wallet order, purchase ledger, idempotency record and outbox share one tra
   assert.ok(idempotency > purchase, 'idempotency record must follow purchase ledger');
   assert.ok(outbox > idempotency, 'outbox enqueue must follow idempotency record');
   assert.ok(commit > outbox, 'commit must follow outbox enqueue');
-  assert.match(route, /if\(dispatchableSuppliers\.some/);
+  assert.match(route, /const mappedSuppliers=dispatchableSuppliers\.filter/);\n  assert.match(route, /if\(mappedSuppliers\.length\)/);
 });
 
 test("outbox migration runs after supplier order schema is established", () => {
