@@ -1214,6 +1214,43 @@ body:not(.light-theme) #walletSection #refreshWallet{
  border-color:#365472!important;
 }
 
+
+/* Wallet app-style navigation and screens */
+#walletSection{padding:18px!important;border-radius:22px!important}
+#walletSection>div:first-of-type{border-radius:18px!important;padding:18px!important;box-shadow:0 10px 26px #0002}
+.wallet-actions-grid{display:grid;grid-template-columns:1fr;gap:12px;margin:18px 0}
+.wallet-action-card{display:flex;align-items:center;gap:14px;width:100%;min-height:88px;padding:16px;text-align:left;border:1px solid #31516f;border-radius:18px;background:linear-gradient(145deg,#183754,#11263e);color:#edf7ff;box-shadow:0 8px 22px #0002}
+.wallet-action-card.wallet-deposit-action{border-color:#287bb2}
+.wallet-action-card.wallet-withdraw-action{border-color:#4b6485}
+.wallet-action-icon{display:grid;place-items:center;width:48px;height:48px;flex:0 0 48px;border-radius:15px;background:#087dc7;color:white;font-size:27px;font-weight:800}
+.wallet-withdraw-action .wallet-action-icon{background:#244b72}
+.wallet-action-copy{display:flex;flex:1;flex-direction:column;gap:5px}
+.wallet-action-copy b{font-size:16px;color:#f4f9ff}
+.wallet-action-copy small{font-size:12px;color:#b8cde1}
+.wallet-action-arrow{font-size:27px;color:#69d4ff}
+.wallet-history-link{width:100%;display:flex;justify-content:space-between;align-items:center;padding:14px 4px;margin:4px 0 12px;background:transparent;color:#55cfff;box-shadow:none;border-bottom:1px solid #29445f}
+.wallet-fee-note{padding:13px 14px;border:1px solid #29445f;border-radius:13px;background:#10243a;color:#bfd2e5;font-size:13px;line-height:1.6}
+.wallet-fee-note b{color:#6bd5ff}
+.wallet-back-button{margin:0 0 16px!important;padding:10px 13px!important;border-radius:12px!important;background:#203d5b!important;color:#dff3ff!important;box-shadow:none!important}
+.wallet-view-heading{display:flex;align-items:center;gap:12px;margin:4px 0 18px}
+.wallet-view-heading>span{display:grid;place-items:center;width:44px;height:44px;border-radius:14px;background:#087dc7;color:#fff;font-size:24px}
+.wallet-view-heading h3{margin:0!important;font-size:20px}
+.wallet-view-heading p{margin:3px 0 0;color:#9fb7ce;font-size:12px}
+.wallet-fee-pill{margin-left:auto;padding:7px 10px;border-radius:20px;background:#123f58;color:#73dcff;font-size:11px}
+.wallet-fee-pill.withdrawal{background:#293d59;color:#c9dcf2}
+#walletSection .wallet-view>h4{margin-top:22px;padding-bottom:8px;border-bottom:1px solid #29445f}
+#walletSection .wallet-view form{padding:15px;border:1px solid #304c69;border-radius:16px;background:#14263d}
+#walletSection .wallet-view form>button[type=submit]{width:100%;min-height:48px;border-radius:12px}
+#walletSection .wallet-view[hidden]{display:none!important}
+body.light-theme .wallet-action-card{background:linear-gradient(145deg,#fff,#eef7ff);color:#1d4262;border-color:#d4e5f4}
+body.light-theme .wallet-action-copy b{color:#1d4262}
+body.light-theme .wallet-action-copy small{color:#68829a}
+body.light-theme .wallet-fee-note{background:#f1f8ff;color:#45647f;border-color:#d5e7f6}
+body.light-theme .wallet-fee-note b{color:#0878c8}
+body.light-theme .wallet-back-button{background:#e8f3ff!important;color:#286da8!important}
+body.light-theme #walletSection .wallet-view form{background:#fff;border-color:#d8e7f5}
+@media(min-width:560px){.wallet-actions-grid{grid-template-columns:1fr 1fr}}
+
 </style>
 </head>
 <body>
@@ -1307,7 +1344,23 @@ body:not(.light-theme) #walletSection #refreshWallet{
 <h2 id="walletBalance" style="margin:6px 0;color:#1263b5">0 MMK</h2>
 <button type="button" id="refreshWallet">↻ Refresh Balance</button>
 </div>
-<h4>Wallet Deposit / ငွေဖြည့်ရန်</h4>
+
+<div id="walletHomeView" class="wallet-view">
+  <div class="wallet-actions-grid">
+    <button type="button" class="wallet-action-card wallet-deposit-action" data-wallet-view="deposit">
+      <span class="wallet-action-icon">＋</span><span class="wallet-action-copy"><b>ငွေသွင်းရန်</b><small>Deposit · ဝန်ဆောင်ခ 0%</small></span><span class="wallet-action-arrow">›</span>
+    </button>
+    <button type="button" class="wallet-action-card wallet-withdraw-action" data-wallet-view="withdraw">
+      <span class="wallet-action-icon">↗</span><span class="wallet-action-copy"><b>ငွေထုတ်ရန်</b><small>Withdraw · ဝန်ဆောင်ခ 5%</small></span><span class="wallet-action-arrow">›</span>
+    </button>
+  </div>
+  <button type="button" class="wallet-history-link" data-wallet-view="activity">မှတ်တမ်းအားလုံး ကြည့်ရန် <span>→</span></button>
+  <div class="wallet-fee-note">ငွေသွင်းခ <b>0%</b> ဖြစ်ပြီး ငွေထုတ်ရာတွင်သာ <b>5%</b> ဝန်ဆောင်ခ ကောက်ခံပါသည်။</div>
+</div>
+<section id="walletDepositView" class="wallet-view" hidden>
+  <button type="button" class="wallet-back-button" data-wallet-view="home">← Wallet သို့ ပြန်သွားရန်</button>
+  <div class="wallet-view-heading"><span>＋</span><div><h3>ငွေသွင်းရန်</h3><p>Deposit Money</p></div><b class="wallet-fee-pill">Fee 0%</b></div>
+  <h4>Wallet Deposit / ငွေဖြည့်ရန်</h4>
 <p class="note">အနည်းဆုံး 5,000 MMK၊ အများဆုံး 1,000,000 MMK ဖြည့်နိုင်ပါသည်။ Admin အတည်ပြုပြီးမှ Balance ဝင်ပါမည်။</p>
 <form id="walletDepositForm" enctype="multipart/form-data">
 <label>ငွေဖြည့်ပမာဏ (MMK)</label>
@@ -1336,7 +1389,14 @@ body:not(.light-theme) #walletSection #refreshWallet{
 <input name="proof" type="file" accept="image/jpeg,image/png,image/webp" required>
 <button type="submit">SUBMIT DEPOSIT / ငွေဖြည့်တင်မည်</button>
 </form>
-<h4>Wallet Withdrawal / ငွေထုတ်ရန်</h4>
+
+  <h4>Deposit History / ငွေဖြည့်မှတ်တမ်း</h4>
+  <div id="walletDeposits" class="note">Loading...</div>
+</section>
+<section id="walletWithdrawalView" class="wallet-view" hidden>
+  <button type="button" class="wallet-back-button" data-wallet-view="home">← Wallet သို့ ပြန်သွားရန်</button>
+  <div class="wallet-view-heading"><span>↗</span><div><h3>ငွေထုတ်ရန်</h3><p>Withdraw Money</p></div><b class="wallet-fee-pill withdrawal">Fee 5%</b></div>
+  <h4>Wallet Withdrawal / ငွေထုတ်ရန်</h4>
 <p class="note">ငွေထုတ်ယူရာတွင် ထုတ်ယူမည့်ပမာဏ၏ 5% ကို ဝန်ဆောင်ခအဖြစ် သီးခြားကောက်ခံပါမည်။ Wallet ထဲတွင် ထုတ်ယူမည့်ငွေ + ဝန်ဆောင်ခ စုစုပေါင်း လုံလောက်ရပါမည်။</p>
 <form id="walletWithdrawalForm">
  <label>ထုတ်ယူမည့်ပမာဏ (MMK)</label>
@@ -1358,12 +1418,16 @@ body:not(.light-theme) #walletSection #refreshWallet{
 </form>
 <div id="withdrawalMessage" role="status" style="margin-top:10px"></div>
 <div id="walletMessage" role="status" style="margin-top:10px"></div>
-<h4>Withdrawal History / ငွေထုတ်မှတ်တမ်း</h4>
-<div id="walletWithdrawals" class="note">Loading...</div>
-<h4>Deposit History / ငွေဖြည့်မှတ်တမ်း</h4>
-<div id="walletDeposits" class="note">Loading...</div>
-<h4>Wallet Transactions / ငွေဝင်ငွေထွက်မှတ်တမ်း</h4>
-<div id="walletTransactions" class="note">Loading...</div>
+
+  <h4>Withdrawal History / ငွေထုတ်မှတ်တမ်း</h4>
+  <div id="walletWithdrawals" class="note">Loading...</div>
+</section>
+<section id="walletActivityView" class="wallet-view" hidden>
+  <button type="button" class="wallet-back-button" data-wallet-view="home">← Wallet သို့ ပြန်သွားရန်</button>
+  <div class="wallet-view-heading"><span>↻</span><div><h3>ငွေစာရင်းမှတ်တမ်း</h3><p>Wallet Activity</p></div></div>
+  <h4>Wallet Transactions / ငွေဝင်ငွေထွက်မှတ်တမ်း</h4>
+  <div id="walletTransactions" class="note">Loading...</div>
+</section>
 </div>
 <div class="orders-heading"><h3>My Orders / အော်ဒါမှတ်တမ်း</h3><button type="button" id="refreshOrders">↻ Refresh</button></div>
 <div id="orderNotification" role="status" aria-live="polite" style="display:none"></div>
@@ -2114,6 +2178,19 @@ $('logoutBtn').onclick=async()=>{
 };
 
 
+
+function showWalletView(view='home'){
+  const views={home:$('walletHomeView'),deposit:$('walletDepositView'),withdraw:$('walletWithdrawalView'),activity:$('walletActivityView')};
+  Object.entries(views).forEach(([key,el])=>{if(el)el.hidden=key!==view;});
+  if(view==='deposit')loadWallet();
+  if(view==='withdraw')loadWallet();
+  if(view==='activity')loadWallet();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+document.querySelectorAll('[data-wallet-view]').forEach(button=>{
+  button.addEventListener('click',()=>showWalletView(button.dataset.walletView));
+});
+
 function showAppPage(page,fromPop=false){
   if(!fromPop){
     const state={mmCustomer:true,page,detailGameId:null};
@@ -2159,7 +2236,7 @@ function showAppPage(page,fromPop=false){
     logout.classList.toggle('app-hidden',page==='wallet');
 
     if(!loggedIn){guest.classList.remove('app-hidden');}
-    if(page==='wallet'&&loggedIn)loadWallet();
+    if(page==='wallet'&&loggedIn){showWalletView('home');loadWallet();}
     if(page==='orders'&&loggedIn)loadMyOrders();
   }else{
     if(title)title.classList.remove('app-hidden');
