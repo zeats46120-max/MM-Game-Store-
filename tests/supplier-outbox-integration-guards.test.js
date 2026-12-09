@@ -23,7 +23,7 @@ test("wallet order, purchase ledger, idempotency record and outbox share one tra
   assert.notEqual(routeStart, -1);
   const routeEnd = server.indexOf('\n});', routeStart);
   const route = server.slice(routeStart, routeEnd === -1 ? undefined : routeEnd);
-  const debit = route.indexOf("UPDATE customers");
+  const debit = route.indexOf("UPDATE wallets");
   const order = route.indexOf("INSERT INTO orders");
   const purchase = route.indexOf("INSERT INTO wallet_transactions");
   const idempotency = route.indexOf("INSERT INTO customer_order_idempotency");
@@ -35,6 +35,8 @@ test("wallet order, purchase ledger, idempotency record and outbox share one tra
 
 test("outbox migration runs after orders table is established", () => {
   const migration = server.indexOf("await runSupplierOutboxMigration(pool)");
-  const orders = server.indexOf("CREATE TABLE IF NOT EXISTS orders");
-  assert.ok(orders >= 0 && migration > orders);
+  const supplierOrders = server.indexOf("CREATE TABLE IF NOT EXISTS supplier_orders");
+  assert.ok(supplierOrders >= 0 && migration > supplierOrders);
+  const outboxModule = fs.readFileSync(path.join(__dirname, "..", "supplier-outbox.js"), "utf8");
+  assert.match(outboxModule, /REFERENCES orders\(id\) ON DELETE CASCADE/);
 });
