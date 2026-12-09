@@ -23,6 +23,10 @@ async function runProofRetentionMigration(pool) {
     )
   `);
   await pool.query(`
+    ALTER TABLE proof_deletion_outbox
+    ADD COLUMN IF NOT EXISTS next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  `);
+  await pool.query(`
     CREATE INDEX IF NOT EXISTS proof_deletion_outbox_created_idx
     ON proof_deletion_outbox(created_at,id)
   `);
