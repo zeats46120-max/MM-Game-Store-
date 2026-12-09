@@ -186,7 +186,8 @@ async function settleDefinitiveFailure(pool, job, workerId, attemptId, error, re
       if (!previous) return true;
       return previous.status === "Pending" &&
         typeof previous.last_error === "string" &&
-        previous.last_error.endsWith("(HTTP 429)");
+        previous.last_error.endsWith("(HTTP 429)") &&
+        Number(job.attempts) < Number(job.max_attempts);
     });
 
     const result = await retrySupplierJob(client, {
