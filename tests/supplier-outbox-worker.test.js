@@ -204,6 +204,7 @@ test("worker does not call a supplier when no configured candidate remains", asy
       return { rowCount: 1, rows: [{ id: 42, player_id: "player-123", server_id: null, status: "Pending" }] };
     }
     if (query.includes("SELECT provider_id FROM supplier_orders")) return { rowCount: 0, rows: [] };
+    if (query.includes("UPDATE supplier_order_outbox")) return { rowCount: 1, rows: [{ id: 7, status: "Failed" }] };
     if (query.includes("MAX(attempt_number)")) return { rowCount: 1, rows: [{ next_attempt: 1 }] };
     throw new Error("Unexpected query: " + query);
   });
