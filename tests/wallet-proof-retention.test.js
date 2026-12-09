@@ -9,10 +9,15 @@ const { cleanupExpiredDepositProofs } = require("../wallet-proof-retention");
 
 function fakePool(rows) {
   const calls = [];
+  const pending = rows.slice();
   const client = {
     async query(sql, values) {
-      calls.push({ sql: String(sql), values });
-      if (/^SELECT id, proof_file/.test(String(sql).trim())) return { rows };
+      const query = String(sql);
+      calls.push({ sql: query, values });
+      if (/^SELECT id, proof_file/.test(query.trim())) {
+        const row = pending.shift();
+        return { rows: row ? [row] : [], rowCount: row ? 1 : 0 };
+      }
       return { rowCount: 1, rows: [] };
     },
     release() { calls.push({ sql: "RELEASE" }); }
@@ -40,7 +45,7 @@ test("15-day retention deletes only selected reviewed proof files and keeps ledg
     assert.ok(pool.calls.some(x => x.sql.includes("INTERVAL '15 days'")));
     assert.ok(pool.calls.some(x => x.sql.includes("FOR UPDATE SKIP LOCKED")));
     assert.equal(pool.calls.filter(x => x.sql.startsWith("UPDATE wallet_deposits SET proof_file=''")).length, 3);
-    assert.ok(pool.calls.some(x => x.sql === "COMMIT"));
+    assert.equal(pool.calls.filter(x => x.sql === "COMMIT").length, 4);
     assert.ok(pool.calls.some(x => x.sql === "RELEASE"));
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
@@ -70,6 +75,33 @@ test("unsafe proof filenames abort cleanup without changing the database row", a
     );
     assert.ok(pool.calls.some(x => x.sql === "ROLLBACK"));
     assert.ok(!pool.calls.some(x => x.sql.startsWith("UPDATE wallet_deposits")));
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("a later file deletion failure does not roll back earlier completed cleanup rows", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "mmgs-proof-retention-"));
+  try {
+    await fs.writeFile(path.join(dir, "first.jpg"), "proof");
+    await fs.mkdir(path.join(dir, "second.jpg"));
+    const pool = fakePool([
+      { id: 101, proof_file: "first.jpg" },
+      { id: 102, proof_file: "second.jpg" }
+    ]);
+
+    await assert.rejects(
+      cleanupExpiredDepositProofs(pool, dir, { batchSize: 10 }),
+      error => ["EISDIR", "EPERM", "EACCES"].includes(error.code)
+    );
+
+    await assert.rejects(fs.access(path.join(dir, "first.jpg")));
+    assert.ok(pool.calls.some(x => x.sql === "COMMIT"));
+    assert.ok(pool.calls.some(x => x.sql === "ROLLBACK"));
+    assert.equal(
+      pool.calls.filter(x => x.sql.startsWith("UPDATE wallet_deposits SET proof_file=''")).length,
+      1
+    );
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }
