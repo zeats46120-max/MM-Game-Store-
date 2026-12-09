@@ -103,8 +103,8 @@ function failedClient(attemptRows = [{ provider_id: 2, status: "Failed", last_er
   });
 }
 
-function job(payload = { orderId: 42, suppliers: candidates }) {
-  return { id: 7, order_id: 42, payload, lease_owner: "worker-1", attempts: 1, max_attempts: 5 };
+function job(payload = { orderId: 42, suppliers: candidates }, attempts = 1, maxAttempts = 5) {
+  return { id: 7, order_id: 42, payload, lease_owner: "worker-1", attempts, max_attempts: maxAttempts };
 }
 
 test("worker payload parser validates order and supplier list", () => {
@@ -203,6 +203,45 @@ test("definitive provider rejection marks attempt failed and schedules next supp
   assert.ok(settle.calls.some(x => x.query.includes("SET status=CASE WHEN $3 THEN 'Pending' ELSE 'Failed' END")));
   const retry = settle.calls.find(x => x.query.includes("available_at=NOW()"));
   assert.equal(retry.params[2], 2, "worker should honor the supplier Retry-After header");
+});
+
+test("exhausted 429 retry budget advances to the next supplier", async () => {
+  const prepare = makeClient(query => {
+    if (query.includes("SELECT id,player_id,server_id,status FROM orders")) {
+      return { rowCount: 1, rows: [{ id: 42, player_id: "player-123", server_id: null, status: "Pending" }] };
+    }
+    if (query.includes("SELECT id,provider_id,status,last_error,idempotency_key FROM supplier_orders")) {
+      return { rowCount: 1, rows: [{
+        id: 99, provider_id: 2, status: "Pending",
+        last_error: "PACKETUP_RATE_LIMITED (HTTP 429)",
+        idempotency_key: "mmgs-42-2"
+      }] };
+    }
+    if (query.includes("UPDATE supplier_orders SET status='Failed'")) return { rowCount: 1, rows: [] };
+    if (query.includes("MAX(attempt_number)")) return { rowCount: 1, rows: [{ next_attempt: 2 }] };
+    if (query.includes("INSERT INTO supplier_orders")) return { rowCount: 1, rows: [{ id: 100 }] };
+    throw new Error("Unexpected capped rate-limit preparation query: " + query);
+  });
+  const settle = settledClient("Completed");
+  const pool = makePool([prepare, settle]);
+  let submittedSku;
+  const worker = createSupplierOutboxWorker({
+    pool,
+    workerId: "worker-1",
+    clients: {
+      HEXZ: { async createOrder(args) { submittedSku = args.sku; return { id: "hexz-42" }; } },
+      PACKETUP: { async createOrder() { throw new Error("expired rate limit must not be retried"); } }
+    },
+    claim: async () => job({
+      orderId: 42,
+      suppliers: [candidates[1], candidates[0]]
+    }, 5, 5)
+  });
+
+  const result = await worker.runOnce();
+  assert.equal(result.status, "submitted");
+  assert.equal(submittedSku, "hexz-660");
+  assert.ok(prepare.calls.some(call => call.query.includes("UPDATE supplier_orders SET status='Failed'")));
 });
 
 test("retry cap does not refund while another supplier candidate remains", async () => {
