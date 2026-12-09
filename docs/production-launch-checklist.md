@@ -28,6 +28,7 @@ A checked item means evidence has been collected, not merely that code exists.
 
 ## Database and recovery
 - [ ] Confirm Neon database region, plan limits, connection limits, and SSL requirements.
+- [ ] Resolve the PostgreSQL startup SSL-mode warning in a staging environment: the current Render runtime logs that `prefer`, `require`, and `verify-ca` are treated as aliases for `verify-full` by the installed `pg-connection-string` version. If the deployed connection string uses one of those modes, make the current strict behavior explicit with `sslmode=verify-full` in the Render `DATABASE_URL` only after verifying the Neon hostname/certificate and a staging connection; do not switch to `uselibpqcompat=true` or weaker certificate validation as a warning workaround. Never copy the connection string into tickets or logs.
 - [ ] Confirm automated backup/PITR retention on the Neon plan. Neon documents a 6-hour maximum history window on Free, up to 7 days on Launch, and up to 30 days on Scale; scheduled snapshot backups are not available on Free. Verify the actual account plan and project settings rather than assuming a tier.
 - [ ] For portable backups, use `pg_dump` with Neon's direct (unpooled) connection string; do not use the pooled/PgBouncer endpoint. Store the archive encrypted outside Render and outside the database provider.
 - [ ] Restore with `pg_restore` into a newly created, isolated staging database first. Never point a restore command at production during a drill.
