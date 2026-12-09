@@ -3298,7 +3298,13 @@ async function start(){
     CREATE TABLE IF NOT EXISTS customer_order_idempotency (
       customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
       idempotency_key TEXT NOT NULL CHECK(char_length(idempotency_key) BETWEEN 16 AND 100),
-      request_hash TEXT NOT NULL CHECK(request_hash ~ '^[a-f0-9]{64}
+      request_hash TEXT NOT NULL CHECK(request_hash ~ '^[a-f0-9]{64}$'),
+      order_id INTEGER NOT NULL UNIQUE REFERENCES orders(id) ON DELETE CASCADE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY(customer_id,idempotency_key)
+    )
+  `);
+
   await pool.query(`
     CREATE TABLE IF NOT EXISTS supplier_attempt_reconciliations (
       id BIGSERIAL PRIMARY KEY,
