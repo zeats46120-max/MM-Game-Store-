@@ -3,9 +3,9 @@ name: Website syntax checks
 on:
   workflow_dispatch:
   pull_request:
-    branches: [main]
+    branches: [main, supplier/packetup-api-client-v1]
   push:
-    branches: [website/wallet-referral-withdrawal-v1, supplier/packetup-api-client-v1]
+    branches: [website/wallet-referral-withdrawal-v1, supplier/packetup-api-client-v1, safety/packetup-webhook-inbox-v1]
 
 jobs:
   syntax:
@@ -28,6 +28,8 @@ jobs:
         run: node --check suppliers/packetup-client.js
       - name: Check PacketUP webhook syntax
         run: node --check suppliers/packetup-webhook.js
+      - name: Check PacketUP webhook inbox syntax
+        run: node --check suppliers/packetup-webhook-inbox.js
       - name: Run unit tests
         run: npm test
       - name: Check inline browser JavaScript syntax
