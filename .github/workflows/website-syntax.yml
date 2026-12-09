@@ -5,7 +5,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [website/wallet-referral-withdrawal-v1]
+    branches: [website/wallet-referral-withdrawal-v1, safety/health-readiness-endpoint-v1]
 
 jobs:
   syntax:
