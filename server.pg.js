@@ -870,7 +870,10 @@ app.post("/api/customer/wallet/deposits",customer,uploadProof,async(q,s)=>{
       }
     }
     await discardUpload(savedFile||q.file);
-    console.error(e);
+    console.error("Deposit request failed:",{
+      errorName:String(e.name||"Error").slice(0,64),
+      errorCode:String(e.code||"DEPOSIT_FAILED").slice(0,64)
+    });
     s.status(500).json({error:"Deposit request failed"});
   }
 });
