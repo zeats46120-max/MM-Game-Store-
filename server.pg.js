@@ -44,7 +44,7 @@ app.use(createSessionMiddleware({
 app.get("/api/csrf-token",csrfTokenHandler);
 app.use("/api",csrfProtection);
 
-// // Public uploads access disabled
+// Public uploads access disabled
 app.use(express.static(path.join(__dirname,"public")));
 
 const limiter=rateLimit({windowMs:900000,limit:8,standardHeaders:true,legacyHeaders:false,message:{error:"Login ကြိုးစားမှုများလွန်းပါတယ်။ ၁၅ မိနစ်စောင့်ပါ။"}});
