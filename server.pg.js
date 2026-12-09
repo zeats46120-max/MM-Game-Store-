@@ -1452,6 +1452,20 @@ app.patch("/api/admin/orders/:id",admin,async(q,s)=>{
         throw new Error("Invalid order refund data");
       }
 
+      const refundClaim=await client.query(
+        `INSERT INTO order_refund_ledger(order_id,customer_id,amount)
+         VALUES($1,$2,$3)
+         ON CONFLICT(order_id) DO NOTHING
+         RETURNING order_id`,
+        [order.id,order.customer_id,order.price]
+      );
+
+      if(!refundClaim.rowCount){
+        await client.query("ROLLBACK");
+        inTransaction=false;
+        return s.status(409).json({error:"ဒီ Order အတွက် Refund ပေးပြီးသား ဖြစ်ပါသည်။"});
+      }
+
       const refund=await client.query(
         "UPDATE wallets SET balance=balance+$1,updated_at=NOW() WHERE customer_id=$2 RETURNING balance",
         [order.price,order.customer_id]
@@ -1471,6 +1485,11 @@ app.patch("/api/admin/orders/:id",admin,async(q,s)=>{
           "ORDER_REFUND:"+order.id,
           "Refund for rejected game order #"+order.id
         ]
+      );
+
+      await client.query(
+        "UPDATE order_refund_ledger SET wallet_transaction_id=(SELECT id FROM wallet_transactions WHERE reference_id=$1 AND transaction_type='REFUND' ORDER BY id DESC LIMIT 1) WHERE order_id=$2",
+        ["ORDER_REFUND:"+order.id,order.id]
       );
     }
 
@@ -3447,6 +3466,66 @@ async function start(){
 
 
   await runWalletMigrations(pool);
+
+  // One durable refund claim per customer order, including legacy refunds.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS order_refund_ledger (
+      order_id INTEGER PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE,
+      customer_id INTEGER NOT NULL REFERENCES customers(id),
+      amount BIGINT NOT NULL CHECK(amount > 0),
+      wallet_transaction_id INTEGER UNIQUE REFERENCES wallet_transactions(id),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await pool.query(`
+    INSERT INTO order_refund_ledger(order_id,customer_id,amount,wallet_transaction_id)
+    SELECT DISTINCT ON (split_part(reference_id,':',2)::INTEGER)
+      split_part(reference_id,':',2)::INTEGER,
+      customer_id,
+      amount,
+      id
+    FROM wallet_transactions
+    WHERE transaction_type='REFUND'
+      AND reference_id ~ '^ORDER_REFUND:[0-9]+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS game_topup_settings (
+      game_id INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,
+      player_id_required BOOLEAN NOT NULL DEFAULT TRUE,
+      server_id_required BOOLEAN NOT NULL DEFAULT FALSE,
+      account_verification_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+
+  await pool.query(`
+    ALTER TABLE game_topup_settings
+      ADD COLUMN IF NOT EXISTS server_input_type TEXT NOT NULL DEFAULT 'text',
+      ADD COLUMN IF NOT EXISTS server_options JSONB NOT NULL DEFAULT '[]'::jsonb,
+      ADD COLUMN IF NOT EXISTS server_label TEXT NOT NULL DEFAULT 'Server ID'
+  `);
+  await pool.query(`
+    INSERT INTO game_topup_settings(game_id)
+    SELECT id FROM games
+    ON CONFLICT(game_id) DO NOTHING
+  `);
+
+  app.listen(Number(process.env.PORT||3000),()=>{
+    console.log("MM GAME STORE PostgreSQL server ready at http://127.0.0.1:3000");
+  });
+}
+
+start().catch(e=>{
+  console.error("SERVER START FAILED:",e.message);
+  process.exit(1);
+});
+
+      AND EXISTS (
+        SELECT 1 FROM orders o
+        WHERE o.id=split_part(wallet_transactions.reference_id,':',2)::INTEGER
+      )
+    ORDER BY split_part(reference_id,':',2)::INTEGER,id ASC
+    ON CONFLICT(order_id) DO NOTHING
+  `);
 
   // Per-game player/server ID and account verification preferences.
   await pool.query(`
