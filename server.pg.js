@@ -13,7 +13,6 @@ const {registerWalletWithdrawalRoutes}=require("./wallet-withdrawals");
 const {registerWalletDepositRoutes}=require("./wallet-deposits");
 const {runWalletMigrations}=require("./wallet-migrations");
 const {runSupplierOutboxMigration,enqueueSupplierOrder}=require("./supplier-outbox");
-const {runSupplierWebhookInboxMigration}=require("./supplier-webhook-inbox");
 const {validateOrderIdempotencyKey,createOrderRequestHash}=require("./customer-order-idempotency");
 const {createSessionMiddleware,csrfTokenHandler,csrfProtection,admin,customer,startCustomerSession}=require("./session-security");
 
@@ -3371,7 +3370,6 @@ async function start(){
   `);
 
   await runSupplierOutboxMigration(pool);
-  await runSupplierWebhookInboxMigration(pool);
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS customer_order_idempotency (
