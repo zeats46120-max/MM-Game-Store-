@@ -82,7 +82,7 @@ test("partial completion is quarantined for manual reconciliation", async () => 
   const result = await processNextPacketUpWebhookEvent(pool);
   assert.equal(result.status, "unknown");
   assert.ok(calls.some(x => x.query.includes("SET status='Unknown'")));
-  assert.ok(calls.some(x => x.query.includes("MANUAL_RECONCILIATION_REQUIRED")));
+  assert.ok(calls.some(x => x.params?.includes("MANUAL_RECONCILIATION_REQUIRED")));
 });
 
 test("unmatched supplier webhook is failed without changing customer wallet", async () => {
