@@ -97,7 +97,6 @@ async function migrateLocalProofReferences({
         const stat = await fileHandle.stat();
         if (!stat.isFile() || stat.size < 1 || stat.size > 5 * 1024 * 1024) {
           summary.invalidFiles++;
-          await fileHandle.close();
           continue;
         }
         body = await fileHandle.readFile();
