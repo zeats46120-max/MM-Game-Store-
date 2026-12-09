@@ -211,3 +211,13 @@ The feature branch also adds `npm run proofs:migrate`. It is dry-run by default 
 - `npm run proofs:migrate` defaults to dry-run and reads `DATABASE_URL`.
 - Apply mode requires `--apply`, `PROOF_MIGRATION_ENV=staging`, `PROOF_MIGRATION_ALLOW_WRITE=1`, `PROOF_MIGRATION_CONFIRM=I_UNDERSTAND_STAGING_ONLY`, `PROOF_STORAGE_DRIVER=s3`, and a separate `PROOF_MIGRATION_DATABASE_URL`. It refuses to use the same URL as `DATABASE_URL`.
 - Never set the apply flags or migration database URL on the production Render service. Apply mode has not been run; the operator must first create and verify a separate staging database and test backups/rollback.
+
+
+### Additional hardening (2026-12-09)
+
+- Legacy local proof migration now opens files with `O_NOFOLLOW` and checks the opened file descriptor's type and size before reading. This closes the symlink-swap gap between a path check and a later read.
+- Legacy local proof downloads use the same no-follow file-handle approach and stream the opened descriptor through the authenticated application response; symlinks that escape the uploads directory are rejected.
+- S3 proof downloads now require exact MIME metadata and a valid 1-byte-to-5-MiB content length before streaming. Missing metadata is treated as invalid rather than silently inferred.
+- S3 uploads accept bounded in-memory buffers only; arbitrary streams are not accepted by the adapter.
+- Migration scans each table using an increasing record-ID cursor, so large datasets continue beyond the first batch. An ambiguous database commit preserves the uploaded object until its reference can be reconciled.
+- CI now syntax-checks the migration engine and exercises symlink rejection, strict object metadata, private local streaming, and migration pagination. The latest commits are awaiting their GitHub Actions runs.
