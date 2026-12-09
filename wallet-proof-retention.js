@@ -27,8 +27,8 @@ async function cleanupExpiredDepositProofs(pool, uploadDir, { batchSize = 100 } 
          AND COALESCE(reviewed_at, created_at) <= NOW() - INTERVAL '15 days'
          AND proof_file <> ''
        ORDER BY COALESCE(reviewed_at, created_at), id
-       FOR UPDATE SKIP LOCKED
-       LIMIT $1`,
+       LIMIT $1
+       FOR UPDATE SKIP LOCKED`,
       [batchSize]
     );
 
