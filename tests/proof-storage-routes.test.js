@@ -139,6 +139,36 @@ test("admin can read a wallet deposit proof without a customer predicate", async
   assert.deepEqual(calls[0].values, [5]);
 });
 
+
+test("legacy local proof references still stream from the uploads directory", async () => {
+  const fs = require("node:fs/promises");
+  const os = require("node:os");
+  const path = require("node:path");
+  const { createProofStorageRuntime } = require("../proof-storage/runtime");
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "mmgs-private-proof-route-"));
+  try {
+    await fs.writeFile(path.join(dir, "legacy-proof.webp"), "legacy-local-proof");
+    const pool = {
+      async query() {
+        return { rowCount: 1, rows: [{ proof_file: "legacy-proof.webp" }] };
+      }
+    };
+    const runtime = createProofStorageRuntime({ driver: "local", uploadDir: dir });
+    await withServer({ pool, runtime }, async base => {
+      const response = await fetch(base + "/api/wallet/deposits/9/proof", {
+        headers: { "x-test-session": JSON.stringify({ customerId: 8 }) }
+      });
+      assert.equal(response.status, 200);
+      assert.equal(await response.text(), "legacy-local-proof");
+      assert.equal(response.headers.get("content-type"), "image/webp");
+      assert.equal(response.headers.get("cache-control"), "private, no-store");
+      assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+    });
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
 test("invalid proof IDs are rejected and S3 read failures return 503", async () => {
   let queries = 0;
   const pool = {
