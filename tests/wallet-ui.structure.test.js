@@ -8,7 +8,7 @@ const path = require("node:path");
 const html = fs.readFileSync(path.join(__dirname, "..", "public", "index.html"), "utf8");
 
 function countId(id) {
-  return [...html.matchAll(new RegExp('\\\\bid=["\\\\']' + id + '["\\\\']', "g"))].length;
+  return [...html.matchAll(new RegExp('id="' + id + '"', "g"))].length;
 }
 
 test("wallet UI has unique navigation, view, form, and feedback targets", () => {
