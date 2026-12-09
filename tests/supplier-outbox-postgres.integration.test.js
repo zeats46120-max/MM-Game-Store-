@@ -1,0 +1,67 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { Pool } = require("pg");
+const {
+  runSupplierOutboxMigration,
+  enqueueSupplierOrder,
+  claimNextSupplierJob,
+  markSupplierJobUnknown
+} = require("../supplier-outbox");
+
+const databaseUrl = process.env.TEST_DATABASE_URL;
+
+test("PostgreSQL outbox migration, atomic enqueue and concurrent claim are safe", {
+  skip: !databaseUrl
+}, async () => {
+  const pool = new Pool({ connectionString: databaseUrl, max: 5 });
+  try {
+    await pool.query("DROP TABLE IF EXISTS supplier_order_outbox CASCADE");
+    await pool.query("DROP TABLE IF EXISTS orders CASCADE");
+    await pool.query("CREATE TABLE orders (id SERIAL PRIMARY KEY)");
+    await runSupplierOutboxMigration(pool);
+
+    const inserted = await pool.query("INSERT INTO orders DEFAULT VALUES RETURNING id");
+    const orderId = inserted.rows[0].id;
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const job = await enqueueSupplierOrder(client, { orderId });
+      assert.equal(job.order_id, orderId);
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
+
+    const claims = await Promise.all([
+      claimNextSupplierJob(pool, { workerId: "integration-worker-a", leaseSeconds: 30 }),
+      claimNextSupplierJob(pool, { workerId: "integration-worker-b", leaseSeconds: 30 })
+    ]);
+    const claimed = claims.filter(Boolean);
+    assert.equal(claimed.length, 1, "exactly one concurrent worker may claim a pending row");
+    assert.equal(claimed[0].order_id, orderId);
+    assert.equal(claimed[0].status, "Processing");
+
+    const unknown = await markSupplierJobUnknown(pool, {
+      jobId: Number(claimed[0].id),
+      workerId: claimed[0].lease_owner,
+      error: "Integration test: ambiguous remote outcome"
+    });
+    assert.equal(unknown.status, "Unknown");
+
+    const persisted = await pool.query(
+      "SELECT status, attempts FROM supplier_order_outbox WHERE order_id=$1",
+      [orderId]
+    );
+    assert.equal(persisted.rows[0].status, "Unknown");
+    assert.equal(Number(persisted.rows[0].attempts), 1);
+  } finally {
+    await pool.query("DROP TABLE IF EXISTS supplier_order_outbox CASCADE").catch(() => {});
+    await pool.query("DROP TABLE IF EXISTS orders CASCADE").catch(() => {});
+    await pool.end();
+  }
+});
