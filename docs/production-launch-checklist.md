@@ -3,12 +3,12 @@
 A checked item means evidence has been collected, not merely that code exists.
 
 ## Render service
-- [ ] Configure the HTTP health-check path as `/health` in Render Dashboard → service → Settings → Health Check Path → Save (the service currently reports an empty healthCheckPath).
-- [ ] Change auto-deploy to wait for CI checks to pass.
+- [x] Configure the HTTP health-check path as `/health` in Render Dashboard → service → Settings → Health Check Path → Save (verified in Render service configuration on 2026-12-09).
+- [x] Change auto-deploy to wait for CI checks to pass (Render reports `autoDeployTrigger=checksPass`, verified on 2026-12-09).
 - [ ] Reassess the Free plan, single instance, and Ohio region against Myanmar customer load and latency.
 - [ ] Confirm graceful shutdown behavior for the web service and any future background worker.
 - [ ] Configure service alerts and verify error/5xx log visibility.
-- [ ] After setting the Render health-check path, run the application smoke check from a trusted terminal: `SMOKE_BASE_URL=https://mm-game-store.onrender.com npm run smoke:health`. It must receive HTTP 200 with JSON `{\"ok\":true}`.
+- [ ] Run the application smoke check from a trusted terminal: `SMOKE_BASE_URL=https://mm-game-store.onrender.com npm run smoke:health`. It must receive HTTP 200 with JSON `{\"ok\":true}`. This external HTTP check is still pending as of 2026-12-09.
 - [ ] Re-run the smoke check after each production deployment and record the deployment ID and result; do not put credentials in the smoke-check URL.
 
 ## Payment-proof storage (launch blocker)
