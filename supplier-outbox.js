@@ -33,6 +33,7 @@ async function runSupplierOutboxMigration(pool) {
           CHECK(event_type = 'supplier.order.submit'),
         payload JSONB NOT NULL,
         idempotency_key TEXT NOT NULL UNIQUE,
+        supplier_order_id TEXT,
         status TEXT NOT NULL DEFAULT 'Pending'
           CHECK(status IN ('Pending','Processing','Completed','Failed','Unknown')),
         attempts INTEGER NOT NULL DEFAULT 0 CHECK(attempts >= 0),
@@ -161,6 +162,7 @@ async function markSupplierJobCompleted(pool, { jobId, workerId, supplierOrderId
   const result = await pool.query(`
     UPDATE supplier_order_outbox
     SET status='Completed',
+        supplier_order_id=$3,
         lease_owner=NULL,
         lease_expires_at=NULL,
         last_error=NULL,
@@ -168,9 +170,9 @@ async function markSupplierJobCompleted(pool, { jobId, workerId, supplierOrderId
         updated_at=NOW()
     WHERE id=$1 AND status='Processing' AND lease_owner=$2
     RETURNING id, order_id, status
-  `, [jobId, owner]);
+  `, [jobId, owner, supplierId]);
   if (!result.rowCount) throw new Error("SUPPLIER_OUTBOX_LEASE_LOST");
-  return { ...result.rows[0], supplier_order_id: supplierId };
+  return result.rows[0];
 }
 
 /**
