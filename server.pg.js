@@ -3518,14 +3518,39 @@ async function start(){
     )
   `);
 
-  await pool.query(`
+  await pool.query(\`
     WITH legacy_refunds AS (
       SELECT
         id,
         customer_id,
         amount,
         CASE
-          WHEN reference_id ~ '^ORDER_REFUND:[0-9]{1,10}
+          WHEN reference_id LIKE 'ORDER_REFUND:%'
+            AND split_part(reference_id,':',1)='ORDER_REFUND'
+            AND char_length(split_part(reference_id,':',2)) BETWEEN 1 AND 10
+            AND translate(split_part(reference_id,':',2),'0123456789','')=''
+          THEN
+            CASE
+              WHEN split_part(reference_id,':',2)::NUMERIC BETWEEN 1 AND 2147483647
+              THEN split_part(reference_id,':',2)::INTEGER
+            END
+        END AS order_id
+      FROM wallet_transactions
+      WHERE transaction_type='REFUND'
+    )
+    INSERT INTO order_refund_ledger(order_id,customer_id,amount,wallet_transaction_id)
+    SELECT DISTINCT ON (legacy_refunds.order_id)
+      legacy_refunds.order_id,
+      legacy_refunds.customer_id,
+      legacy_refunds.amount,
+      legacy_refunds.id
+    FROM legacy_refunds
+    JOIN orders ON orders.id=legacy_refunds.order_id
+    WHERE legacy_refunds.order_id IS NOT NULL
+    ORDER BY legacy_refunds.order_id,legacy_refunds.id ASC
+    ON CONFLICT(order_id) DO NOTHING
+  \`);
+
   scheduleDepositProofCleanup(pool,uploadDir);
 
   // Per-game player/server ID and account verification preferences.
