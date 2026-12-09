@@ -164,6 +164,39 @@ test("order lookup safely encodes the supplier order ID", async () => {
   assert.throws(() => client.getOrder(undefined), /orderId/);
 });
 
+test("streaming responses are cancelled as soon as they exceed the 1 MiB limit", async () => {
+  let cancelled = false;
+  let reads = 0;
+  const client = createPacketUpClient({
+    apiKey: "kh_test",
+    secret: "sk_test",
+    fetchImpl: async () => ({
+      status: 200,
+      ok: true,
+      headers: { get: () => null },
+      body: {
+        getReader() {
+          return {
+            async read() {
+              reads += 1;
+              return { done: false, value: Buffer.alloc(600 * 1024) };
+            },
+            async cancel() { cancelled = true; },
+            releaseLock() {}
+          };
+        }
+      }
+    })
+  });
+
+  await assert.rejects(
+    client.getProducts(),
+    error => error instanceof PacketUpApiError && error.code === "PACKETUP_RESPONSE_TOO_LARGE"
+  );
+  assert.equal(cancelled, true);
+  assert.equal(reads, 2);
+});
+
 test("invalid credentials, non-HTTPS URLs, and invalid order payloads are rejected", () => {
   assert.throws(() => createPacketUpClient({ apiKey: "", secret: "secret" }), /apiKey/);
   assert.throws(() => createPacketUpClient({
