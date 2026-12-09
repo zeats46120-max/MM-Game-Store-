@@ -96,7 +96,8 @@ test("retention migration creates the durable deletion outbox and index", async 
   const pool = fakePool([]);
   await runProofRetentionMigration(pool);
   assert.match(pool.calls[0].sql, /CREATE TABLE IF NOT EXISTS proof_deletion_outbox/);
-  assert.match(pool.calls[1].sql, /CREATE INDEX IF NOT EXISTS proof_deletion_outbox_created_idx/);
+  assert.match(pool.calls[1].sql, /ADD COLUMN IF NOT EXISTS next_attempt_at/);
+  assert.match(pool.calls[2].sql, /CREATE INDEX IF NOT EXISTS proof_deletion_outbox_created_idx/);
 });
 
 test("15-day deposit retention commits deletion intents before unlinking and preserves ledger rows", async () => {
