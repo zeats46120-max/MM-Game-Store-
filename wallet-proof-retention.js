@@ -24,14 +24,14 @@ async function cleanupExpiredDepositProofs(pool, uploadDir, { batchSize = CLEANU
       await client.query("BEGIN");
       try {
         const expired = await client.query(
-          \`SELECT id, proof_file
-           FROM wallet_deposits
-           WHERE status IN ('Completed','Approved','Rejected')
-             AND COALESCE(reviewed_at, created_at) <= NOW() - INTERVAL '15 days'
-             AND proof_file <> ''
-           ORDER BY COALESCE(reviewed_at, created_at), id
-           LIMIT 1
-           FOR UPDATE SKIP LOCKED\`
+          "SELECT id, proof_file\n" +
+          "FROM wallet_deposits\n" +
+          "WHERE status IN ('Completed','Approved','Rejected')\n" +
+          "AND COALESCE(reviewed_at, created_at) <= NOW() - INTERVAL '15 days'\n" +
+          "AND proof_file <> ''\n" +
+          "ORDER BY COALESCE(reviewed_at, created_at), id\n" +
+          "LIMIT 1\n" +
+          "FOR UPDATE SKIP LOCKED"
         );
 
         if (!expired.rowCount) {
