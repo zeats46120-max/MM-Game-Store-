@@ -6,13 +6,16 @@ const MAX_RESPONSE_BYTES = 1024 * 1024;
 const EMPTY_SHA256 = crypto.createHash("sha256").update("").digest("hex");
 
 class PacketUpApiError extends Error {
-  constructor(message, { status = null, code = null, detail = null, outcomeUnknown = false } = {}) {
+  constructor(message, { status = null, code = null, detail = null, outcomeUnknown = false, retryAfterSeconds = null } = {}) {
     super(message);
     this.name = "PacketUpApiError";
     this.status = status;
     this.code = code;
     this.detail = detail;
     this.outcomeUnknown = Boolean(outcomeUnknown);
+    this.retryAfterSeconds = Number.isSafeInteger(retryAfterSeconds) && retryAfterSeconds >= 0 && retryAfterSeconds <= 3600
+      ? retryAfterSeconds
+      : null;
   }
 }
 
@@ -171,10 +174,15 @@ function createPacketUpClient({
     if (!response.ok) {
       const code = typeof data.code === "string" ? data.code.slice(0, 100) : "PACKETUP_HTTP_ERROR";
       const detail = typeof data.detail === "string" ? data.detail.slice(0, 500) : null;
+      const retryAfterHeader = response.headers?.get?.("retry-after");
+      const retryAfterSeconds = typeof retryAfterHeader === "string" && /^\d{1,4}$/.test(retryAfterHeader.trim())
+        ? Number(retryAfterHeader.trim())
+        : null;
       throw new PacketUpApiError("PacketUP rejected the request (" + response.status + ").", {
         status: response.status,
         code,
         detail,
+        retryAfterSeconds,
         outcomeUnknown: verb === "POST" && response.status >= 500
       });
     }
