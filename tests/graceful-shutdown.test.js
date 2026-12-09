@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const { EventEmitter } = require("node:events");
 const { installGracefulShutdown } = require("../graceful-shutdown");
 
-function setup({ closeError = null, closeNever = false, poolError = null } = {}) {
+function setup({ closeError = null, closeNever = false, poolError = null, timeoutMs = 1000 } = {}) {
   const processRef = new EventEmitter();
   const calls = [];
   const server = {
@@ -31,7 +31,7 @@ function setup({ closeError = null, closeNever = false, poolError = null } = {})
     stopTasks: [() => calls.push("task.stop")],
     processRef,
     logger,
-    timeoutMs: 20,
+    timeoutMs,
     exit: code => exits.push(code)
   });
   return { processRef, calls, exits, controller };
@@ -63,7 +63,7 @@ test("HTTP close errors still close PostgreSQL and return a failure exit code", 
 });
 
 test("shutdown timeout closes remaining connections and still closes PostgreSQL", async () => {
-  const state = setup({ closeNever: true });
+  const state = setup({ closeNever: true, timeoutMs: 20 });
   await state.controller.shutdown("SIGTERM");
   assert.ok(state.calls.includes("server.closeAllConnections"));
   assert.ok(state.calls.includes("pool.end"));
