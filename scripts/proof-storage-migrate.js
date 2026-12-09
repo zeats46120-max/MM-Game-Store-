@@ -1,0 +1,65 @@
+"use strict";
+
+require("dotenv").config();
+
+const path = require("node:path");
+const { Pool } = require("pg");
+const { createS3ProofStorageFromEnv } = require("../proof-storage/s3");
+const { migrateLocalProofReferences } = require("../proof-storage/migrate");
+
+function parseArgs(argv) {
+  const options = { apply: false, limit: 100 };
+  for (const arg of argv) {
+    if (arg === "--apply") options.apply = true;
+    else if (arg.startsWith("--limit=")) options.limit = Number(arg.slice("--limit=".length));
+    else throw new Error("Unsupported argument");
+  }
+  if (!Number.isSafeInteger(options.limit) || options.limit < 1 || options.limit > 1000) {
+    throw new Error("Invalid batch limit");
+  }
+  return options;
+}
+
+async function main() {
+  const options = parseArgs(process.argv.slice(2));
+  if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required");
+
+  let storage = null;
+  if (options.apply) {
+    if (process.env.PROOF_MIGRATION_ENV !== "staging" ||
+        process.env.PROOF_MIGRATION_ALLOW_WRITE !== "1" ||
+        process.env.PROOF_STORAGE_DRIVER !== "s3") {
+      throw new Error("Apply mode requires explicit staging migration flags and S3 driver");
+    }
+    storage = createS3ProofStorageFromEnv();
+  }
+
+  const pool = new Pool({
+    connectionString: process.env.DATABASE_URL,
+    max: 2,
+    connectionTimeoutMillis: 10000,
+    idleTimeoutMillis: 10000
+  });
+  try {
+    const summary = await migrateLocalProofReferences({
+      pool,
+      uploadDir: path.join(__dirname, "..", "uploads"),
+      storage,
+      limit: options.limit,
+      dryRun: !options.apply
+    });
+    process.stdout.write(JSON.stringify({
+      generatedAt: new Date().toISOString(),
+      ...summary
+    }, null, 2) + "\n");
+  } finally {
+    storage?.close();
+    await pool.end();
+  }
+}
+
+main().catch(error => {
+  process.stderr.write("Proof migration stopped: " +
+    String(error.code || error.name || "ERROR").slice(0, 64) + "\n");
+  process.exitCode = 1;
+});
