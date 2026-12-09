@@ -193,3 +193,8 @@ The open implementation PR adds a first server-only foundation:
 - Isolated unit tests cover key validation, private command inputs, MIME/size checks, missing objects, provider timeout propagation, retained outbox intents, and simulated retry recovery. HTTP tests cover admin/owner access, unauthorized customers, logged-out denial, private headers, local legacy reads, and S3 streaming.
 
 The adapter is now wired into `server.pg.js` behind the explicit `PROOF_STORAGE_DRIVER=s3` feature flag. The live Render service has not been configured with that flag or any R2 secrets, so production remains on local storage. The orphan outbox is durable when PostgreSQL is reachable; if the database itself is unavailable during an ambiguous upload failure, a separate bucket inventory/reconciliation pass is still required. Existing-file migration/reconciliation, live R2 connectivity, authenticated multipart upload failure-path tests, and staging restart/rollback drills remain outstanding.
+
+
+## Read-only inventory command
+
+The feature branch adds `npm run proofs:inventory` (`scripts/proof-storage-inventory.js`). It reads only `orders.proof_file`, `wallet_deposits.proof_file`, and the local `uploads/` directory. It reports counts for local/S3/invalid/duplicate/missing references, disk file count/bytes, and unreferenced local files. It deliberately omits filenames, record IDs, customer data, and object keys from output. It does not modify the database or files and does not verify remote S3 objects; run it in staging first and retain its count-only report as migration evidence.
