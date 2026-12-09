@@ -52,7 +52,7 @@ function createPacketUpClient({
 
   const base = new URL(baseUrl);
   if (base.protocol !== "https:") throw new TypeError("PacketUP baseUrl must use HTTPS");
-  if (base.username || base.password || base.search || base.hash) {
+  if (base.username || base.password || base.search || base.hash || (base.pathname !== "/" && base.pathname !== "")) {
     throw new TypeError("PacketUP baseUrl must not contain credentials, query, or fragment");
   }
   const baseOrigin = base.origin;
@@ -90,6 +90,7 @@ function createPacketUpClient({
       response = await fetchImpl(new URL(path, baseOrigin), {
         method: verb,
         headers,
+        redirect: "error",
         ...(bodyText ? { body: bodyText } : {}),
         signal: AbortSignal.timeout(timeoutMs)
       });
