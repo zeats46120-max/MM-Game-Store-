@@ -52,3 +52,14 @@ test("read-only inventory counts local, S3, missing, invalid, duplicate, and unr
     await fs.rm(dir, { recursive: true, force: true });
   }
 });
+
+test("inventory treats an absent local uploads directory as an empty disk inventory", async () => {
+  const dir = path.join(os.tmpdir(), "mmgs-proof-inventory-absent-" + process.pid);
+  const pool = {
+    async query() { return { rows: [], rowCount: 0 }; }
+  };
+  const summary = await buildProofStorageInventory({ pool, uploadDir: dir });
+  assert.equal(summary.diskFiles, 0);
+  assert.equal(summary.diskBytes, 0);
+  assert.equal(summary.missingLocalFiles, 0);
+});
