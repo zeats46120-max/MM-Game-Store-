@@ -2,6 +2,7 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
+const { parseProofStorageReference } = require("./proof-storage/references");
 
 const RETENTION_DAYS = 15;
 const CLEANUP_INTERVAL_MS = 6 * 60 * 60 * 1000;
@@ -51,7 +52,8 @@ function validateLocalProofReference(value, table, id) {
  */
 async function drainProofDeletionOutbox(pool, uploadDir, {
   batchSize = CLEANUP_BATCH_SIZE,
-  logger = console
+  logger = console,
+  storage = null
 } = {}) {
   if (!Number.isSafeInteger(batchSize) || batchSize < 1 || batchSize > 1000) {
     throw new TypeError("Invalid outbox batch size");
@@ -81,13 +83,22 @@ async function drainProofDeletionOutbox(pool, uploadDir, {
             error.code = "UNSAFE_REFERENCE";
             throw error;
           }
-          const filename = validateLocalProofReference(
+          const reference = parseProofStorageReference(
             row.storage_ref, row.source_table, row.source_record_id
           );
-          try {
-            await fs.promises.unlink(path.join(uploadDir, filename));
-          } catch (error) {
-            if (error.code !== "ENOENT") throw error;
+          if (reference.driver === "local") {
+            try {
+              await fs.promises.unlink(path.join(uploadDir, reference.key));
+            } catch (error) {
+              if (error.code !== "ENOENT") throw error;
+            }
+          } else {
+            if (!storage || typeof storage.delete !== "function") {
+              const error = new Error("S3 proof storage is not configured for outbox deletion");
+              error.code = "STORAGE_UNAVAILABLE";
+              throw error;
+            }
+            await storage.delete({ key: reference.key });
           }
 
           await client.query("DELETE FROM proof_deletion_outbox WHERE id=$1", [row.id]);
@@ -122,7 +133,8 @@ async function cleanupExpiredProofRows(pool, uploadDir, {
   table,
   ageExpression,
   batchSize = CLEANUP_BATCH_SIZE,
-  logger = console
+  logger = console,
+  storage = null
 }) {
   if (!ALLOWED_TABLES.has(table)) throw new TypeError("Invalid proof table");
   if (!Number.isSafeInteger(batchSize) || batchSize < 1 || batchSize > 1000) {
@@ -150,15 +162,15 @@ async function cleanupExpiredProofRows(pool, uploadDir, {
         }
 
         const row = expired.rows[0];
-        const filename = validateLocalProofReference(row.proof_file, table, row.id);
+        const reference = parseProofStorageReference(row.proof_file, table, row.id);
         await client.query(
           "INSERT INTO proof_deletion_outbox(source_table,source_record_id,storage_ref) " +
           "VALUES($1,$2,$3) ON CONFLICT(source_table,source_record_id,storage_ref) DO NOTHING",
-          [table, row.id, filename]
+          [table, row.id, reference.reference]
         );
         const updated = await client.query(
           "UPDATE " + table + " SET proof_file='' WHERE id=$1 AND proof_file=$2",
-          [row.id, filename]
+          [row.id, reference.reference]
         );
         if (updated.rowCount !== 1) {
           throw new Error("Proof reference changed while locked for " + table + " record " + row.id);
@@ -176,7 +188,8 @@ async function cleanupExpiredProofRows(pool, uploadDir, {
 
   const drained = await drainProofDeletionOutbox(pool, uploadDir, {
     batchSize,
-    logger
+    logger,
+    storage
   });
   return { removed: drained.deleted, queued, failed: drained.failed };
 }
@@ -207,7 +220,8 @@ function cleanupExpiredOrderProofs(pool, uploadDir, options = {}) {
 
 function scheduleDepositProofCleanup(pool, uploadDir, {
   intervalMs = CLEANUP_INTERVAL_MS,
-  logger = console
+  logger = console,
+  storage = null
 } = {}) {
   let running = false;
   const run = async () => {
@@ -226,7 +240,8 @@ function scheduleDepositProofCleanup(pool, uploadDir, {
         while (true) {
           const result = await cleanup(pool, uploadDir, {
             batchSize: CLEANUP_BATCH_SIZE,
-            logger
+            logger,
+            storage
           });
           total += result.removed;
           queued += result.queued;
@@ -240,7 +255,8 @@ function scheduleDepositProofCleanup(pool, uploadDir, {
       // Also retry old intents even when there are no newly expired rows.
       const retry = await drainProofDeletionOutbox(pool, uploadDir, {
         batchSize: CLEANUP_BATCH_SIZE,
-        logger
+        logger,
+        storage
       });
       depositsRemoved += 0;
       ordersRemoved += 0;
