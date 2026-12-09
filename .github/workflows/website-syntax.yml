@@ -24,6 +24,8 @@ jobs:
         run: node --check server.pg.js
       - name: Check supplier outbox worker syntax
         run: node --check supplier-outbox-worker.js
+      - name: Check shared order refund module syntax
+        run: node --check order-refunds.js
       - name: Check supplier worker entrypoint syntax
         run: node --check supplier-worker.pg.js
       - name: Check referral module syntax
