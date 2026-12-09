@@ -26,7 +26,7 @@ test("deposit upload validates the actual image signature before storage and per
   const upload = section(
     server,
     'app.post("/api/customer/wallet/deposits"',
-    "registerPrivateProofDownloadRoutes(app"
+    "// Place order"
   );
   const signatureCheck = upload.indexOf("if(!ext)");
   const storageWrite = upload.indexOf("proofRuntime.storeUpload");
