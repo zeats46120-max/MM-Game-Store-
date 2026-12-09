@@ -1,6 +1,7 @@
 "use strict";
 
 const fs = require("node:fs/promises");
+const fsConstants = require("node:fs").constants;
 const path = require("node:path");
 const crypto = require("node:crypto");
 const { parseProofStorageReference } = require("./references");
@@ -85,22 +86,39 @@ async function migrateLocalProofReferences({
       }
 
       const localPath = path.join(uploadDir, reference.key);
-      let stat;
+      let fileHandle;
+      let body;
       try {
-        stat = await fsImpl.lstat(localPath);
+        // O_NOFOLLOW closes the lstat/readFile symlink-swap window on Linux.
+        fileHandle = await fsImpl.open(
+          localPath,
+          fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW || 0)
+        );
+        const stat = await fileHandle.stat();
+        if (!stat.isFile() || stat.size < 1 || stat.size > 5 * 1024 * 1024) {
+          summary.invalidFiles++;
+          await fileHandle.close();
+          continue;
+        }
+        body = await fileHandle.readFile();
       } catch (error) {
+        if (fileHandle) {
+          try { await fileHandle.close(); } catch (_) {}
+        }
         if (error.code === "ENOENT") {
           summary.missingFiles++;
           continue;
         }
+        if (error.code === "ELOOP" || error.code === "EMLINK") {
+          summary.invalidFiles++;
+          continue;
+        }
         throw error;
+      } finally {
+        if (fileHandle) {
+          try { await fileHandle.close(); } catch (_) {}
+        }
       }
-      if (!stat.isFile() || stat.isSymbolicLink() || stat.size < 1 || stat.size > 5 * 1024 * 1024) {
-        summary.invalidFiles++;
-        continue;
-      }
-
-      const body = await fsImpl.readFile(localPath);
       const detectedExtension = detectProofImage(body);
       const storedExtension = path.extname(reference.key).slice(1).toLowerCase();
       const extensionMatches = detectedExtension === storedExtension ||
