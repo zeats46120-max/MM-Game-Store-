@@ -45,6 +45,8 @@ jobs:
         run: node --test tests/customer-order-idempotency.integration.test.js
       - name: Run exactly-once order refund integration tests
         run: node --test tests/order-refund-ledger.integration.test.js
+      - name: Run definitive supplier failure refund integration tests
+        run: node --test tests/supplier-failure-refund.integration.test.js
       - name: Run PacketUP webhook processor PostgreSQL integration tests
         run: node --test tests/packetup-webhook-processor-postgres.integration.test.js
       - name: Run PacketUP webhook inbox PostgreSQL integration tests
