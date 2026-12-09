@@ -3,7 +3,7 @@
 const crypto = require("node:crypto");
 
 const MAX_EVENT_BYTES = 1024 * 1024;
-const ALLOWED_EVENTS = new Set([
+const ALLOWED_EVENTS = Object.freeze([
   "order.completed",
   "order.partially_completed",
   "order.failed",
@@ -29,7 +29,7 @@ function requiredText(value, name, maxLength = 200) {
 function parseAndValidateEvent({ eventId, eventType, payload, rawBody }) {
   const id = requiredText(eventId, "eventId", 200);
   const type = requiredText(eventType, "eventType", 64);
-  if (!ALLOWED_EVENTS.has(type)) throw new TypeError("Unsupported supplier webhook event type");
+  if (!ALLOWED_EVENTS.includes(type)) throw new TypeError("Unsupported supplier webhook event type");
   if (!Buffer.isBuffer(rawBody) && !(rawBody instanceof Uint8Array)) {
     throw new TypeError("rawBody must contain the original webhook bytes");
   }
