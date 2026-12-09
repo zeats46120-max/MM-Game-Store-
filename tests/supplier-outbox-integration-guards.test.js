@@ -63,7 +63,7 @@ test("admin rejection cancels pending jobs but blocks in-flight or ambiguous sup
   const route = server.slice(routeStart, routeEnd === -1 ? undefined : routeEnd);
   assert.match(route, /status==="Pending"/);
   assert.match(route, /Cancelled before supplier submission by admin rejection/);
-  assert.match(route, /!\\["Failed","Completed"\\]\\.includes/);
+  assert.match(route, /!\["Failed","Completed"\]\.includes/);
   assert.match(route, /Supplier submission လက်ခံထားကြောင်းရှိသော်လည်း Supplier Attempt မှတ်တမ်းမရှိသေးပါ/);
   assert.match(route, /status <> 'Failed'/);
 });
