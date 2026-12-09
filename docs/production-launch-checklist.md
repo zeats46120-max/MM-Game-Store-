@@ -12,6 +12,8 @@ A checked item means evidence has been collected, not merely that code exists.
 - [ ] Re-run the smoke check after each production deployment and record the deployment ID and result; do not put credentials in the smoke-check URL.
 
 ## Payment-proof storage (launch blocker)
+
+See [private proof storage migration plan](private-proof-storage-migration.md) for the verified current implementation, adapter contract, rollout gates, retention behavior, and rollback procedure.
 - [ ] Choose a private, durable object-storage provider (for example, an S3-compatible service) and create a dedicated private bucket.
 - [ ] Add credentials only as Render environment secrets; never commit credentials or put them in client-side code.
 - [ ] Implement server-side upload, authenticated download proxy, and deletion against object storage before switching production uploads.
