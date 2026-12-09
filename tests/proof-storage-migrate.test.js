@@ -1,0 +1,139 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs/promises");
+const os = require("node:os");
+const path = require("node:path");
+const { migrateLocalProofReferences } = require("../proof-storage/migrate");
+
+function jpegBytes() {
+  return Buffer.from([0xff, 0xd8, 0xff, 0x00, 0x01]);
+}
+
+function fakePool(orderRows, { updateCount = 1 } = {}) {
+  const updates = [];
+  const orphanRows = [];
+  return {
+    updates,
+    orphanRows,
+    async query(sql, values = []) {
+      if (sql.includes("FROM orders ")) return { rows: orderRows, rowCount: orderRows.length };
+      if (sql.includes("FROM wallet_deposits ")) return { rows: [], rowCount: 0 };
+      if (sql.startsWith("UPDATE orders SET proof_file=")) {
+        updates.push(values);
+        return { rowCount: updateCount, rows: [] };
+      }
+      if (sql.startsWith("INSERT INTO proof_storage_orphan_outbox")) {
+        orphanRows.push(values[0]);
+        return { rowCount: 1, rows: [] };
+      }
+      throw new Error("Unexpected query in migration test");
+    }
+  };
+}
+
+test("migration dry-run validates candidates without writing objects or database references", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "mmgs-proof-migrate-"));
+  try {
+    await fs.writeFile(path.join(dir, "dry-run.jpg"), jpegBytes());
+    const pool = fakePool([{ id: 1, proof_file: "dry-run.jpg" }]);
+    let puts = 0;
+    const summary = await migrateLocalProofReferences({
+      pool,
+      uploadDir: dir,
+      dryRun: true,
+      storage: { async put() { puts++; } }
+    });
+    assert.equal(summary.eligible, 1);
+    assert.equal(summary.migrated, 0);
+    assert.equal(summary.localFilesKept, true);
+    assert.equal(puts, 0);
+    assert.equal(pool.updates.length, 0);
+    assert.equal(await fs.readFile(path.join(dir, "dry-run.jpg")).then(b => b.length), jpegBytes().length);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("apply mode uploads, verifies, and conditionally switches only the proof reference", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "mmgs-proof-migrate-"));
+  try {
+    const body = jpegBytes();
+    await fs.writeFile(path.join(dir, "legacy.jpg"), body);
+    const pool = fakePool([{ id: 2, proof_file: "legacy.jpg" }]);
+    const puts = [];
+    const storage = {
+      async put(input) { puts.push(input); },
+      async head() { return { contentType: "image/jpeg", contentLength: body.length }; },
+      async delete() { throw new Error("should not delete a verified object"); }
+    };
+    const summary = await migrateLocalProofReferences({
+      pool,
+      uploadDir: dir,
+      storage,
+      dryRun: false,
+      randomBytes: () => Buffer.alloc(24, 0xab)
+    });
+    const expectedKey = "proofs/v1/" + "ab".repeat(24) + ".jpg";
+    assert.equal(summary.migrated, 1);
+    assert.equal(puts.length, 1);
+    assert.equal(puts[0].key, expectedKey);
+    assert.deepEqual(pool.updates, [["s3:v1:" + expectedKey, 2, "legacy.jpg"]]);
+    assert.equal(await fs.readFile(path.join(dir, "legacy.jpg")).then(b => b.equals(body)), true);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("conditional reference conflicts delete the newly uploaded object and preserve the local original", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "mmgs-proof-migrate-"));
+  try {
+    await fs.writeFile(path.join(dir, "conflict.jpg"), jpegBytes());
+    const pool = fakePool([{ id: 3, proof_file: "conflict.jpg" }], { updateCount: 0 });
+    const deleted = [];
+    const storage = {
+      async put() {},
+      async head() { return { contentType: "image/jpeg", contentLength: jpegBytes().length }; },
+      async delete(input) { deleted.push(input.key); }
+    };
+    const summary = await migrateLocalProofReferences({
+      pool, uploadDir: dir, storage, dryRun: false,
+      randomBytes: () => Buffer.alloc(24, 0xcd)
+    });
+    assert.equal(summary.conflicts, 1);
+    assert.deepEqual(deleted, ["proofs/v1/" + "cd".repeat(24) + ".jpg"]);
+    assert.equal(await fs.readFile(path.join(dir, "conflict.jpg")).then(b => b.length), jpegBytes().length);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("ambiguous upload failure queues an orphan when idempotent delete also fails", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "mmgs-proof-migrate-"));
+  try {
+    await fs.writeFile(path.join(dir, "timeout.jpg"), jpegBytes());
+    const pool = fakePool([{ id: 4, proof_file: "timeout.jpg" }]);
+    const deleted = [];
+    const storage = {
+      async put() { throw Object.assign(new Error("timeout"), { code: "ETIMEDOUT" }); },
+      async head() { throw new Error("should not head"); },
+      async delete(input) {
+        deleted.push(input.key);
+        throw Object.assign(new Error("delete timeout"), { code: "ETIMEDOUT" });
+      }
+    };
+    const summary = await migrateLocalProofReferences({
+      pool, uploadDir: dir, storage, dryRun: false,
+      randomBytes: () => Buffer.alloc(24, 0xef)
+    });
+    const key = "proofs/v1/" + "ef".repeat(24) + ".jpg";
+    assert.equal(summary.failed, 1);
+    assert.equal(summary.orphanQueued, 1);
+    assert.deepEqual(deleted, [key]);
+    assert.deepEqual(pool.orphanRows, ["s3:v1:" + key]);
+    assert.equal(await fs.readFile(path.join(dir, "timeout.jpg")).then(b => b.length), jpegBytes().length);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
