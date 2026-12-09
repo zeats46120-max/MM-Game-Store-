@@ -228,6 +228,48 @@ test("outbox retry treats an already-unlinked file as success after a crash", as
 });
 
 
+test("S3 proof references are deleted through the injected private storage provider", async () => {
+  const objectKey = "proofs/v1/" + "b".repeat(48) + ".png";
+  const reference = "s3:v1:" + objectKey;
+  const pool = fakePool([{ id: 201, proof_file: reference }]);
+  const deleted = [];
+  const storage = {
+    async delete(input) { deleted.push(input.key); }
+  };
+  const result = await cleanupExpiredDepositProofs(pool, "/unused", { storage });
+  assert.deepEqual(result, { removed: 1, queued: 1, failed: 0 });
+  assert.deepEqual(deleted, [objectKey]);
+  assert.equal(pool.outbox.length, 0);
+  assert.ok(pool.calls.some(call =>
+    call.sql.startsWith("INSERT INTO proof_deletion_outbox") &&
+    call.values[2] === reference
+  ));
+});
+
+test("S3 outbox references remain queued when the provider is not configured", async () => {
+  const reference = "s3:v1:proofs/v1/" + "c".repeat(48) + ".webp";
+  const pool = fakePool([{ id: 202, proof_file: reference }]);
+  const result = await cleanupExpiredOrderProofs(pool, "/unused", {
+    logger: { error() {} }
+  });
+  assert.deepEqual(result, { removed: 0, queued: 1, failed: 1 });
+  assert.equal(pool.outbox.length, 1);
+  assert.equal(pool.outbox[0].storage_ref, reference);
+  assert.equal(pool.outbox[0].last_error_code, "STORAGE_UNAVAILABLE");
+});
+
+test("malformed versioned storage references are retained and never treated as local paths", async () => {
+  const pool = fakePool([{ id: 203, proof_file: "s3:v2:proofs/v1/" + "d".repeat(48) + ".jpg" }]);
+  await assert.rejects(
+    cleanupExpiredDepositProofs(pool, "/unused"),
+    { code: "UNSAFE_REFERENCE" }
+  );
+  assert.equal(pool.outbox.length, 0);
+  assert.equal(pool.pending.length, 1);
+  assert.ok(pool.calls.some(call => call.sql === "ROLLBACK"));
+});
+
+
 const crypto = require("node:crypto");
 const { Pool } = require("pg");
 
