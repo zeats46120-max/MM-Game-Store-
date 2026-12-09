@@ -2,6 +2,8 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const {
   createWebhookSignature
 } = require("../suppliers/packetup-webhook");
@@ -149,4 +151,14 @@ test("ping and balance events are accepted only with their required fields", () 
     eventType: balance.type,
     rawBody: Buffer.from(JSON.stringify(balance))
   }).type, "balance.credited");
+});
+
+test("webhook raw-body route is registered before JSON, session and CSRF middleware", () => {
+  const server = fs.readFileSync(path.join(__dirname, "..", "server.pg.js"), "utf8");
+  const route = server.indexOf('app.post("/webhooks/packetup"');
+  const jsonParser = server.indexOf("app.use(express.json())");
+  const session = server.indexOf("app.use(createSessionMiddleware");
+  const csrf = server.indexOf('app.use("/api",csrfProtection)');
+  assert.ok(route >= 0 && route < jsonParser && route < session && route < csrf);
+  assert.match(server.slice(route, jsonParser), /express\.raw\(\{type:"application\/json",limit:"1mb"\}\)/);
 });
