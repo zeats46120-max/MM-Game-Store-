@@ -1,8 +1,6 @@
 require("dotenv").config();
 
 const express=require("express");
-const session=require("express-session");
-const PgSession=require("connect-pg-simple")(session);
 const bcrypt=require("bcryptjs");
 const helmet=require("helmet");
 const rateLimit=require("express-rate-limit");
@@ -11,6 +9,10 @@ const path=require("path");
 const fs=require("fs");
 const crypto=require("crypto");
 const {Pool}=require("pg");
+const {registerWalletWithdrawalRoutes}=require("./wallet-withdrawals");
+const {registerWalletDepositRoutes}=require("./wallet-deposits");
+const {runWalletMigrations}=require("./wallet-migrations");
+const {createSessionMiddleware,csrfTokenHandler,csrfProtection,admin,customer,startCustomerSession}=require("./session-security");
 
 if(!process.env.DATABASE_URL||!process.env.SESSION_SECRET){
   throw new Error("DATABASE_URL or SESSION_SECRET missing in .env");
@@ -33,44 +35,14 @@ app.use(helmet({contentSecurityPolicy:false}));
 app.use(express.json());
 app.use(express.urlencoded({extended:true}));
 
-app.use(session({
-  store:new PgSession({pool,createTableIfMissing:true}),
+app.use(createSessionMiddleware({
+  pool,
   secret:process.env.SESSION_SECRET,
-  resave:false,
-  saveUninitialized:false,
-  cookie:{
-    httpOnly:true,
-    sameSite:"lax",
-    secure:process.env.NODE_ENV==="production",
-    path:"/",
-      maxAge:28800000
-  }
+  isProduction:process.env.NODE_ENV==="production"
 }));
 
-app.get("/api/csrf-token",(q,s)=>{
-  if(!q.session.csrfToken){
-    q.session.csrfToken=crypto.randomBytes(32).toString("hex");
-  }
-  q.session.save(err=>{
-    if(err)return s.status(500).json({error:"Security token သိမ်းမရပါ။"});
-    s.set("Cache-Control","no-store");
-    s.json({csrfToken:q.session.csrfToken});
-  });
-});
-
-app.use("/api",(q,s,n)=>{
-  if(["GET","HEAD","OPTIONS"].includes(q.method))return n();
-
-  const expected=String(q.session?.csrfToken||"");
-  const supplied=String(q.get("x-csrf-token")||"");
-
-  if(!expected||!supplied||
-     expected.length!==supplied.length||
-     !crypto.timingSafeEqual(Buffer.from(expected),Buffer.from(supplied))){
-    return s.status(403).json({error:"Security token မမှန်ပါ။ Page ကို Refresh လုပ်ပြီး ပြန်ကြိုးစားပါ။"});
-  }
-  n();
-});
+app.get("/api/csrf-token",csrfTokenHandler);
+app.use("/api",csrfProtection);
 
 // Public uploads access disabled
 app.use(express.static(path.join(__dirname,"public")));
@@ -89,28 +61,6 @@ const upload=multer({
     ["image/jpeg","image/png","image/webp"].includes(f.mimetype)
   )
 });
-
-function admin(q,s,n){
-  if(q.session.admin)return n();
-  s.status(401).json({error:"Admin login required"});
-}
-
-function customer(q,s,n){
-  if(q.session.customerId)return n();
-  s.status(401).json({error:"Customer login လုပ်ပါ။"});
-}
-
-function startCustomerSession(q,s,id){
-  q.session.regenerate(err=>{
-    if(err)return s.status(500).json({error:"Session error"});
-    q.session.customerId=id;
-    q.session.csrfToken=crypto.randomBytes(32).toString("hex");
-    q.session.save(e=>{
-      if(e)return s.status(500).json({error:"Session save error"});
-      s.json({ok:true,csrfToken:q.session.csrfToken});
-    });
-  });
-}
 
 function activeValue(v){
   if(v===true||v===1||v==="1")return 1;
@@ -650,7 +600,7 @@ app.get("/api/customer/rankings",customer,async(q,s)=>{
           ON referred.referred_by_customer_id=inviter.id
         JOIN wallet_deposits d
           ON d.customer_id=referred.id
-         AND d.status='Completed'
+         AND d.status IN ('Completed','Approved')
         CROSS JOIN bounds b
         WHERE d.reviewed_at >= b.start_at
           AND d.reviewed_at <= NOW()
@@ -831,6 +781,8 @@ app.get("/api/customer/wallet/transactions",customer,async(q,s)=>{
     s.status(500).json({error:"Wallet history load failed"});
   }
 });
+
+registerWalletWithdrawalRoutes(app,{pool,customer,admin,customerLimiter});
 
 // Submit wallet deposit request
 app.post("/api/customer/wallet/deposits",customer,uploadProof,async(q,s)=>{
@@ -1143,7 +1095,7 @@ app.get("/api/admin/wallet/transactions",admin,async(q,s)=>{
     const offset=(page-1)*limit;
     const pattern="%"+term+"%";
     const idTerm=/^\d+$/.test(term)?term:"";
-    const allowedTypes=["DEPOSIT","REFERRAL_BONUS","PURCHASE","REFUND","ADJUSTMENT"];
+    const allowedTypes=["DEPOSIT","REFERRAL_BONUS","PURCHASE","REFUND","ADJUSTMENT","WITHDRAWAL_DEBIT","WITHDRAWAL_PAYOUT","WITHDRAWAL_FEE","WITHDRAWAL_REFUND"];
     const type=allowedTypes.includes(String(q.query.type||""))?String(q.query.type):"";
 
     const [countResult,transactionResult]=await Promise.all([
@@ -1200,115 +1152,7 @@ app.get("/api/admin/wallet/deposits",admin,async(q,s)=>{
   }
 });
 
-// Approve or reject a deposit exactly once
-app.patch("/api/admin/wallet/deposits/:id",admin,async(q,s)=>{
-  const id=Number(q.params.id);
-  const status=String(q.body.status||"");
-  if(!Number.isSafeInteger(id)||id<1||!["Completed","Rejected"].includes(status)){
-    return s.status(400).json({error:"Deposit အချက်အလက် မမှန်ပါ။"});
-  }
-
-  const client=await pool.connect();
-  try{
-    await client.query("BEGIN");
-    const d=await client.query(
-      "SELECT id,customer_id,amount,status FROM wallet_deposits WHERE id=$1 FOR UPDATE",
-      [id]
-    );
-    if(!d.rowCount){
-      await client.query("ROLLBACK");
-      return s.status(404).json({error:"Deposit မတွေ့ပါ။"});
-    }
-    if(d.rows[0].status!=="Pending"){
-      await client.query("ROLLBACK");
-      return s.status(409).json({error:"ဒီ Deposit ကို စစ်ဆေးပြီးသားဖြစ်ပါတယ်။"});
-    }
-
-    if(status==="Completed"){
-      await client.query(
-        "INSERT INTO wallets(customer_id) VALUES($1) ON CONFLICT(customer_id) DO NOTHING",
-        [d.rows[0].customer_id]
-      );
-      await client.query(
-        "UPDATE wallets SET balance=balance+$1,updated_at=NOW() WHERE customer_id=$2",
-        [d.rows[0].amount,d.rows[0].customer_id]
-      );
-      await client.query(
-        `INSERT INTO wallet_transactions
-         (customer_id,deposit_id,transaction_type,amount,reference_id,description)
-         VALUES($1,$2,'DEPOSIT',$3,$4,$5)`,
-        [d.rows[0].customer_id,id,d.rows[0].amount,String(id),"Admin completed wallet deposit"]
-      );
-
-      // Referral rewards: direct referrer 1%, second-level referrer 0.5%.
-      // Only the actual completed deposit is used as the reward basis.
-      const depositor=await client.query(
-        "SELECT referred_by_customer_id FROM customers WHERE id=$1",
-        [d.rows[0].customer_id]
-      );
-      const directId=depositor.rows[0]?.referred_by_customer_id||null;
-
-      if(directId){
-        const directBonus=BigInt(String(d.rows[0].amount))/100n;
-        if(directBonus>0n){
-          await client.query(
-            "INSERT INTO wallets(customer_id) VALUES($1) ON CONFLICT(customer_id) DO NOTHING",
-            [directId]
-          );
-          await client.query(
-            "UPDATE wallets SET balance=balance+$1,updated_at=NOW() WHERE customer_id=$2",
-            [directBonus.toString(),directId]
-          );
-          await client.query(
-            `INSERT INTO wallet_transactions
-             (customer_id,transaction_type,amount,reference_id,description)
-             VALUES($1,'REFERRAL_BONUS',$2,$3,$4)`,
-            [directId,directBonus.toString(),`REFERRAL:${id}:L1:${directId}`,`Refer Bonus 1% from deposit #${id}`]
-          );
-        }
-
-        const second=await client.query(
-          "SELECT referred_by_customer_id FROM customers WHERE id=$1",
-          [directId]
-        );
-        const secondId=second.rows[0]?.referred_by_customer_id||null;
-
-        if(secondId && secondId!==directId && secondId!==d.rows[0].customer_id){
-          const secondBonus=BigInt(String(d.rows[0].amount))/200n;
-          if(secondBonus>0n){
-            await client.query(
-              "INSERT INTO wallets(customer_id) VALUES($1) ON CONFLICT(customer_id) DO NOTHING",
-              [secondId]
-            );
-            await client.query(
-              "UPDATE wallets SET balance=balance+$1,updated_at=NOW() WHERE customer_id=$2",
-              [secondBonus.toString(),secondId]
-            );
-            await client.query(
-              `INSERT INTO wallet_transactions
-               (customer_id,transaction_type,amount,reference_id,description)
-               VALUES($1,'REFERRAL_BONUS',$2,$3,$4)`,
-              [secondId,secondBonus.toString(),`REFERRAL:${id}:L2:${secondId}`,`Refer Bonus 0.5% from deposit #${id}`]
-            );
-          }
-        }
-      }
-    }
-
-    await client.query(
-      "UPDATE wallet_deposits SET status=$1,reviewed_at=NOW() WHERE id=$2",
-      [status,id]
-    );
-    await client.query("COMMIT");
-    s.json({ok:true,status});
-  }catch(e){
-    try{await client.query("ROLLBACK");}catch(_){}
-    console.error(e);
-    s.status(500).json({error:"Deposit review failed"});
-  }finally{
-    client.release();
-  }
-});
+registerWalletDepositRoutes(app,{pool,admin});
 
 // Admin login
 app.post("/api/admin/login",limiter,async(q,s)=>{
@@ -3439,91 +3283,7 @@ async function start(){
 
 
 
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS wallet_payment_settings (
-      payment_method TEXT PRIMARY KEY CHECK(payment_method IN ('KBZPay','WavePay')),
-      account_name TEXT NOT NULL DEFAULT '',
-      phone_number TEXT NOT NULL DEFAULT '',
-      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )
-  `);
-  await pool.query(`
-    INSERT INTO wallet_payment_settings(payment_method)
-    VALUES ('KBZPay'),('WavePay')
-    ON CONFLICT(payment_method) DO NOTHING
-  `);
-
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS wallets (
-      id SERIAL PRIMARY KEY,
-      customer_id INTEGER NOT NULL UNIQUE REFERENCES customers(id) ON DELETE CASCADE,
-      balance BIGINT NOT NULL DEFAULT 0 CHECK(balance >= 0),
-      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )
-  `);
-
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS wallet_deposits (
-      id SERIAL PRIMARY KEY,
-      customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
-      amount BIGINT NOT NULL CHECK(amount BETWEEN 5000 AND 1000000),
-      payment_method TEXT NOT NULL CHECK(payment_method IN ('KBZPay','WavePay')),
-      proof_file TEXT NOT NULL,
-      status TEXT NOT NULL DEFAULT 'Pending'
-        CHECK(status IN ('Pending','Approved','Rejected')),
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      reviewed_at TIMESTAMPTZ,
-      rejection_reason TEXT
-    )
-  `);
-
-  // Wallet deposit status migration: preserve legacy Approved records.
-  await pool.query(`
-    ALTER TABLE wallet_deposits
-    DROP CONSTRAINT IF EXISTS wallet_deposits_status_check
-  `);
-
-  await pool.query(`
-    ALTER TABLE wallet_deposits
-    ADD CONSTRAINT wallet_deposits_status_check
-    CHECK(status IN ('Pending','Approved','Completed','Rejected'))
-  `);
-
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS wallet_transactions (
-      id SERIAL PRIMARY KEY,
-      customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
-      deposit_id INTEGER UNIQUE REFERENCES wallet_deposits(id),
-      transaction_type TEXT NOT NULL
-        CHECK(transaction_type IN ('DEPOSIT','PURCHASE','REFUND','ADJUSTMENT')),
-      amount BIGINT NOT NULL CHECK(amount > 0),
-      reference_id TEXT,
-      description TEXT,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )
-  `);
-
-  // Allow referral bonus transactions while preserving existing wallet records.
-  await pool.query(`
-    ALTER TABLE wallet_transactions
-    DROP CONSTRAINT IF EXISTS wallet_transactions_transaction_type_check
-  `);
-  await pool.query(`
-    ALTER TABLE wallet_transactions
-    ADD CONSTRAINT wallet_transactions_transaction_type_check
-    CHECK(transaction_type IN ('DEPOSIT','PURCHASE','REFUND','ADJUSTMENT','REFERRAL_BONUS'))
-  `);
-
-  await pool.query(`
-    CREATE INDEX IF NOT EXISTS wallet_deposits_customer_idx
-    ON wallet_deposits(customer_id, id DESC)
-  `);
-
-  await pool.query(`
-    CREATE INDEX IF NOT EXISTS wallet_transactions_customer_idx
-    ON wallet_transactions(customer_id, id DESC)
-  `);
-
+  await runWalletMigrations(pool);
 
   // Per-game player/server ID and account verification preferences.
   await pool.query(`
