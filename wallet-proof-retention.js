@@ -17,6 +17,7 @@ async function runProofRetentionMigration(pool) {
       storage_ref TEXT NOT NULL,
       attempts INTEGER NOT NULL DEFAULT 0 CHECK(attempts >= 0),
       last_error_code TEXT,
+      next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       UNIQUE(source_table,source_record_id,storage_ref)
     )
@@ -62,7 +63,7 @@ async function drainProofDeletionOutbox(pool, uploadDir, {
       try {
         const result = await client.query(
           "SELECT id,source_table,source_record_id,storage_ref " +
-          "FROM proof_deletion_outbox ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED"
+          "FROM proof_deletion_outbox WHERE next_attempt_at <= NOW() ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED"
         );
         if (!result.rowCount) {
           await client.query("COMMIT");
@@ -91,7 +92,7 @@ async function drainProofDeletionOutbox(pool, uploadDir, {
         } catch (error) {
           const code = String(error.code || "DELETE_FAILED").slice(0, 64);
           await client.query(
-            "UPDATE proof_deletion_outbox SET attempts=attempts+1,last_error_code=$2 WHERE id=$1",
+            "UPDATE proof_deletion_outbox SET attempts=attempts+1,last_error_code=$2,next_attempt_at=NOW()+INTERVAL '15 minutes' WHERE id=$1",
             [row.id, code]
           );
           await client.query("COMMIT");
