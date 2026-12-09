@@ -6,17 +6,18 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const server = fs.readFileSync(path.join(__dirname, "..", "server.pg.js"), "utf8");
+const refunds = fs.readFileSync(path.join(__dirname, "..", "order-refunds.js"), "utf8");
 
 test("order refund ledger migration is idempotent and imports legacy order refunds", () => {
-  assert.match(server, /CREATE TABLE IF NOT EXISTS order_refund_ledger/);
-  assert.match(server, /PRIMARY KEY REFERENCES orders\(id\)/);
-  assert.match(server, /wallet_transaction_id INTEGER UNIQUE REFERENCES wallet_transactions\(id\)/);
-  assert.match(server, /INSERT INTO order_refund_ledger/);
-  assert.ok(server.includes("reference_id LIKE 'ORDER_REFUND:%'"));
-  assert.ok(server.includes("translate(split_part(reference_id"));
-  assert.match(server, /ON CONFLICT\(order_id\) DO NOTHING/);
+  assert.match(refunds, /CREATE TABLE IF NOT EXISTS order_refund_ledger/);
+  assert.match(refunds, /PRIMARY KEY REFERENCES orders\\(id\\)/);
+  assert.match(refunds, /wallet_transaction_id INTEGER UNIQUE REFERENCES wallet_transactions\\(id\\)/);
+  assert.match(refunds, /INSERT INTO order_refund_ledger/);
+  assert.ok(refunds.includes("reference_id LIKE 'ORDER_REFUND:%'"));
+  assert.ok(refunds.includes("translate(split_part(reference_id"));
+  assert.match(refunds, /ON CONFLICT\\(order_id\\) DO NOTHING/);
+  assert.match(server, /await runOrderRefundLedgerMigration\\(pool\\)/);
 });
-
 test("admin rejection claims a unique refund before crediting wallet", () => {
   const routeStart = server.indexOf('app.patch("/api/admin/orders/:id"');
   assert.notEqual(routeStart, -1);
