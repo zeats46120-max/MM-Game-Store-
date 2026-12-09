@@ -9,10 +9,27 @@ A checked item means evidence has been collected, not merely that code exists.
 - [ ] Confirm graceful shutdown behavior for the web service and any future background worker.
 - [ ] Configure service alerts and verify error/5xx log visibility.
 
+## Payment-proof storage (launch blocker)
+- [ ] Choose a private, durable object-storage provider (for example, an S3-compatible service) and create a dedicated private bucket.
+- [ ] Add credentials only as Render environment secrets; never commit credentials or put them in client-side code.
+- [ ] Implement server-side upload, authenticated download proxy, and deletion against object storage before switching production uploads.
+- [ ] Preserve current authorization: admins may review proofs; customers may access only their own order/deposit proofs.
+- [ ] Keep objects private (no public ACLs or public bucket); do not return permanent public object URLs.
+- [ ] Validate actual file signatures (JPEG/PNG/WebP), enforce the 5 MiB limit, generate opaque random object keys, and set safe response headers.
+- [ ] Support both order payment proofs and wallet-deposit proofs; do not migrate only one proof route.
+- [ ] Keep the 15-day retention policy for reviewed wallet deposits, exclude Pending deposits, and verify the intended retention policy for order proofs before applying deletion to them.
+- [ ] Make cleanup idempotent and retryable; do not clear a database reference until object deletion has succeeded or the object is confirmed absent.
+- [ ] Plan and verify a one-time migration for any existing proof files before enabling object-storage-only reads.
+- [ ] Test upload, owner/admin authorization, cross-customer denial, missing objects, provider timeouts, cleanup retries, and redeploy persistence in staging.
+
+**Important:** Render's local filesystem is ephemeral on the current Free web-service plan. The existing local upload directory is not durable storage. Do not switch production uploads to an unconfigured object store, and do not treat local files as a reliable backup.
+
 ## Database and recovery
 - [ ] Confirm Neon database region, plan limits, connection limits, and SSL requirements.
 - [ ] Confirm automated backup/PITR retention on the Neon plan.
-- [ ] Perform a restore drill into a separate staging database.
+- [ ] Configure an independent encrypted backup destination with access restricted to the owner.
+- [ ] Document backup cadence, retention, encryption, and who can access recovery credentials.
+- [ ] Perform a restore drill into a separate staging database using a recent backup; never test restore over production.
 - [ ] Verify startup migrations against a production-like copy before deploying them.
 - [ ] Verify wallet/order/refund ledger consistency after restore.
 
@@ -23,6 +40,7 @@ A checked item means evidence has been collected, not merely that code exists.
 - [ ] Verify provider SKU, game, region, UID, and server/zone mappings against provider catalogs.
 - [ ] Keep Hexz and iMo Top disabled until their API clients and reconciliation paths are independently tested.
 - [ ] Test duplicate submissions, timeouts, rate limits, out-of-order webhooks, ambiguous outcomes, and manual reconciliation in staging.
+- [ ] Keep the supplier worker disabled until the owner explicitly approves a controlled production activation.
 
 ## Wallet and order acceptance
 - [ ] Test deposits with the actual payment provider's sandbox or a controlled non-production method.
