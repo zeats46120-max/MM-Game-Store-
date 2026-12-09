@@ -205,6 +205,7 @@ test("worker does not call a supplier when no configured candidate remains", asy
     }
     if (query.includes("SELECT provider_id FROM supplier_orders")) return { rowCount: 0, rows: [] };
     if (query.includes("MAX(attempt_number)")) return { rowCount: 1, rows: [{ next_attempt: 1 }] };
+    if (query.includes("UPDATE supplier_order_outbox")) return { rowCount: 1, rows: [{ id: 7, status: "Failed" }] };
     throw new Error("Unexpected query: " + query);
   });
   const worker = createSupplierOutboxWorker({
