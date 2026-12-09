@@ -35,7 +35,8 @@ test("wallet order, purchase ledger, idempotency record and outbox share one tra
   assert.ok(idempotency > purchase, 'idempotency record must follow purchase ledger');
   assert.ok(outbox > idempotency, 'outbox enqueue must follow idempotency record');
   assert.ok(commit > outbox, 'commit must follow outbox enqueue');
-  assert.match(route, /const mappedSuppliers=dispatchableSuppliers\.filter/);\n  assert.match(route, /if\(mappedSuppliers\.length\)/);
+  assert.match(route, /const mappedSuppliers=dispatchableSuppliers\.filter/);
+  assert.match(route, /if\(mappedSuppliers\.length\)/);
 });
 
 test("outbox migration runs after supplier order schema is established", () => {
