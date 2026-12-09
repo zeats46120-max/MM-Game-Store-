@@ -7,6 +7,7 @@ const { parseProofStorageReference } = require("./references");
 
 const CONTENT_TYPES = Object.freeze({
   jpg: "image/jpeg",
+  jpeg: "image/jpeg",
   png: "image/png",
   webp: "image/webp"
 });
@@ -56,14 +57,22 @@ function createProofStorageRuntime({ driver = "local", uploadDir, storage = null
         error.code = "PROOF_STORAGE_INVALID_SIZE";
         throw error;
       }
+      const objectExtension = details.extension === "jpeg" ? "jpg" : details.extension;
       const objectKey = "proofs/v1/" + crypto.randomBytes(24).toString("hex") +
-        "." + details.extension;
-      await storage.put({
-        key: objectKey,
-        body,
-        contentType: details.contentType,
-        contentLength: body.length
-      });
+        "." + objectExtension;
+      try {
+        await storage.put({
+          key: objectKey,
+          body,
+          contentType: details.contentType,
+          contentLength: body.length
+        });
+      } catch (error) {
+        // A provider timeout can be ambiguous: attach the generated key so the
+        // caller can attempt an idempotent delete or persist an orphan intent.
+        error.proofObjectKey = objectKey;
+        throw error;
+      }
       return {
         reference: "s3:v1:" + objectKey,
         localPath: null,
