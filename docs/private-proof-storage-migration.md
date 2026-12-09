@@ -4,9 +4,28 @@
 
 - Wallet deposit uploads are received through Multer disk storage in the service-local `uploads/` directory, capped at 5 MiB, and then checked against JPEG, PNG, and WebP file signatures before the final filename is stored in `wallet_deposits.proof_file`.
 - Wallet deposit proof downloads query the database with either the admin session or the owning customer ID, then serve the local file with `private, no-store` and `nosniff` headers.
-- Order proof downloads use the same admin-or-owning-customer authorization pattern and the same local upload directory.
-- The scheduled 15-day cleanup handles both reviewed wallet deposits and non-Pending orders. Pending records are excluded from both paths. Deposit age is measured from `COALESCE(reviewed_at, created_at)`; order age is measured from `orders.created_at`. Cleanup deletes one file per short transaction and clears only the matching proof reference after local deletion succeeds or the file is already absent.
+- The `/api/orders/:id/proof` endpoint is a private read endpoint using the admin-or-owning-customer authorization pattern and the local upload directory. The current customer order flow does not expose an order-proof upload route; do not treat legacy `orders.proof_file` values as evidence that new order uploads are supported.
+- The scheduled 15-day cleanup handles both reviewed wallet deposits and non-Pending orders. Pending records are excluded from both paths. Deposit age is measured from `COALESCE(reviewed_at, created_at)`; order age is measured from `orders.created_at`. Cleanup processes one row per short transaction and currently unlinks the local file before updating the row and committing.
 - Render's current Free service filesystem is ephemeral. A successful deployment does not make local proof files durable.
+
+
+## Additional pre-migration findings (2026-12-09)
+
+### Order proof upload scope
+
+The current main-branch source has a private order-proof **download** endpoint, but no customer-facing order-proof upload endpoint was found in the server routes or customer UI. Wallet deposit screenshots are uploaded through the deposit route. Therefore:
+
+- Keep order-proof migration and retention support for any legacy/non-empty `orders.proof_file` references.
+- Do not add or advertise a new order screenshot upload flow as part of the R2 migration unless a separate product requirement is approved.
+- Inventory order proof references before migration; an empty inventory is valid and should be reported as such.
+
+### Cleanup transaction crash window — rollout blocker
+
+The current local cleanup sequence is: begin transaction, select and lock one eligible row, unlink the local file, update `proof_file`, then commit. If the unlink succeeds but the database update or COMMIT fails (including a process crash before commit), PostgreSQL can roll back while the original file is already gone. The row can then retain a reference to a missing file. Existing tests cover file deletion failures and earlier committed batches, but do not cover an UPDATE/COMMIT failure after a successful unlink.
+
+Before enabling R2-backed retention, replace this with a recoverable deletion protocol. Preferred design: a durable deletion outbox/tombstone committed with the cleared reference, followed by an idempotent backend delete worker and retry state; alternatively, use a carefully designed quarantine/restore protocol with crash recovery. Add fault-injection tests for update failure, commit failure, process restart/recovery, provider timeout, and repeated deletion. A failed or uncertain provider delete must never silently lose the only database reference needed to retry.
+
+This is a code-level rollout blocker, not merely a documentation concern. Keep production storage mode unchanged until the implementation and tests prove recovery.
 
 ## Non-negotiable invariants
 
