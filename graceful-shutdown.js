@@ -51,7 +51,6 @@ function installGracefulShutdown({
               try { server.closeAllConnections?.(); } catch (_) {}
               resolve(new Error("HTTP server shutdown timed out"));
             }, timeoutMs);
-            timer.unref?.();
           })
         ]);
         closeError = closeResult;
