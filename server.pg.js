@@ -1,8 +1,6 @@
 require("dotenv").config();
 
 const express=require("express");
-const session=require("express-session");
-const PgSession=require("connect-pg-simple")(session);
 const bcrypt=require("bcryptjs");
 const helmet=require("helmet");
 const rateLimit=require("express-rate-limit");
@@ -14,6 +12,7 @@ const {Pool}=require("pg");
 const {registerWalletWithdrawalRoutes}=require("./wallet-withdrawals");
 const {registerWalletDepositRoutes}=require("./wallet-deposits");
 const {runWalletMigrations}=require("./wallet-migrations");
+const {createSessionMiddleware,csrfTokenHandler,csrfProtection,admin,customer,startCustomerSession}=require("./session-security");
 
 if(!process.env.DATABASE_URL||!process.env.SESSION_SECRET){
   throw new Error("DATABASE_URL or SESSION_SECRET missing in .env");
@@ -36,46 +35,16 @@ app.use(helmet({contentSecurityPolicy:false}));
 app.use(express.json());
 app.use(express.urlencoded({extended:true}));
 
-app.use(session({
-  store:new PgSession({pool,createTableIfMissing:true}),
+app.use(createSessionMiddleware({
+  pool,
   secret:process.env.SESSION_SECRET,
-  resave:false,
-  saveUninitialized:false,
-  cookie:{
-    httpOnly:true,
-    sameSite:"lax",
-    secure:process.env.NODE_ENV==="production",
-    path:"/",
-      maxAge:28800000
-  }
+  isProduction:process.env.NODE_ENV==="production"
 }));
 
-app.get("/api/csrf-token",(q,s)=>{
-  if(!q.session.csrfToken){
-    q.session.csrfToken=crypto.randomBytes(32).toString("hex");
-  }
-  q.session.save(err=>{
-    if(err)return s.status(500).json({error:"Security token သိမ်းမရပါ။"});
-    s.set("Cache-Control","no-store");
-    s.json({csrfToken:q.session.csrfToken});
-  });
-});
+app.get("/api/csrf-token",csrfTokenHandler);
+app.use("/api",csrfProtection);
 
-app.use("/api",(q,s,n)=>{
-  if(["GET","HEAD","OPTIONS"].includes(q.method))return n();
-
-  const expected=String(q.session?.csrfToken||"");
-  const supplied=String(q.get("x-csrf-token")||"");
-
-  if(!expected||!supplied||
-     expected.length!==supplied.length||
-     !crypto.timingSafeEqual(Buffer.from(expected),Buffer.from(supplied))){
-    return s.status(403).json({error:"Security token မမှန်ပါ။ Page ကို Refresh လုပ်ပြီး ပြန်ကြိုးစားပါ။"});
-  }
-  n();
-});
-
-// Public uploads access disabled
+// // Public uploads access disabled
 app.use(express.static(path.join(__dirname,"public")));
 
 const limiter=rateLimit({windowMs:900000,limit:8,standardHeaders:true,legacyHeaders:false,message:{error:"Login ကြိုးစားမှုများလွန်းပါတယ်။ ၁၅ မိနစ်စောင့်ပါ။"}});
@@ -92,28 +61,6 @@ const upload=multer({
     ["image/jpeg","image/png","image/webp"].includes(f.mimetype)
   )
 });
-
-function admin(q,s,n){
-  if(q.session.admin)return n();
-  s.status(401).json({error:"Admin login required"});
-}
-
-function customer(q,s,n){
-  if(q.session.customerId)return n();
-  s.status(401).json({error:"Customer login လုပ်ပါ။"});
-}
-
-function startCustomerSession(q,s,id){
-  q.session.regenerate(err=>{
-    if(err)return s.status(500).json({error:"Session error"});
-    q.session.customerId=id;
-    q.session.csrfToken=crypto.randomBytes(32).toString("hex");
-    q.session.save(e=>{
-      if(e)return s.status(500).json({error:"Session save error"});
-      s.json({ok:true,csrfToken:q.session.csrfToken});
-    });
-  });
-}
 
 function activeValue(v){
   if(v===true||v===1||v==="1")return 1;
