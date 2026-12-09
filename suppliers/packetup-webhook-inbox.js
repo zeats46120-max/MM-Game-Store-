@@ -5,7 +5,7 @@ const { verifyWebhookSignature } = require("./packetup-webhook");
 
 const MAX_WEBHOOK_BYTES = 1024 * 1024;
 
-const ALLOWED_EVENTS = new Set([
+const ALLOWED_EVENTS = Object.freeze([
   "order.completed",
   "order.partially_completed",
   "order.failed",
@@ -24,7 +24,7 @@ function validatePacketUpEvent({ eventId, eventType, rawBody }) {
   if (typeof eventId !== "string" || !/^[A-Za-z0-9._:-]{1,100}$/.test(eventId)) {
     throw eventError("PACKETUP_WEBHOOK_INVALID_EVENT", "Invalid webhook event ID");
   }
-  if (typeof eventType !== "string" || !ALLOWED_EVENTS.has(eventType)) {
+  if (typeof eventType !== "string" || !ALLOWED_EVENTS.includes(eventType)) {
     throw eventError("PACKETUP_WEBHOOK_INVALID_EVENT", "Unsupported webhook event type");
   }
   if (!Buffer.isBuffer(rawBody) && !(rawBody instanceof Uint8Array)) {
