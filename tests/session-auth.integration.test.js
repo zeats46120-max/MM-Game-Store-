@@ -91,7 +91,9 @@ if(!databaseUrl){
     const loginCookie=cookieFrom(login);
     const loginData=await login.json();
     assert.equal(loginData.ok,true);
+    assert.notEqual(loginCookie,initialCookie,"login must regenerate the session ID");
     assert.match(loginData.csrfToken,/^[0-9a-f]{64}$/);
+    assert.notEqual(loginData.csrfToken,csrfData.csrfToken,"login must rotate the CSRF token");
 
     const customerResponse=await fetch(baseUrl+"/api/customer/private",{
       headers:{Cookie:loginCookie}
