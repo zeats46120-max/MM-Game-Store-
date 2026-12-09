@@ -169,7 +169,7 @@ async function markSupplierJobCompleted(pool, { jobId, workerId, supplierOrderId
         completed_at=NOW(),
         updated_at=NOW()
     WHERE id=$1 AND status='Processing' AND lease_owner=$2
-    RETURNING id, order_id, status
+    RETURNING id, order_id, status, supplier_order_id
   `, [jobId, owner, supplierId]);
   if (!result.rowCount) throw new Error("SUPPLIER_OUTBOX_LEASE_LOST");
   return result.rows[0];
