@@ -118,3 +118,30 @@ test("runtime rejects incomplete S3 providers, unsafe temporary names, and unsup
     extension: "svg"
   }), { code: "PROOF_STORAGE_INVALID_CONTENT_TYPE" });
 });
+
+test("S3 runtime rejects missing or invalid object metadata before streaming", async () => {
+  for (const metadata of [
+    { contentType: null, contentLength: 5 },
+    { contentType: "image/jpeg", contentLength: 5 },
+    { contentType: "image/png", contentLength: null },
+    { contentType: "image/png", contentLength: 0 }
+  ]) {
+    const runtime = createProofStorageRuntime({
+      driver: "s3",
+      uploadDir: "/unused",
+      storage: {
+        async put() {},
+        async delete() {},
+        async get() {
+          return {
+            body: { destroy() { this.destroyed = true; } },
+            ...metadata
+          };
+        }
+      }
+    });
+    await assert.rejects(runtime.openReference({
+      reference: "s3:v1:proofs/v1/" + "f".repeat(48) + ".png"
+    }), { code: "PROOF_STORAGE_INVALID_METADATA" });
+  }
+});
