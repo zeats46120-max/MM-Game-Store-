@@ -19,7 +19,7 @@ test("outbox supplier mapping remains constrained to the same provider", () => {
 });
 
 test("wallet order, purchase ledger, idempotency record and outbox share one transaction", () => {
-  const routeStart = server.indexOf('app.post("/api/customer/orders"');
+  const routeStart = server.indexOf('app.post("/api/orders"');
   assert.notEqual(routeStart, -1);
   const routeEnd = server.indexOf('\n});', routeStart);
   const route = server.slice(routeStart, routeEnd === -1 ? undefined : routeEnd);
