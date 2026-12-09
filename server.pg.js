@@ -3518,7 +3518,7 @@ async function start(){
     )
   `);
 
-  await pool.query(\`
+  await pool.query(`
     WITH legacy_refunds AS (
       SELECT
         id,
@@ -3549,7 +3549,7 @@ async function start(){
     WHERE legacy_refunds.order_id IS NOT NULL
     ORDER BY legacy_refunds.order_id,legacy_refunds.id ASC
     ON CONFLICT(order_id) DO NOTHING
-  \`);
+  `);
 
   scheduleDepositProofCleanup(pool,uploadDir);
 
