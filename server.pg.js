@@ -17,6 +17,7 @@ const {runSupplierOutboxMigration,enqueueSupplierOrder}=require("./supplier-outb
 const {runPacketUpWebhookInboxMigration,acceptPacketUpWebhookEvent}=require("./suppliers/packetup-webhook-inbox");
 const {validateOrderIdempotencyKey,createOrderRequestHash}=require("./customer-order-idempotency");
 const {scheduleDepositProofCleanup}=require("./wallet-proof-retention");
+const {installGracefulShutdown}=require("./graceful-shutdown");
 const {createSessionMiddleware,csrfTokenHandler,csrfProtection,admin,customer,startCustomerSession}=require("./session-security");
 
 if(!process.env.DATABASE_URL||!process.env.SESSION_SECRET){
@@ -3510,7 +3511,7 @@ async function start(){
 
   await runOrderRefundLedgerMigration(pool);
 
-  scheduleDepositProofCleanup(pool,uploadDir);
+  const stopProofCleanup=scheduleDepositProofCleanup(pool,uploadDir);
 
   // Per-game player/server ID and account verification preferences.
   await pool.query(`
@@ -3535,8 +3536,13 @@ async function start(){
     ON CONFLICT(game_id) DO NOTHING
   `);
 
-  app.listen(Number(process.env.PORT||3000),()=>{
+  const server=app.listen(Number(process.env.PORT||3000),()=>{
     console.log("MM GAME STORE PostgreSQL server ready at http://127.0.0.1:3000");
+  });
+  installGracefulShutdown({
+    server,
+    pool,
+    stopTasks:[stopProofCleanup]
   });
 }
 
