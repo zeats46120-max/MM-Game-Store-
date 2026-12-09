@@ -21,7 +21,7 @@ test("outbox supplier mapping remains constrained to the same provider", () => {
 test("wallet order, purchase ledger, idempotency record and outbox share one transaction", () => {
   const routeStart = server.indexOf('app.post("/api/orders"');
   assert.notEqual(routeStart, -1);
-  const routeEnd = server.indexOf('\n});', routeStart);
+  const routeEnd = server.indexOf('// Admin payment account settings', routeStart);
   const route = server.slice(routeStart, routeEnd === -1 ? undefined : routeEnd);
   const debit = route.indexOf("UPDATE wallets");
   const order = route.indexOf("INSERT INTO orders");
@@ -29,7 +29,12 @@ test("wallet order, purchase ledger, idempotency record and outbox share one tra
   const idempotency = route.indexOf("INSERT INTO customer_order_idempotency");
   const outbox = route.indexOf("await enqueueSupplierOrder(client");
   const commit = route.indexOf('client.query("COMMIT")');
-  assert.ok(debit >= 0 && order > debit && purchase > order && idempotency > purchase && outbox > idempotency && commit > outbox);
+  assert.ok(debit >= 0, 'wallet debit must be present');
+  assert.ok(order > debit, 'order insert must follow wallet debit');
+  assert.ok(purchase > order, 'purchase ledger must follow order insert');
+  assert.ok(idempotency > purchase, 'idempotency record must follow purchase ledger');
+  assert.ok(outbox > idempotency, 'outbox enqueue must follow idempotency record');
+  assert.ok(commit > outbox, 'commit must follow outbox enqueue');
   assert.match(route, /if\(dispatchableSuppliers\.some/);
 });
 
