@@ -27,6 +27,22 @@ test("PostgreSQL outbox migration, atomic enqueue and concurrent claim are safe"
       max: 5
     });
     await pool.query("CREATE TABLE orders (id SERIAL PRIMARY KEY)");
+    await pool.query(`
+      CREATE TABLE supplier_orders (
+        id SERIAL PRIMARY KEY,
+        order_id INTEGER NOT NULL,
+        provider_id INTEGER NOT NULL,
+        idempotency_key TEXT NOT NULL UNIQUE,
+        supplier_order_id TEXT,
+        status TEXT NOT NULL DEFAULT 'Pending',
+        attempts INTEGER NOT NULL DEFAULT 0,
+        attempt_number INTEGER NOT NULL DEFAULT 1,
+        last_error TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        completed_at TIMESTAMPTZ
+      )
+    `);
     await runSupplierOutboxMigration(pool);
 
     // The order and outbox row must roll back together.
