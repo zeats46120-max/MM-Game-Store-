@@ -69,3 +69,14 @@ test("admin rejection cancels pending jobs but blocks in-flight or ambiguous sup
   assert.ok(route.includes("Supplier submission လက်ခံထားကြောင်းရှိသော်လည်း Supplier Attempt မှတ်တမ်းမရှိသေးပါ"));
   assert.ok(route.includes("status <> 'Failed'"));
 });
+
+test("admin reconciliation synchronizes Unknown outbox state with verified supplier outcome", () => {
+  const routeStart = server.indexOf('app.post("/api/admin/orders/:orderId/supplier-attempts/:attemptId/reconcile"');
+  const routeEnd = server.indexOf("// Admin customer management", routeStart);
+  const route = server.slice(routeStart, routeEnd);
+  assert.ok(route.includes("SELECT id,status FROM supplier_order_outbox WHERE order_id=$1 FOR UPDATE"));
+  assert.ok(route.includes('outboxState.rows[0].status==="Unknown"'));
+  assert.ok(route.includes('nextStatus==="Completed"?"Completed":"Failed"'));
+  assert.ok(route.includes("supplier_order_id=COALESCE"));
+  assert.ok(route.includes("WHERE id=$1 AND status='Unknown'"));
+});
