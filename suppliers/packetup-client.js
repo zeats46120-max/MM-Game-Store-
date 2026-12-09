@@ -165,7 +165,7 @@ function createPacketUpClient({
       return request("POST", "/v1/orders", { body: payload, idempotencyKey: keyValue });
     },
     getOrder(id) {
-      const orderId = requiredString(String(id), "orderId", 200);
+      const orderId = requiredString(typeof id === "string" ? id : "", "orderId", 200);
       return request("GET", "/v1/orders/" + encodeURIComponent(orderId));
     }
   });
