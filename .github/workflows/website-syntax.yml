@@ -22,6 +22,8 @@ jobs:
         run: npm ci
       - name: Check server syntax
         run: node --check server.pg.js
+      - name: Check production health smoke script syntax
+        run: node --check scripts/health-smoke-check.js
       - name: Check supplier outbox worker syntax
         run: node --check supplier-outbox-worker.js
       - name: Check shared order refund module syntax

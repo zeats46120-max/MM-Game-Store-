@@ -8,6 +8,8 @@ A checked item means evidence has been collected, not merely that code exists.
 - [ ] Reassess the Free plan, single instance, and Ohio region against Myanmar customer load and latency.
 - [ ] Confirm graceful shutdown behavior for the web service and any future background worker.
 - [ ] Configure service alerts and verify error/5xx log visibility.
+- [ ] After setting the Render health-check path, run the application smoke check from a trusted terminal: `SMOKE_BASE_URL=https://mm-game-store.onrender.com npm run smoke:health`. It must receive HTTP 200 with JSON `{\"ok\":true}`.
+- [ ] Re-run the smoke check after each production deployment and record the deployment ID and result; do not put credentials in the smoke-check URL.
 
 ## Payment-proof storage (launch blocker)
 - [ ] Choose a private, durable object-storage provider (for example, an S3-compatible service) and create a dedicated private bucket.
