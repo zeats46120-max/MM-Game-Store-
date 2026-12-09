@@ -12,6 +12,7 @@ const {Pool}=require("pg");
 const {registerWalletWithdrawalRoutes}=require("./wallet-withdrawals");
 const {registerWalletDepositRoutes}=require("./wallet-deposits");
 const {runWalletMigrations}=require("./wallet-migrations");
+const {validateOrderIdempotencyKey,createOrderRequestHash}=require("./customer-order-idempotency");
 const {createSessionMiddleware,csrfTokenHandler,csrfProtection,admin,customer,startCustomerSession}=require("./session-security");
 
 if(!process.env.DATABASE_URL||!process.env.SESSION_SECRET){
@@ -885,7 +886,7 @@ app.post("/api/orders",customer,async(q,s)=>{
     const gid=Number(gameId);
     const pid=Number(packageId);
     const idempotencyKey=q.get("Idempotency-Key")||"";
-    if(!/^[A-Za-z0-9._:-]{16,100}$/.test(idempotencyKey)){
+    if(!validateOrderIdempotencyKey(idempotencyKey)){
       return s.status(400).json({error:"Order request key မမှန်ပါ။ ပြန်စမ်းကြည့်ပါ။"});
     }
 
@@ -902,13 +903,12 @@ app.post("/api/orders",customer,async(q,s)=>{
     inTransaction=true;
 
     const customerId=q.session.customerId;
-    const requestPayload=JSON.stringify({
+    const requestHash=createOrderRequestHash({
       gameId:gid,
       packageId:pid,
-      playerId:(playerId||"").trim(),
-      serverId:serverId && serverId.trim() ? serverId.trim() : null
+      playerId:playerId||"",
+      serverId:serverId||null
     });
-    const requestHash=crypto.createHash("sha256").update(requestPayload).digest("hex");
 
     // Serialize duplicate submissions for this customer/key before checking the ledger.
     await client.query(
