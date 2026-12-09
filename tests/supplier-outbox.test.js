@@ -101,6 +101,46 @@ test("enqueue accepts an identical existing row but rejects key mismatch", async
   );
 });
 
+test("duplicate order with changed supplier snapshot is rejected", async () => {
+  const existingPayload = {
+    orderId: 42,
+    suppliers: [{
+      providerId: 3,
+      providerCode: "PACKETUP",
+      supplierGameCode: "pubg",
+      supplierPackageCode: "pubg-660",
+      catalogGameId: 11,
+      catalogPackageId: 22,
+      cost: "8.90",
+      currency: "USD"
+    }]
+  };
+  const client = fakeClient([
+    { rowCount: 0, rows: [] },
+    { rowCount: 1, rows: [{
+      order_id: 42,
+      idempotency_key: "mmgs-order-42",
+      payload: existingPayload
+    }] }
+  ]);
+  await assert.rejects(
+    outbox.enqueueSupplierOrder(client, {
+      orderId: 42,
+      suppliers: [{
+        provider_id: 3,
+        provider_code: "PACKETUP",
+        supplier_game_code: "pubg",
+        supplier_package_code: "pubg-660",
+        supplier_catalog_game_id: 11,
+        supplier_catalog_package_id: 22,
+        cost: "9.10",
+        currency: "USD"
+      }]
+    }),
+    /SUPPLIER_OUTBOX_PAYLOAD_CONFLICT/
+  );
+});
+
 test("claim uses SKIP LOCKED and turns expired in-flight work Unknown", async () => {
   const client = fakeClient([
     { rowCount: 0, rows: [] },
