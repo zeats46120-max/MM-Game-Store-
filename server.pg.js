@@ -1581,6 +1581,33 @@ app.post("/api/admin/orders/:orderId/supplier-attempts/:attemptId/reconcile",adm
       const e=new Error("Supplier Attempt Status ပြောင်းလဲမှု မအောင်မြင်ပါ။"); e.statusCode=409; throw e;
     }
 
+    // Keep the durable dispatch state aligned with the admin's verified result.
+    const outboxState=await client.query(
+      "SELECT id,status FROM supplier_order_outbox WHERE order_id=$1 FOR UPDATE",
+      [orderId]
+    );
+    if(outboxState.rowCount && outboxState.rows[0].status==="Unknown"){
+      const outboxStatus=nextStatus==="Completed"?"Completed":"Failed";
+      const outboxUpdate=await client.query(`
+        UPDATE supplier_order_outbox
+        SET status=$2,
+            supplier_order_id=COALESCE(
+              (SELECT supplier_order_id FROM supplier_orders WHERE id=$3),
+              supplier_order_id
+            ),
+            lease_owner=NULL,
+            lease_expires_at=NULL,
+            last_error=CASE WHEN $2='Completed' THEN NULL ELSE 'Supplier attempt reconciled as failed by admin' END,
+            completed_at=CASE WHEN $2='Completed' THEN NOW() ELSE NULL END,
+            updated_at=NOW()
+        WHERE id=$1 AND status='Unknown'
+        RETURNING id
+      `,[outboxState.rows[0].id,outboxStatus,attemptId]);
+      if(outboxUpdate.rowCount!==1){
+        const e=new Error("Supplier Outbox Reconciliation ပြောင်းလဲမှု မအောင်မြင်ပါ။"); e.statusCode=409; throw e;
+      }
+    }
+
     if(nextStatus==="Completed"){
       const parent=await client.query(`
         UPDATE orders SET status='Completed'
