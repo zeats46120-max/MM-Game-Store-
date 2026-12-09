@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [website/wallet-referral-withdrawal-v1]
+    branches: [website/wallet-referral-withdrawal-v1, supplier/packetup-api-client-v1]
   workflow_dispatch:
 jobs:
   postgres:
