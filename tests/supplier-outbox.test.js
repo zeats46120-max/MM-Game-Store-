@@ -161,6 +161,7 @@ test("claim uses SKIP LOCKED and turns expired in-flight work Unknown", async ()
   const client = fakeClient([
     { rowCount: 0, rows: [] },
     { rowCount: 0, rows: [] },
+    { rowCount: 0, rows: [] },
     { rowCount: 1, rows: [{ id: "7" }] },
     { rowCount: 1, rows: [{ id: "7", status: "Processing", attempts: 1 }] },
     { rowCount: 0, rows: [] }
@@ -168,9 +169,12 @@ test("claim uses SKIP LOCKED and turns expired in-flight work Unknown", async ()
   const pool = { async connect() { return client; } };
   const job = await outbox.claimNextSupplierJob(pool, { workerId: "worker-a", leaseSeconds: 45 });
   assert.equal(job.status, "Processing");
+  assert.match(client.calls[1].sql, /UPDATE supplier_orders so/);
   assert.match(client.calls[1].sql, /status='Unknown'/);
-  assert.match(client.calls[2].sql, /FOR UPDATE SKIP LOCKED/);
-  assert.deepEqual(client.calls[3].params, ["7", "worker-a", 45]);
+  assert.match(client.calls[2].sql, /UPDATE supplier_order_outbox/);
+  assert.match(client.calls[2].sql, /status='Unknown'/);
+  assert.match(client.calls[3].sql, /FOR UPDATE SKIP LOCKED/);
+  assert.deepEqual(client.calls[4].params, ["7", "worker-a", 45]);
   assert.equal(client.calls.at(-1).release, true);
 });
 
