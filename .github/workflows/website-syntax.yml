@@ -49,6 +49,8 @@ jobs:
           node --check proof-storage/validation.js
       - name: Check proof inventory script syntax
         run: node --check scripts/proof-storage-inventory.js
+      - name: Check proof migration script syntax
+        run: node --check scripts/proof-storage-migrate.js
       - name: Run unit tests
         run: npm test
       - name: Check inline browser JavaScript syntax
