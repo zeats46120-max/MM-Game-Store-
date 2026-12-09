@@ -91,7 +91,7 @@ function normalizeSupplierCandidates(suppliers) {
     const catalogGameId = positiveInteger(Number(item.supplier_catalog_game_id), "supplier_catalog_game_id");
     const catalogPackageId = positiveInteger(Number(item.supplier_catalog_package_id), "supplier_catalog_package_id");
     const cost = requiredText(String(item.cost ?? ""), "cost", 32);
-    if (!/^\d+(?:\.\d{1,6})?$/.test(cost)) throw new TypeError("supplier cost must be a decimal USD amount");
+    if (!/^[0-9]+([.][0-9]{1,8})?$/.test(cost)) throw new TypeError("supplier cost must be a decimal USD amount");
     const currency = requiredText(item.currency, "currency", 3).toUpperCase();
     if (currency !== "USD") throw new TypeError("supplier currency must be USD");
     return {
