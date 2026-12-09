@@ -58,6 +58,7 @@ test("definitive failed webhook marks attempt failed and requeues next supplier"
     { rowCount: 1, rows: [matchRow()] },
     { rowCount: 0, rows: [] },
     { rowCount: 1, rows: [] },
+    { rowCount: 1, rows: [] },
     { rowCount: 1, rows: [] }
   ]);
   const result = await processNextPacketUpWebhookEvent(pool);
@@ -75,12 +76,13 @@ test("partial completion is quarantined for manual reconciliation", async () => 
     { rowCount: 1, rows: [matchRow()] },
     { rowCount: 0, rows: [] },
     { rowCount: 1, rows: [] },
+    { rowCount: 1, rows: [] },
     { rowCount: 1, rows: [] }
   ]);
   const result = await processNextPacketUpWebhookEvent(pool);
   assert.equal(result.status, "unknown");
   assert.ok(calls.some(x => x.query.includes("SET status='Unknown'")));
-  assert.ok(calls.some(x => x.query.includes("MANUAL_RECONCILIATION_REQUIRED")));
+  assert.ok(calls.some(x => x.params?.includes("MANUAL_RECONCILIATION_REQUIRED")));
 });
 
 test("unmatched supplier webhook is failed without changing customer wallet", async () => {

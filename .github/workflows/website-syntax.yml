@@ -32,6 +32,8 @@ jobs:
         run: node --check suppliers/packetup-client.js
       - name: Check PacketUP webhook syntax
         run: node --check suppliers/packetup-webhook.js
+      - name: Check PacketUP webhook processor syntax
+        run: node --check suppliers/packetup-webhook-processor.js
       - name: Check PacketUP webhook inbox syntax
         run: node --check suppliers/packetup-webhook-inbox.js
       - name: Run unit tests
