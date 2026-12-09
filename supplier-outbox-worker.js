@@ -16,20 +16,22 @@ function requiredText(value, name, maxLength = 200) {
 
 function parsePayload(payload) {
   const value = typeof payload === "string" ? JSON.parse(payload) : payload;
-  if (!value || !Number.isSafeInteger(Number(value.orderId)) || !Array.isArray(value.suppliers)) {
+  if (!value || !Number.isSafeInteger(Number(value.orderId)) || Number(value.orderId) < 1 || !Array.isArray(value.suppliers)) {
     throw new Error("SUPPLIER_OUTBOX_PAYLOAD_INVALID");
   }
   return { orderId: Number(value.orderId), suppliers: value.suppliers };
 }
 
 function normalizeCandidates(suppliers, clients) {
-  return suppliers
-    .filter(item => item && Number.isSafeInteger(Number(item.providerId)) &&
-      typeof item.providerCode === "string" &&
-      typeof item.supplierPackageCode === "string" &&
-      clients[item.providerCode] &&
-      typeof clients[item.providerCode].createOrder === "function")
-    .sort((a, b) => Number(a.cost) - Number(b.cost) || Number(a.providerId) - Number(b.providerId));
+  // The outbox snapshot is already ordered by PostgreSQL NUMERIC cost and
+  // provider ID. Preserve that exact order; converting money to Number can
+  // collapse distinct NUMERIC values at high magnitudes.
+  return suppliers.filter(item => item &&
+    Number.isSafeInteger(Number(item.providerId)) && Number(item.providerId) > 0 &&
+    typeof item.providerCode === "string" && item.providerCode.trim() &&
+    typeof item.supplierPackageCode === "string" && item.supplierPackageCode.trim() &&
+    clients[item.providerCode] &&
+    typeof clients[item.providerCode].createOrder === "function");
 }
 
 function errorSummary(error) {
@@ -117,7 +119,7 @@ async function settleUnknown(pool, job, workerId, attemptId, error) {
   return withClient(pool, async client => {
     await client.query(`
       UPDATE supplier_orders
-      SET status='Unknown', last_error=$2, updated_at=NOW()
+      SET status='Unknown', attempts=GREATEST(attempts,1), last_error=$2, updated_at=NOW()
       WHERE id=$1 AND status='Pending'
     `, [attemptId, errorSummary(error)]);
     return markSupplierJobUnknown(client, {
@@ -132,7 +134,7 @@ async function settleDefinitiveFailure(pool, job, workerId, attemptId, error, re
   return withClient(pool, async client => {
     await client.query(`
       UPDATE supplier_orders
-      SET status='Failed', last_error=$2, updated_at=NOW()
+      SET status='Failed', attempts=GREATEST(attempts,1), last_error=$2, updated_at=NOW()
       WHERE id=$1 AND status='Pending'
     `, [attemptId, errorSummary(error)]);
     return retrySupplierJob(client, {
@@ -149,6 +151,7 @@ async function settleSubmitted(pool, job, workerId, attemptId, supplierOrderId) 
     const attempt = await client.query(`
       UPDATE supplier_orders
       SET status='Submitted',
+          attempts=GREATEST(attempts,1),
           supplier_order_id=$2,
           updated_at=NOW()
       WHERE id=$1 AND status='Pending'
@@ -236,8 +239,12 @@ function createSupplierOutboxWorker({
           await settleUnknown(pool, job, owner, attemptId, error);
           return { status: "unknown", orderId, providerCode: candidate.providerCode, error: summary };
         }
+        const retryDelay = Number.isSafeInteger(error?.retryAfterSeconds) &&
+          error.retryAfterSeconds >= 1 && error.retryAfterSeconds <= 3600
+          ? error.retryAfterSeconds
+          : retryDelaySeconds;
         const result = await settleDefinitiveFailure(
-          pool, job, owner, attemptId, error, retryDelaySeconds
+          pool, job, owner, attemptId, error, retryDelay
         );
         return {
           status: result.status === "Failed" ? "failed" : "retry_scheduled",
