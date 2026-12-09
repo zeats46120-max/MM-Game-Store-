@@ -51,19 +51,19 @@ test("admin completion is blocked until supplier outbox and attempt state are sa
   assert.notEqual(routeStart, -1);
   const routeEnd = server.indexOf('app.', routeStart + 10);
   const route = server.slice(routeStart, routeEnd === -1 ? undefined : routeEnd);
-  assert.match(route, /SELECT id,status\\s+FROM supplier_order_outbox\\s+WHERE order_id=\\$1\\s+FOR UPDATE/);
-  assert.match(route, /outboxState\\.rows\\[0\\]\\.status!=="Completed"/);
-  assert.match(route, /outboxState\\.rowCount && attemptCount===0/);
-  assert.match(route, /completed_count/);
+  assert.ok(route.includes("SELECT id,status\\n        FROM supplier_order_outbox\\n        WHERE order_id=$1\\n        FOR UPDATE"));
+  assert.ok(route.includes('outboxState.rows[0].status!=="Completed"'));
+  assert.ok(route.includes("outboxState.rowCount && attemptCount===0"));
+  assert.ok(route.includes("completed_count"));
 });
 
 test("admin rejection cancels pending jobs but blocks in-flight or ambiguous supplier jobs", () => {
   const routeStart = server.indexOf('app.patch("/api/admin/orders/:id"');
   const routeEnd = server.indexOf('app.', routeStart + 10);
   const route = server.slice(routeStart, routeEnd === -1 ? undefined : routeEnd);
-  assert.match(route, /status==="Pending"/);
-  assert.match(route, /Cancelled before supplier submission by admin rejection/);
-  assert.match(route, /!\["Failed","Completed"\]\.includes/);
-  assert.match(route, /Supplier submission လက်ခံထားကြောင်းရှိသော်လည်း Supplier Attempt မှတ်တမ်းမရှိသေးပါ/);
-  assert.match(route, /status <> 'Failed'/);
+  assert.ok(route.includes('outboxState.rows[0].status==="Pending"'));
+  assert.ok(route.includes("Cancelled before supplier submission by admin rejection"));
+  assert.ok(route.includes('!["Failed","Completed"].includes'));
+  assert.ok(route.includes("Supplier submission လက်ခံထားကြောင်းရှိသော်လည်း Supplier Attempt မှတ်တမ်းမရှိသေးပါ"));
+  assert.ok(route.includes("status <> 'Failed'"));
 });
