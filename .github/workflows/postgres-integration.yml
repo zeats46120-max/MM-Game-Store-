@@ -39,3 +39,5 @@ jobs:
         run: node --test tests/wallet-deposits.api.test.js
       - name: Run wallet migration compatibility tests
         run: node --test tests/wallet-migrations.integration.test.js
+      - name: Run PostgreSQL session and CSRF integration tests
+        run: node --test tests/session-auth.integration.test.js
