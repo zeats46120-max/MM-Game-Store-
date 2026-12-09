@@ -20,6 +20,7 @@ const {runProofRetentionMigration,scheduleDepositProofCleanup,enqueueProofStorag
 const {createS3ProofStorageFromEnv}=require("./proof-storage/s3");
 const {createProofStorageRuntime}=require("./proof-storage/runtime");
 const {registerPrivateProofDownloadRoutes}=require("./proof-storage/routes");
+const {detectProofImage}=require("./proof-storage/validation");
 const {installGracefulShutdown}=require("./graceful-shutdown");
 const {createSessionMiddleware,csrfTokenHandler,csrfProtection,admin,customer,startCustomerSession}=require("./session-security");
 
@@ -821,10 +822,7 @@ app.post("/api/customer/wallet/deposits",customer,uploadProof,async(q,s)=>{
     }
 
     const head=await fs.promises.readFile(q.file.path);
-    let ext="";
-    if(head.length>=3&&head[0]===0xff&&head[1]===0xd8&&head[2]===0xff) ext="jpg";
-    else if(head.length>=8&&head.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))) ext="png";
-    else if(head.length>=12&&head.toString("ascii",0,4)==="RIFF"&&head.toString("ascii",8,12)==="WEBP") ext="webp";
+    const ext=detectProofImage(head);
 
     if(!ext){
       await discardUpload(q.file);
