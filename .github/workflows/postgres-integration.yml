@@ -1,7 +1,7 @@
 name: PostgreSQL transaction tests
 on:
   pull_request:
-    branches: [main]
+    branches: [main, safety/customer-order-idempotency-v1]
   push:
     branches: [website/wallet-referral-withdrawal-v1]
   workflow_dispatch:
@@ -43,3 +43,5 @@ jobs:
         run: node --test tests/session-auth.integration.test.js
       - name: Run customer order idempotency PostgreSQL integration tests
         run: node --test tests/customer-order-idempotency.integration.test.js
+      - name: Run supplier outbox PostgreSQL integration tests
+        run: node --test tests/supplier-outbox-postgres.integration.test.js
