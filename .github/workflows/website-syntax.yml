@@ -28,6 +28,8 @@ jobs:
         run: node --check suppliers/packetup-client.js
       - name: Check PacketUP webhook syntax
         run: node --check suppliers/packetup-webhook.js
+      - name: Check PacketUP webhook inbox syntax
+        run: node --check suppliers/packetup-webhook-inbox.js
       - name: Run unit tests
         run: npm test
       - name: Check inline browser JavaScript syntax
