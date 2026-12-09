@@ -21,6 +21,16 @@ function safeError(value) {
   return String(value || "Unknown supplier outbox error").slice(0, MAX_ERROR_LENGTH);
 }
 
+function stableJson(value) {
+  if (Array.isArray(value)) return "[" + value.map(stableJson).join(",") + "]";
+  if (value && typeof value === "object") {
+    return "{" + Object.keys(value).sort().map(key =>
+      JSON.stringify(key) + ":" + stableJson(value[key])
+    ).join(",") + "}";
+  }
+  return JSON.stringify(value);
+}
+
 async function runSupplierOutboxMigration(pool) {
   const client = await pool.connect();
   try {
@@ -134,6 +144,17 @@ async function enqueueSupplierOrder(client, {
   );
   if (!existing.rowCount || existing.rows[0].idempotency_key !== idempotencyKey) {
     throw new Error("SUPPLIER_OUTBOX_IDEMPOTENCY_CONFLICT");
+  }
+  let existingPayload = existing.rows[0].payload;
+  if (typeof existingPayload === "string") {
+    try {
+      existingPayload = JSON.parse(existingPayload);
+    } catch {
+      throw new Error("SUPPLIER_OUTBOX_PAYLOAD_CONFLICT");
+    }
+  }
+  if (stableJson(existingPayload) !== stableJson(JSON.parse(payload))) {
+    throw new Error("SUPPLIER_OUTBOX_PAYLOAD_CONFLICT");
   }
   return existing.rows[0];
 }
