@@ -20,9 +20,41 @@
 8. Never change wallet balances, deposit status, order status, supplier state, or refund ledgers as part of proof-storage migration.
 9. Do not enable object-storage mode until staging tests, existing-file migration, rollback, and persistence checks have passed.
 
+## Chosen provider: Cloudflare R2
+
+The owner selected Cloudflare R2 for private proof-object storage. This is a provider selection only; it does not authorize production migration or switching uploads away from local storage.
+
+### Owner account setup
+
+1. In Cloudflare Dashboard, open **Storage & databases → R2 object storage → Overview** and enable/purchase R2 if the account requires it before creating API tokens.
+2. Create one bucket, suggested name: `mm-game-store-private-proofs`. Use the **Standard** storage class. Keep the bucket private; do not connect a public custom domain, enable public access, or enable public listing.
+3. For the bucket location hint, choose **Asia-Pacific (APAC)** if offered, because most expected readers are in Myanmar. This is a best-effort placement hint, not a location guarantee. Leave jurisdiction at the default; do not choose EU/US jurisdiction unless there is a specific compliance requirement because jurisdiction-specific endpoints must then be used.
+4. After the bucket exists, open **Manage R2 API Tokens → Create Account API token** (or the equivalent available option).
+5. Choose **Object Read & Write** and scope it to this bucket only. Do not choose Admin Read & Write or all-buckets access.
+6. Copy the **Access Key ID**, **Secret Access Key**, **Account ID**, bucket name, and S3 endpoint into the owner's password manager. The Secret Access Key is shown only once. Never paste it into this chat, GitHub, source files, screenshots, or ordinary messages.
+7. The standard endpoint is `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`; the S3 SDK region is `auto`. Use the endpoint shown by Cloudflare for the account/bucket configuration.
+
+Official setup references:
+- Cloudflare R2 S3 setup: https://developers.cloudflare.com/r2/get-started/s3/
+- R2 token permissions and endpoint: https://developers.cloudflare.com/r2/api/tokens/
+- R2 data-location hints: https://developers.cloudflare.com/r2/reference/data-location/
+- AWS SDK for JavaScript v3 with R2: https://developers.cloudflare.com/r2/examples/aws/aws-sdk-js-v3/
+
+### Render secret names (values are never committed)
+
+After application adapter code and staging tests are ready, configure these as Render environment secrets only:
+- `PROOF_STORAGE_DRIVER=s3` (do not set this yet)
+- `PROOF_S3_ENDPOINT=https://<ACCOUNT_ID>.r2.cloudflarestorage.com`
+- `PROOF_S3_REGION=auto`
+- `PROOF_S3_BUCKET=mm-game-store-private-proofs`
+- `PROOF_S3_ACCESS_KEY_ID=<R2 Access Key ID>`
+- `PROOF_S3_SECRET_ACCESS_KEY=<R2 Secret Access Key>`
+
+Do not add any of these secrets until the adapter is implemented and tested in a separate staging service. The production driver must remain `local`/unset until the full migration and rollback gates below pass. Never ask the owner to send secret values in chat.
+
 ## Provider selection
 
-Use a private S3-compatible object store only after the owner chooses a provider. Compare total monthly cost, Myanmar access latency, supported region, egress fees, lifecycle controls, encryption, versioning, access logging, and credential rotation. Keep the application adapter provider-neutral so an S3-compatible endpoint can be configured without changing route authorization.
+Cloudflare R2 is the selected provider. Keep the application adapter provider-neutral so an S3-compatible endpoint can be configured without changing route authorization. Before rollout, still verify current plan costs, APAC placement, egress terms, lifecycle controls, encryption, versioning, access logging, and credential rotation.
 
 Credentials belong only in Render environment secrets. Expected configuration should be explicit and validated at startup, for example:
 
