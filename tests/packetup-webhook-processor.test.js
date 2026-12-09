@@ -58,6 +58,7 @@ test("definitive failed webhook marks attempt failed and requeues next supplier"
     { rowCount: 1, rows: [matchRow()] },
     { rowCount: 0, rows: [] },
     { rowCount: 1, rows: [] },
+    { rowCount: 1, rows: [] },
     { rowCount: 1, rows: [] }
   ]);
   const result = await processNextPacketUpWebhookEvent(pool);
@@ -74,6 +75,7 @@ test("partial completion is quarantined for manual reconciliation", async () => 
     { rowCount: 1, rows: [] },
     { rowCount: 1, rows: [matchRow()] },
     { rowCount: 0, rows: [] },
+    { rowCount: 1, rows: [] },
     { rowCount: 1, rows: [] },
     { rowCount: 1, rows: [] }
   ]);
