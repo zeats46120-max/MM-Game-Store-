@@ -1621,6 +1621,9 @@ if(history.state?.mmCustomer)history.back();
 else{$('gameDetailSection').style.display='none';showAppPage('games');}
 };
 
+let pendingOrderKey='';
+let pendingOrderPayload='';
+
 $('orderForm').onsubmit=async e=>{
 e.preventDefault();
 
@@ -1654,6 +1657,14 @@ msg.textContent='ဂိမ်းရွေးချယ်ပေးပါ။';
 return;
 }
 
+const serializedOrder=JSON.stringify(data);
+if(!pendingOrderKey || pendingOrderPayload!==serializedOrder){
+pendingOrderKey=(window.crypto?.randomUUID)
+ ? window.crypto.randomUUID()
+ : Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)+'-'+Math.random().toString(36).slice(2);
+pendingOrderPayload=serializedOrder;
+}
+
 btn.disabled=true;
 btn.textContent='တင်နေသည်... / SUBMITTING';
 msg.style.display='none';
@@ -1665,7 +1676,8 @@ const r=await fetch('/api/orders',{
  method:'POST',
  headers:{
   'Content-Type':'application/json',
-  'x-csrf-token':csrfToken
+  'x-csrf-token':csrfToken,
+  'Idempotency-Key':pendingOrderKey
  },
  body:JSON.stringify(data)
 });
@@ -1687,6 +1699,8 @@ msg.style.background='#173d32';
 msg.style.color='#aaffd8';
 msg.textContent='အော်ဒါတင်ခြင်း အောင်မြင်ပါသည်။';
 
+pendingOrderKey='';
+pendingOrderPayload='';
 form.reset();
 $('gameSelect').value=selectedGame;
 $('serverIdInput').value='';
