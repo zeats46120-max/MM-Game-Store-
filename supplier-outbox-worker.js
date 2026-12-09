@@ -1,0 +1,274 @@
+"use strict";
+
+const {
+  claimNextSupplierJob,
+  markSupplierJobCompleted,
+  markSupplierJobUnknown,
+  retrySupplierJob
+} = require("./supplier-outbox");
+
+function requiredText(value, name, maxLength = 200) {
+  if (typeof value !== "string" || !value.trim() || value.length > maxLength) {
+    throw new TypeError(name + " is invalid");
+  }
+  return value.trim();
+}
+
+function parsePayload(payload) {
+  const value = typeof payload === "string" ? JSON.parse(payload) : payload;
+  if (!value || !Number.isSafeInteger(Number(value.orderId)) || !Array.isArray(value.suppliers)) {
+    throw new Error("SUPPLIER_OUTBOX_PAYLOAD_INVALID");
+  }
+  return { orderId: Number(value.orderId), suppliers: value.suppliers };
+}
+
+function normalizeCandidates(suppliers, clients) {
+  return suppliers
+    .filter(item => item && Number.isSafeInteger(Number(item.providerId)) &&
+      typeof item.providerCode === "string" &&
+      typeof item.supplierPackageCode === "string" &&
+      clients[item.providerCode] &&
+      typeof clients[item.providerCode].createOrder === "function")
+    .sort((a, b) => Number(a.cost) - Number(b.cost) || Number(a.providerId) - Number(b.providerId));
+}
+
+function errorSummary(error) {
+  const code = typeof error?.code === "string" ? error.code.slice(0, 100) : "SUPPLIER_SUBMISSION_FAILED";
+  const status = Number.isSafeInteger(error?.status) ? error.status : null;
+  return status === null ? code : code + " (HTTP " + status + ")";
+}
+
+async function withClient(pool, callback) {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await callback(client);
+    await client.query("COMMIT");
+    return result;
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function prepareAttempt(pool, job, candidates, workerId) {
+  const payload = parsePayload(job.payload);
+  return withClient(pool, async client => {
+    const orderResult = await client.query(
+      "SELECT id,player_id,server_id,status FROM orders WHERE id=$1 FOR UPDATE",
+      [payload.orderId]
+    );
+    if (!orderResult.rowCount) throw new Error("SUPPLIER_OUTBOX_ORDER_NOT_FOUND");
+    const order = orderResult.rows[0];
+    if (["Completed", "Rejected"].includes(order.status)) {
+      await client.query(`
+        UPDATE supplier_order_outbox
+        SET status='Failed', lease_owner=NULL, lease_expires_at=NULL,
+            last_error='Order is already terminal; supplier submission cancelled',
+            updated_at=NOW()
+        WHERE id=$1 AND status='Processing' AND lease_owner=$2
+      `, [job.id, workerId]);
+      return { terminal: true };
+    }
+
+    const attempted = await client.query(
+      "SELECT provider_id FROM supplier_orders WHERE order_id=$1",
+      [payload.orderId]
+    );
+    const attemptedIds = new Set(attempted.rows.map(row => Number(row.provider_id)));
+    const candidate = candidates.find(item => !attemptedIds.has(Number(item.providerId)));
+    if (!candidate) {
+      await client.query(`
+        UPDATE supplier_order_outbox
+        SET status='Failed', lease_owner=NULL, lease_expires_at=NULL,
+            last_error='No configured, unattempted supplier adapter remains',
+            updated_at=NOW()
+        WHERE id=$1 AND status='Processing' AND lease_owner=$2
+      `, [job.id, workerId]);
+      return { exhausted: true };
+    }
+
+    const attemptNumberResult = await client.query(
+      "SELECT COALESCE(MAX(attempt_number),0)::int+1 AS next_attempt FROM supplier_orders WHERE order_id=$1",
+      [payload.orderId]
+    );
+    const attemptNumber = Number(attemptNumberResult.rows[0].next_attempt);
+    const attemptKey = "mmgs-" + payload.orderId + "-" + Number(candidate.providerId);
+    const inserted = await client.query(`
+      INSERT INTO supplier_orders
+        (order_id,provider_id,idempotency_key,status,attempts,attempt_number)
+      VALUES($1,$2,$3,'Pending',0,$4)
+      RETURNING id
+    `, [payload.orderId, Number(candidate.providerId), attemptKey, attemptNumber]);
+
+    return {
+      order,
+      candidate,
+      attemptId: inserted.rows[0].id,
+      attemptKey,
+      orderId: payload.orderId
+    };
+  });
+}
+
+async function settleUnknown(pool, job, workerId, attemptId, error) {
+  return withClient(pool, async client => {
+    await client.query(`
+      UPDATE supplier_orders
+      SET status='Unknown', last_error=$2, updated_at=NOW()
+      WHERE id=$1 AND status='Pending'
+    `, [attemptId, errorSummary(error)]);
+    return markSupplierJobUnknown(client, {
+      jobId: Number(job.id),
+      workerId,
+      error: errorSummary(error)
+    });
+  });
+}
+
+async function settleDefinitiveFailure(pool, job, workerId, attemptId, error, retryDelaySeconds) {
+  return withClient(pool, async client => {
+    await client.query(`
+      UPDATE supplier_orders
+      SET status='Failed', last_error=$2, updated_at=NOW()
+      WHERE id=$1 AND status='Pending'
+    `, [attemptId, errorSummary(error)]);
+    return retrySupplierJob(client, {
+      jobId: Number(job.id),
+      workerId,
+      error: errorSummary(error),
+      delaySeconds: retryDelaySeconds
+    });
+  });
+}
+
+async function settleSubmitted(pool, job, workerId, attemptId, supplierOrderId) {
+  return withClient(pool, async client => {
+    const attempt = await client.query(`
+      UPDATE supplier_orders
+      SET status='Submitted',
+          supplier_order_id=$2,
+          updated_at=NOW()
+      WHERE id=$1 AND status='Pending'
+      RETURNING id
+    `, [attemptId, supplierOrderId]);
+    if (!attempt.rowCount) throw new Error("SUPPLIER_ATTEMPT_STATE_CHANGED");
+
+    const order = await client.query(`
+      UPDATE orders SET status='Processing'
+      WHERE id=$1 AND status IN ('Pending','Processing')
+      RETURNING id
+    `, [Number(job.order_id)]);
+    if (!order.rowCount) throw new Error("ORDER_STATE_CHANGED_DURING_SUPPLIER_SUBMISSION");
+
+    return markSupplierJobCompleted(client, {
+      jobId: Number(job.id),
+      workerId,
+      supplierOrderId
+    });
+  });
+}
+
+function createSupplierOutboxWorker({
+  pool,
+  clients,
+  workerId,
+  leaseSeconds = 60,
+  retryDelaySeconds = 15,
+  claim = claimNextSupplierJob
+} = {}) {
+  if (!pool || typeof pool.connect !== "function") throw new TypeError("pool is required");
+  if (!clients || typeof clients !== "object") throw new TypeError("clients are required");
+  const owner = requiredText(workerId, "workerId", 128);
+  if (!Number.isSafeInteger(retryDelaySeconds) || retryDelaySeconds < 1 || retryDelaySeconds > 3600) {
+    throw new RangeError("retryDelaySeconds must be between 1 and 3600");
+  }
+
+  return Object.freeze({
+    async runOnce() {
+      const job = await claim(pool, { workerId: owner, leaseSeconds });
+      if (!job) return { status: "idle" };
+
+      let payload;
+      try {
+        payload = parsePayload(job.payload);
+      } catch (error) {
+        await markSupplierJobUnknown(pool, {
+          jobId: Number(job.id),
+          workerId: owner,
+          error: "SUPPLIER_OUTBOX_PAYLOAD_INVALID"
+        });
+        return { status: "unknown", reason: "invalid_payload" };
+      }
+
+      const candidates = normalizeCandidates(payload.suppliers, clients);
+      let prepared;
+      try {
+        prepared = await prepareAttempt(pool, job, candidates, owner);
+      } catch (error) {
+        await markSupplierJobUnknown(pool, {
+          jobId: Number(job.id),
+          workerId: owner,
+          error: "SUPPLIER_ATTEMPT_PREPARATION_FAILED"
+        });
+        return { status: "unknown", reason: "attempt_preparation_failed" };
+      }
+      if (prepared.terminal) return { status: "cancelled" };
+      if (prepared.exhausted) return { status: "failed", reason: "no_supplier_available" };
+
+      const { candidate, order, attemptId, attemptKey, orderId } = prepared;
+      const providerClient = clients[candidate.providerCode];
+      let response;
+      try {
+        response = await providerClient.createOrder({
+          sku: requiredText(candidate.supplierPackageCode, "supplierPackageCode"),
+          quantity: 1,
+          uid: typeof order.player_id === "string" && order.player_id !== "N/A" ? order.player_id : undefined,
+          zone: typeof order.server_id === "string" ? order.server_id : undefined,
+          idempotencyKey: attemptKey
+        });
+      } catch (error) {
+        const summary = errorSummary(error);
+        const ambiguous = error?.outcomeUnknown !== false || Number(error?.status) === 409;
+        if (ambiguous) {
+          await settleUnknown(pool, job, owner, attemptId, error);
+          return { status: "unknown", orderId, providerCode: candidate.providerCode, error: summary };
+        }
+        const result = await settleDefinitiveFailure(
+          pool, job, owner, attemptId, error, retryDelaySeconds
+        );
+        return {
+          status: result.status === "Failed" ? "failed" : "retry_scheduled",
+          orderId,
+          providerCode: candidate.providerCode,
+          error: summary
+        };
+      }
+
+      const supplierOrderId = response && (typeof response.id === "string" || typeof response.id === "number")
+        ? String(response.id).trim()
+        : "";
+      if (!supplierOrderId || supplierOrderId.length > 200) {
+        const error = { code: "PACKETUP_ORDER_ID_MISSING", outcomeUnknown: true };
+        await settleUnknown(pool, job, owner, attemptId, error);
+        return { status: "unknown", orderId, providerCode: candidate.providerCode, error: error.code };
+      }
+
+      const completed = await settleSubmitted(pool, job, owner, attemptId, supplierOrderId);
+      return {
+        status: "submitted",
+        orderId,
+        providerCode: candidate.providerCode,
+        supplierOrderId: completed.supplier_order_id
+      };
+    }
+  });
+}
+
+module.exports = {
+  createSupplierOutboxWorker,
+  parsePayload,
+  normalizeCandidates
+};
