@@ -101,9 +101,6 @@ async function migrateLocalProofReferences({
         }
         body = await fileHandle.readFile();
       } catch (error) {
-        if (fileHandle) {
-          try { await fileHandle.close(); } catch (_) {}
-        }
         if (error.code === "ENOENT") {
           summary.missingFiles++;
           continue;
