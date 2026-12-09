@@ -1,6 +1,7 @@
 "use strict";
 
 const test = require("node:test");
+const crypto = require("node:crypto");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -63,18 +64,39 @@ test("valid PacketUP webhook is durably accepted with a stable provider event ID
   assert.equal(captured.params[0], "evt_019a2b3c");
   assert.equal(captured.params[1], "order.completed");
   assert.equal(JSON.parse(captured.params[2]).data.reference, "mmgs-order-42");
+  assert.equal(captured.params[3], crypto.createHash("sha256").update(signedOptions().rawBody).digest("hex"));
 });
 
 test("repeated webhook delivery is acknowledged as a duplicate without reprocessing", async () => {
+  const options = signedOptions();
+  const hash = crypto.createHash("sha256").update(options.rawBody).digest("hex");
   let writes = 0;
-  const pool = { query: async () => {
+  const pool = { query: async (sql) => {
     writes += 1;
-    return { rowCount: 0, rows: [] };
+    if (String(sql).includes("INSERT INTO supplier_webhook_events")) return { rowCount: 0, rows: [] };
+    return { rowCount: 1, rows: [{ event_type: options.eventType, payload_sha256: hash }] };
   } };
-  const result = await acceptPacketUpWebhookEvent(pool, signedOptions());
+  const result = await acceptPacketUpWebhookEvent(pool, options);
   assert.equal(result.accepted, true);
   assert.equal(result.duplicate, true);
-  assert.equal(writes, 1);
+  assert.equal(writes, 2);
+});
+
+test("same webhook event ID with different signed content is rejected", async () => {
+  const first = signedOptions();
+  const changed = makeEvent({
+    data: { ...makeEvent().data, status: "failed" }
+  });
+  const second = signedOptions(changed);
+  const firstHash = crypto.createHash("sha256").update(first.rawBody).digest("hex");
+  const pool = { query: async (sql) => {
+    if (String(sql).includes("INSERT INTO supplier_webhook_events")) return { rowCount: 0, rows: [] };
+    return { rowCount: 1, rows: [{ event_type: first.eventType, payload_sha256: firstHash }] };
+  } };
+  await assert.rejects(
+    acceptPacketUpWebhookEvent(pool, second),
+    error => error.code === "PACKETUP_WEBHOOK_EVENT_CONFLICT"
+  );
 });
 
 test("rotated webhook secrets accept either valid signature", async () => {
