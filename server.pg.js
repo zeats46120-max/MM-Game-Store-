@@ -8,6 +8,7 @@ const multer=require("multer");
 const path=require("path");
 const fs=require("fs");
 const crypto=require("crypto");
+const {pipeline}=require("node:stream/promises");
 const {Pool}=require("pg");
 const {registerWalletWithdrawalRoutes}=require("./wallet-withdrawals");
 const {registerWalletDepositRoutes}=require("./wallet-deposits");
@@ -16,7 +17,9 @@ const {runOrderRefundLedgerMigration}=require("./order-refunds");
 const {runSupplierOutboxMigration,enqueueSupplierOrder}=require("./supplier-outbox");
 const {runPacketUpWebhookInboxMigration,acceptPacketUpWebhookEvent}=require("./suppliers/packetup-webhook-inbox");
 const {validateOrderIdempotencyKey,createOrderRequestHash}=require("./customer-order-idempotency");
-const {runProofRetentionMigration,scheduleDepositProofCleanup}=require("./wallet-proof-retention");
+const {runProofRetentionMigration,scheduleDepositProofCleanup,enqueueProofStorageOrphan}=require("./wallet-proof-retention");
+const {createS3ProofStorageFromEnv}=require("./proof-storage/s3");
+const {createProofStorageRuntime}=require("./proof-storage/runtime");
 const {installGracefulShutdown}=require("./graceful-shutdown");
 const {createSessionMiddleware,csrfTokenHandler,csrfProtection,admin,customer,startCustomerSession}=require("./session-security");
 
@@ -34,6 +37,17 @@ const pool=new Pool({
 });
 const uploadDir=path.join(__dirname,"uploads");
 fs.mkdirSync(uploadDir,{recursive:true});
+
+const proofStorageDriver=String(process.env.PROOF_STORAGE_DRIVER||"local").trim().toLowerCase();
+if(!["local","s3"].includes(proofStorageDriver)){
+  throw new Error("PROOF_STORAGE_DRIVER must be local or s3");
+}
+const proofStorage=proofStorageDriver==="s3"?createS3ProofStorageFromEnv():null;
+const proofRuntime=createProofStorageRuntime({
+  driver:proofStorageDriver,
+  uploadDir,
+  storage:proofStorage
+});
 
 pool.on("error",e=>console.error("PostgreSQL pool error:",e.message));
 
@@ -727,34 +741,14 @@ app.get("/api/orders/:id/proof",async(q,s)=>{
       return s.status(404).json({error:"Screenshot မတွေ့ပါ။"});
     }
 
-    const filename=String(r.rows[0].proof_file);
-    if(path.basename(filename)!==filename){
-      return s.status(404).json({error:"Screenshot မတွေ့ပါ။"});
-    }
-
-    const ext=path.extname(filename).toLowerCase();
-    const types={
-      ".jpg":"image/jpeg",
-      ".jpeg":"image/jpeg",
-      ".png":"image/png",
-      ".webp":"image/webp"
-    };
-    if(!types[ext]){
-      return s.status(404).json({error:"Invalid image type"});
-    }
-
-    s.set("Content-Type",types[ext]);
-    s.set("X-Content-Type-Options","nosniff");
-    s.set("Cache-Control","private, no-store");
-    s.sendFile(path.join(uploadDir,filename),err=>{
-      if(err&&!s.headersSent){
-        s.status(err.statusCode===404?404:500)
-          .json({error:"Screenshot ဖွင့်မရပါ။"});
-      }
-    });
+    await sendPrivateProof(s,r.rows[0].proof_file,"orders",id,"Screenshot ဖွင့်မရပါ။");
   }catch(e){
     console.error(e);
-    if(!s.headersSent)s.status(500).json({error:"Screenshot load failed"});
+    if(!s.headersSent){
+      const status=e.code==="PROOF_OBJECT_NOT_FOUND"?404:
+        e.code==="STORAGE_UNAVAILABLE"?503:500;
+      s.status(status).json({error:"Screenshot load failed"});
+    }
   }
 });
 
@@ -771,6 +765,38 @@ function uploadProof(q,s,n){
     }
     n();
   });
+}
+
+async function sendPrivateProof(response,reference,table,id,fallbackMessage){
+  const opened=await proofRuntime.openReference({reference,table,id});
+  response.set("Content-Type",opened.contentType);
+  response.set("X-Content-Type-Options","nosniff");
+  response.set("Cache-Control","private, no-store");
+  if(opened.contentLength!==undefined&&opened.contentLength!==null){
+    response.set("Content-Length",String(opened.contentLength));
+  }
+  if(opened.driver==="local"){
+    return new Promise(resolve=>{
+      response.sendFile(opened.path,error=>{
+        if(error&&!response.headersSent){
+          response.status(error.statusCode===404?404:500).json({error:fallbackMessage});
+        }else if(error&&response.headersSent){
+          response.destroy(error);
+        }
+        resolve();
+      });
+    });
+  }
+  try{
+    await pipeline(opened.body,response);
+  }catch(error){
+    if(!response.headersSent){
+      response.status(error.code==="PROOF_OBJECT_NOT_FOUND"?404:503)
+        .json({error:fallbackMessage});
+    }else{
+      response.destroy(error);
+    }
+  }
 }
 
 async function discardUpload(file){
@@ -846,6 +872,7 @@ registerWalletWithdrawalRoutes(app,{pool,customer,admin,customerLimiter});
 // Submit wallet deposit request
 app.post("/api/customer/wallet/deposits",customer,uploadProof,async(q,s)=>{
   let savedFile=null;
+  let savedObjectKey=null;
   try{
     if(!q.file){
       return s.status(400).json({error:"ငွေလွှဲ Screenshot တင်ပေးပါ။"});
@@ -873,12 +900,16 @@ app.post("/api/customer/wallet/deposits",customer,uploadProof,async(q,s)=>{
       return s.status(400).json({error:"JPG, PNG သို့မဟုတ် WEBP ပုံအစစ်ကိုသာ တင်နိုင်ပါတယ်။"});
     }
 
-    const safeName=q.file.filename+"."+ext;
-    const safePath=path.join(uploadDir,safeName);
-    await fs.promises.rename(q.file.path,safePath);
-    q.file.filename=safeName;
-    q.file.path=safePath;
-    savedFile=q.file;
+    const storedProof=await proofRuntime.storeUpload({file:q.file,extension:ext});
+    if(storedProof.localPath){
+      q.file.filename=path.basename(storedProof.localPath);
+      q.file.path=storedProof.localPath;
+      savedFile=q.file;
+    }else{
+      savedObjectKey=storedProof.objectKey;
+      await discardUpload(q.file);
+      q.file=null;
+    }
 
     await pool.query(
       "INSERT INTO wallets(customer_id) VALUES($1) ON CONFLICT(customer_id) DO NOTHING",
@@ -888,10 +919,25 @@ app.post("/api/customer/wallet/deposits",customer,uploadProof,async(q,s)=>{
     const r=await pool.query(
       `INSERT INTO wallet_deposits(customer_id,amount,payment_method,proof_file)
        VALUES($1,$2,$3,$4) RETURNING id`,
-      [q.session.customerId,amount,payment,safeName]
+      [q.session.customerId,amount,payment,storedProof.reference]
     );
+    savedObjectKey=null;
     s.json({ok:true,depositId:r.rows[0].id});
   }catch(e){
+    const orphanKey=savedObjectKey||e.proofObjectKey||null;
+    if(orphanKey&&proofStorage){
+      try{
+        await proofStorage.delete({key:orphanKey});
+      }catch(deleteError){
+        try{
+          await enqueueProofStorageOrphan(pool,"s3:v1:"+orphanKey);
+        }catch(queueError){
+          console.error("Proof orphan outbox enqueue failed:",{
+            errorCode:String(queueError.code||"OUTBOX_FAILED").slice(0,64)
+          });
+        }
+      }
+    }
     await discardUpload(savedFile||q.file);
     console.error(e);
     s.status(500).json({error:"Deposit request failed"});
@@ -916,21 +962,15 @@ app.get("/api/wallet/deposits/:id/proof",async(q,s)=>{
     }else{
       return s.status(401).json({error:"Login လုပ်ပါ။"});
     }
-    if(!r.rowCount)return s.status(404).json({error:"Screenshot မတွေ့ပါ။"});
-    const filename=String(r.rows[0].proof_file);
-    if(path.basename(filename)!==filename)return s.status(404).end();
-    const ext=path.extname(filename).toLowerCase();
-    const types={".jpg":"image/jpeg",".jpeg":"image/jpeg",".png":"image/png",".webp":"image/webp"};
-    if(!types[ext])return s.status(404).end();
-    s.set("Content-Type",types[ext]);
-    s.set("X-Content-Type-Options","nosniff");
-    s.set("Cache-Control","private, no-store");
-    s.sendFile(path.join(uploadDir,filename),err=>{
-      if(err&&!s.headersSent)s.status(404).json({error:"Screenshot မဖွင့်နိုင်ပါ။"});
-    });
+    if(!r.rowCount||!r.rows[0].proof_file)return s.status(404).json({error:"Screenshot မတွေ့ပါ။"});
+    await sendPrivateProof(s,r.rows[0].proof_file,"wallet_deposits",id,"Screenshot မဖွင့်နိုင်ပါ။");
   }catch(e){
     console.error(e);
-    if(!s.headersSent)s.status(500).json({error:"Screenshot load failed"});
+    if(!s.headersSent){
+      const status=e.code==="PROOF_OBJECT_NOT_FOUND"?404:
+        e.code==="STORAGE_UNAVAILABLE"?503:500;
+      s.status(status).json({error:"Screenshot load failed"});
+    }
   }
 });
 
@@ -3513,7 +3553,7 @@ async function start(){
 
   await runOrderRefundLedgerMigration(pool);
 
-  const stopProofCleanup=scheduleDepositProofCleanup(pool,uploadDir);
+  const stopProofCleanup=scheduleDepositProofCleanup(pool,uploadDir,{storage:proofStorage});
 
   // Per-game player/server ID and account verification preferences.
   await pool.query(`
@@ -3544,7 +3584,7 @@ async function start(){
   installGracefulShutdown({
     server,
     pool,
-    stopTasks:[stopProofCleanup]
+    stopTasks:[stopProofCleanup,()=>proofStorage?.close()]
   });
 }
 
