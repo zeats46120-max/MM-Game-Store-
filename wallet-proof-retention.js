@@ -36,7 +36,7 @@ async function cleanupExpiredDepositProofs(pool, uploadDir, { batchSize = CLEANU
     for (const row of expired.rows) {
       const filename = String(row.proof_file || "");
       if (filename) {
-        if (path.basename(filename) !== filename || filename.includes("\\") || filename.includes("\\0")) {
+        if (path.basename(filename) !== filename || filename.includes("\\") || filename.includes("\0")) {
           throw new Error("Unsafe deposit proof filename for deposit " + row.id);
         }
         try {
