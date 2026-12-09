@@ -176,8 +176,20 @@ The production switch is blocked until all tests above pass, existing files are 
 
 - The current runtime creates the local `uploads/` directory at startup and configures Multer disk storage in `server.pg.js`. The deposit upload route uses a shared upload helper and performs file-signature validation before inserting the database reference. A provider implementation must not replace this path until it can preserve the same validation and cleanup guarantees.
 - Private order and deposit proof downloads are currently implemented directly in `server.pg.js`. Both perform admin-or-owning-customer authorization before sending a local file. The R2 change must extract a shared private streaming path only after preserving these authorization queries and response headers; never move authorization into the storage adapter.
-- The retention module currently assumes every outbox reference is a local basename and drains it with `fs.promises.unlink`. R2 references therefore require a strict versioned reference parser and a provider-aware outbox worker. Unknown/malformed reference schemes must be retained for investigation, not interpreted as local paths or silently discarded.
+- The retention module now distinguishes legacy local basenames from strict `s3:v1:` references and routes S3 deletion intents through an injected storage adapter. Malformed or unknown schemes are retained for investigation; an unavailable provider records a retryable `STORAGE_UNAVAILABLE` error rather than treating an object reference as a local path.
 - The repository uses `npm ci` in both GitHub Actions workflows. Adding `@aws-sdk/client-s3` requires a real regenerated and committed `package-lock.json`; changing only `package.json` will make CI fail. Do not hand-edit lockfile dependency trees.
 - GitHub Actions already runs unit tests and PostgreSQL proof-retention integration tests on pull requests. Extend these checks with injected S3-client tests for private put/get/head/delete, not-found idempotency, provider timeout/retry, malformed references, and outbox crash/restart behavior. A live R2 connectivity check belongs only in a separate staging environment with secrets configured there.
 - The current workflows install dependencies with `npm ci`, so the adapter branch must be validated by the existing CI before it can be considered merge-ready. The production Render service must continue deploying only from `main`; do not add R2 secrets or change the production storage driver as part of this implementation PR.
 
+
+
+## Implementation status on the feature branch (2026-12-09)
+
+The open implementation PR adds a first server-only foundation:
+
+- `proof-storage/s3.js` uses AWS SDK for JavaScript v3 with an HTTPS-only endpoint, bucket-scoped credentials, path-style S3 requests, bounded connection/request timeouts, and a limited retry count. It exposes private `put`, `get`, `head`, and idempotent `delete` operations; it does not create public URLs or set public ACLs.
+- New object keys are restricted to `proofs/v1/<48 lowercase hex characters>.(jpg|png|webp)`. Upload metadata is limited to the supported image MIME types and 5 MiB maximum. Signature verification remains the responsibility of the existing upload route before calling the adapter.
+- `wallet-proof-retention.js` now parses legacy local references and versioned `s3:v1:` references. S3 outbox deletion requires an injected provider; provider errors remain retryable, and malformed references are not silently deleted.
+- Isolated unit tests cover key validation, private command inputs, MIME/size checks, missing objects, timeout propagation, and provider-aware outbox behavior.
+
+This is not yet a complete application integration. The existing deposit upload and private download routes still use local disk; the storage adapter is not wired into `server.pg.js`. Existing-file migration/reconciliation, provider-aware staging recovery tests, and authenticated route tests remain outstanding. Keep production in local mode and do not add Render R2 secrets until those gates are complete.
