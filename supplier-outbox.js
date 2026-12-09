@@ -152,6 +152,19 @@ async function claimNextSupplierJob(pool, { workerId, leaseSeconds = 60 }) {
   try {
     await client.query("BEGIN");
     await client.query(`
+      WITH expired AS (
+        SELECT order_id
+        FROM supplier_order_outbox
+        WHERE status='Processing' AND lease_expires_at <= NOW()
+      )
+      UPDATE supplier_orders so
+      SET status='Unknown',
+          last_error=COALESCE(so.last_error, 'Worker lease expired; supplier outcome requires reconciliation'),
+          updated_at=NOW()
+      FROM expired e
+      WHERE so.order_id=e.order_id AND so.status='Pending'
+    `);
+    await client.query(`
       UPDATE supplier_order_outbox
       SET status='Unknown',
           lease_owner=NULL,
