@@ -12,6 +12,7 @@ const {Pool}=require("pg");
 const {registerWalletWithdrawalRoutes}=require("./wallet-withdrawals");
 const {registerWalletDepositRoutes}=require("./wallet-deposits");
 const {runWalletMigrations}=require("./wallet-migrations");
+const {runSupplierOutboxMigration,enqueueSupplierOrder}=require("./supplier-outbox");
 const {validateOrderIdempotencyKey,createOrderRequestHash}=require("./customer-order-idempotency");
 const {createSessionMiddleware,csrfTokenHandler,csrfProtection,admin,customer,startCustomerSession}=require("./session-security");
 
@@ -1064,6 +1065,9 @@ app.post("/api/orders",customer,async(q,s)=>{
        VALUES($1,$2,$3,$4)`,
       [customerId,idempotencyKey,requestHash,order.rows[0].id]
     );
+
+    // Durable queue entry commits atomically with the wallet debit and order.
+    await enqueueSupplierOrder(client,{orderId:Number(order.rows[0].id)});
 
     await client.query("COMMIT");
     inTransaction=false;
@@ -3293,6 +3297,8 @@ async function start(){
     CREATE INDEX IF NOT EXISTS supplier_orders_order_history_idx
     ON supplier_orders(order_id, id DESC)
   `);
+
+  await runSupplierOutboxMigration(pool);
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS customer_order_idempotency (
