@@ -103,6 +103,14 @@ function createProofStorageRuntime({ driver = "local", uploadDir, storage = null
         error.code = "PROOF_STORAGE_INVALID_METADATA";
         throw error;
       }
+      if (result.contentLength !== null && result.contentLength !== undefined &&
+          (!Number.isSafeInteger(result.contentLength) ||
+           result.contentLength < 1 || result.contentLength > 5 * 1024 * 1024)) {
+        result.body?.destroy?.();
+        const error = new Error("Stored proof size is outside the allowed range");
+        error.code = "PROOF_STORAGE_INVALID_METADATA";
+        throw error;
+      }
       return {
         driver: "s3",
         body: result.body,
