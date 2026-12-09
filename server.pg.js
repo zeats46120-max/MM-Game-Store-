@@ -12,6 +12,7 @@ const {Pool}=require("pg");
 const {registerWalletWithdrawalRoutes}=require("./wallet-withdrawals");
 const {registerWalletDepositRoutes}=require("./wallet-deposits");
 const {runWalletMigrations}=require("./wallet-migrations");
+const {runOrderRefundLedgerMigration}=require("./order-refunds");
 const {runSupplierOutboxMigration,enqueueSupplierOrder}=require("./supplier-outbox");
 const {runPacketUpWebhookInboxMigration,acceptPacketUpWebhookEvent}=require("./suppliers/packetup-webhook-inbox");
 const {validateOrderIdempotencyKey,createOrderRequestHash}=require("./customer-order-idempotency");
@@ -3507,49 +3508,7 @@ async function start(){
 
   await runWalletMigrations(pool);
 
-  // One durable refund claim per customer order, including prior legacy refunds.
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS order_refund_ledger (
-      order_id INTEGER PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE,
-      customer_id INTEGER NOT NULL REFERENCES customers(id),
-      amount BIGINT NOT NULL CHECK(amount > 0),
-      wallet_transaction_id INTEGER UNIQUE REFERENCES wallet_transactions(id),
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )
-  `);
-
-  await pool.query(`
-    WITH legacy_refunds AS (
-      SELECT
-        id,
-        customer_id,
-        amount,
-        CASE
-          WHEN reference_id LIKE 'ORDER_REFUND:%'
-            AND split_part(reference_id,':',1)='ORDER_REFUND'
-            AND char_length(split_part(reference_id,':',2)) BETWEEN 1 AND 10
-            AND translate(split_part(reference_id,':',2),'0123456789','')=''
-          THEN
-            CASE
-              WHEN split_part(reference_id,':',2)::NUMERIC BETWEEN 1 AND 2147483647
-              THEN split_part(reference_id,':',2)::INTEGER
-            END
-        END AS order_id
-      FROM wallet_transactions
-      WHERE transaction_type='REFUND'
-    )
-    INSERT INTO order_refund_ledger(order_id,customer_id,amount,wallet_transaction_id)
-    SELECT DISTINCT ON (legacy_refunds.order_id)
-      legacy_refunds.order_id,
-      legacy_refunds.customer_id,
-      legacy_refunds.amount,
-      legacy_refunds.id
-    FROM legacy_refunds
-    JOIN orders ON orders.id=legacy_refunds.order_id
-    WHERE legacy_refunds.order_id IS NOT NULL
-    ORDER BY legacy_refunds.order_id,legacy_refunds.id ASC
-    ON CONFLICT(order_id) DO NOTHING
-  `);
+  await runOrderRefundLedgerMigration(pool);
 
   scheduleDepositProofCleanup(pool,uploadDir);
 
