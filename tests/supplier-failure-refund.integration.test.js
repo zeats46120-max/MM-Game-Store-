@@ -28,7 +28,7 @@ if (!databaseUrl) {
     });
     await pool.query("CREATE TABLE customers (id INTEGER PRIMARY KEY)");
     await pool.query("CREATE TABLE orders (id SERIAL PRIMARY KEY,customer_id INTEGER,price BIGINT NOT NULL,status TEXT NOT NULL)");
-    await pool.query("CREATE TABLE wallets (customer_id INTEGER PRIMARY KEY,balance BIGINT NOT NULL,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
+    await pool.query("CREATE TABLE wallets (customer_id INTEGER PRIMARY KEY,balance BIGINT NOT NULL DEFAULT 0,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
     await pool.query(`
       CREATE TABLE wallet_transactions (
         id SERIAL PRIMARY KEY,
@@ -45,7 +45,8 @@ if (!databaseUrl) {
         id SERIAL PRIMARY KEY,
         order_id INTEGER NOT NULL,
         status TEXT NOT NULL,
-        last_error TEXT
+        last_error TEXT,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       )
     `);
     await pool.query(`
