@@ -12,7 +12,8 @@ test("order refund ledger migration is idempotent and imports legacy order refun
   assert.match(server, /PRIMARY KEY REFERENCES orders\(id\)/);
   assert.match(server, /wallet_transaction_id INTEGER UNIQUE REFERENCES wallet_transactions\(id\)/);
   assert.match(server, /INSERT INTO order_refund_ledger/);
-  assert.ok(server.includes("reference_id ~ '^ORDER_REFUND:[0-9]{1,10}
+  assert.ok(server.includes("reference_id LIKE 'ORDER_REFUND:%'"));
+  assert.ok(server.includes("translate(split_part(reference_id"));
   assert.match(server, /ON CONFLICT\(order_id\) DO NOTHING/);
 });
 
