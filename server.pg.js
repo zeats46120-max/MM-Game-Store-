@@ -805,6 +805,8 @@ registerPrivateProofDownloadRoutes(app,{pool,runtime:proofRuntime});
 app.post("/api/customer/wallet/deposits",customer,uploadProof,async(q,s)=>{
   let savedFile=null;
   let savedObjectKey=null;
+  let proofInsertStarted=false;
+  let proofInsertCompleted=false;
   try{
     if(!q.file){
       return s.status(400).json({error:"ငွေလွှဲ Screenshot တင်ပေးပါ။"});
@@ -845,16 +847,19 @@ app.post("/api/customer/wallet/deposits",customer,uploadProof,async(q,s)=>{
       [q.session.customerId]
     );
 
+    proofInsertStarted=true;
     const r=await pool.query(
       `INSERT INTO wallet_deposits(customer_id,amount,payment_method,proof_file)
        VALUES($1,$2,$3,$4) RETURNING id`,
       [q.session.customerId,amount,payment,storedProof.reference]
     );
+    proofInsertCompleted=true;
     savedObjectKey=null;
     s.json({ok:true,depositId:r.rows[0].id});
   }catch(e){
     const orphanKey=savedObjectKey||e.proofObjectKey||null;
-    if(orphanKey&&proofStorage){
+    const insertOutcomeUncertain=proofInsertStarted&&!proofInsertCompleted;
+    if(orphanKey&&proofStorage&&!insertOutcomeUncertain){
       try{
         await proofStorage.delete({key:orphanKey});
       }catch(deleteError){
@@ -866,6 +871,10 @@ app.post("/api/customer/wallet/deposits",customer,uploadProof,async(q,s)=>{
           });
         }
       }
+    }else if(orphanKey&&insertOutcomeUncertain){
+      // PostgreSQL may have committed before the connection failed. Keep the
+      // object rather than risk deleting the proof now referenced by a row.
+      console.error("Proof insert outcome uncertain; object preserved for reconciliation.");
     }
     await discardUpload(savedFile||q.file);
     console.error("Deposit request failed:",{
