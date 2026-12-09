@@ -10,7 +10,8 @@ const ROUTES = Object.freeze([
 function statusForProofError(error, runtime) {
   if (error?.code === "PROOF_OBJECT_NOT_FOUND" ||
       error?.code === "UNSAFE_REFERENCE" ||
-      error?.code === "PROOF_STORAGE_INVALID_KEY") return 404;
+      error?.code === "PROOF_STORAGE_INVALID_KEY" ||
+      error?.code === "PROOF_STORAGE_INVALID_CONTENT_TYPE") return 404;
   if (error?.code === "STORAGE_UNAVAILABLE" ||
       error?.code === "PROOF_STORAGE_INVALID_METADATA" ||
       runtime.driver === "s3") return 503;
