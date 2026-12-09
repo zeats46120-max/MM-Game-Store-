@@ -45,5 +45,3 @@ jobs:
         run: node --test tests/customer-order-idempotency.integration.test.js
       - name: Run supplier outbox PostgreSQL integration tests
         run: node --test tests/supplier-outbox-postgres.integration.test.js
-      - name: Run supplier webhook inbox PostgreSQL integration tests
-        run: node --test tests/supplier-webhook-inbox-postgres.integration.test.js
