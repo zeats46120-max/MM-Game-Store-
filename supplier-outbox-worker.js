@@ -83,9 +83,21 @@ async function prepareAttempt(pool, job, candidates, workerId) {
     // A definitive HTTP 429 means no supplier order was created. Reuse the
     // same supplier attempt and idempotency key after Retry-After instead of
     // incorrectly treating that provider as permanently exhausted.
+    const retryBudgetAvailable = Number(job.attempts) < Number(job.max_attempts);
+    const expiredRateLimits = attempted.rows.filter(row =>
+      row.status === "Pending" && typeof row.last_error === "string" &&
+      row.last_error.endsWith("(HTTP 429)") && !retryBudgetAvailable
+    );
+    for (const row of expiredRateLimits) {
+      await client.query(
+        "UPDATE supplier_orders SET status='Failed',updated_at=NOW() WHERE id=$1 AND status='Pending'",
+        [row.id]
+      );
+      row.status = "Failed";
+    }
     const retryableRateLimits = attempted.rows.filter(row =>
       row.status === "Pending" && typeof row.last_error === "string" &&
-      row.last_error.endsWith("(HTTP 429)")
+      row.last_error.endsWith("(HTTP 429)") && retryBudgetAvailable
     );
     const retryableIds = new Set(retryableRateLimits.map(row => Number(row.provider_id)));
     const attemptedIds = new Set(attempted.rows
