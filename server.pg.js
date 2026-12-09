@@ -8,7 +8,6 @@ const multer=require("multer");
 const path=require("path");
 const fs=require("fs");
 const crypto=require("crypto");
-const {pipeline}=require("node:stream/promises");
 const {Pool}=require("pg");
 const {registerWalletWithdrawalRoutes}=require("./wallet-withdrawals");
 const {registerWalletDepositRoutes}=require("./wallet-deposits");
@@ -20,6 +19,7 @@ const {validateOrderIdempotencyKey,createOrderRequestHash}=require("./customer-o
 const {runProofRetentionMigration,scheduleDepositProofCleanup,enqueueProofStorageOrphan}=require("./wallet-proof-retention");
 const {createS3ProofStorageFromEnv}=require("./proof-storage/s3");
 const {createProofStorageRuntime}=require("./proof-storage/runtime");
+const {registerPrivateProofDownloadRoutes}=require("./proof-storage/routes");
 const {installGracefulShutdown}=require("./graceful-shutdown");
 const {createSessionMiddleware,csrfTokenHandler,csrfProtection,admin,customer,startCustomerSession}=require("./session-security");
 
@@ -714,44 +714,6 @@ app.get("/api/customer/rankings",customer,async(q,s)=>{
   }
 });
 
-// Private payment proof access: admin or owning customer only
-app.get("/api/orders/:id/proof",async(q,s)=>{
-  try{
-    const id=Number(q.params.id);
-    if(!Number.isSafeInteger(id)||id<1){
-      return s.status(400).json({error:"Invalid order ID"});
-    }
-
-    let r;
-    if(q.session?.admin){
-      r=await pool.query(
-        "SELECT proof_file FROM orders WHERE id=$1",
-        [id]
-      );
-    }else if(q.session?.customerId){
-      r=await pool.query(
-        "SELECT proof_file FROM orders WHERE id=$1 AND customer_id=$2",
-        [id,q.session.customerId]
-      );
-    }else{
-      return s.status(401).json({error:"Login လုပ်ပါ။"});
-    }
-
-    if(!r.rowCount||!r.rows[0].proof_file){
-      return s.status(404).json({error:"Screenshot မတွေ့ပါ။"});
-    }
-
-    await sendPrivateProof(s,r.rows[0].proof_file,"orders",id,"Screenshot ဖွင့်မရပါ။");
-  }catch(e){
-    console.error(e);
-    if(!s.headersSent){
-      const status=e.code==="PROOF_OBJECT_NOT_FOUND"?404:
-        e.code==="STORAGE_UNAVAILABLE"?503:500;
-      s.status(status).json({error:"Screenshot load failed"});
-    }
-  }
-});
-
 // Secure payment proof upload
 function uploadProof(q,s,n){
   upload.single("proof")(q,s,e=>{
@@ -765,38 +727,6 @@ function uploadProof(q,s,n){
     }
     n();
   });
-}
-
-async function sendPrivateProof(response,reference,table,id,fallbackMessage){
-  const opened=await proofRuntime.openReference({reference,table,id});
-  response.set("Content-Type",opened.contentType);
-  response.set("X-Content-Type-Options","nosniff");
-  response.set("Cache-Control","private, no-store");
-  if(opened.contentLength!==undefined&&opened.contentLength!==null){
-    response.set("Content-Length",String(opened.contentLength));
-  }
-  if(opened.driver==="local"){
-    return new Promise(resolve=>{
-      response.sendFile(opened.path,error=>{
-        if(error&&!response.headersSent){
-          response.status(error.statusCode===404?404:500).json({error:fallbackMessage});
-        }else if(error&&response.headersSent){
-          response.destroy(error);
-        }
-        resolve();
-      });
-    });
-  }
-  try{
-    await pipeline(opened.body,response);
-  }catch(error){
-    if(!response.headersSent){
-      response.status(error.code==="PROOF_OBJECT_NOT_FOUND"?404:503)
-        .json({error:fallbackMessage});
-    }else{
-      response.destroy(error);
-    }
-  }
 }
 
 async function discardUpload(file){
@@ -868,6 +798,7 @@ app.get("/api/customer/wallet/transactions",customer,async(q,s)=>{
 });
 
 registerWalletWithdrawalRoutes(app,{pool,customer,admin,customerLimiter});
+registerPrivateProofDownloadRoutes(app,{pool,runtime:proofRuntime});
 
 // Submit wallet deposit request
 app.post("/api/customer/wallet/deposits",customer,uploadProof,async(q,s)=>{
@@ -941,36 +872,6 @@ app.post("/api/customer/wallet/deposits",customer,uploadProof,async(q,s)=>{
     await discardUpload(savedFile||q.file);
     console.error(e);
     s.status(500).json({error:"Deposit request failed"});
-  }
-});
-
-// Private wallet deposit screenshot
-app.get("/api/wallet/deposits/:id/proof",async(q,s)=>{
-  try{
-    const id=Number(q.params.id);
-    if(!Number.isSafeInteger(id)||id<1){
-      return s.status(400).json({error:"Invalid deposit ID"});
-    }
-    let r;
-    if(q.session?.admin){
-      r=await pool.query("SELECT proof_file FROM wallet_deposits WHERE id=$1",[id]);
-    }else if(q.session?.customerId){
-      r=await pool.query(
-        "SELECT proof_file FROM wallet_deposits WHERE id=$1 AND customer_id=$2",
-        [id,q.session.customerId]
-      );
-    }else{
-      return s.status(401).json({error:"Login လုပ်ပါ။"});
-    }
-    if(!r.rowCount||!r.rows[0].proof_file)return s.status(404).json({error:"Screenshot မတွေ့ပါ။"});
-    await sendPrivateProof(s,r.rows[0].proof_file,"wallet_deposits",id,"Screenshot မဖွင့်နိုင်ပါ။");
-  }catch(e){
-    console.error(e);
-    if(!s.headersSent){
-      const status=e.code==="PROOF_OBJECT_NOT_FOUND"?404:
-        e.code==="STORAGE_UNAVAILABLE"?503:500;
-      s.status(status).json({error:"Screenshot load failed"});
-    }
   }
 });
 
