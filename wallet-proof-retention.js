@@ -156,6 +156,7 @@ async function drainProofStorageOrphanOutbox(pool, {
   const client = await pool.connect();
   let deleted = 0;
   let failed = 0;
+  let protectedCount = 0;
   let processed = 0;
   try {
     while (processed < batchSize) {
@@ -172,6 +173,23 @@ async function drainProofStorageOrphanOutbox(pool, {
         const row = result.rows[0];
         try {
           const reference = parseProofStorageReference(row.storage_ref, "orphan", row.id);
+          // An orphan intent is not sufficient authority to delete: a prior
+          // ambiguous write may have become visible after the intent was queued.
+          // Re-check both authoritative tables while holding the outbox row lock.
+          const linked = await client.query(
+            "SELECT EXISTS (" +
+            "SELECT 1 FROM orders WHERE proof_file=$1 " +
+            "UNION ALL SELECT 1 FROM wallet_deposits WHERE proof_file=$1" +
+            ") AS referenced",
+            [reference.reference]
+          );
+          if (linked.rows[0]?.referenced === true) {
+            await client.query("DELETE FROM proof_storage_orphan_outbox WHERE id=$1", [row.id]);
+            await client.query("COMMIT");
+            protectedCount++;
+            processed++;
+            continue;
+          }
           if (!storage || typeof storage.delete !== "function") {
             const error = new Error("S3 proof storage is not configured for orphan deletion");
             error.code = "STORAGE_UNAVAILABLE";
@@ -197,7 +215,7 @@ async function drainProofStorageOrphanOutbox(pool, {
         throw error;
       }
     }
-    return { deleted, failed, processed };
+    return { deleted, failed, protected: protectedCount, processed };
   } finally {
     client.release();
   }
