@@ -1,9 +1,9 @@
 name: PostgreSQL transaction tests
 on:
   pull_request:
-    branches: [main]
+    branches: [main, safety/customer-order-idempotency-v1]
   push:
-    branches: [website/wallet-referral-withdrawal-v1]
+    branches: [website/wallet-referral-withdrawal-v1, safety/durable-supplier-outbox-v1]
   workflow_dispatch:
 jobs:
   postgres:
