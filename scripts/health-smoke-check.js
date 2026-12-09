@@ -18,18 +18,28 @@ function healthUrlFromBase(value) {
   return new URL("/health", base.origin);
 }
 
-async function main() {
-  const url = healthUrlFromBase(process.env.SMOKE_BASE_URL);
-  const timeoutMs = Number(process.env.SMOKE_TIMEOUT_MS || DEFAULT_TIMEOUT_MS);
+async function runHealthSmokeCheck({
+  baseUrl = process.env.SMOKE_BASE_URL,
+  timeoutValue = process.env.SMOKE_TIMEOUT_MS || DEFAULT_TIMEOUT_MS,
+  fetchImpl = fetch,
+  logger = console
+} = {}) {
+  const url = healthUrlFromBase(baseUrl);
+  const timeoutMs = Number(timeoutValue);
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1000 || timeoutMs > 60000) {
     throw new Error("SMOKE_TIMEOUT_MS must be an integer between 1000 and 60000");
   }
 
-  const response = await fetch(url, {
+  const response = await fetchImpl(url, {
     method: "GET",
     headers: { accept: "application/json" },
     signal: AbortSignal.timeout(timeoutMs)
   });
+
+  if (!response || typeof response.ok !== "boolean" || !response.headers ||
+      typeof response.headers.get !== "function" || typeof response.json !== "function") {
+    throw new Error("Health endpoint returned an invalid response");
+  }
 
   const contentType = response.headers.get("content-type") || "";
   if (!response.ok) {
@@ -44,7 +54,12 @@ async function main() {
     throw new Error("Health endpoint did not report ok=true");
   }
 
-  console.log("Health check passed:", url.origin + "/health");
+  logger.log("Health check passed:", url.origin + "/health");
+  return { ok: true, url };
+}
+
+async function main() {
+  await runHealthSmokeCheck();
 }
 
 if (require.main === module) {
@@ -54,4 +69,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { healthUrlFromBase };
+module.exports = { healthUrlFromBase, runHealthSmokeCheck };
