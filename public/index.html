@@ -1621,6 +1621,18 @@ if(history.state?.mmCustomer)history.back();
 else{$('gameDetailSection').style.display='none';showAppPage('games');}
 };
 
+let pendingOrderKey='';
+let pendingOrderPayload='';
+try{
+const savedOrderRetry=JSON.parse(sessionStorage.getItem('mmgs_pending_order_retry')||'null');
+if(savedOrderRetry && typeof savedOrderRetry.key==='string' &&
+   typeof savedOrderRetry.payload==='string' &&
+   /^[A-Za-z0-9._:-]{16,100}$/.test(savedOrderRetry.key)){
+pendingOrderKey=savedOrderRetry.key;
+pendingOrderPayload=savedOrderRetry.payload;
+}
+}catch(_){pendingOrderKey='';pendingOrderPayload='';}
+
 $('orderForm').onsubmit=async e=>{
 e.preventDefault();
 
@@ -1654,6 +1666,15 @@ msg.textContent='ဂိမ်းရွေးချယ်ပေးပါ။';
 return;
 }
 
+const serializedOrder=JSON.stringify(data);
+if(!pendingOrderKey || pendingOrderPayload!==serializedOrder){
+pendingOrderKey=(window.crypto?.randomUUID)
+ ? window.crypto.randomUUID()
+ : Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)+'-'+Math.random().toString(36).slice(2);
+pendingOrderPayload=serializedOrder;
+try{sessionStorage.setItem('mmgs_pending_order_retry',JSON.stringify({key:pendingOrderKey,payload:pendingOrderPayload}));}catch(_){}
+}
+
 btn.disabled=true;
 btn.textContent='တင်နေသည်... / SUBMITTING';
 msg.style.display='none';
@@ -1665,7 +1686,8 @@ const r=await fetch('/api/orders',{
  method:'POST',
  headers:{
   'Content-Type':'application/json',
-  'x-csrf-token':csrfToken
+  'x-csrf-token':csrfToken,
+  'Idempotency-Key':pendingOrderKey
  },
  body:JSON.stringify(data)
 });
@@ -1696,6 +1718,8 @@ $('packageCards').querySelectorAll('.package-card').forEach(c=>{c.classList.remo
 
 await loadWallet();
 await loadMyOrders();
+pendingOrderKey='';pendingOrderPayload='';
+try{sessionStorage.removeItem('mmgs_pending_order_retry');}catch(_){}
 
 }catch(err){
 msg.style.display='block';
