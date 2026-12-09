@@ -22,6 +22,10 @@ jobs:
         run: npm ci
       - name: Check server syntax
         run: node --check server.pg.js
+      - name: Check supplier outbox worker syntax
+        run: node --check supplier-outbox-worker.js
+      - name: Check supplier worker entrypoint syntax
+        run: node --check supplier-worker.pg.js
       - name: Check referral module syntax
         run: node --check referral-rewards.js
       - name: Check PacketUP adapter syntax
