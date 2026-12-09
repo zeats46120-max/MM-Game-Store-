@@ -9,9 +9,9 @@ const server = fs.readFileSync(path.join(__dirname, "..", "server.pg.js"), "utf8
 
 test("Render readiness endpoint checks PostgreSQL and does not expose internal errors", () => {
   const routeStart = server.indexOf('app.get("/health"');
-  const routeEnd = server.indexOf("});", routeStart);
+  const routeEnd = server.indexOf("\n});", routeStart);
   assert.ok(routeStart >= 0);
-  const route = server.slice(routeStart, routeEnd + 3);
+  const route = server.slice(routeStart, routeEnd + 4);
   assert.match(route, /await pool\.query\("SELECT 1 AS ok"\)/);
   assert.match(route, /s\.status\(200\)\.json\(\{ok:true\}\)/);
   assert.match(route, /s\.status\(503\)\.json\(\{ok:false\}\)/);
