@@ -870,7 +870,7 @@ async function openCustomerDetail(id){
     <div class="stat-card"><span>Deposit စုစုပေါင်း</span><h2>${Number(w.deposit_total||0).toLocaleString()} MMK</h2></div>
     <div class="stat-card"><span>Refer Bonus စုစုပေါင်း</span><h2>${Number(w.referral_bonus_total||0).toLocaleString()} MMK</h2></div>
     <div class="stat-card"><span>Purchase စုစုပေါင်း</span><h2>${Number(w.purchase_total||0).toLocaleString()} MMK</h2></div>
-    <div class="stat-card"><span>Refund စုစုပေါင်း</span><h2>${Number(w.refund_total||0).toLocaleString()} MMK</h2></div>
+    <div class="stat-card"><span>Refund စုစုပေါင်း (Order + Withdrawal)</span><h2>${Number(w.refund_total||0).toLocaleString()} MMK</h2></div>
    </div>
    <h3 style="margin-top:22px">💳 Wallet Transaction History (${transactions.length})</h3>
    ${transactions.length?transactions.map(t=>`
