@@ -3477,7 +3477,7 @@ async function start(){
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `);
-  await pool.query(`
+  await pool.query(\`
     INSERT INTO order_refund_ledger(order_id,customer_id,amount,wallet_transaction_id)
     SELECT DISTINCT ON (split_part(reference_id,':',2)::INTEGER)
       split_part(reference_id,':',2)::INTEGER,
@@ -3486,8 +3486,14 @@ async function start(){
       id
     FROM wallet_transactions
     WHERE transaction_type='REFUND'
-      AND reference_id ~ '^ORDER_REFUND:[0-9]+
-  await pool.query(`
+      AND reference_id ~ '^ORDER_REFUND:[0-9]+$'
+      AND EXISTS (
+        SELECT 1 FROM orders o
+        WHERE o.id=split_part(wallet_transactions.reference_id,':',2)::INTEGER
+      )
+    ORDER BY split_part(reference_id,':',2)::INTEGER,id ASC
+    ON CONFLICT(order_id) DO NOTHING
+  \`);
     CREATE TABLE IF NOT EXISTS game_topup_settings (
       game_id INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,
       player_id_required BOOLEAN NOT NULL DEFAULT TRUE,
