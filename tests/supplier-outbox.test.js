@@ -20,7 +20,7 @@ function fakeClient(responses = []) {
 
 test("outbox exports a bounded retry policy", async () => {
   assert.equal(outbox.DEFAULT_MAX_ATTEMPTS, 5);
-  assert.rejects(outbox.enqueueSupplierOrder({ query() {} }, { orderId: 0 }), /orderId/);
+  await assert.rejects(outbox.enqueueSupplierOrder({ query() {} }, { orderId: 0 }), /orderId/);
 });
 
 test("enqueue stores stable order idempotency key and minimal payload", async () => {
