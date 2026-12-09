@@ -76,11 +76,24 @@ async function prepareAttempt(pool, job, candidates, workerId) {
     }
 
     const attempted = await client.query(
-      "SELECT provider_id FROM supplier_orders WHERE order_id=$1",
+      "SELECT id,provider_id,status,last_error,idempotency_key FROM supplier_orders WHERE order_id=$1",
       [payload.orderId]
     );
-    const attemptedIds = new Set(attempted.rows.map(row => Number(row.provider_id)));
-    const candidate = candidates.find(item => !attemptedIds.has(Number(item.providerId)));
+    // A definitive HTTP 429 means no supplier order was created. Reuse the
+    // same supplier attempt and idempotency key after Retry-After instead of
+    // incorrectly treating that provider as permanently exhausted.
+    const retryableRateLimits = attempted.rows.filter(row =>
+      row.status === "Pending" && typeof row.last_error === "string" &&
+      /\\(HTTP 429\\)$/.test(row.last_error)
+    );
+    const retryableIds = new Set(retryableRateLimits.map(row => Number(row.provider_id)));
+    const attemptedIds = new Set(attempted.rows
+      .filter(row => !retryableIds.has(Number(row.provider_id)))
+      .map(row => Number(row.provider_id)));
+    const candidate = candidates.find(item =>
+      !attemptedIds.has(Number(item.providerId)) ||
+      retryableIds.has(Number(item.providerId))
+    );
     if (!candidate) {
       await client.query(`
         UPDATE supplier_order_outbox
@@ -92,23 +105,41 @@ async function prepareAttempt(pool, job, candidates, workerId) {
       return { exhausted: true };
     }
 
-    const attemptNumberResult = await client.query(
-      "SELECT COALESCE(MAX(attempt_number),0)::int+1 AS next_attempt FROM supplier_orders WHERE order_id=$1",
-      [payload.orderId]
+    const retryRow = retryableRateLimits.find(row =>
+      Number(row.provider_id) === Number(candidate.providerId)
     );
-    const attemptNumber = Number(attemptNumberResult.rows[0].next_attempt);
-    const attemptKey = "mmgs-" + payload.orderId + "-" + Number(candidate.providerId);
-    const inserted = await client.query(`
-      INSERT INTO supplier_orders
-        (order_id,provider_id,idempotency_key,status,attempts,attempt_number)
-      VALUES($1,$2,$3,'Pending',0,$4)
-      RETURNING id
-    `, [payload.orderId, Number(candidate.providerId), attemptKey, attemptNumber]);
+    let attemptId;
+    let attemptKey;
+    if (retryRow) {
+      const resumed = await client.query(`
+        UPDATE supplier_orders
+        SET attempts=attempts+1,last_error=NULL,updated_at=NOW()
+        WHERE id=$1 AND status='Pending'
+        RETURNING id,idempotency_key
+      `, [retryRow.id]);
+      if (!resumed.rowCount) throw new Error("SUPPLIER_RETRY_ATTEMPT_STATE_CHANGED");
+      attemptId = resumed.rows[0].id;
+      attemptKey = resumed.rows[0].idempotency_key;
+    } else {
+      const attemptNumberResult = await client.query(
+        "SELECT COALESCE(MAX(attempt_number),0)::int+1 AS next_attempt FROM supplier_orders WHERE order_id=$1",
+        [payload.orderId]
+      );
+      const attemptNumber = Number(attemptNumberResult.rows[0].next_attempt);
+      attemptKey = "mmgs-" + payload.orderId + "-" + Number(candidate.providerId);
+      const inserted = await client.query(`
+        INSERT INTO supplier_orders
+          (order_id,provider_id,idempotency_key,status,attempts,attempt_number)
+        VALUES($1,$2,$3,'Pending',0,$4)
+        RETURNING id
+      `, [payload.orderId, Number(candidate.providerId), attemptKey, attemptNumber]);
+      attemptId = inserted.rows[0].id;
+    }
 
     return {
       order,
       candidate,
-      attemptId: inserted.rows[0].id,
+      attemptId,
       attemptKey,
       orderId: payload.orderId
     };
@@ -134,9 +165,10 @@ async function settleDefinitiveFailure(pool, job, workerId, attemptId, error, re
   return withClient(pool, async client => {
     await client.query(`
       UPDATE supplier_orders
-      SET status='Failed', attempts=GREATEST(attempts,1), last_error=$2, updated_at=NOW()
+      SET status=CASE WHEN $3 THEN 'Pending' ELSE 'Failed' END,
+          attempts=GREATEST(attempts,1), last_error=$2, updated_at=NOW()
       WHERE id=$1 AND status='Pending'
-    `, [attemptId, errorSummary(error)]);
+    `, [attemptId, errorSummary(error), Number(error?.status) === 429]);
     return retrySupplierJob(client, {
       jobId: Number(job.id),
       workerId,
