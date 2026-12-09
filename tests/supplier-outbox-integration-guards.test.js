@@ -38,10 +38,32 @@ test("wallet order, purchase ledger, idempotency record and outbox share one tra
   assert.match(route, /if\(dispatchableSuppliers\.some/);
 });
 
-test("outbox migration runs after orders table is established", () => {
+test("outbox migration runs after supplier order schema is established", () => {
   const migration = server.indexOf("await runSupplierOutboxMigration(pool)");
   const supplierOrders = server.indexOf("CREATE TABLE IF NOT EXISTS supplier_orders");
   assert.ok(supplierOrders >= 0 && migration > supplierOrders);
   const outboxModule = fs.readFileSync(path.join(__dirname, "..", "supplier-outbox.js"), "utf8");
   assert.match(outboxModule, /REFERENCES orders\(id\) ON DELETE CASCADE/);
+});
+
+test("admin completion is blocked until supplier outbox and attempt state are safe", () => {
+  const routeStart = server.indexOf('app.patch("/api/admin/orders/:id"');
+  assert.notEqual(routeStart, -1);
+  const routeEnd = server.indexOf('app.', routeStart + 10);
+  const route = server.slice(routeStart, routeEnd === -1 ? undefined : routeEnd);
+  assert.match(route, /SELECT id,status\\s+FROM supplier_order_outbox\\s+WHERE order_id=\\$1\\s+FOR UPDATE/);
+  assert.match(route, /outboxState\\.rows\\[0\\]\\.status!==\\"Completed\\"/);
+  assert.match(route, /outboxState\\.rowCount && attemptCount===0/);
+  assert.match(route, /completed_count/);
+});
+
+test("admin rejection cancels pending jobs but blocks in-flight or ambiguous supplier jobs", () => {
+  const routeStart = server.indexOf('app.patch("/api/admin/orders/:id"');
+  const routeEnd = server.indexOf('app.', routeStart + 10);
+  const route = server.slice(routeStart, routeEnd === -1 ? undefined : routeEnd);
+  assert.match(route, /status==="Pending"/);
+  assert.match(route, /Cancelled before supplier submission by admin rejection/);
+  assert.match(route, /!\\["Failed","Completed"\\]\\.includes/);
+  assert.match(route, /Supplier submission လက်ခံထားကြောင်းရှိသော်လည်း Supplier Attempt မှတ်တမ်းမရှိသေးပါ/);
+  assert.match(route, /status <> 'Failed'/);
 });
