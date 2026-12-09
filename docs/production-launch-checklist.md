@@ -21,7 +21,7 @@ See [private proof storage migration plan](private-proof-storage-migration.md) f
 - [ ] Keep objects private (no public ACLs or public bucket); do not return permanent public object URLs.
 - [ ] Validate actual file signatures (JPEG/PNG/WebP), enforce the 5 MiB limit, generate opaque random object keys, and set safe response headers.
 - [ ] Support both order payment proofs and wallet-deposit proofs; do not migrate only one proof route.
-- [ ] Keep the 15-day retention policy for reviewed wallet deposits, exclude Pending deposits, and verify the intended retention policy for order proofs before applying deletion to them.
+- [ ] Keep the 15-day retention policy for reviewed wallet deposits and non-Pending order proofs; exclude Pending records from both cleanup paths. Deposit age is measured from review time (falling back to creation time); order age is measured from order creation.
 - [ ] Make cleanup idempotent and retryable; do not clear a database reference until object deletion has succeeded or the object is confirmed absent.
 - [ ] Plan and verify a one-time migration for any existing proof files before enabling object-storage-only reads.
 - [ ] Test upload, owner/admin authorization, cross-customer denial, missing objects, provider timeouts, cleanup retries, and redeploy persistence in staging.
