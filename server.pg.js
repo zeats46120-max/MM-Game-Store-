@@ -1347,6 +1347,22 @@ app.patch("/api/admin/orders/:id",admin,async(q,s)=>{
     }
 
     if(status==="Completed"){
+      const outboxState=await client.query(`
+        SELECT id,status
+        FROM supplier_order_outbox
+        WHERE order_id=$1
+        FOR UPDATE
+      `,[orderId]);
+
+      if(outboxState.rowCount && outboxState.rows[0].status!=="Completed"){
+        await client.query("ROLLBACK");
+        inTransaction=false;
+        return s.status(409).json({
+          error:"Supplier submission မပြီးသေးပါ။ Supplier result အတည်ပြုပြီးမှ Completed လုပ်နိုင်ပါမည်။",
+          supplier_outbox_status:outboxState.rows[0].status
+        });
+      }
+
       const supplierState=await client.query(`
         SELECT
           COUNT(*)::int AS attempt_count,
@@ -1362,7 +1378,8 @@ app.patch("/api/admin/orders/:id",admin,async(q,s)=>{
       const completedCount=Number(supplierState.rows[0]?.completed_count||0);
       const unresolvedCount=Number(supplierState.rows[0]?.unresolved_count||0);
 
-      if(attemptCount>0 && (completedCount===0 || unresolvedCount>0)){
+      if((outboxState.rowCount && attemptCount===0) ||
+        (attemptCount>0 && (completedCount===0 || unresolvedCount>0))){
         await client.query("ROLLBACK");
         inTransaction=false;
         return s.status(409).json({
@@ -1372,6 +1389,32 @@ app.patch("/api/admin/orders/:id",admin,async(q,s)=>{
     }
 
     if(status==="Rejected"){
+      const outboxState=await client.query(`
+        SELECT id,status
+        FROM supplier_order_outbox
+        WHERE order_id=$1
+        FOR UPDATE
+      `,[orderId]);
+
+      if(outboxState.rowCount && outboxState.rows[0].status==="Pending"){
+        // The row lock serializes this cancellation against worker claiming.
+        await client.query(`
+          UPDATE supplier_order_outbox
+          SET status='Failed',
+              last_error='Cancelled before supplier submission by admin rejection',
+              updated_at=NOW()
+          WHERE id=$1 AND status='Pending'
+        `,[outboxState.rows[0].id]);
+      }else if(outboxState.rowCount &&
+        !["Failed","Completed"].includes(outboxState.rows[0].status)){
+        await client.query("ROLLBACK");
+        inTransaction=false;
+        return s.status(409).json({
+          error:"Supplier result မသေချာသေးပါ။ Supplier Attempt ကို စစ်ဆေးပြီးမှ Refund လုပ်နိုင်ပါမည်။",
+          supplier_outbox_status:outboxState.rows[0].status
+        });
+      }
+
       const unresolved=await client.query(`
         SELECT id,status
         FROM supplier_orders
@@ -1388,6 +1431,21 @@ app.patch("/api/admin/orders/:id",admin,async(q,s)=>{
           error:"Supplier result မသေချာသေးပါ။ Supplier Attempt ကို စစ်ဆေးပြီးမှ Refund လုပ်နိုင်ပါမည်။",
           supplier_status:unresolved.rows[0].status
         });
+      }
+
+      if(outboxState.rowCount && outboxState.rows[0].status==="Completed"){
+        const attemptCount=await client.query(
+          "SELECT COUNT(*)::int AS count FROM supplier_orders WHERE order_id=$1",
+          [orderId]
+        );
+        if(Number(attemptCount.rows[0]?.count||0)===0){
+          await client.query("ROLLBACK");
+          inTransaction=false;
+          return s.status(409).json({
+            error:"Supplier submission လက်ခံထားကြောင်းရှိသော်လည်း Supplier Attempt မှတ်တမ်းမရှိသေးပါ။ Refund ကို ယာယီပိတ်ထားပါသည်။",
+            supplier_outbox_status:"Completed"
+          });
+        }
       }
 
       if(!order.customer_id || !Number.isSafeInteger(Number(order.price)) || Number(order.price)<=0){
