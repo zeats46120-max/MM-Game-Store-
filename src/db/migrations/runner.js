@@ -6,7 +6,8 @@ const { validateMigrationManifest } = require("./manifest-utils");
 const LEDGER_TABLE = "mmgs_schema_migrations";
 
 function validateSchema(schema) {
-  if (typeof schema !== "string" || !/^[a-z_][a-z0-9_]{0,62}$/.test(schema)) {
+  if (typeof schema !== "string" || !/^[a-z_][a-z0-9_]{0,62}$/.test(schema) ||
+      schema.startsWith("pg_") || schema === "information_schema") {
     throw new TypeError("An explicit lowercase PostgreSQL schema identifier is required");
   }
   return '"' + schema + '"';
@@ -123,7 +124,7 @@ async function applyOne(client, migration, schema) {
   try {
     await client.query("BEGIN");
     transactionOpen = true;
-    await client.query("SET LOCAL search_path TO " + validateSchema(schema) + ", pg_catalog");
+    await client.query("SET LOCAL search_path TO " + validateSchema(schema) + ", pg_catalog, pg_temp");
     await migration.up(client);
     if (typeof migration.verify !== "function") {
       throw new Error("MIGRATION_SCHEMA_VERIFICATION_REQUIRED");
