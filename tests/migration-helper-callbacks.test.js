@@ -2,8 +2,8 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fixtures = require("../../tests/fixtures/startup-helper-sql.json");
-const callbacks = require("./legacy-helper-callbacks");
+const fixtures = require("./fixtures/startup-helper-sql.json");
+const callbacks = require("../src/db/migrations/legacy-helper-callbacks");
 
 const cases = [
   {
