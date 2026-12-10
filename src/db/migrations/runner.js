@@ -123,6 +123,7 @@ async function applyOne(client, migration, schema) {
   try {
     await client.query("BEGIN");
     transactionOpen = true;
+    await client.query("SET LOCAL search_path TO " + validateSchema(schema) + ", pg_catalog");
     await migration.up(client);
     if (typeof migration.verify !== "function") {
       throw new Error("MIGRATION_SCHEMA_VERIFICATION_REQUIRED");
@@ -172,7 +173,6 @@ async function runMigrations(options) {
       lockAttempted = true;
       await acquireMigrationLock(client, lockKey);
       lockHeld = true;
-      await client.query("SET search_path TO " + validateSchema(schema) + ", pg_catalog");
       await ensureLedger(client, schema);
     }
 
