@@ -3,7 +3,7 @@
 Date: 2026-12-10
 Reviewed branch: `feat/explicit-startup-migration-gate`
 Reviewed baseline commit: `41c8d3c2a35e69f7bf7c83247376335f3f16fbca`
-Status: source-level supplemental audit only; no runtime implementation or database operation.
+Status: source audit plus isolated caller-owned helper callbacks; the migration runner/readiness gate and entrypoint cutover are not implemented. No database operation.
 
 ## Scope
 
@@ -75,6 +75,19 @@ The current module constructs its PacketUP client and worker object before `main
 - Both entrypoints close their pools exactly once on every readiness failure path.
 - Readiness uses SELECT/catalog reads only and passes with a role that cannot perform DDL/DML.
 - Re-run the full direct/indirect lock and query-wrapper audit on the exact implementation commit; independent reviewer reproduces it before the runner key is assigned.
+
+
+## Caller-owned helper callback building blocks
+
+After the source review, `src/db/migrations/legacy-helper-callbacks.js` was added as an isolated, not-yet-wired implementation building block. It exports five client-only callbacks for supplier outbox, PacketUP webhook inbox, wallet schema, proof-retention schema, and refund-ledger schema.
+
+- The 28 SQL statements are copied from the frozen helper fixture payloads; tests compare every emitted SQL string byte-for-byte with its fixture.
+- The wallet callback first takes the existing transaction-scoped `(74125,1)` lock on the supplied client.
+- The callbacks do not acquire/release connections or issue BEGIN/COMMIT/ROLLBACK. Transaction and ledger ownership remain reserved for the future runner.
+- A callback stops immediately if a supplied-client statement rejects.
+- `tests/migration-helper-callbacks.test.js` covers these properties.
+
+These callbacks are not imported by `server.pg.js` or `supplier-worker.pg.js`, and they do not change current startup behavior. They are not a complete runner, immutable versioned manifest, or readiness verifier. Disposable-PostgreSQL rollback/retry tests and independent review are still required before wiring them into a runner.
 
 ## Safety boundary
 
