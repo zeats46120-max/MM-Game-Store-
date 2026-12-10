@@ -111,7 +111,7 @@ test("serial sequence candidates cover every SERIAL declaration with exact owner
   const expected = [];
   for (const relation of candidate.relations) {
     for (const column of relation.columns) {
-      const match = column.definition.match(/\\b(BIGSERIAL|SERIAL|SMALLSERIAL)\\b/i);
+      const match = column.definition.match(/\b(BIGSERIAL|SERIAL|SMALLSERIAL)\b/i);
       if (!match) continue;
       const declaredType = match[1].toUpperCase();
       expected.push({
