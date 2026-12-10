@@ -145,3 +145,61 @@ test("S3 runtime rejects missing or invalid object metadata before streaming", a
     }), { code: "PROOF_STORAGE_INVALID_METADATA" });
   }
 });
+
+
+test("S3 runtime rejects an oversized temporary proof before calling the provider", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "mmgs-proof-runtime-size-"));
+  try {
+    const temp = path.join(dir, "multer-temp");
+    await fs.writeFile(temp, Buffer.alloc(5 * 1024 * 1024 + 1));
+    let puts = 0;
+    const runtime = createProofStorageRuntime({
+      driver: "s3",
+      uploadDir: dir,
+      storage: {
+        async put() { puts++; },
+        async get() {},
+        async delete() {}
+      }
+    });
+    await assert.rejects(runtime.storeUpload({
+      file: { path: temp, filename: "1".repeat(48) },
+      extension: "jpg"
+    }), { code: "PROOF_STORAGE_INVALID_SIZE" });
+    assert.equal(puts, 0);
+    assert.equal(await fs.stat(temp).then(stat => stat.isFile()), true);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("S3 provider failure exposes only the generated object key for safe orphan reconciliation", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "mmgs-proof-runtime-provider-"));
+  try {
+    const temp = path.join(dir, "multer-temp");
+    await fs.writeFile(temp, "proof-bytes");
+    const providerError = new Error("provider timeout");
+    providerError.code = "ETIMEDOUT";
+    const runtime = createProofStorageRuntime({
+      driver: "s3",
+      uploadDir: dir,
+      storage: {
+        async put() { throw providerError; },
+        async get() {},
+        async delete() {}
+      }
+    });
+    await assert.rejects(runtime.storeUpload({
+      file: { path: temp, filename: "2".repeat(48) },
+      extension: "png"
+    }), error => {
+      assert.equal(error, providerError);
+      assert.equal(error.code, "ETIMEDOUT");
+      assert.match(error.proofObjectKey, /^proofs\/v1\/[a-f0-9]{48}\.png$/);
+      return true;
+    });
+    assert.equal(await fs.readFile(temp, "utf8"), "proof-bytes");
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
