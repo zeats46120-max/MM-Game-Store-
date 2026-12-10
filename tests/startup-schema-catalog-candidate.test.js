@@ -38,3 +38,41 @@ test("startup schema candidate verifier requires an explicit safe schema", async
     /explicit schema name/
   );
 });
+
+test("baseline probe requires all four external id columns to be non-null unique keys", async () => {
+  const { BASELINE_QUERY, BASELINE_RELATIONS, verifyBaselineRelations } =
+    require("../src/db/migrations/baseline-probes");
+  const { assertReadOnlyQuery } = require("../src/db/migrations/readiness");
+  const expectedNames = [...BASELINE_RELATIONS].sort();
+  const rows = expectedNames.map(name => ({
+    name,
+    kind: "r",
+    persistence: "p",
+    column_name: "id",
+    not_null: true,
+    has_unique_key: true
+  }));
+  let calls = 0;
+  const client = {
+    async query(sql, params) {
+      calls += 1;
+      assert.equal(sql, BASELINE_QUERY);
+      assert.deepEqual(params, ["public", BASELINE_RELATIONS]);
+      return { rows };
+    }
+  };
+  assertReadOnlyQuery(BASELINE_QUERY);
+  assert.equal(await verifyBaselineRelations({ client, schema: "public" }), true);
+  assert.equal(calls, 1);
+
+  assert.equal(await verifyBaselineRelations({
+    client: { query: async () => ({ rows: rows.slice(1) }) },
+    schema: "public"
+  }), false);
+  assert.equal(await verifyBaselineRelations({
+    client: { query: async () => ({ rows: rows.map((row, i) =>
+      i === 0 ? { ...row, has_unique_key: false } : row
+    ) }) },
+    schema: "public"
+  }), false);
+});
