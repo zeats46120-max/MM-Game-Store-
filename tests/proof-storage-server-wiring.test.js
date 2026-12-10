@@ -71,5 +71,5 @@ test("proof inventory, reconciliation, and migration dry-run CLIs enforce read-o
   assert.match(inventory, /options: "-c default_transaction_read_only=on"/);
   assert.match(reconcile, /options: "-c default_transaction_read_only=on"/);
   assert.match(migrate, /options: "-c default_transaction_read_only=on"/);
-  assert.match(migrate, /options.apply ? {} : { options:/);
+  assert.ok(migrate.includes("...(options.apply ? {} : { options:"));
 });
