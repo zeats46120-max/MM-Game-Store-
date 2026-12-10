@@ -1,0 +1,138 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { computeMigrationChecksum } = require("../src/db/migrations/manifest-utils");
+const { verifyReadiness, assertReadOnlyQuery } = require("../src/db/migrations/readiness");
+
+function makeMigration(version, name, probe = "SELECT 1") {
+  const fields = {
+    version,
+    name,
+    transactional: true,
+    payloads: Object.freeze(["CREATE TABLE " + name + " (id INTEGER)"])
+  };
+  return Object.freeze({
+    ...fields,
+    checksum: computeMigrationChecksum(fields),
+    up: async () => {},
+    verify: async client => {
+      const result = await client.query(probe);
+      return result.rows?.[0]?.ready !== false;
+    }
+  });
+}
+
+class ReadinessClient {
+  constructor(options = {}) {
+    this.options = options;
+    this.calls = [];
+  }
+
+  async query(sql, params = []) {
+    this.calls.push({ sql, params });
+    if (sql === "SELECT 1") return { rows: [{ "?column?": 1 }] };
+    if (sql.startsWith("SELECT to_regclass")) {
+      return { rows: [{ present: this.options.ledgerExists !== false }] };
+    }
+    if (sql.startsWith("SELECT version::text AS version")) {
+      return { rows: this.options.ledger || [] };
+    }
+    if (sql === "SELECT schema_probe") {
+      if (this.options.probeFails) return { rows: [{ ready: false }] };
+      return { rows: [{ ready: true }] };
+    }
+    return { rows: [] };
+  }
+}
+
+function ledgerRow(migration) {
+  return {
+    version: String(migration.version),
+    name: migration.name,
+    checksum: migration.checksum,
+    execution_ms: "0"
+  };
+}
+
+test("readiness succeeds only when ledger and every read-only schema probe pass", async () => {
+  const migration = makeMigration(1, "sample-schema", "SELECT schema_probe");
+  const client = new ReadinessClient({ ledger: [ledgerRow(migration)] });
+  const result = await verifyReadiness({ client, manifest: Object.freeze([migration]) });
+  assert.deepEqual(result, { ready: true, code: "READY", appliedCount: 1 });
+  assert.ok(client.calls.every(call => /^\s*SELECT\b/i.test(call.sql)));
+});
+
+test("readiness reports pending migrations without attempting to apply them", async () => {
+  const migration = makeMigration(1, "sample-schema");
+  const client = new ReadinessClient({ ledger: [] });
+  const result = await verifyReadiness({ client, manifest: Object.freeze([migration]) });
+  assert.deepEqual(result, { ready: false, code: "MIGRATIONS_PENDING", pendingCount: 1 });
+  assert.equal(client.calls.some(call => /CREATE|INSERT|UPDATE|DELETE|pg_advisory/i.test(call.sql)), false);
+});
+
+test("readiness fails closed when ledger is missing, corrupt, or schema probe fails", async () => {
+  const migration = makeMigration(1, "sample-schema", "SELECT schema_probe");
+  const manifest = Object.freeze([migration]);
+
+  const missing = await verifyReadiness({
+    client: new ReadinessClient({ ledgerExists: false }),
+    manifest
+  });
+  assert.equal(missing.code, "MIGRATION_LEDGER_MISSING");
+
+  const mismatch = await verifyReadiness({
+    client: new ReadinessClient({ ledger: [{ ...ledgerRow(migration), checksum: "a".repeat(64) }] }),
+    manifest
+  });
+  assert.equal(mismatch.code, "MIGRATION_LEDGER_CHECKSUM_MISMATCH");
+
+  const failedProbe = await verifyReadiness({
+    client: new ReadinessClient({ ledger: [ledgerRow(migration)], probeFails: true }),
+    manifest
+  });
+  assert.deepEqual(failedProbe, {
+    ready: false,
+    code: "SCHEMA_PROBE_FAILED",
+    migrationVersion: 1
+  });
+});
+
+test("readiness requires an explicit probe for every manifest migration", async () => {
+  const fields = {
+    version: 1,
+    name: "sample-schema",
+    transactional: true,
+    payloads: Object.freeze(["CREATE TABLE sample (id INTEGER)"])
+  };
+  const migration = Object.freeze({
+    ...fields,
+    checksum: computeMigrationChecksum(fields),
+    up: async () => {}
+  });
+  const result = await verifyReadiness({
+    client: new ReadinessClient({ ledger: [ledgerRow(migration)] }),
+    manifest: Object.freeze([migration])
+  });
+  assert.deepEqual(result, {
+    ready: false,
+    code: "READINESS_PROBE_MISSING",
+    migrationVersion: 1
+  });
+});
+
+test("readiness query wrapper rejects mutation, transaction, lock, sequence, and multi-statement SQL", () => {
+  for (const sql of [
+    "INSERT INTO sample VALUES(1)",
+    "SELECT 1; DELETE FROM sample",
+    "SELECT nextval('sample_id_seq')",
+    "SELECT pg_advisory_lock(1,2)",
+    "UPDATE sample SET id=2",
+    "BEGIN",
+    "SELECT 1 -- hidden SQL",
+    "SELECT 1 /* hidden SQL */"
+  ]) {
+    assert.throws(() => assertReadOnlyQuery(sql), /READINESS_QUERY_NOT_READ_ONLY/, sql);
+  }
+  assert.doesNotThrow(() => assertReadOnlyQuery("SELECT column_name FROM information_schema.columns"));
+});
