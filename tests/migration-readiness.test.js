@@ -19,7 +19,6 @@ function makeMigration(version, name, probe = "SELECT 1") {
   return Object.freeze({
     ...fields,
     checksum: computeMigrationChecksum(fields),
-    up: async () => {},
     verify: async client => {
       const result = await client.query(probe);
       return result.rows?.[0]?.ready !== false;
@@ -132,7 +131,6 @@ test("readiness requires an explicit probe for every manifest migration", async 
   const migration = Object.freeze({
     ...fields,
     checksum: computeMigrationChecksum(fields),
-    up: async () => {}
   });
   const result = await verifyReadiness({
     client: new ReadinessClient({ ledger: [ledgerRow(migration)] }),
