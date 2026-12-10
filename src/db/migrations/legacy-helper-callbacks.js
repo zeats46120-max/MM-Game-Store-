@@ -34,33 +34,33 @@ async function runStatements(client, statements) {
   }
 }
 
-async function applySupplierOutboxSchema(client) {
+async function applySupplierOutboxMigration(client) {
   return runStatements(client, SQL.supplierOutbox);
 }
 
-async function applyPacketUpWebhookInboxSchema(client) {
+async function applyPacketUpWebhookInboxMigration(client) {
   return runStatements(client, SQL.packetUpWebhookInbox);
 }
 
-async function applyWalletSchema(client) {
+async function applyWalletMigration(client) {
   assertTransactionClient(client);
   // Preserve the existing transaction-scoped wallet migration lock on this same client.
   await client.query("SELECT pg_advisory_xact_lock(74125,1)");
   return runStatements(client, SQL.wallet);
 }
 
-async function applyProofRetentionSchema(client) {
+async function applyProofRetentionMigration(client) {
   return runStatements(client, SQL.proofRetention);
 }
 
-async function applyOrderRefundLedgerSchema(client) {
+async function applyOrderRefundLedgerMigration(client) {
   return runStatements(client, SQL.orderRefundLedger);
 }
 
 module.exports = Object.freeze({
-  applySupplierOutboxSchema,
-  applyPacketUpWebhookInboxSchema,
-  applyWalletSchema,
-  applyProofRetentionSchema,
-  applyOrderRefundLedgerSchema
+  applySupplierOutboxMigration,
+  applyPacketUpWebhookInboxMigration,
+  applyWalletMigration,
+  applyProofRetentionMigration,
+  applyOrderRefundLedgerMigration
 });
