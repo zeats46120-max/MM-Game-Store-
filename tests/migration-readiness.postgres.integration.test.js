@@ -49,7 +49,7 @@ test("readiness verifier succeeds with SELECT-only role and cannot mutate schema
       'INSERT INTO "' + schema + '".mmgs_schema_migrations(version,name,checksum,execution_ms) VALUES($1,$2,$3,0)',
       [migration.version, migration.name, migration.checksum]
     );
-    await admin.query('CREATE ROLE "' + role + '" LOGIN PASSWORD \' ' + password + ' \'' .replace(/ /g, ""));
+    await admin.query('CREATE ROLE "' + role + '" LOGIN PASSWORD \'' + password + '\'');
     roleCreated = true;
     await admin.query('GRANT USAGE ON SCHEMA "' + schema + '" TO "' + role + '"');
     await admin.query('GRANT SELECT ON "' + schema + '".mmgs_schema_migrations TO "' + role + '"');
