@@ -292,3 +292,25 @@ Required tests:
 - Trigger startup failure and a signal concurrently; assert cleanup is still exactly once and no unhandled rejection occurs.
 
 No changes to `server.pg.js`, `graceful-shutdown.js`, or runtime behavior were made in this documentation-only checkpoint. Do not enable cleanup, deploy, or apply migrations as part of these tests; use stubs/unit tests and disposable PostgreSQL only.
+
+
+## Proof-cleanup scheduler cancellation and in-flight work
+
+Pinned scheduler source reviewed: `wallet-proof-retention.js` blob `5d12fe5ee27693e7ff66fe1e7c3956871229d4bb`.
+
+The current `scheduleDepositProofCleanup` behavior has two shutdown details that must be handled explicitly:
+
+- It invokes `void run()` immediately before installing the recurring interval; scheduling it is already an operational cleanup invocation.
+- Its returned stop function only calls `clearInterval(timer)`. It does not wait for an already-running cleanup pass to finish, and it does not prevent the immediate pass from continuing.
+
+Required post-refactor scheduler contract:
+
+1. Scheduler creation must be a separate explicit activation after readiness and listener startup; the migration runner and readiness verifier must never call it.
+2. The scheduler must expose an idempotent asynchronous `stop()` (or equivalent) that prevents future runs, clears the interval, and awaits the current run promise.
+3. A stop requested during the immediate first pass must await that pass; no DB query, local unlink, or object-store delete may continue after resource shutdown begins.
+4. Prevent overlap between scheduled passes; preserve the existing single-run guard while retaining a handle to the active promise.
+5. If scheduler activation throws after allocating a timer or starting a pass, its own failure path must cancel the timer and await/settle the active pass before propagating the error.
+6. Shutdown must await each asynchronous stop task. A failed stop task must be recorded but must not prevent remaining stop tasks, storage close, and pool close.
+7. Add deterministic tests using deferred promises/fake timers: immediate-run cancellation, cancellation during a DB phase, cancellation during storage deletion, repeated stop calls, no future interval ticks, and stop-task rejection.
+
+The current stop function is synchronous and interval-only. This checkpoint records the required target behavior; it does not alter the scheduler or run cleanup against any database or object store.
