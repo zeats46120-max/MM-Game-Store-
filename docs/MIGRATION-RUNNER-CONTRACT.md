@@ -83,17 +83,22 @@ Proposed first-pass grouping (IDs are proposed; freeze only after source-parity 
 |---:|---|---|---|
 | 1 | customer visit table/index | Existing customer FK and date index | One transaction |
 | 2 | store settings + default settings seed | Preserve `ON CONFLICT DO NOTHING` and current defaults | One transaction |
-| 3 | package USD column/type normalization/backfill | Preserve exact conversion and null-only backfill | One transaction initially; preflight row count/lock plan required |
-| 4 | supplier provider/mapping/catalog/history schema | Preserve exact FK and index definitions | One transaction |
-| 5 | supplier mapping/order attempt schema evolution | Preserve old constraint drop and replacement uniqueness/attempt semantics | One transaction |
-| 6 | supplier outbox schema | Preserve helper DDL and ledger insert in same transaction | One transaction; refactor helper to accept client |
-| 7 | customer order idempotency + supplier attempt reconciliation | Preserve exact unique keys and FKs | One transaction |
-| 8 | PacketUP webhook inbox schema | Schema only; no supplier API calls | One transaction; refactor helper to accept client |
-| 9 | supplier provider seed | New provider slots remain disabled; existing rows/config remain untouched | One transaction |
-| 10 | wallet schema and payment-method seed | Preserve existing `74125,1` lock and legacy wallet compatibility | One transaction; refactor helper to accept client |
-| 11 | proof deletion/orphan outbox schema | No cleanup scheduling or object deletion | One transaction after helper is made client-based |
-| 12 | order refund ledger + legacy backfill | Record existing refunds only; no wallet credit or transaction insert | One transaction after helper is made client-based |
-| 13 | per-game top-up settings + seed | Preserve every existing game's row and user configuration | One transaction |
+| 3 | package USD column/type normalization/backfill | Preserve exact conversion, conditional type change, and null-only backfill | Separate reviewed migration; preflight row count/lock plan required |
+| 4 | supplier provider, game mapping, and package mapping base tables/indexes | Preserve exact FKs, uniqueness, defaults, and partial-index predicates | One transaction after source-parity review |
+| 5 | supplier catalog games/packages and supplier price history | Preserve provider-scoped FKs, nullable code uniqueness, cost precision, and history | One transaction |
+| 6 | store package price history + pricing settings history | Preserve all columns, defaults, indexes, and nullability changes | One transaction |
+| 7 | extend supplier mappings with catalog FKs/indexes | Preserve nullable supplier codes and `ON DELETE SET NULL` behavior | One transaction |
+| 8 | supplier orders and attempt history | Preserve old constraint removal, attempt number default/check, and unique order-attempt index | One transaction |
+| 9 | supplier outbox schema | Preserve helper DDL and ledger insert in same transaction; runtime worker stays separate | One transaction; refactor helper to accept client |
+| 10 | customer order idempotency + supplier attempt reconciliation | Preserve exact key/hash checks, FKs, uniqueness, and reconciliation constraints | One transaction |
+| 11 | PacketUP webhook inbox schema | Schema only; no supplier API calls | One transaction; refactor helper to accept client |
+| 12 | supplier package mapping package index | Preserve exact index definition | One transaction |
+| 13 | supplier provider seed | New provider slots remain disabled; existing rows/config remain untouched | One transaction |
+| 14 | wallet schema and payment-method seed | Preserve existing `74125,1` lock and legacy wallet compatibility | One transaction; refactor helper to accept client |
+| 15 | proof deletion outbox schema | Preserve existing table, additive column, and index; no cleanup scheduling or object deletion | One transaction after helper is made client-based |
+| 16 | order refund ledger + legacy backfill | Record earliest matching existing refunds only; no wallet credit or transaction insert | One transaction after helper is made client-based |
+| 17 | per-game top-up settings schema and seed | Preserve all existing games, rows, and user configuration; `ON CONFLICT DO NOTHING` | One transaction |
+
 
 This grouping is a proposal, not an approved migration manifest. Before implementation, compare every SQL statement and ordering against the source and test with a disposable PostgreSQL database. If package conversion or any other operation exceeds acceptable lock/runtime limits, split it into a separately reviewed expand/backfill/contract sequence with resumable batches and progress reporting; do not silently add batching that changes historical semantics.
 
