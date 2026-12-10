@@ -22,7 +22,9 @@ function buildDataInvariantQuery(schema) {
   return DATA_INVARIANT_QUERY_TEMPLATE.replaceAll("__TARGET_SCHEMA__", validateSchema(schema));
 }
 
-const DATA_INVARIANT_QUERY = buildDataInvariantQuery("public");\n\nconst REQUIRED_INVARIANTS = Object.freeze([
+const DATA_INVARIANT_QUERY = buildDataInvariantQuery("public");
+
+const REQUIRED_INVARIANTS = Object.freeze([
   "pricing_settings_present",
   "supplier_slots_present",
   "payment_methods_present",
