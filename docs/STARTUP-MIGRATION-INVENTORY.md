@@ -347,7 +347,7 @@ Source blob: `d61e2744256e4cc7846bee1f9121828547819ee9`. `start()` begins at lin
 | WEB-041 | 3414–3419 | game top-up settings additive columns |
 | WEB-042 | 3420–3424 | game top-up settings seed |
 
-The original startup interleaves helper calls after WEB-034, WEB-038, and WEB-039; those helper payloads must remain separate fixtures with their own IDs and source order. Do not collapse the web inline SQL and helper SQL into one synthetic statement group.
+The original startup interleaves helper calls in this exact order: after WEB-034 run the three supplier-outbox DDL statements; after WEB-037 run the two PacketUP webhook-inbox DDL statements; after WEB-039 run wallet migrations (16 ordered statements), proof-retention outboxes (5 statements), then order-refund ledger/backfill (2 statements); then continue with WEB-040 through WEB-042. Preserve this interleaving in the global startup ordinal while retaining separate fixture IDs and per-helper local ordinals. Do not collapse web inline SQL and helper SQL into one synthetic statement group.
 
 ### Extracted helper migration payload boundaries
 
