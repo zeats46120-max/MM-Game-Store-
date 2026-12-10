@@ -146,11 +146,13 @@ async function runMigrations(options) {
 
   const client = await pool.connect();
   let lockHeld = false;
+  let lockAttempted = false;
   let releaseError = null;
   let primaryError = null;
 
   try {
     if (mode === "apply") {
+      lockAttempted = true;
       await acquireMigrationLock(client, lockKey);
       lockHeld = true;
       await ensureLedger(client);
@@ -190,7 +192,7 @@ async function runMigrations(options) {
       }
     }
     try {
-      client.release(releaseError || undefined);
+      client.release(releaseError || (lockAttempted && !lockHeld && primaryError ? primaryError : undefined));
     } catch (error) {
       if (releaseError) {
         releaseError = new AggregateError([releaseError, error], "Lock release and client close both failed");
