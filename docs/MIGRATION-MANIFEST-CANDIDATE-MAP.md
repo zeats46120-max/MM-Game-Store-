@@ -55,6 +55,7 @@ No database was connected and no SQL was executed.
 ## Required next gates
 
 - [ ] Verify each of the 70 fixture IDs appears exactly once in this map and that no unclassified fixture exists.
+- [x] Add a regression test for WEB-039: only the three named provider placeholders are inserted with `NULL` base URLs and `enabled=FALSE`; conflicts do nothing and do not overwrite existing provider configuration.
 - [ ] Independent reviewer confirms source order, dependencies, transaction boundaries, and candidate grouping.
 - [ ] For each candidate, define a deterministic checksum over canonical SQL bytes plus version/name/transaction mode.
 - [ ] Bind read-only readiness probes to exact manifest versions and postconditions.
