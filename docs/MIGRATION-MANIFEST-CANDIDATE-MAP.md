@@ -35,7 +35,7 @@ No database was connected and no SQL was executed.
 | 14 | customer-order-idempotency-and-reconciliation | WEB-035–WEB-037 | Idempotency table, reconciliation table, order index. |
 | 15 | packetup-webhook-inbox | PWI-001–PWI-002 | Schema only; no webhook execution or supplier API call. |
 | 16 | supplier-package-mapping-index | WEB-038 | Standalone index payload; preserve exact index definition. |
-| 17 | supplier-provider-disabled-seed | WEB-039 | HEXZ/PACKETUP/IMOTOP rows only, `enabled=FALSE`, `ON CONFLICT DO NOTHING`. No credentials or external calls. |
+| 17 | supplier-provider-disabled-seed | WEB-039 | Insert missing HEXZ/PACKETUP/IMOTOP placeholders with `base_url=NULL` and `enabled=FALSE`; `ON CONFLICT(code) DO NOTHING` intentionally leaves existing provider rows unchanged. This does not disable already-existing providers. No credentials or external calls. |
 | 18 | wallet-schema-and-payment-method-seed | WAL-001–WAL-016 | Keep `pg_advisory_xact_lock(74125,1)` inside the same runner transaction client. Preserve legacy data and seed semantics. |
 | 19 | proof-retention-outboxes | PRT-001–PRT-005 | Schema only. Must not schedule cleanup, drain outboxes, delete local files, or delete R2 objects. |
 | 20 | order-refund-ledger-backfill | ORF-001–ORF-002 | Table + legacy ledger backfill in one transaction; must not credit wallets or call operational refund logic. |
