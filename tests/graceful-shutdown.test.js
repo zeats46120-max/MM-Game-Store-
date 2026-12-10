@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const { EventEmitter } = require("node:events");
 const { installGracefulShutdown } = require("../graceful-shutdown");
 
-function setup({ closeError = null, closeNever = false, poolError = null, timeoutMs = 1000, stopTasks = [() => calls.push("task.stop")] } = {}) {
+function setup({ closeError = null, closeNever = false, poolError = null, timeoutMs = 1000, stopTasks = null } = {}) {
   const processRef = new EventEmitter();
   const calls = [];
   const server = {
@@ -28,7 +28,7 @@ function setup({ closeError = null, closeNever = false, poolError = null, timeou
   const controller = installGracefulShutdown({
     server,
     pool,
-    stopTasks,
+    stopTasks: stopTasks || [() => calls.push("task.stop")],
     processRef,
     logger,
     timeoutMs,
