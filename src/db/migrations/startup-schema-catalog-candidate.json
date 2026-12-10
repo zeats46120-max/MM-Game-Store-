@@ -1,0 +1,4148 @@
+{
+  "relations": [
+    {
+      "name": "customer_daily_visits",
+      "kind": "r",
+      "persistence": "p",
+      "sequences": [
+        {
+          "name": "customer_daily_visits_id_seq",
+          "column": "id",
+          "dataType": "bigint",
+          "startValue": "1",
+          "incrementBy": "1",
+          "minValue": "1",
+          "maxValue": "9223372036854775807",
+          "cacheSize": "1",
+          "cycle": false,
+          "ownershipKind": "a"
+        }
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "dataType": "bigint",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "nextval('customer_daily_visits_id_seq'::regclass)",
+          "collation": null
+        },
+        {
+          "name": "customer_id",
+          "dataType": "integer",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "visit_date",
+          "dataType": "date",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "created_at",
+          "dataType": "timestamp with time zone",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "now()",
+          "collation": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "customer_daily_visits_customer_id_fkey",
+          "type": "f",
+          "definition": "FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "customer_daily_visits_customer_id_visit_date_key",
+          "type": "u",
+          "definition": "UNIQUE (customer_id, visit_date)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "customer_daily_visits_pkey",
+          "type": "p",
+          "definition": "PRIMARY KEY (id)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "customer_daily_visits_customer_id_visit_date_key",
+          "definition": "CREATE UNIQUE INDEX customer_daily_visits_customer_id_visit_date_key ON customer_daily_visits USING btree (customer_id, visit_date)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": true,
+          "primaryIndex": false,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        },
+        {
+          "name": "customer_daily_visits_date_idx",
+          "definition": "CREATE INDEX customer_daily_visits_date_idx ON customer_daily_visits USING btree (visit_date, customer_id)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": false,
+          "primaryIndex": false,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        },
+        {
+          "name": "customer_daily_visits_pkey",
+          "definition": "CREATE UNIQUE INDEX customer_daily_visits_pkey ON customer_daily_visits USING btree (id)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": true,
+          "primaryIndex": true,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        }
+      ]
+    },
+    {
+      "name": "store_settings",
+      "kind": "r",
+      "persistence": "p",
+      "sequences": [],
+      "columns": [
+        {
+          "name": "key",
+          "dataType": "text",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "value",
+          "dataType": "numeric(14,4)",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "store_settings_pkey",
+          "type": "p",
+          "definition": "PRIMARY KEY (key)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "store_settings_pkey",
+          "definition": "CREATE UNIQUE INDEX store_settings_pkey ON store_settings USING btree (key)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": true,
+          "primaryIndex": true,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        }
+      ]
+    },
+    {
+      "name": "supplier_providers",
+      "kind": "r",
+      "persistence": "p",
+      "sequences": [
+        {
+          "name": "supplier_providers_id_seq",
+          "column": "id",
+          "dataType": "integer",
+          "startValue": "1",
+          "incrementBy": "1",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "cacheSize": "1",
+          "cycle": false,
+          "ownershipKind": "a"
+        }
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "dataType": "integer",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "nextval('supplier_providers_id_seq'::regclass)",
+          "collation": null
+        },
+        {
+          "name": "code",
+          "dataType": "text",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "name",
+          "dataType": "text",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "base_url",
+          "dataType": "text",
+          "notNull": false,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "enabled",
+          "dataType": "boolean",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "false",
+          "collation": null
+        },
+        {
+          "name": "created_at",
+          "dataType": "timestamp with time zone",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "now()",
+          "collation": null
+        },
+        {
+          "name": "updated_at",
+          "dataType": "timestamp with time zone",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "now()",
+          "collation": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "supplier_providers_code_key",
+          "type": "u",
+          "definition": "UNIQUE (code)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "supplier_providers_pkey",
+          "type": "p",
+          "definition": "PRIMARY KEY (id)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "supplier_providers_code_key",
+          "definition": "CREATE UNIQUE INDEX supplier_providers_code_key ON supplier_providers USING btree (code)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": true,
+          "primaryIndex": false,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        },
+        {
+          "name": "supplier_providers_pkey",
+          "definition": "CREATE UNIQUE INDEX supplier_providers_pkey ON supplier_providers USING btree (id)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": true,
+          "primaryIndex": true,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        }
+      ]
+    },
+    {
+      "name": "supplier_catalog_games",
+      "kind": "r",
+      "persistence": "p",
+      "sequences": [
+        {
+          "name": "supplier_catalog_games_id_seq",
+          "column": "id",
+          "dataType": "integer",
+          "startValue": "1",
+          "incrementBy": "1",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "cacheSize": "1",
+          "cycle": false,
+          "ownershipKind": "a"
+        }
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "dataType": "integer",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "nextval('supplier_catalog_games_id_seq'::regclass)",
+          "collation": null
+        },
+        {
+          "name": "provider_id",
+          "dataType": "integer",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "supplier_game_code",
+          "dataType": "text",
+          "notNull": false,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "name",
+          "dataType": "text",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "active",
+          "dataType": "boolean",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "false",
+          "collation": null
+        },
+        {
+          "name": "created_at",
+          "dataType": "timestamp with time zone",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "now()",
+          "collation": null
+        },
+        {
+          "name": "updated_at",
+          "dataType": "timestamp with time zone",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "now()",
+          "collation": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "supplier_catalog_games_pkey",
+          "type": "p",
+          "definition": "PRIMARY KEY (id)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "supplier_catalog_games_provider_id_fkey",
+          "type": "f",
+          "definition": "FOREIGN KEY (provider_id) REFERENCES supplier_providers(id) ON DELETE CASCADE",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "supplier_catalog_games_code_unique",
+          "definition": "CREATE UNIQUE INDEX supplier_catalog_games_code_unique ON supplier_catalog_games USING btree (provider_id, supplier_game_code) WHERE supplier_game_code IS NOT NULL AND supplier_game_code <> ''::text",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": true,
+          "primaryIndex": false,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        },
+        {
+          "name": "supplier_catalog_games_pkey",
+          "definition": "CREATE UNIQUE INDEX supplier_catalog_games_pkey ON supplier_catalog_games USING btree (id)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": true,
+          "primaryIndex": true,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        }
+      ]
+    },
+    {
+      "name": "supplier_catalog_packages",
+      "kind": "r",
+      "persistence": "p",
+      "sequences": [
+        {
+          "name": "supplier_catalog_packages_id_seq",
+          "column": "id",
+          "dataType": "integer",
+          "startValue": "1",
+          "incrementBy": "1",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "cacheSize": "1",
+          "cycle": false,
+          "ownershipKind": "a"
+        }
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "dataType": "integer",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "nextval('supplier_catalog_packages_id_seq'::regclass)",
+          "collation": null
+        },
+        {
+          "name": "provider_id",
+          "dataType": "integer",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "supplier_game_id",
+          "dataType": "integer",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "supplier_package_code",
+          "dataType": "text",
+          "notNull": false,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "name",
+          "dataType": "text",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "cost",
+          "dataType": "numeric(18,6)",
+          "notNull": false,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "currency",
+          "dataType": "text",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "'USD'::text",
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "active",
+          "dataType": "boolean",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "false",
+          "collation": null
+        },
+        {
+          "name": "created_at",
+          "dataType": "timestamp with time zone",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "now()",
+          "collation": null
+        },
+        {
+          "name": "updated_at",
+          "dataType": "timestamp with time zone",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "now()",
+          "collation": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "supplier_catalog_packages_pkey",
+          "type": "p",
+          "definition": "PRIMARY KEY (id)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "supplier_catalog_packages_provider_id_fkey",
+          "type": "f",
+          "definition": "FOREIGN KEY (provider_id) REFERENCES supplier_providers(id) ON DELETE CASCADE",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "supplier_catalog_packages_supplier_game_id_fkey",
+          "type": "f",
+          "definition": "FOREIGN KEY (supplier_game_id) REFERENCES supplier_catalog_games(id) ON DELETE CASCADE",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "supplier_catalog_packages_code_unique",
+          "definition": "CREATE UNIQUE INDEX supplier_catalog_packages_code_unique ON supplier_catalog_packages USING btree (provider_id, supplier_package_code) WHERE supplier_package_code IS NOT NULL AND supplier_package_code <> ''::text",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": true,
+          "primaryIndex": false,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        },
+        {
+          "name": "supplier_catalog_packages_pkey",
+          "definition": "CREATE UNIQUE INDEX supplier_catalog_packages_pkey ON supplier_catalog_packages USING btree (id)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": true,
+          "primaryIndex": true,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        }
+      ]
+    },
+    {
+      "name": "supplier_price_history",
+      "kind": "r",
+      "persistence": "p",
+      "sequences": [
+        {
+          "name": "supplier_price_history_id_seq",
+          "column": "id",
+          "dataType": "bigint",
+          "startValue": "1",
+          "incrementBy": "1",
+          "minValue": "1",
+          "maxValue": "9223372036854775807",
+          "cacheSize": "1",
+          "cycle": false,
+          "ownershipKind": "a"
+        }
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "dataType": "bigint",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "nextval('supplier_price_history_id_seq'::regclass)",
+          "collation": null
+        },
+        {
+          "name": "provider_id",
+          "dataType": "integer",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "supplier_catalog_package_id",
+          "dataType": "integer",
+          "notNull": false,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "package_name",
+          "dataType": "text",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "old_cost",
+          "dataType": "numeric(18,6)",
+          "notNull": false,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "new_cost",
+          "dataType": "numeric(18,6)",
+          "notNull": false,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "old_currency",
+          "dataType": "text",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "new_currency",
+          "dataType": "text",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "changed_at",
+          "dataType": "timestamp with time zone",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "now()",
+          "collation": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "supplier_price_history_pkey",
+          "type": "p",
+          "definition": "PRIMARY KEY (id)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "supplier_price_history_provider_id_fkey",
+          "type": "f",
+          "definition": "FOREIGN KEY (provider_id) REFERENCES supplier_providers(id) ON DELETE CASCADE",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "supplier_price_history_supplier_catalog_package_id_fkey",
+          "type": "f",
+          "definition": "FOREIGN KEY (supplier_catalog_package_id) REFERENCES supplier_catalog_packages(id) ON DELETE SET NULL",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "supplier_price_history_package_idx",
+          "definition": "CREATE INDEX supplier_price_history_package_idx ON supplier_price_history USING btree (provider_id, supplier_catalog_package_id, changed_at DESC)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": false,
+          "primaryIndex": false,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        },
+        {
+          "name": "supplier_price_history_pkey",
+          "definition": "CREATE UNIQUE INDEX supplier_price_history_pkey ON supplier_price_history USING btree (id)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": true,
+          "primaryIndex": true,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        }
+      ]
+    },
+    {
+      "name": "store_package_price_history",
+      "kind": "r",
+      "persistence": "p",
+      "sequences": [
+        {
+          "name": "store_package_price_history_id_seq",
+          "column": "id",
+          "dataType": "bigint",
+          "startValue": "1",
+          "incrementBy": "1",
+          "minValue": "1",
+          "maxValue": "9223372036854775807",
+          "cacheSize": "1",
+          "cycle": false,
+          "ownershipKind": "a"
+        }
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "dataType": "bigint",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "nextval('store_package_price_history_id_seq'::regclass)",
+          "collation": null
+        },
+        {
+          "name": "package_id",
+          "dataType": "integer",
+          "notNull": false,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "package_title",
+          "dataType": "text",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "game_name",
+          "dataType": "text",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "old_price_usd",
+          "dataType": "numeric(18,6)",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "new_price_usd",
+          "dataType": "numeric(18,6)",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "old_price_mmk",
+          "dataType": "numeric(18,2)",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "new_price_mmk",
+          "dataType": "numeric(18,2)",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "old_supplier_cost_usd",
+          "dataType": "numeric(18,6)",
+          "notNull": false,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "new_supplier_cost_usd",
+          "dataType": "numeric(18,6)",
+          "notNull": false,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "changed_at",
+          "dataType": "timestamp with time zone",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "now()",
+          "collation": null
+        },
+        {
+          "name": "change_source",
+          "dataType": "text",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "'supplier_auto'::text",
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "old_package_title",
+          "dataType": "text",
+          "notNull": false,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        }
+      ],
+      "constraints": [
+        {
+          "name": "store_package_price_history_package_id_fkey",
+          "type": "f",
+          "definition": "FOREIGN KEY (package_id) REFERENCES packages(id) ON DELETE SET NULL",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "store_package_price_history_pkey",
+          "type": "p",
+          "definition": "PRIMARY KEY (id)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "store_package_price_history_changed_idx",
+          "definition": "CREATE INDEX store_package_price_history_changed_idx ON store_package_price_history USING btree (changed_at DESC, id DESC)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": false,
+          "primaryIndex": false,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        },
+        {
+          "name": "store_package_price_history_pkey",
+          "definition": "CREATE UNIQUE INDEX store_package_price_history_pkey ON store_package_price_history USING btree (id)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": true,
+          "primaryIndex": true,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        }
+      ]
+    },
+    {
+      "name": "pricing_settings_history",
+      "kind": "r",
+      "persistence": "p",
+      "sequences": [
+        {
+          "name": "pricing_settings_history_id_seq",
+          "column": "id",
+          "dataType": "bigint",
+          "startValue": "1",
+          "incrementBy": "1",
+          "minValue": "1",
+          "maxValue": "9223372036854775807",
+          "cacheSize": "1",
+          "cycle": false,
+          "ownershipKind": "a"
+        }
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "dataType": "bigint",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "nextval('pricing_settings_history_id_seq'::regclass)",
+          "collation": null
+        },
+        {
+          "name": "old_usd_mmk_rate",
+          "dataType": "numeric(18,4)",
+          "notNull": false,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "new_usd_mmk_rate",
+          "dataType": "numeric(18,4)",
+          "notNull": false,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "old_profit_margin_percent",
+          "dataType": "numeric(8,2)",
+          "notNull": false,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "new_profit_margin_percent",
+          "dataType": "numeric(8,2)",
+          "notNull": false,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "changed_at",
+          "dataType": "timestamp with time zone",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "now()",
+          "collation": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "pricing_settings_history_pkey",
+          "type": "p",
+          "definition": "PRIMARY KEY (id)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "pricing_settings_history_changed_idx",
+          "definition": "CREATE INDEX pricing_settings_history_changed_idx ON pricing_settings_history USING btree (changed_at DESC, id DESC)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": false,
+          "primaryIndex": false,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        },
+        {
+          "name": "pricing_settings_history_pkey",
+          "definition": "CREATE UNIQUE INDEX pricing_settings_history_pkey ON pricing_settings_history USING btree (id)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": true,
+          "primaryIndex": true,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        }
+      ]
+    },
+    {
+      "name": "supplier_game_mappings",
+      "kind": "r",
+      "persistence": "p",
+      "sequences": [
+        {
+          "name": "supplier_game_mappings_id_seq",
+          "column": "id",
+          "dataType": "integer",
+          "startValue": "1",
+          "incrementBy": "1",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "cacheSize": "1",
+          "cycle": false,
+          "ownershipKind": "a"
+        }
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "dataType": "integer",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "nextval('supplier_game_mappings_id_seq'::regclass)",
+          "collation": null
+        },
+        {
+          "name": "provider_id",
+          "dataType": "integer",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "game_id",
+          "dataType": "integer",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "supplier_game_code",
+          "dataType": "text",
+          "notNull": false,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "active",
+          "dataType": "boolean",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "false",
+          "collation": null
+        },
+        {
+          "name": "created_at",
+          "dataType": "timestamp with time zone",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "now()",
+          "collation": null
+        },
+        {
+          "name": "supplier_catalog_game_id",
+          "dataType": "integer",
+          "notNull": false,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "supplier_game_mappings_game_id_fkey",
+          "type": "f",
+          "definition": "FOREIGN KEY (game_id) REFERENCES games(id) ON DELETE CASCADE",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "supplier_game_mappings_pkey",
+          "type": "p",
+          "definition": "PRIMARY KEY (id)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "supplier_game_mappings_provider_id_fkey",
+          "type": "f",
+          "definition": "FOREIGN KEY (provider_id) REFERENCES supplier_providers(id) ON DELETE CASCADE",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "supplier_game_mappings_provider_id_game_id_key",
+          "type": "u",
+          "definition": "UNIQUE (provider_id, game_id)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "supplier_game_mappings_provider_id_supplier_game_code_key",
+          "type": "u",
+          "definition": "UNIQUE (provider_id, supplier_game_code)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "supplier_game_mappings_supplier_catalog_game_id_fkey",
+          "type": "f",
+          "definition": "FOREIGN KEY (supplier_catalog_game_id) REFERENCES supplier_catalog_games(id) ON DELETE SET NULL",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "supplier_game_mappings_catalog_idx",
+          "definition": "CREATE INDEX supplier_game_mappings_catalog_idx ON supplier_game_mappings USING btree (provider_id, supplier_catalog_game_id)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": false,
+          "primaryIndex": false,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        },
+        {
+          "name": "supplier_game_mappings_pkey",
+          "definition": "CREATE UNIQUE INDEX supplier_game_mappings_pkey ON supplier_game_mappings USING btree (id)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": true,
+          "primaryIndex": true,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        },
+        {
+          "name": "supplier_game_mappings_provider_id_game_id_key",
+          "definition": "CREATE UNIQUE INDEX supplier_game_mappings_provider_id_game_id_key ON supplier_game_mappings USING btree (provider_id, game_id)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": true,
+          "primaryIndex": false,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        },
+        {
+          "name": "supplier_game_mappings_provider_id_supplier_game_code_key",
+          "definition": "CREATE UNIQUE INDEX supplier_game_mappings_provider_id_supplier_game_code_key ON supplier_game_mappings USING btree (provider_id, supplier_game_code)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": true,
+          "primaryIndex": false,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        }
+      ]
+    },
+    {
+      "name": "supplier_package_mappings",
+      "kind": "r",
+      "persistence": "p",
+      "sequences": [
+        {
+          "name": "supplier_package_mappings_id_seq",
+          "column": "id",
+          "dataType": "integer",
+          "startValue": "1",
+          "incrementBy": "1",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "cacheSize": "1",
+          "cycle": false,
+          "ownershipKind": "a"
+        }
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "dataType": "integer",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "nextval('supplier_package_mappings_id_seq'::regclass)",
+          "collation": null
+        },
+        {
+          "name": "provider_id",
+          "dataType": "integer",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "package_id",
+          "dataType": "integer",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "supplier_package_code",
+          "dataType": "text",
+          "notNull": false,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "active",
+          "dataType": "boolean",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "false",
+          "collation": null
+        },
+        {
+          "name": "created_at",
+          "dataType": "timestamp with time zone",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "now()",
+          "collation": null
+        },
+        {
+          "name": "supplier_catalog_package_id",
+          "dataType": "integer",
+          "notNull": false,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "supplier_package_mappings_package_id_fkey",
+          "type": "f",
+          "definition": "FOREIGN KEY (package_id) REFERENCES packages(id) ON DELETE CASCADE",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "supplier_package_mappings_pkey",
+          "type": "p",
+          "definition": "PRIMARY KEY (id)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "supplier_package_mappings_provider_id_fkey",
+          "type": "f",
+          "definition": "FOREIGN KEY (provider_id) REFERENCES supplier_providers(id) ON DELETE CASCADE",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "supplier_package_mappings_provider_id_package_id_key",
+          "type": "u",
+          "definition": "UNIQUE (provider_id, package_id)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "supplier_package_mappings_provider_id_supplier_package_code_key",
+          "type": "u",
+          "definition": "UNIQUE (provider_id, supplier_package_code)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "supplier_package_mappings_supplier_catalog_package_id_fkey",
+          "type": "f",
+          "definition": "FOREIGN KEY (supplier_catalog_package_id) REFERENCES supplier_catalog_packages(id) ON DELETE SET NULL",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "supplier_package_mappings_catalog_idx",
+          "definition": "CREATE INDEX supplier_package_mappings_catalog_idx ON supplier_package_mappings USING btree (provider_id, supplier_catalog_package_id)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": false,
+          "primaryIndex": false,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        },
+        {
+          "name": "supplier_package_mappings_package_idx",
+          "definition": "CREATE INDEX supplier_package_mappings_package_idx ON supplier_package_mappings USING btree (package_id)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": false,
+          "primaryIndex": false,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        },
+        {
+          "name": "supplier_package_mappings_pkey",
+          "definition": "CREATE UNIQUE INDEX supplier_package_mappings_pkey ON supplier_package_mappings USING btree (id)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": true,
+          "primaryIndex": true,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        },
+        {
+          "name": "supplier_package_mappings_provider_id_package_id_key",
+          "definition": "CREATE UNIQUE INDEX supplier_package_mappings_provider_id_package_id_key ON supplier_package_mappings USING btree (provider_id, package_id)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": true,
+          "primaryIndex": false,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        },
+        {
+          "name": "supplier_package_mappings_provider_id_supplier_package_code_key",
+          "definition": "CREATE UNIQUE INDEX supplier_package_mappings_provider_id_supplier_package_code_key ON supplier_package_mappings USING btree (provider_id, supplier_package_code)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": true,
+          "primaryIndex": false,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        }
+      ]
+    },
+    {
+      "name": "supplier_orders",
+      "kind": "r",
+      "persistence": "p",
+      "sequences": [
+        {
+          "name": "supplier_orders_id_seq",
+          "column": "id",
+          "dataType": "integer",
+          "startValue": "1",
+          "incrementBy": "1",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "cacheSize": "1",
+          "cycle": false,
+          "ownershipKind": "a"
+        }
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "dataType": "integer",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "nextval('supplier_orders_id_seq'::regclass)",
+          "collation": null
+        },
+        {
+          "name": "order_id",
+          "dataType": "integer",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "provider_id",
+          "dataType": "integer",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "idempotency_key",
+          "dataType": "text",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "supplier_order_id",
+          "dataType": "text",
+          "notNull": false,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "status",
+          "dataType": "text",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "'Pending'::text",
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "attempts",
+          "dataType": "integer",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "0",
+          "collation": null
+        },
+        {
+          "name": "last_error",
+          "dataType": "text",
+          "notNull": false,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "created_at",
+          "dataType": "timestamp with time zone",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "now()",
+          "collation": null
+        },
+        {
+          "name": "updated_at",
+          "dataType": "timestamp with time zone",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "now()",
+          "collation": null
+        },
+        {
+          "name": "completed_at",
+          "dataType": "timestamp with time zone",
+          "notNull": false,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "attempt_number",
+          "dataType": "integer",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "1",
+          "collation": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "supplier_orders_attempt_number_check",
+          "type": "c",
+          "definition": "CHECK (attempt_number >= 1)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": false
+        },
+        {
+          "name": "supplier_orders_attempts_check",
+          "type": "c",
+          "definition": "CHECK (attempts >= 0)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": false
+        },
+        {
+          "name": "supplier_orders_idempotency_key_key",
+          "type": "u",
+          "definition": "UNIQUE (idempotency_key)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "supplier_orders_order_id_fkey",
+          "type": "f",
+          "definition": "FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "supplier_orders_pkey",
+          "type": "p",
+          "definition": "PRIMARY KEY (id)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "supplier_orders_provider_id_fkey",
+          "type": "f",
+          "definition": "FOREIGN KEY (provider_id) REFERENCES supplier_providers(id)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "supplier_orders_status_check",
+          "type": "c",
+          "definition": "CHECK (status = ANY (ARRAY['Pending'::text, 'Submitted'::text, 'Processing'::text, 'Completed'::text, 'Failed'::text, 'Unknown'::text]))",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "supplier_orders_idempotency_key_key",
+          "definition": "CREATE UNIQUE INDEX supplier_orders_idempotency_key_key ON supplier_orders USING btree (idempotency_key)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": true,
+          "primaryIndex": false,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        },
+        {
+          "name": "supplier_orders_order_attempt_unique",
+          "definition": "CREATE UNIQUE INDEX supplier_orders_order_attempt_unique ON supplier_orders USING btree (order_id, attempt_number)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": true,
+          "primaryIndex": false,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        },
+        {
+          "name": "supplier_orders_order_history_idx",
+          "definition": "CREATE INDEX supplier_orders_order_history_idx ON supplier_orders USING btree (order_id, id DESC)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": false,
+          "primaryIndex": false,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        },
+        {
+          "name": "supplier_orders_pkey",
+          "definition": "CREATE UNIQUE INDEX supplier_orders_pkey ON supplier_orders USING btree (id)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": true,
+          "primaryIndex": true,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        },
+        {
+          "name": "supplier_orders_provider_status_idx",
+          "definition": "CREATE INDEX supplier_orders_provider_status_idx ON supplier_orders USING btree (provider_id, status, id DESC)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": false,
+          "primaryIndex": false,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        }
+      ]
+    },
+    {
+      "name": "supplier_order_outbox",
+      "kind": "r",
+      "persistence": "p",
+      "sequences": [
+        {
+          "name": "supplier_order_outbox_id_seq",
+          "column": "id",
+          "dataType": "bigint",
+          "startValue": "1",
+          "incrementBy": "1",
+          "minValue": "1",
+          "maxValue": "9223372036854775807",
+          "cacheSize": "1",
+          "cycle": false,
+          "ownershipKind": "a"
+        }
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "dataType": "bigint",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "nextval('supplier_order_outbox_id_seq'::regclass)",
+          "collation": null
+        },
+        {
+          "name": "order_id",
+          "dataType": "integer",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "event_type",
+          "dataType": "text",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "'supplier.order.submit'::text",
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "payload",
+          "dataType": "jsonb",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "idempotency_key",
+          "dataType": "text",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "supplier_order_id",
+          "dataType": "text",
+          "notNull": false,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "status",
+          "dataType": "text",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "'Pending'::text",
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "attempts",
+          "dataType": "integer",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "0",
+          "collation": null
+        },
+        {
+          "name": "max_attempts",
+          "dataType": "integer",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "5",
+          "collation": null
+        },
+        {
+          "name": "available_at",
+          "dataType": "timestamp with time zone",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "now()",
+          "collation": null
+        },
+        {
+          "name": "lease_owner",
+          "dataType": "text",
+          "notNull": false,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "lease_expires_at",
+          "dataType": "timestamp with time zone",
+          "notNull": false,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "last_error",
+          "dataType": "text",
+          "notNull": false,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "created_at",
+          "dataType": "timestamp with time zone",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "now()",
+          "collation": null
+        },
+        {
+          "name": "updated_at",
+          "dataType": "timestamp with time zone",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "now()",
+          "collation": null
+        },
+        {
+          "name": "completed_at",
+          "dataType": "timestamp with time zone",
+          "notNull": false,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "supplier_order_outbox_attempts_check",
+          "type": "c",
+          "definition": "CHECK (attempts >= 0)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": false
+        },
+        {
+          "name": "supplier_order_outbox_check",
+          "type": "c",
+          "definition": "CHECK (status = 'Processing'::text AND lease_owner IS NOT NULL AND lease_expires_at IS NOT NULL OR status <> 'Processing'::text AND lease_owner IS NULL AND lease_expires_at IS NULL)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": false
+        },
+        {
+          "name": "supplier_order_outbox_event_type_check",
+          "type": "c",
+          "definition": "CHECK (event_type = 'supplier.order.submit'::text)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": false
+        },
+        {
+          "name": "supplier_order_outbox_idempotency_key_key",
+          "type": "u",
+          "definition": "UNIQUE (idempotency_key)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "supplier_order_outbox_max_attempts_check",
+          "type": "c",
+          "definition": "CHECK (max_attempts >= 1 AND max_attempts <= 20)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": false
+        },
+        {
+          "name": "supplier_order_outbox_order_id_fkey",
+          "type": "f",
+          "definition": "FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "supplier_order_outbox_order_id_key",
+          "type": "u",
+          "definition": "UNIQUE (order_id)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "supplier_order_outbox_pkey",
+          "type": "p",
+          "definition": "PRIMARY KEY (id)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "supplier_order_outbox_status_check",
+          "type": "c",
+          "definition": "CHECK (status = ANY (ARRAY['Pending'::text, 'Processing'::text, 'Completed'::text, 'Failed'::text, 'Unknown'::text]))",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "supplier_order_outbox_idempotency_key_key",
+          "definition": "CREATE UNIQUE INDEX supplier_order_outbox_idempotency_key_key ON supplier_order_outbox USING btree (idempotency_key)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": true,
+          "primaryIndex": false,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        },
+        {
+          "name": "supplier_order_outbox_order_id_key",
+          "definition": "CREATE UNIQUE INDEX supplier_order_outbox_order_id_key ON supplier_order_outbox USING btree (order_id)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": true,
+          "primaryIndex": false,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        },
+        {
+          "name": "supplier_order_outbox_order_idx",
+          "definition": "CREATE INDEX supplier_order_outbox_order_idx ON supplier_order_outbox USING btree (order_id, id DESC)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": false,
+          "primaryIndex": false,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        },
+        {
+          "name": "supplier_order_outbox_pending_idx",
+          "definition": "CREATE INDEX supplier_order_outbox_pending_idx ON supplier_order_outbox USING btree (available_at, id) WHERE status = 'Pending'::text",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": false,
+          "primaryIndex": false,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        },
+        {
+          "name": "supplier_order_outbox_pkey",
+          "definition": "CREATE UNIQUE INDEX supplier_order_outbox_pkey ON supplier_order_outbox USING btree (id)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": true,
+          "primaryIndex": true,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        }
+      ]
+    },
+    {
+      "name": "customer_order_idempotency",
+      "kind": "r",
+      "persistence": "p",
+      "sequences": [],
+      "columns": [
+        {
+          "name": "customer_id",
+          "dataType": "integer",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "idempotency_key",
+          "dataType": "text",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "request_hash",
+          "dataType": "text",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "order_id",
+          "dataType": "integer",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "created_at",
+          "dataType": "timestamp with time zone",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "now()",
+          "collation": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "customer_order_idempotency_customer_id_fkey",
+          "type": "f",
+          "definition": "FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "customer_order_idempotency_idempotency_key_check",
+          "type": "c",
+          "definition": "CHECK (char_length(idempotency_key) >= 16 AND char_length(idempotency_key) <= 100)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": false
+        },
+        {
+          "name": "customer_order_idempotency_order_id_fkey",
+          "type": "f",
+          "definition": "FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "customer_order_idempotency_order_id_key",
+          "type": "u",
+          "definition": "UNIQUE (order_id)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "customer_order_idempotency_pkey",
+          "type": "p",
+          "definition": "PRIMARY KEY (customer_id, idempotency_key)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "customer_order_idempotency_request_hash_check",
+          "type": "c",
+          "definition": "CHECK (char_length(request_hash) = 64)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "customer_order_idempotency_order_id_key",
+          "definition": "CREATE UNIQUE INDEX customer_order_idempotency_order_id_key ON customer_order_idempotency USING btree (order_id)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": true,
+          "primaryIndex": false,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        },
+        {
+          "name": "customer_order_idempotency_pkey",
+          "definition": "CREATE UNIQUE INDEX customer_order_idempotency_pkey ON customer_order_idempotency USING btree (customer_id, idempotency_key)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": true,
+          "primaryIndex": true,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        }
+      ]
+    },
+    {
+      "name": "supplier_attempt_reconciliations",
+      "kind": "r",
+      "persistence": "p",
+      "sequences": [
+        {
+          "name": "supplier_attempt_reconciliations_id_seq",
+          "column": "id",
+          "dataType": "bigint",
+          "startValue": "1",
+          "incrementBy": "1",
+          "minValue": "1",
+          "maxValue": "9223372036854775807",
+          "cacheSize": "1",
+          "cycle": false,
+          "ownershipKind": "a"
+        }
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "dataType": "bigint",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "nextval('supplier_attempt_reconciliations_id_seq'::regclass)",
+          "collation": null
+        },
+        {
+          "name": "supplier_order_id",
+          "dataType": "integer",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "order_id",
+          "dataType": "integer",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "previous_status",
+          "dataType": "text",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "new_status",
+          "dataType": "text",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "admin_actor",
+          "dataType": "text",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "reason",
+          "dataType": "text",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "created_at",
+          "dataType": "timestamp with time zone",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "now()",
+          "collation": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "supplier_attempt_reconciliations_new_status_check",
+          "type": "c",
+          "definition": "CHECK (new_status = ANY (ARRAY['Completed'::text, 'Failed'::text]))",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": false
+        },
+        {
+          "name": "supplier_attempt_reconciliations_order_id_fkey",
+          "type": "f",
+          "definition": "FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "supplier_attempt_reconciliations_pkey",
+          "type": "p",
+          "definition": "PRIMARY KEY (id)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "supplier_attempt_reconciliations_previous_status_check",
+          "type": "c",
+          "definition": "CHECK (previous_status = 'Unknown'::text)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": false
+        },
+        {
+          "name": "supplier_attempt_reconciliations_reason_check",
+          "type": "c",
+          "definition": "CHECK (char_length(reason) >= 10 AND char_length(reason) <= 500)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": false
+        },
+        {
+          "name": "supplier_attempt_reconciliations_supplier_order_id_fkey",
+          "type": "f",
+          "definition": "FOREIGN KEY (supplier_order_id) REFERENCES supplier_orders(id) ON DELETE CASCADE",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "supplier_attempt_reconciliations_supplier_order_id_key",
+          "type": "u",
+          "definition": "UNIQUE (supplier_order_id)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "supplier_attempt_reconciliations_order_idx",
+          "definition": "CREATE INDEX supplier_attempt_reconciliations_order_idx ON supplier_attempt_reconciliations USING btree (order_id, created_at DESC, id DESC)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": false,
+          "primaryIndex": false,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        },
+        {
+          "name": "supplier_attempt_reconciliations_pkey",
+          "definition": "CREATE UNIQUE INDEX supplier_attempt_reconciliations_pkey ON supplier_attempt_reconciliations USING btree (id)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": true,
+          "primaryIndex": true,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        },
+        {
+          "name": "supplier_attempt_reconciliations_supplier_order_id_key",
+          "definition": "CREATE UNIQUE INDEX supplier_attempt_reconciliations_supplier_order_id_key ON supplier_attempt_reconciliations USING btree (supplier_order_id)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": true,
+          "primaryIndex": false,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        }
+      ]
+    },
+    {
+      "name": "supplier_webhook_events",
+      "kind": "r",
+      "persistence": "p",
+      "sequences": [],
+      "columns": [
+        {
+          "name": "event_id",
+          "dataType": "text",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "provider_code",
+          "dataType": "text",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "'PACKETUP'::text",
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "event_type",
+          "dataType": "text",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "payload",
+          "dataType": "jsonb",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "payload_sha256",
+          "dataType": "text",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "status",
+          "dataType": "text",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "'Pending'::text",
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "attempts",
+          "dataType": "integer",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "0",
+          "collation": null
+        },
+        {
+          "name": "received_at",
+          "dataType": "timestamp with time zone",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "now()",
+          "collation": null
+        },
+        {
+          "name": "updated_at",
+          "dataType": "timestamp with time zone",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "now()",
+          "collation": null
+        },
+        {
+          "name": "processed_at",
+          "dataType": "timestamp with time zone",
+          "notNull": false,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "last_error",
+          "dataType": "text",
+          "notNull": false,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        }
+      ],
+      "constraints": [
+        {
+          "name": "supplier_webhook_events_attempts_check",
+          "type": "c",
+          "definition": "CHECK (attempts >= 0)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": false
+        },
+        {
+          "name": "supplier_webhook_events_event_type_check",
+          "type": "c",
+          "definition": "CHECK (event_type = ANY (ARRAY['order.completed'::text, 'order.partially_completed'::text, 'order.failed'::text, 'order.review'::text, 'balance.credited'::text, 'ping'::text]))",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": false
+        },
+        {
+          "name": "supplier_webhook_events_payload_sha256_check",
+          "type": "c",
+          "definition": "CHECK (payload_sha256 ~ '^[a-f0-9]{64}$'::text)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": false
+        },
+        {
+          "name": "supplier_webhook_events_pkey",
+          "type": "p",
+          "definition": "PRIMARY KEY (event_id)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "supplier_webhook_events_provider_code_check",
+          "type": "c",
+          "definition": "CHECK (provider_code = 'PACKETUP'::text)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": false
+        },
+        {
+          "name": "supplier_webhook_events_status_check",
+          "type": "c",
+          "definition": "CHECK (status = ANY (ARRAY['Pending'::text, 'Processing'::text, 'Processed'::text, 'Failed'::text]))",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "supplier_webhook_events_pending_idx",
+          "definition": "CREATE INDEX supplier_webhook_events_pending_idx ON supplier_webhook_events USING btree (received_at, event_id) WHERE status = 'Pending'::text",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": false,
+          "primaryIndex": false,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        },
+        {
+          "name": "supplier_webhook_events_pkey",
+          "definition": "CREATE UNIQUE INDEX supplier_webhook_events_pkey ON supplier_webhook_events USING btree (event_id)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": true,
+          "primaryIndex": true,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        }
+      ]
+    },
+    {
+      "name": "wallet_payment_settings",
+      "kind": "r",
+      "persistence": "p",
+      "sequences": [],
+      "columns": [
+        {
+          "name": "payment_method",
+          "dataType": "text",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "account_name",
+          "dataType": "text",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "''::text",
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "phone_number",
+          "dataType": "text",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "''::text",
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "updated_at",
+          "dataType": "timestamp with time zone",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "now()",
+          "collation": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "wallet_payment_settings_payment_method_check",
+          "type": "c",
+          "definition": "CHECK (payment_method = ANY (ARRAY['KBZPay'::text, 'WavePay'::text]))",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": false
+        },
+        {
+          "name": "wallet_payment_settings_pkey",
+          "type": "p",
+          "definition": "PRIMARY KEY (payment_method)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "wallet_payment_settings_pkey",
+          "definition": "CREATE UNIQUE INDEX wallet_payment_settings_pkey ON wallet_payment_settings USING btree (payment_method)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": true,
+          "primaryIndex": true,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        }
+      ]
+    },
+    {
+      "name": "wallets",
+      "kind": "r",
+      "persistence": "p",
+      "sequences": [
+        {
+          "name": "wallets_id_seq",
+          "column": "id",
+          "dataType": "integer",
+          "startValue": "1",
+          "incrementBy": "1",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "cacheSize": "1",
+          "cycle": false,
+          "ownershipKind": "a"
+        }
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "dataType": "integer",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "nextval('wallets_id_seq'::regclass)",
+          "collation": null
+        },
+        {
+          "name": "customer_id",
+          "dataType": "integer",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "balance",
+          "dataType": "bigint",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "0",
+          "collation": null
+        },
+        {
+          "name": "updated_at",
+          "dataType": "timestamp with time zone",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "now()",
+          "collation": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "wallets_balance_check",
+          "type": "c",
+          "definition": "CHECK (balance >= 0)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": false
+        },
+        {
+          "name": "wallets_customer_id_fkey",
+          "type": "f",
+          "definition": "FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "wallets_customer_id_key",
+          "type": "u",
+          "definition": "UNIQUE (customer_id)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "wallets_pkey",
+          "type": "p",
+          "definition": "PRIMARY KEY (id)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "wallets_customer_id_key",
+          "definition": "CREATE UNIQUE INDEX wallets_customer_id_key ON wallets USING btree (customer_id)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": true,
+          "primaryIndex": false,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        },
+        {
+          "name": "wallets_pkey",
+          "definition": "CREATE UNIQUE INDEX wallets_pkey ON wallets USING btree (id)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": true,
+          "primaryIndex": true,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        }
+      ]
+    },
+    {
+      "name": "wallet_deposits",
+      "kind": "r",
+      "persistence": "p",
+      "sequences": [
+        {
+          "name": "wallet_deposits_id_seq",
+          "column": "id",
+          "dataType": "integer",
+          "startValue": "1",
+          "incrementBy": "1",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "cacheSize": "1",
+          "cycle": false,
+          "ownershipKind": "a"
+        }
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "dataType": "integer",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "nextval('wallet_deposits_id_seq'::regclass)",
+          "collation": null
+        },
+        {
+          "name": "customer_id",
+          "dataType": "integer",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "amount",
+          "dataType": "bigint",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "payment_method",
+          "dataType": "text",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "proof_file",
+          "dataType": "text",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "status",
+          "dataType": "text",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "'Pending'::text",
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "created_at",
+          "dataType": "timestamp with time zone",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "now()",
+          "collation": null
+        },
+        {
+          "name": "reviewed_at",
+          "dataType": "timestamp with time zone",
+          "notNull": false,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "rejection_reason",
+          "dataType": "text",
+          "notNull": false,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        }
+      ],
+      "constraints": [
+        {
+          "name": "wallet_deposits_amount_check",
+          "type": "c",
+          "definition": "CHECK (amount >= 5000 AND amount <= 1000000)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": false
+        },
+        {
+          "name": "wallet_deposits_customer_id_fkey",
+          "type": "f",
+          "definition": "FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "wallet_deposits_payment_method_check",
+          "type": "c",
+          "definition": "CHECK (payment_method = ANY (ARRAY['KBZPay'::text, 'WavePay'::text]))",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": false
+        },
+        {
+          "name": "wallet_deposits_pkey",
+          "type": "p",
+          "definition": "PRIMARY KEY (id)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "wallet_deposits_status_check",
+          "type": "c",
+          "definition": "CHECK (status = ANY (ARRAY['Pending'::text, 'Approved'::text, 'Completed'::text, 'Rejected'::text]))",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "wallet_deposits_customer_idx",
+          "definition": "CREATE INDEX wallet_deposits_customer_idx ON wallet_deposits USING btree (customer_id, id DESC)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": false,
+          "primaryIndex": false,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        },
+        {
+          "name": "wallet_deposits_pkey",
+          "definition": "CREATE UNIQUE INDEX wallet_deposits_pkey ON wallet_deposits USING btree (id)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": true,
+          "primaryIndex": true,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        }
+      ]
+    },
+    {
+      "name": "wallet_withdrawals",
+      "kind": "r",
+      "persistence": "p",
+      "sequences": [
+        {
+          "name": "wallet_withdrawals_id_seq",
+          "column": "id",
+          "dataType": "integer",
+          "startValue": "1",
+          "incrementBy": "1",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "cacheSize": "1",
+          "cycle": false,
+          "ownershipKind": "a"
+        }
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "dataType": "integer",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "nextval('wallet_withdrawals_id_seq'::regclass)",
+          "collation": null
+        },
+        {
+          "name": "customer_id",
+          "dataType": "integer",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "payout_amount",
+          "dataType": "bigint",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "fee_amount",
+          "dataType": "bigint",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "total_debit",
+          "dataType": "bigint",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "payment_method",
+          "dataType": "text",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "account_name",
+          "dataType": "text",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "account_number",
+          "dataType": "text",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "request_key",
+          "dataType": "text",
+          "notNull": false,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "status",
+          "dataType": "text",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "'Pending'::text",
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "created_at",
+          "dataType": "timestamp with time zone",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "now()",
+          "collation": null
+        },
+        {
+          "name": "reviewed_at",
+          "dataType": "timestamp with time zone",
+          "notNull": false,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "wallet_withdrawals_check",
+          "type": "c",
+          "definition": "CHECK (total_debit = (payout_amount + fee_amount))",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": false
+        },
+        {
+          "name": "wallet_withdrawals_customer_id_fkey",
+          "type": "f",
+          "definition": "FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "wallet_withdrawals_fee_amount_check",
+          "type": "c",
+          "definition": "CHECK (fee_amount >= 0)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": false
+        },
+        {
+          "name": "wallet_withdrawals_payment_method_check",
+          "type": "c",
+          "definition": "CHECK (payment_method = ANY (ARRAY['KBZPay'::text, 'WavePay'::text]))",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": false
+        },
+        {
+          "name": "wallet_withdrawals_payout_amount_check",
+          "type": "c",
+          "definition": "CHECK (payout_amount > 0)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": false
+        },
+        {
+          "name": "wallet_withdrawals_pkey",
+          "type": "p",
+          "definition": "PRIMARY KEY (id)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "wallet_withdrawals_status_check",
+          "type": "c",
+          "definition": "CHECK (status = ANY (ARRAY['Pending'::text, 'Completed'::text, 'Rejected'::text]))",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "wallet_withdrawals_customer_idx",
+          "definition": "CREATE INDEX wallet_withdrawals_customer_idx ON wallet_withdrawals USING btree (customer_id, id DESC)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": false,
+          "primaryIndex": false,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        },
+        {
+          "name": "wallet_withdrawals_customer_request_key_uidx",
+          "definition": "CREATE UNIQUE INDEX wallet_withdrawals_customer_request_key_uidx ON wallet_withdrawals USING btree (customer_id, request_key) WHERE request_key IS NOT NULL",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": true,
+          "primaryIndex": false,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        },
+        {
+          "name": "wallet_withdrawals_pkey",
+          "definition": "CREATE UNIQUE INDEX wallet_withdrawals_pkey ON wallet_withdrawals USING btree (id)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": true,
+          "primaryIndex": true,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        },
+        {
+          "name": "wallet_withdrawals_status_idx",
+          "definition": "CREATE INDEX wallet_withdrawals_status_idx ON wallet_withdrawals USING btree (status, id DESC)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": false,
+          "primaryIndex": false,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        }
+      ]
+    },
+    {
+      "name": "wallet_transactions",
+      "kind": "r",
+      "persistence": "p",
+      "sequences": [
+        {
+          "name": "wallet_transactions_id_seq",
+          "column": "id",
+          "dataType": "integer",
+          "startValue": "1",
+          "incrementBy": "1",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "cacheSize": "1",
+          "cycle": false,
+          "ownershipKind": "a"
+        }
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "dataType": "integer",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "nextval('wallet_transactions_id_seq'::regclass)",
+          "collation": null
+        },
+        {
+          "name": "customer_id",
+          "dataType": "integer",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "deposit_id",
+          "dataType": "integer",
+          "notNull": false,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "transaction_type",
+          "dataType": "text",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "amount",
+          "dataType": "bigint",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "reference_id",
+          "dataType": "text",
+          "notNull": false,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "description",
+          "dataType": "text",
+          "notNull": false,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "created_at",
+          "dataType": "timestamp with time zone",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "now()",
+          "collation": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "wallet_transactions_amount_check",
+          "type": "c",
+          "definition": "CHECK (amount > 0)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": false
+        },
+        {
+          "name": "wallet_transactions_customer_id_fkey",
+          "type": "f",
+          "definition": "FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "wallet_transactions_deposit_id_fkey",
+          "type": "f",
+          "definition": "FOREIGN KEY (deposit_id) REFERENCES wallet_deposits(id)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "wallet_transactions_deposit_id_key",
+          "type": "u",
+          "definition": "UNIQUE (deposit_id)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "wallet_transactions_pkey",
+          "type": "p",
+          "definition": "PRIMARY KEY (id)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "wallet_transactions_transaction_type_check",
+          "type": "c",
+          "definition": "CHECK (transaction_type = ANY (ARRAY['DEPOSIT'::text, 'PURCHASE'::text, 'REFUND'::text, 'ADJUSTMENT'::text, 'REFERRAL_BONUS'::text, 'WITHDRAWAL_DEBIT'::text, 'WITHDRAWAL_PAYOUT'::text, 'WITHDRAWAL_FEE'::text, 'WITHDRAWAL_REFUND'::text]))",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "wallet_transactions_customer_idx",
+          "definition": "CREATE INDEX wallet_transactions_customer_idx ON wallet_transactions USING btree (customer_id, id DESC)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": false,
+          "primaryIndex": false,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        },
+        {
+          "name": "wallet_transactions_deposit_id_key",
+          "definition": "CREATE UNIQUE INDEX wallet_transactions_deposit_id_key ON wallet_transactions USING btree (deposit_id)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": true,
+          "primaryIndex": false,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        },
+        {
+          "name": "wallet_transactions_pkey",
+          "definition": "CREATE UNIQUE INDEX wallet_transactions_pkey ON wallet_transactions USING btree (id)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": true,
+          "primaryIndex": true,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        }
+      ]
+    },
+    {
+      "name": "proof_deletion_outbox",
+      "kind": "r",
+      "persistence": "p",
+      "sequences": [
+        {
+          "name": "proof_deletion_outbox_id_seq",
+          "column": "id",
+          "dataType": "bigint",
+          "startValue": "1",
+          "incrementBy": "1",
+          "minValue": "1",
+          "maxValue": "9223372036854775807",
+          "cacheSize": "1",
+          "cycle": false,
+          "ownershipKind": "a"
+        }
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "dataType": "bigint",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "nextval('proof_deletion_outbox_id_seq'::regclass)",
+          "collation": null
+        },
+        {
+          "name": "source_table",
+          "dataType": "text",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "source_record_id",
+          "dataType": "bigint",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "storage_ref",
+          "dataType": "text",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "attempts",
+          "dataType": "integer",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "0",
+          "collation": null
+        },
+        {
+          "name": "last_error_code",
+          "dataType": "text",
+          "notNull": false,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "next_attempt_at",
+          "dataType": "timestamp with time zone",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "now()",
+          "collation": null
+        },
+        {
+          "name": "created_at",
+          "dataType": "timestamp with time zone",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "now()",
+          "collation": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "proof_deletion_outbox_attempts_check",
+          "type": "c",
+          "definition": "CHECK (attempts >= 0)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": false
+        },
+        {
+          "name": "proof_deletion_outbox_pkey",
+          "type": "p",
+          "definition": "PRIMARY KEY (id)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "proof_deletion_outbox_source_table_check",
+          "type": "c",
+          "definition": "CHECK (source_table = ANY (ARRAY['orders'::text, 'wallet_deposits'::text]))",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": false
+        },
+        {
+          "name": "proof_deletion_outbox_source_table_source_record_id_storage_key",
+          "type": "u",
+          "definition": "UNIQUE (source_table, source_record_id, storage_ref)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "proof_deletion_outbox_created_idx",
+          "definition": "CREATE INDEX proof_deletion_outbox_created_idx ON proof_deletion_outbox USING btree (created_at, id)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": false,
+          "primaryIndex": false,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        },
+        {
+          "name": "proof_deletion_outbox_pkey",
+          "definition": "CREATE UNIQUE INDEX proof_deletion_outbox_pkey ON proof_deletion_outbox USING btree (id)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": true,
+          "primaryIndex": true,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        },
+        {
+          "name": "proof_deletion_outbox_source_table_source_record_id_storage_key",
+          "definition": "CREATE UNIQUE INDEX proof_deletion_outbox_source_table_source_record_id_storage_key ON proof_deletion_outbox USING btree (source_table, source_record_id, storage_ref)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": true,
+          "primaryIndex": false,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        }
+      ]
+    },
+    {
+      "name": "proof_storage_orphan_outbox",
+      "kind": "r",
+      "persistence": "p",
+      "sequences": [
+        {
+          "name": "proof_storage_orphan_outbox_id_seq",
+          "column": "id",
+          "dataType": "bigint",
+          "startValue": "1",
+          "incrementBy": "1",
+          "minValue": "1",
+          "maxValue": "9223372036854775807",
+          "cacheSize": "1",
+          "cycle": false,
+          "ownershipKind": "a"
+        }
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "dataType": "bigint",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "nextval('proof_storage_orphan_outbox_id_seq'::regclass)",
+          "collation": null
+        },
+        {
+          "name": "storage_ref",
+          "dataType": "text",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "attempts",
+          "dataType": "integer",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "0",
+          "collation": null
+        },
+        {
+          "name": "last_error_code",
+          "dataType": "text",
+          "notNull": false,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "next_attempt_at",
+          "dataType": "timestamp with time zone",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "now()",
+          "collation": null
+        },
+        {
+          "name": "created_at",
+          "dataType": "timestamp with time zone",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "now()",
+          "collation": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "proof_storage_orphan_outbox_attempts_check",
+          "type": "c",
+          "definition": "CHECK (attempts >= 0)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": false
+        },
+        {
+          "name": "proof_storage_orphan_outbox_pkey",
+          "type": "p",
+          "definition": "PRIMARY KEY (id)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "proof_storage_orphan_outbox_storage_ref_key",
+          "type": "u",
+          "definition": "UNIQUE (storage_ref)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "proof_storage_orphan_outbox_created_idx",
+          "definition": "CREATE INDEX proof_storage_orphan_outbox_created_idx ON proof_storage_orphan_outbox USING btree (created_at, id)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": false,
+          "primaryIndex": false,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        },
+        {
+          "name": "proof_storage_orphan_outbox_pkey",
+          "definition": "CREATE UNIQUE INDEX proof_storage_orphan_outbox_pkey ON proof_storage_orphan_outbox USING btree (id)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": true,
+          "primaryIndex": true,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        },
+        {
+          "name": "proof_storage_orphan_outbox_storage_ref_key",
+          "definition": "CREATE UNIQUE INDEX proof_storage_orphan_outbox_storage_ref_key ON proof_storage_orphan_outbox USING btree (storage_ref)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": true,
+          "primaryIndex": false,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        }
+      ]
+    },
+    {
+      "name": "order_refund_ledger",
+      "kind": "r",
+      "persistence": "p",
+      "sequences": [],
+      "columns": [
+        {
+          "name": "order_id",
+          "dataType": "integer",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "customer_id",
+          "dataType": "integer",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "amount",
+          "dataType": "bigint",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "wallet_transaction_id",
+          "dataType": "integer",
+          "notNull": false,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "created_at",
+          "dataType": "timestamp with time zone",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "now()",
+          "collation": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "order_refund_ledger_amount_check",
+          "type": "c",
+          "definition": "CHECK (amount > 0)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": false
+        },
+        {
+          "name": "order_refund_ledger_customer_id_fkey",
+          "type": "f",
+          "definition": "FOREIGN KEY (customer_id) REFERENCES customers(id)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "order_refund_ledger_order_id_fkey",
+          "type": "f",
+          "definition": "FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "order_refund_ledger_pkey",
+          "type": "p",
+          "definition": "PRIMARY KEY (order_id)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "order_refund_ledger_wallet_transaction_id_fkey",
+          "type": "f",
+          "definition": "FOREIGN KEY (wallet_transaction_id) REFERENCES wallet_transactions(id)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "order_refund_ledger_wallet_transaction_id_key",
+          "type": "u",
+          "definition": "UNIQUE (wallet_transaction_id)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "order_refund_ledger_pkey",
+          "definition": "CREATE UNIQUE INDEX order_refund_ledger_pkey ON order_refund_ledger USING btree (order_id)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": true,
+          "primaryIndex": true,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        },
+        {
+          "name": "order_refund_ledger_wallet_transaction_id_key",
+          "definition": "CREATE UNIQUE INDEX order_refund_ledger_wallet_transaction_id_key ON order_refund_ledger USING btree (wallet_transaction_id)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": true,
+          "primaryIndex": false,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        }
+      ]
+    },
+    {
+      "name": "game_topup_settings",
+      "kind": "r",
+      "persistence": "p",
+      "sequences": [],
+      "columns": [
+        {
+          "name": "game_id",
+          "dataType": "integer",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": null,
+          "collation": null
+        },
+        {
+          "name": "player_id_required",
+          "dataType": "boolean",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "true",
+          "collation": null
+        },
+        {
+          "name": "server_id_required",
+          "dataType": "boolean",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "false",
+          "collation": null
+        },
+        {
+          "name": "account_verification_enabled",
+          "dataType": "boolean",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "false",
+          "collation": null
+        },
+        {
+          "name": "updated_at",
+          "dataType": "timestamp with time zone",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "now()",
+          "collation": null
+        },
+        {
+          "name": "server_input_type",
+          "dataType": "text",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "'text'::text",
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        },
+        {
+          "name": "server_options",
+          "dataType": "jsonb",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "'[]'::jsonb",
+          "collation": null
+        },
+        {
+          "name": "server_label",
+          "dataType": "text",
+          "notNull": true,
+          "identityKind": "",
+          "generatedKind": "",
+          "defaultExpression": "'Server ID'::text",
+          "collation": {
+            "name": "default",
+            "schema": "pg_catalog",
+            "provider": "d",
+            "deterministic": true
+          }
+        }
+      ],
+      "constraints": [
+        {
+          "name": "game_topup_settings_game_id_fkey",
+          "type": "f",
+          "definition": "FOREIGN KEY (game_id) REFERENCES games(id) ON DELETE CASCADE",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        },
+        {
+          "name": "game_topup_settings_pkey",
+          "type": "p",
+          "definition": "PRIMARY KEY (game_id)",
+          "validated": true,
+          "deferrable": false,
+          "initiallyDeferred": false,
+          "noInherit": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "game_topup_settings_pkey",
+          "definition": "CREATE UNIQUE INDEX game_topup_settings_pkey ON game_topup_settings USING btree (game_id)",
+          "valid": true,
+          "ready": true,
+          "live": true,
+          "uniqueIndex": true,
+          "primaryIndex": true,
+          "exclusionIndex": false,
+          "nullsNotDistinct": false
+        }
+      ]
+    }
+  ]
+}
