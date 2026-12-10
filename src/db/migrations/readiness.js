@@ -57,7 +57,7 @@ async function verifyReadiness(options) {
 
     for (const migration of manifest) {
       const result = await migration.verify(readonlyClient);
-      if (result === false) {
+      if (result !== true) {
         return Object.freeze({
           ready: false,
           code: "SCHEMA_PROBE_FAILED",
