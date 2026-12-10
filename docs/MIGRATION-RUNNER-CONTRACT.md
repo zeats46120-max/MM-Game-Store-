@@ -439,3 +439,8 @@ This audit is a documentation and test-gap checkpoint. It does not claim that th
 ## Strict postcondition result
 
 - When an apply-mode migration includes `verify(client)`, it must return literal `true` before the ledger row can be inserted and committed. False, missing/ambiguous return values, or exceptions abort and roll back the migration transaction. The readiness verifier independently requires a probe for every manifest entry and the same literal-true result.
+
+
+## Mandatory schema postconditions
+
+Every frozen migration descriptor MUST provide a `verify(client)` callback. Manifest validation rejects a missing callback before the runner opens a database connection. The runner executes the callback inside the migration transaction after `up(client)` and before the ledger insert; only literal boolean `true` permits the ledger row and commit. `false`, `undefined`, `null`, truthy non-boolean values, or exceptions roll back the migration. This prevents a migration from being recorded as applied without an explicit schema postcondition. Readiness independently requires and runs the same callback through its restricted read-only client.
