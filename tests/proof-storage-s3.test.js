@@ -192,3 +192,31 @@ test("list returns bounded proof-prefix pages without exposing bucket URLs", asy
   assert.equal("url" in result.objects[0], false);
   await assert.rejects(storage.list({ maxKeys: 1001 }), /page size/);
 });
+
+test("list rejects missing truncation metadata and malformed object collections", async () => {
+  for (const response of [
+    { Contents: [] },
+    { Contents: "not-an-array", IsTruncated: false },
+    { Contents: [], IsTruncated: "false" }
+  ]) {
+    const storage = createS3ProofStorage({
+      client: fakeClient(() => response),
+      bucket: "mm-game-store-private-proofs"
+    });
+    await assert.rejects(storage.list(), { code: "PROOF_STORAGE_LIST_RESPONSE_INVALID" });
+  }
+});
+
+test("list rejects truncated pages without a valid next token and completed pages with a token", async () => {
+  for (const response of [
+    { Contents: [], IsTruncated: true },
+    { Contents: [], IsTruncated: true, NextContinuationToken: "" },
+    { Contents: [], IsTruncated: false, NextContinuationToken: "unexpected" }
+  ]) {
+    const storage = createS3ProofStorage({
+      client: fakeClient(() => response),
+      bucket: "mm-game-store-private-proofs"
+    });
+    await assert.rejects(storage.list(), { code: "PROOF_STORAGE_LIST_TOKEN_INVALID" });
+  }
+});
