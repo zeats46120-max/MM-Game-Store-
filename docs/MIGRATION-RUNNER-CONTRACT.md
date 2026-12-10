@@ -340,3 +340,46 @@ Required worker refactor tests and contract:
 7. Cover readiness rejection, signal during readiness, signal during webhook processing, signal during worker processing, cycle error, and pool.end rejection with deterministic stubs.
 
 This is a static source finding and test contract only. No worker was started and no supplier credential or API was used.
+
+
+## Existing-test coverage audit — current behavior versus target contract
+
+Pinned test/source files reviewed:
+
+- `tests/health-readiness.test.js` blob `0912b0d9834fa8dff9d3be4b975de033f22cbc05`.
+- `tests/graceful-shutdown.test.js` blob `10f786faa0062417b1f57aae708a54d4d2d82818`.
+- `tests/supplier-worker-entrypoint.test.js` blob `0bbecc0d29b91ff892369bda9af80522dd2b5dc5`.
+- `tests/proof-storage-server-wiring.test.js` blob `56d692f9fb140c85454cd24c8a847e6fc1f41fc7`.
+- `graceful-shutdown.js` blob `207947ec4ca5a8ee64823e316e45c0a4bb8b019f`.
+
+The current test suite has useful guard tests, but its names should not be mistaken for proof that the migration gate exists:
+
+| Existing test | What it actually verifies today | Missing target coverage |
+|---|---|---|
+| `health-readiness.test.js` | Static assertions that `/health` executes `SELECT 1`, returns generic 200/503, and is before session/CSRF middleware. | There is no `/ready` migration-ledger/checksum/schema verification test; no read-only SQL assertion for readiness. |
+| `graceful-shutdown.test.js` | Synchronous stop callback order, HTTP close timeout/error handling, pool close, and shared shutdown promise for signals. | No async stop-task awaiting, stop-task rejection continuation, startup-before-listener cleanup, storage close, scheduler in-flight cancellation, or signal/startup race. |
+| `supplier-worker-entrypoint.test.js` | Static checks for explicit worker enablement, credentials, and separate npm script. | No readiness gate, no no-migration-import assertion, no injected proof that webhook/worker calls are blocked until readiness, and no exactly-once close test. |
+| `proof-storage-server-wiring.test.js` | Static wiring and environment-flag assertions, including that cleanup is disabled by the explicit false setting. | No test that readiness gates cleanup activation, and no scheduler stop/await test for active DB or object-storage work. |
+
+### Required test additions before runtime implementation can be considered complete
+
+1. Add isolated unit tests for the migration ledger verifier: empty/missing ledger, missing version, checksum drift, unknown future version, missing relation/column/index/constraint, database error, and success. Assert no write-capable SQL is issued.
+2. Add `/ready` route tests for 200 only on a fully valid schema, generic 503 on every failure, no leaked exception details, and no mutation SQL.
+3. Add startup coordinator tests with injected pool, verifier, listener, storage, and scheduler collaborators. Assert the exact order and that failure at every phase closes initialized resources once.
+4. Extend graceful-shutdown tests with deferred async stop promises, rejected stop tasks, concurrent signals, and exactly-once storage/pool closure.
+5. Add scheduler tests with fake timers and deferred cleanup/storage operations; stop must cancel future ticks and await in-flight work.
+6. Add supplier-worker tests with injected readiness and processing collaborators; readiness failure or a signal during readiness must produce zero webhook/outbox calls and exactly one pool close.
+7. Add a static regression test that normal `npm start` and `start:supplier-worker` cannot import or invoke migration modules after extraction.
+8. Run all new tests in the syntax/unit workflow; run transaction, rollback, concurrency, checksum, and retry tests against the CI disposable PostgreSQL service.
+
+### Current completion classification
+
+- Existing liveness check: present; it proves PostgreSQL connectivity only.
+- Migration ledger / explicit runner / read-only schema verifier / `/ready`: not implemented.
+- Web startup no-migration guarantee: not implemented.
+- Supplier worker read-only readiness: not implemented.
+- Async resource lifecycle and scheduler cancellation: not implemented.
+- Existing shutdown tests: partial coverage only, and currently align with synchronous stop callbacks.
+- Migration SQL byte-parity fixtures and disposable-PostgreSQL rollback/retry proof: still outstanding.
+
+This audit is a documentation and test-gap checkpoint. It does not claim that the migration gate is implemented or that any of these target tests have passed.
