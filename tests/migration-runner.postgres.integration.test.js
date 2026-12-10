@@ -57,6 +57,7 @@ test("transactional migration runner applies once, verifies, and records atomica
       async client => {
         const result = await client.query("SELECT to_regclass('runner_sample') IS NOT NULL AS present");
         if (result.rows[0].present !== true) throw new Error("sample table postcondition failed");
+        return true;
       }
     );
     const manifest = Object.freeze([item]);
@@ -121,7 +122,7 @@ test("migration failure rolls back schema and ledger together, then retry succee
         await client.query("CREATE TABLE rollback_sample(id INTEGER)");
         throw new Error("injected failure after DDL");
       },
-      async () => {}
+      async () => true
     );
     const manifest = Object.freeze([failing]);
     await assert.rejects(
@@ -148,6 +149,7 @@ test("migration failure rolls back schema and ledger together, then retry succee
       async client => {
         const result = await client.query("SELECT to_regclass('rollback_sample') IS NOT NULL AS present");
         if (!result.rows[0].present) throw new Error("retry postcondition failed");
+        return true;
       }
     );
     const result = await runMigrations({
@@ -200,6 +202,7 @@ test("two independent runner pools serialize on the same session lock", {
     async client => {
       const result = await client.query("SELECT to_regclass('serialized_sample') IS NOT NULL AS present");
       if (!result.rows[0].present) throw new Error("serialized migration postcondition failed");
+      return true;
     }
   );
   const manifest = Object.freeze([item]);
