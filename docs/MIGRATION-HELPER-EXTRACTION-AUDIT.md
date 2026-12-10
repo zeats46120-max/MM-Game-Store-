@@ -1,0 +1,81 @@
+# Startup migration extraction — helper and entrypoint audit
+
+Date: 2026-12-10
+Reviewed branch: `feat/explicit-startup-migration-gate`
+Reviewed baseline commit: `41c8d3c2a35e69f7bf7c83247376335f3f16fbca`
+Status: source-level supplemental audit only; no runtime implementation or database operation.
+
+## Scope
+
+The recursive Git tree for the reviewed branch was not truncated. It contained 116 tracked files and 78 tracked JavaScript/TypeScript/SQL/shell source and test files, including 33 production source files. All 33 production source files were fetched and checked for direct PostgreSQL advisory-lock expressions, query execution sites, and common generic SQL-wrapper patterns. Relevant startup, worker, migration-helper, and proof-storage modules were also read in context.
+
+This is not an independent review, a SQL parser, or a runtime database trace. Text scans cannot prove the absence of arbitrarily constructed SQL, generated code, or behavior inside third-party dependencies. Re-run the scan on the exact implementation commit and obtain independent reproduction before selecting a migration session-lock key.
+
+## Advisory-lock and query-boundary findings
+
+Direct production advisory-lock expressions are confined to these three source files:
+
+| File | Lock expression | Purpose / required preservation |
+|---|---|---|
+| `server.pg.js` | `pg_advisory_xact_lock(74124,1)` | Existing supplier/pricing coordination; keep unchanged. |
+| `server.pg.js` | `pg_advisory_xact_lock(74123,$1::int)` | Package-scoped coordination; keep unchanged. |
+| `server.pg.js` | `pg_advisory_xact_lock(74125,hashtext($1))` | Customer order idempotency coordination; keep unchanged. |
+| `wallet-migrations.js` | `pg_advisory_xact_lock(74125,1)` | Wallet schema migration lock; preserve transaction scope and execute on the runner-owned transaction client after extraction. |
+| `proof-storage/reference-lock.js` | `pg_advisory_xact_lock(hashtextextended($1, 0))` | S3 proof-reference transaction lock; unrelated to startup migration locking. |
+
+No production generic SQL adapter/wrapper that accepts arbitrary SQL and hides query execution was identified in the reviewed source. Production database access is through explicit `.query(...)` calls on pool/client objects. This is a bounded source finding, not proof about future dynamic code or dependency internals.
+
+The runner's session-level lock key remains unassigned. Do not reuse any existing lock key above. The possible collision between wallet migration's two-int key `(74125,1)` and the order-idempotency two-int key derived from `hashtext(...)` is existing behavior and must be assessed separately, not silently changed during extraction.
+
+## Migration-helper transaction ownership
+
+| Existing helper | Current behavior | Required extraction |
+|---|---|---|
+| `runSupplierOutboxMigration(pool)` in `supplier-outbox.js` | Acquires its own client, begins/commits/rolls back, and releases it. | Replace with a caller-owned `up(client)` callback. It must not call `pool.connect()`, release a client, or control transactions. Preserve the captured SQL and the effective `DEFAULT_MAX_ATTEMPTS = 5`. |
+| `runPacketUpWebhookInboxMigration(pool)` in `suppliers/packetup-webhook-inbox.js` | Acquires its own client and owns its transaction lifecycle. | Replace with a caller-owned `up(client)` callback; schema only. No event acceptance, processing, or supplier API work. |
+| `runWalletMigrations(pool)` in `wallet-migrations.js` | Acquires its own client and owns BEGIN/COMMIT/ROLLBACK; takes transaction advisory lock `(74125,1)`. | Move only transaction ownership to the runner. Keep the transaction-scoped wallet lock on the exact client supplied to `up(client)`; preserve all seed/data semantics. |
+| `runProofRetentionMigration(pool)` in `wallet-proof-retention.js` | Issues five pool-level DDL statements independently; no encompassing transaction. | Extract only its five schema statements into one runner-owned transactional callback. Do not include any cleanup, outbox drain, local unlink, S3 deletion, or scheduler behavior. |
+| `runOrderRefundLedgerMigration(pool)` in `order-refunds.js` | Issues table creation and legacy refund-ledger backfill as separate pool queries; no encompassing transaction. | Convert to a caller-owned callback so table creation, backfill, and migration-ledger insert commit or roll back atomically. Prove wallet balances and wallet_transactions remain unchanged. |
+
+The existing `wallet-proof-retention.js` module mixes schema setup with operational cleanup functions. The schema function is separable, but the cleanup/outbox functions are not migration callbacks and must remain outside the runner.
+
+The refund helper's legacy backfill writes only to `order_refund_ledger`; the operational `refundOrderOnce` path separately credits wallets and writes wallet transactions. Keep that boundary explicit in code and callback-level tests.
+
+## Entrypoint ordering findings
+
+### Web server — `server.pg.js`
+
+The current `start()` sequence runs the 42 inline SQL payloads and helper migrations in the captured order. It then starts proof-retention cleanup **before** the final `game_topup_settings` table/column/seed statements and before binding the HTTP listener.
+
+The target sequence after extraction must be:
+
+1. Run only the explicit migration command to apply migrations.
+2. Web startup connects and performs the read-only readiness verification.
+3. If verification fails, close the pool and any initialized storage runtime; do not schedule cleanup or bind the listener.
+4. Only after readiness succeeds, schedule proof cleanup and bind the HTTP listener.
+5. Register graceful shutdown only after the listener exists.
+
+The current `/health` route is a lightweight `SELECT 1` database check. It is not the proposed schema/ledger readiness verifier and must not be represented as one.
+
+### Supplier worker — `supplier-worker.pg.js`
+
+The worker entrypoint independently calls `runOrderRefundLedgerMigration(pool)` before entering its processing loop. This is a second migration path and must be removed only in the same change that installs the shared read-only readiness gate and proves fail-closed behavior.
+
+The current module constructs its PacketUP client and worker object before `main()`; processing begins only inside the loop after the helper returns. Prefer to defer adapter/worker activation until readiness passes. On readiness failure, close the pool exactly once and perform zero webhook processing, outbox claims, supplier calls, or refund operations.
+
+## Required tests before wiring either entrypoint
+
+- Each extracted helper accepts a transaction client and never acquires/releases a pool client or issues BEGIN/COMMIT/ROLLBACK.
+- Inject failure after each SQL statement and prove that both schema/data changes and the migration-ledger row roll back together.
+- Retry after failure and apply a second time; prove retry succeeds and the second apply is a no-op.
+- Wallet migration preserves the existing transaction advisory lock on the same client.
+- Refund-ledger backfill does not mutate wallets or wallet_transactions.
+- Proof-retention migration makes zero cleanup scheduler, filesystem, or object-storage calls.
+- Web readiness failure prevents cleanup scheduling and HTTP listen; worker readiness failure prevents webhook processing and `worker.runOnce()`.
+- Both entrypoints close their pools exactly once on every readiness failure path.
+- Readiness uses SELECT/catalog reads only and passes with a role that cannot perform DDL/DML.
+- Re-run the full direct/indirect lock and query-wrapper audit on the exact implementation commit; independent reviewer reproduces it before the runner key is assigned.
+
+## Safety boundary
+
+No database was connected, no SQL was executed, and no staging/production service, supplier API, wallet, refund, proof cleanup, R2 object, deployment, or environment setting was changed during this audit. PR #56 remains draft and unmerged. This document records source findings; it does not authorize migration apply or staging/production changes.
