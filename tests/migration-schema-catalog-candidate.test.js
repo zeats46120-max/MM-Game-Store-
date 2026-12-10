@@ -105,3 +105,32 @@ test("candidate indexes, ALTER payloads, and other statements retain byte-exact 
     assert.equal(item.sha256, fixture.payload.sha256);
   }
 });
+
+
+test("serial sequence candidates cover every SERIAL declaration with exact ownership source", () => {
+  const expected = [];
+  for (const relation of candidate.relations) {
+    for (const column of relation.columns) {
+      const match = column.definition.match(/\\b(BIGSERIAL|SERIAL|SMALLSERIAL)\\b/i);
+      if (!match) continue;
+      const declaredType = match[1].toUpperCase();
+      expected.push({
+        relation: relation.name,
+        column: column.name,
+        declaredType,
+        expectedSequenceName: relation.name + "_" + column.name + "_seq",
+        expectedCatalogType: declaredType === "BIGSERIAL" ? "bigint" :
+          declaredType === "SMALLSERIAL" ? "smallint" : "integer",
+        defaultStart: "1",
+        defaultIncrement: "1",
+        defaultCache: "1",
+        defaultCycle: false,
+        ownershipKind: "a",
+        sourceFixtureId: relation.fixtureId
+      });
+    }
+  }
+  assert.deepEqual(candidate.sequenceCandidates, expected);
+  assert.equal(candidate.sequenceCandidates.length, 18);
+  assert.ok(candidate.sequenceCandidates.every(item => item.expectedSequenceName.length <= 63));
+});
