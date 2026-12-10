@@ -130,3 +130,26 @@ test("candidate versions and names are unique, ordered, and stable-format", () =
       "candidate name must use stable kebab-case: " + name);
   }
 });
+
+
+test("captured migration SQL excludes non-transactional and operational side effects", () => {
+  const inline = JSON.parse(fs.readFileSync(inlinePath, "utf8"));
+  const helper = JSON.parse(fs.readFileSync(helperPath, "utf8"));
+  const fixtures = [...inline.fixtures, ...helper.fixtures];
+  const forbidden = [
+    ["concurrent index DDL", /\b(?:CREATE|DROP)\s+INDEX\s+CONCURRENTLY\b/i],
+    ["database or system DDL", /\b(?:CREATE|DROP)\s+DATABASE\b|\bALTER\s+SYSTEM\b/i],
+    ["advisory lock call", /\bpg_(?:try_)?advisory_/i],
+    ["wallet balance mutation", /\bUPDATE\s+wallets\b/i],
+    ["wallet transaction insertion", /\bINSERT\s+INTO\s+wallet_transactions\b/i],
+    ["row deletion", /\bDELETE\s+FROM\b/i],
+    ["truncate", /\bTRUNCATE\b/i],
+    ["sequence mutation", /\b(?:nextval|setval)\s*\(/i]
+  ];
+  for (const fixture of fixtures) {
+    for (const [label, pattern] of forbidden) {
+      assert.doesNotMatch(fixture.payload.sql, pattern,
+        fixture.id + " must not contain " + label);
+    }
+  }
+});
