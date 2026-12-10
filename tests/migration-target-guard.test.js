@@ -19,6 +19,31 @@ test("target parser returns only non-secret PostgreSQL identity", () => {
   );
 });
 
+test("target parser rejects URI query parameters that can override the allowlisted destination", () => {
+  const overrides = [
+    "host=prod-db.example.internal",
+    "HOST=prod-db.example.internal",
+    "hostaddr=192.0.2.10",
+    "port=6432",
+    "dbname=mmgs_prod",
+    "database=mmgs_prod",
+    "service=production",
+    "servicefile=%2Ftmp%2Fpg_service.conf",
+    "target_session_attrs=read-write",
+    "load_balance_hosts=random",
+    "replication=database"
+  ];
+  for (const parameter of overrides) {
+    assert.throws(
+      () => parseDatabaseIdentity(
+        "postgres://u:p@staging-db.example.internal:5432/mmgs_staging?" + parameter
+      ),
+      /MIGRATION_DATABASE_URL_TARGET_OVERRIDE_REJECTED/,
+      parameter
+    );
+  }
+});
+
 test("staging guard accepts only exact allowlisted host, port, and database with both confirmations", () => {
   const identity = validateStagingTarget({
     databaseUrl: "postgres://operator:secret@staging-db.example.internal:5432/mmgs_staging",
