@@ -10,17 +10,16 @@ const { runMigrations } = require("../src/db/migrations/runner");
 const connectionString = process.env.TEST_DATABASE_URL;
 const LOCK_KEY_FOR_TESTS_ONLY = [2147483000, 2147483001];
 
-function migration(version, name, sql, up, verify) {
+function migration(version, name, sql, verify) {
   const fields = {
     version,
     name,
     transactional: true,
-    payloads: Object.freeze([sql])
+    payloads: Object.freeze(Array.isArray(sql) ? [...sql] : [sql])
   };
   return Object.freeze({
     ...fields,
     checksum: computeMigrationChecksum(fields),
-    up,
     verify
   });
 }
@@ -53,7 +52,6 @@ test("transactional migration runner applies once, verifies, and records atomica
       1,
       "runner-sample-table",
       "CREATE TABLE runner_sample(id INTEGER PRIMARY KEY)",
-      async client => { await client.query("CREATE TABLE runner_sample(id INTEGER PRIMARY KEY)"); },
       async client => {
         const result = await client.query("SELECT to_regclass('runner_sample') IS NOT NULL AS present");
         if (result.rows[0].present !== true) throw new Error("sample table postcondition failed");
@@ -129,7 +127,6 @@ test("runner ignores a shadow ledger earlier in search_path and applies only to 
       1,
       "isolated-target",
       "CREATE TABLE isolated_target(id INTEGER PRIMARY KEY)",
-      async client => { await client.query("CREATE TABLE isolated_target(id INTEGER PRIMARY KEY)"); },
       async client => {
         const result = await client.query("SELECT to_regclass('isolated_target') = to_regclass('" + target + ".isolated_target') AS present");
         return result.rows[0].present === true;
@@ -187,11 +184,7 @@ test("migration failure rolls back schema and ledger together, then retry succee
     const failing = migration(
       1,
       "rollback-sample-table",
-      "CREATE TABLE rollback_sample(id INTEGER)",
-      async client => {
-        await client.query("CREATE TABLE rollback_sample(id INTEGER)");
-        throw new Error("injected failure after DDL");
-      },
+      ["CREATE TABLE rollback_sample(id INTEGER)", "SELECT 1 / 0"],
       async () => true
     );
     const manifest = Object.freeze([failing]);
@@ -216,7 +209,6 @@ test("migration failure rolls back schema and ledger together, then retry succee
       1,
       "rollback-sample-table",
       "CREATE TABLE rollback_sample(id INTEGER)",
-      async client => { await client.query("CREATE TABLE rollback_sample(id INTEGER)"); },
       async client => {
         const result = await client.query("SELECT to_regclass('rollback_sample') IS NOT NULL AS present");
         if (!result.rows[0].present) throw new Error("retry postcondition failed");
@@ -255,22 +247,13 @@ test("two independent runner pools serialize on the same session lock", {
     admin.release();
   }
 
-  let signalEntered;
-  let releaseFirst;
-  const entered = new Promise(resolve => { signalEntered = resolve; });
-  const gate = new Promise(resolve => { releaseFirst = resolve; });
-  let upCount = 0;
-
   const item = migration(
     1,
     "serialized-sample",
-    "CREATE TABLE serialized_sample(id INTEGER)",
-    async client => {
-      upCount += 1;
-      await client.query("CREATE TABLE serialized_sample(id INTEGER)");
-      signalEntered();
-      await gate;
-    },
+    [
+      "CREATE TABLE serialized_sample(id INTEGER PRIMARY KEY)",
+      "INSERT INTO serialized_sample(id) VALUES (1)"
+    ],
     async client => {
       const result = await client.query("SELECT to_regclass('serialized_sample') IS NOT NULL AS present");
       if (!result.rows[0].present) throw new Error("serialized migration postcondition failed");
@@ -289,7 +272,6 @@ test("two independent runner pools serialize on the same session lock", {
       lockKey: LOCK_KEY_FOR_TESTS_ONLY,
       schema
     });
-    await entered;
     const secondPromise = runMigrations({
       pool: poolB,
       manifest,
@@ -297,12 +279,16 @@ test("two independent runner pools serialize on the same session lock", {
       lockKey: LOCK_KEY_FOR_TESTS_ONLY,
       schema
     });
-    releaseFirst();
     const [first, second] = await Promise.all([firstPromise, secondPromise]);
-    assert.equal(upCount, 1);
     assert.deepEqual([first.appliedNow.length, second.appliedNow.length].sort(), [0, 1]);
+    const verify = await poolA.connect();
+    try {
+      const rows = await verify.query("SELECT id FROM serialized_sample ORDER BY id");
+      assert.deepEqual(rows.rows, [{ id: 1 }]);
+    } finally {
+      verify.release();
+    }
   } finally {
-    releaseFirst();
     const client = await poolA.connect();
     try {
       await client.query('DROP SCHEMA IF EXISTS "' + schema + '" CASCADE');
