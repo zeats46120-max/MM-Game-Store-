@@ -127,3 +127,19 @@ Entrypoint tests must prove:
 - Do not assign migration IDs, a migration lock key, or a staging database fingerprint from this document.
 - Independent review of the frozen SQL fixtures and disposable PostgreSQL rollback/retry proof remain mandatory before runtime extraction.
 - Keep the PR draft and unmerged until the complete migration runner, readiness verifier, worker/web startup refactor, and all required tests are implemented and reviewed.
+
+## Read-only catalog comparison primitive (isolated; not yet wired to manifest)
+
+Candidate module: `src/db/migrations/catalog-probes.js`.
+API: `verifySchemaCatalog({ client, schema, expected }) -> boolean`.
+
+The isolated catalog comparison primitive now issues four static, parameterized SELECTs against `pg_catalog` and requires an explicit schema identifier plus a deeply frozen expected descriptor. It compares:
+
+- Relation kind and persistence.
+- Every non-dropped column's formatted type, nullability, identity/generated markers, and default expression.
+- Every table constraint's name, type, normalized definition, validation state, deferrability, initial-deferred state, and inheritance flag.
+- Every index's normalized definition, validity/readiness/liveness, uniqueness, primary/exclusion status, and NULLS NOT DISTINCT flag.
+
+The expected descriptor rejects duplicate relation/column/constraint/index names and mutable descriptor objects. Catalog SQL is passed through the same SELECT-only query guard in unit tests. A PostgreSQL integration test exercises the queries using a role with schema USAGE and table SELECT only, then changes a column type and expects a mismatch.
+
+This is a reusable verification primitive, **not yet a completed immutable schema catalog**. No full 24-table descriptor has been populated or independently reviewed; baseline relations and data invariants are not yet composed; `verifyReadiness` does not yet invoke this helper. The current integration test derives its expected snapshot from a disposable schema to validate catalog access and mismatch detection, not to certify the production schema contract. Do not claim full schema readiness or wire startup to this helper until a separately reviewed, frozen catalog and exact fixture-backed postconditions are committed.
