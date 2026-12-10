@@ -127,12 +127,12 @@ test("startup data invariants query only the explicitly named non-public schema"
     query: async (sql, params) => {
       observed = true;
       assert.deepEqual(params, ["tenant_data"]);
-      assert.match(sql, /"tenant_data"\\.store_settings/);
-      assert.match(sql, /"tenant_data"\\.supplier_providers/);
-      assert.match(sql, /"tenant_data"\\.wallet_payment_settings/);
-      assert.match(sql, /"tenant_data"\\.packages/);
-      assert.match(sql, /"tenant_data"\\.games/);
-      assert.match(sql, /"tenant_data"\\.game_topup_settings/);
+      assert.match(sql, /"tenant_data"\.store_settings/);
+      assert.match(sql, /"tenant_data"\.supplier_providers/);
+      assert.match(sql, /"tenant_data"\.wallet_payment_settings/);
+      assert.match(sql, /"tenant_data"\.packages/);
+      assert.match(sql, /"tenant_data"\.games/);
+      assert.match(sql, /"tenant_data"\.game_topup_settings/);
       return { rows: [Object.fromEntries(REQUIRED_INVARIANTS.map(key => [key, true]))] };
     }
   }, "tenant_data");
