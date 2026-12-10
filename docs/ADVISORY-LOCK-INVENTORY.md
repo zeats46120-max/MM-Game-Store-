@@ -23,7 +23,7 @@ The pricing/package locks are also acquired in multiple route handlers in `serve
 - PostgreSQL's one-bigint and two-integer advisory-lock key forms are distinct lock-tag forms. Do not compare their numeric values as if they shared one namespace.
 - `hashtext($1)` and `hashtextextended($1, 0)` are derived keys. Their runtime values are data-dependent; this source inventory does not enumerate those values.
 - Transaction-level locks release at transaction end. The migration runner contract requires a **session-level** lock on one dedicated connection held across per-migration transactions. The lock form and lifecycle therefore need to be reviewed independently of existing transaction locks.
-- The wallet migration's `(74125, 1)` and wallet operation's `(74125, hashtext($1))` share the same two-key namespace. A collision is possible if the derived hash equals `1`; preserve this existing behavior during extraction and assess it separately rather than silently changing a live key.
+- The wallet migration's `(74125, 1)` and customer order idempotency's `(74125, hashtext($1))` share the same two-key namespace. A collision is possible if the derived hash equals `1`; preserve this existing behavior during extraction and assess it separately rather than silently changing a live key.
 
 ## Additional scan performed on the migration-gate branch
 
