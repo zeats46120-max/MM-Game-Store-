@@ -49,12 +49,15 @@ jobs:
           node --check proof-storage/validation.js
           node --check proof-storage/deposit-upload.js
           node --check proof-storage/database-target.js
+          node --check proof-storage/reconcile.js
       - name: Check proof migration engine syntax
         run: node --check proof-storage/migrate.js
       - name: Check proof inventory script syntax
         run: node --check scripts/proof-storage-inventory.js
       - name: Check proof migration script syntax
         run: node --check scripts/proof-storage-migrate.js
+      - name: Check proof reconciliation script syntax
+        run: node --check scripts/proof-storage-reconcile.js
       - name: Run unit tests
         run: npm test
       - name: Check inline browser JavaScript syntax
