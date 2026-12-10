@@ -1,0 +1,92 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const root = path.join(__dirname, "..");
+const inline = JSON.parse(fs.readFileSync(path.join(root, "tests/fixtures/startup-inline-sql.json"), "utf8"));
+const helpers = JSON.parse(fs.readFileSync(path.join(root, "tests/fixtures/startup-helper-sql.json"), "utf8"));
+const doc = fs.readFileSync(path.join(root, "docs/READINESS-SCHEMA-PROBE-INVENTORY.md"), "utf8");
+const fixtures = [...inline.fixtures, ...helpers.fixtures];
+
+function splitTopLevelComma(source) {
+  const parts = [];
+  let start = 0;
+  let depth = 0;
+  let quote = null;
+  for (let i = 0; i < source.length; i += 1) {
+    const ch = source[i];
+    if (quote) {
+      if (ch === quote && source[i - 1] !== "\\") quote = null;
+      continue;
+    }
+    if (ch === "'" || ch === '"') quote = ch;
+    else if (ch === "(") depth += 1;
+    else if (ch === ")") depth -= 1;
+    else if (ch === "," && depth === 0) {
+      parts.push(source.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  parts.push(source.slice(start).trim());
+  return parts;
+}
+
+test("readiness schema inventory covers every frozen CREATE TABLE relation", () => {
+  assert.equal(inline.fixtureCount, 42);
+  assert.equal(helpers.fixtureCount, 28);
+  assert.equal(fixtures.length, 70);
+
+  const tables = fixtures.flatMap(fixture => {
+    const match = fixture.payload.sql.match(/CREATE TABLE IF NOT EXISTS\s+([a-z_][a-z0-9_]*)\s*\(([\s\S]*)\)\s*$/i);
+    return match ? [{ name: match[1], body: match[2], fixture: fixture.id }] : [];
+  });
+  assert.equal(tables.length, 24);
+  for (const table of tables) {
+    assert.ok(doc.includes(table.name), table.fixture + " relation missing");
+    const entries = splitTopLevelComma(table.body);
+    const columns = entries
+      .filter(entry => !/^(CONSTRAINT|PRIMARY KEY|UNIQUE|CHECK|FOREIGN KEY)\b/i.test(entry))
+      .map(entry => entry.match(/^([a-z_][a-z0-9_]*)/i)?.[1])
+      .filter(Boolean);
+    assert.ok(columns.length > 0, table.fixture + " has no parsed columns");
+    for (const column of columns) {
+      assert.ok(doc.includes(column), table.name + "." + column + " missing from inventory");
+    }
+  }
+});
+
+test("readiness schema inventory covers every explicit index and ALTER TABLE postcondition", () => {
+  const indexes = [];
+  const alters = [];
+  for (const fixture of fixtures) {
+    const sql = fixture.payload.sql;
+    const index = sql.match(/CREATE\s+(?:UNIQUE\s+)?INDEX(?:\s+IF NOT EXISTS)?\s+([a-z_][a-z0-9_]*)/i);
+    if (index) indexes.push({ name: index[1], fixture: fixture.id });
+    const alter = sql.match(/ALTER TABLE\s+([a-z_][a-z0-9_]*)\s+([\s\S]*)/i);
+    if (alter) alters.push({ table: alter[1], fixture: fixture.id });
+  }
+  assert.equal(indexes.length, 23);
+  assert.equal(alters.length, 17);
+  for (const index of indexes) assert.ok(doc.includes(index.name), index.fixture + " index missing");
+  for (const alter of alters) {
+    assert.ok(doc.includes(alter.fixture), alter.fixture + " ALTER TABLE postcondition missing");
+    assert.ok(doc.includes(alter.table), alter.fixture + " target relation missing");
+  }
+});
+
+test("readiness inventory names baseline relations and prohibits runtime side effects", () => {
+  for (const relation of ["customers", "orders", "packages", "games"]) {
+    assert.ok(doc.includes(relation), "baseline relation missing: " + relation);
+  }
+  for (const term of [
+    "parameterized SELECTs only",
+    "CONNECT and SELECT",
+    "must not issue DDL/DML",
+    "Keep PR #56 draft and unmerged"
+  ]) {
+    assert.ok(doc.includes(term), "safety requirement missing: " + term);
+  }
+});
