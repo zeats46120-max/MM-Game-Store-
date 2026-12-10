@@ -72,6 +72,16 @@ Do not checksum a mutable function's incidental transpiled representation. Prefe
 
 ### Current payload/callback building blocks
 
+### Candidate checksum/manifest validator implementation
+
+`src/db/migrations/manifest-utils.js` now provides a pure checksum and validation utility. Its current candidate canonical bytes are UTF-8 JSON for the array:
+
+`["mmgs-migration-checksum-v1", version, name, transactional, payloads]`
+
+The checksum is SHA-256 over those exact bytes. Validation requires a frozen manifest, frozen descriptors and payload arrays, strictly ascending positive versions, unique names/versions, explicit transaction mode, a caller-owned `up(client)` callback, an optional `verify(client)` callback, and a matching lowercase 64-character checksum.
+
+This serialization is implemented and unit-tested, but it is not yet frozen as the released manifest format. Independent review must approve the canonical bytes and descriptor contract before any migration version is assigned or applied.
+
 The branch now contains `src/db/migrations/legacy-sql-payloads.js`, an immutable copy of the 70 historical SQL payload strings. It is deliberately only a payload catalog: it does not assign migration versions, transaction boundaries, checksums, or a session-lock key. Unit tests compare all 70 strings, byte lengths, and SHA-256 digests with the frozen fixture files.
 
 `src/db/migrations/legacy-inline-callbacks.js` executes one captured WEB statement at a time on the caller-owned client, leaving order and transaction boundaries to the runner. `src/db/migrations/legacy-helper-callbacks.js` exposes five caller-owned-client callbacks for the helper SQL groups. These callbacks issue statements only; the future runner must own connection lifecycle, transactions, ledger writes, lock lifecycle, and migration ordering. They are not imported by either application entrypoint and do not replace the legacy startup helpers yet.
