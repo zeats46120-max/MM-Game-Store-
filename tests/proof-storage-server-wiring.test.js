@@ -63,3 +63,13 @@ test("migration apply CLI requires a distinct staging database URL and explicit 
   assert.match(cli, /PROOF_MIGRATION_CONFIRM\s*!==\s*"I_UNDERSTAND_STAGING_ONLY"/);
   assert.match(cli, /connectionString: migrationDatabaseUrl|connectionString,/);
 });
+
+test("proof inventory, reconciliation, and migration dry-run CLIs enforce read-only PostgreSQL sessions", () => {
+  const inventory = fs.readFileSync(path.join(__dirname, "..", "scripts", "proof-storage-inventory.js"), "utf8");
+  const reconcile = fs.readFileSync(path.join(__dirname, "..", "scripts", "proof-storage-reconcile.js"), "utf8");
+  const migrate = fs.readFileSync(path.join(__dirname, "..", "scripts", "proof-storage-migrate.js"), "utf8");
+  assert.match(inventory, /options: "-c default_transaction_read_only=on"/);
+  assert.match(reconcile, /options: "-c default_transaction_read_only=on"/);
+  assert.match(migrate, /options: "-c default_transaction_read_only=on"/);
+  assert.match(migrate, /options.apply ? {} : { options:/);
+});
