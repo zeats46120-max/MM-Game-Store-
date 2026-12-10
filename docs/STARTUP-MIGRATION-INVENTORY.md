@@ -109,3 +109,23 @@ Consequences and required controls:
 - The web startup performs `SELECT 1` at the start, but this is only a connectivity probe; it does not prove the migration ledger, schema version, checksums, constraints, indexes, or required columns are ready. Keep this distinction explicit in tests and health/readiness design.
 
 These are source-observed ordering/lifecycle facts, not a proposed production fix. Runtime changes remain gated on the migration inventory, lock audit, transaction extraction design, and disposable-database rollback coverage.
+
+
+## Helper source-parity checkpoint (reviewed branch blobs)
+
+The following helper implementations were fetched directly from the migration-gate branch for the transaction/source-parity review. Blob SHAs identify the exact reviewed contents; they are not migration checksums and must be refreshed against the final implementation commit.
+
+| Source path | Reviewed blob SHA | Exact migration-body shape observed | Extraction constraint |
+|---|---|---|---|
+| `supplier-outbox.js` | `4c43d551e21a1ef949f44876f2f40ae0d5bdf60d` | Three ordered statements: create `supplier_order_outbox`, create pending partial index, create order-history index; helper owns BEGIN/COMMIT/ROLLBACK and pool client lifecycle. | Preserve all column definitions, defaults, checks, FK, uniqueness, and both index predicates/order. Split client-only body from legacy pool wrapper; runner alone owns transaction and client lifecycle. |
+| `suppliers/packetup-webhook-inbox.js` | `3df0318a69ded928ac1afe514aeb350e8a4b183a` | Two ordered statements: create `supplier_webhook_events`, then pending partial index; helper owns transaction and connection lifecycle. | Preserve event allowlist/checks, hash validation, defaults, and partial index. Do not invoke webhook acceptance/processing during migration. |
+| `wallet-migrations.js` | `39c53fbe5855ed537b4f4a62c4c2e634d90a47b1` | Multi-statement wallet schema and seed migration; owns transaction and takes `pg_advisory_xact_lock(74125,1)`. | Full SQL statement order must be captured from the complete file, not inferred from this summary. Keep the existing transaction lock on the supplied transaction client; no nested BEGIN/COMMIT or independent pool connection. |
+| `wallet-proof-retention.js` | `5d12fe5ee27693e7ff66fe1e7c3956871229d4bb` | Five ordered DDL statements across deletion and orphan outbox tables/column/indexes; each currently uses independent `pool.query`. | Move only these five schema statements into a client-only transactional body. Do not extract cleanup, draining, enqueue, storage deletion, or scheduler functions into migration execution. |
+| `order-refunds.js` | `19174c01b560a09fa39f67c19c83c4e3fe644122` | Two ordered statements: create `order_refund_ledger`, then backfill from existing `wallet_transactions` using earliest qualifying refund per order and `ON CONFLICT DO NOTHING`. | Preserve the exact CTE, numeric/order-ID guards, join, ordering, and conflict behavior. This migration only records existing refunds; it must not call `refundOrderOnce` or credit wallets. |
+| `supplier-worker.pg.js` | `8e57b6c4f926c873b54a06b3163fe3f14c1dbacc` | Imports and calls `runOrderRefundLedgerMigration(pool)` before entering the webhook/outbox loop. | Remove this implicit migration path only as part of the reviewed runtime implementation; worker must await read-only readiness before either webhook processing or `worker.runOnce()`. |
+
+### Source-parity status
+
+- This checkpoint verifies helper-level statement counts/order for supplier outbox (3), PacketUP inbox (2), proof retention (5), and refund ledger/backfill (2), plus the wallet lock/transaction behavior.
+- It does **not** yet constitute complete SQL parity for the wallet helper or the inline `server.pg.js` startup statements. Those require full-file, statement-by-statement extraction against a frozen source commit and independent review.
+- No source file was changed by this checkpoint. No database connection, SQL execution, migration, deployment, or object-store operation was performed.
