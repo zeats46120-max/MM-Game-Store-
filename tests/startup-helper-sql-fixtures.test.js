@@ -48,6 +48,13 @@ test("helper migration SQL fixtures preserve exact source payload bytes and orde
     assert.equal(extracted.length, group.count, group.prefix + " source statement count");
     const records = fixture.fixtures.filter(item => item.id.startsWith(group.prefix + "-"));
     assert.equal(records.length, group.count, group.prefix + " fixture count");
+    if (group.prefix === "OUT") {
+      assert.deepEqual(records[0].interpolation, [
+        { expression: "${DEFAULT_MAX_ATTEMPTS}", resolvedValue: 5 }
+      ], "OUT-001 default interpolation metadata");
+      assert.deepEqual(records[1].interpolation, [], "OUT-002 has no interpolation");
+      assert.deepEqual(records[2].interpolation, [], "OUT-003 has no interpolation");
+    }
 
     for (let index = 0; index < extracted.length; index += 1) {
       const record = records[index];
