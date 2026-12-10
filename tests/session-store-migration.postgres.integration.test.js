@@ -5,6 +5,8 @@ const assert = require("node:assert/strict");
 const crypto = require("node:crypto");
 const { Pool } = require("pg");
 const { applySessionStoreSchema } = require("../src/db/migrations/session-store-callback");
+const { verifySessionStoreCatalog } = require("../src/db/migrations/session-store-catalog");
+const { createReadOnlyClient } = require("../src/db/migrations/readiness");
 
 const connectionString = process.env.TEST_DATABASE_URL;
 
@@ -23,6 +25,7 @@ test("session store migration callback creates the exact schema on disposable Po
     await client.query('SET LOCAL search_path TO "' + schema + '"');
     await applySessionStoreSchema(client);
     await applySessionStoreSchema(client); // Repeated apply must remain a no-op.
+    assert.equal(await verifySessionStoreCatalog(createReadOnlyClient(client), schema), true);
 
     const columns = await client.query(
       "SELECT column_name,data_type,is_nullable,datetime_precision " +
