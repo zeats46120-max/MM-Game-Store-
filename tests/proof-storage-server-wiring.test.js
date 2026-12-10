@@ -23,21 +23,18 @@ test("proof storage remains local by default and requires explicit S3 driver con
 });
 
 test("deposit upload validates the actual image signature before storage and persists only the returned reference", () => {
-  const upload = section(
-    server,
-    'app.post("/api/customer/wallet/deposits"',
-    "// Place order"
-  );
-  const signatureCheck = upload.indexOf("if(!ext)");
+  const upload = fs.readFileSync(path.join(__dirname, "..", "proof-storage", "deposit-upload.js"), "utf8");
+  const signatureCheck = upload.indexOf("if (!extension)");
   const storageWrite = upload.indexOf("proofRuntime.storeUpload");
   const databaseWrite = upload.indexOf("storedProof.reference");
   assert.ok(signatureCheck >= 0 && storageWrite > signatureCheck);
   assert.ok(databaseWrite > storageWrite);
-  assert.match(upload, /enqueueProofStorageOrphan\(pool,"s3:v1:"\+orphanKey\)/);
-  assert.match(upload, /proofInsertStarted=true/);
-  assert.match(upload, /proofInsertCompleted=true/);
-  assert.match(upload, /proofInsertStarted&&!proofInsertCompleted/);
+  assert.match(upload, /enqueueProofStorageOrphan\(pool, "s3:v1:" \+ orphanKey\)/);
+  assert.match(upload, /proofInsertStarted = true/);
+  assert.match(upload, /proofInsertCompleted = true/);
+  assert.match(upload, /proofInsertStarted && !proofInsertCompleted/);
   assert.match(upload, /object preserved for reconciliation/);
+  assert.match(server, /createDepositProofUploadHandler/);
 });
 
 test("both private proof routes retain admin-or-owner authorization before the shared storage read", () => {
