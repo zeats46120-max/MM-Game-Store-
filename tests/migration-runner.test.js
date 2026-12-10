@@ -272,7 +272,7 @@ test("runner requires an explicit safe schema and rejects identifier injection b
   let connects = 0;
   const pool = { async connect() { connects += 1; throw new Error("must not connect"); } };
   const manifest = Object.freeze([makeMigration(1, "schema-check", "SCHEMA")]);
-  for (const schema of [undefined, "", "public; DROP SCHEMA public", "MixedCase", "x".repeat(64)]) {
+  for (const schema of [undefined, "", "public; DROP SCHEMA public", "MixedCase", "x".repeat(64), "pg_catalog", "pg_temp_3", "information_schema"]) {
     await assert.rejects(
       runMigrationsCore({ pool, manifest, mode: "report", schema }),
       /explicit lowercase PostgreSQL schema identifier/
