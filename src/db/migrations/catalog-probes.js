@@ -12,11 +12,15 @@ const CATALOG_QUERIES = Object.freeze({
     "pg_catalog.format_type(a.atttypid, a.atttypmod) AS data_type,",
     "a.attnotnull AS not_null, a.attidentity AS identity_kind,",
     "a.attgenerated AS generated_kind,",
-    "pg_catalog.pg_get_expr(d.adbin, d.adrelid) AS default_expression",
+    "pg_catalog.pg_get_expr(d.adbin, d.adrelid) AS default_expression,",
+    "coll.collname AS collation_name, cn.nspname AS collation_schema,",
+    "coll.collprovider AS collation_provider, coll.collisdeterministic AS collation_deterministic",
     "FROM pg_catalog.pg_class AS c",
     "JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace",
     "JOIN pg_catalog.pg_attribute AS a ON a.attrelid = c.oid",
     "LEFT JOIN pg_catalog.pg_attrdef AS d ON d.adrelid = c.oid AND d.adnum = a.attnum",
+    "LEFT JOIN pg_catalog.pg_collation AS coll ON coll.oid = a.attcollation",
+    "LEFT JOIN pg_catalog.pg_namespace AS cn ON cn.oid = coll.collnamespace",
     "WHERE n.nspname = $1 AND c.relname = ANY($2::text[])",
     "AND a.attnum > 0 AND NOT a.attisdropped",
     "ORDER BY c.relname, a.attnum"
@@ -100,6 +104,13 @@ function assertExpectedCatalog(expected) {
           !["", "a", "d"].includes(column.identityKind) ||
           !["", "s"].includes(column.generatedKind) ||
           !(column.defaultExpression === null || typeof column.defaultExpression === "string") ||
+          !(column.collation === null || (
+            column.collation && Object.isFrozen(column.collation) &&
+            typeof column.collation.name === "string" &&
+            typeof column.collation.schema === "string" &&
+            ["d", "c", "i", "b"].includes(column.collation.provider) &&
+            typeof column.collation.deterministic === "boolean"
+          )) ||
           columnNames.has(column.name)) {
         throw new TypeError("Invalid frozen expected column catalog");
       }
@@ -187,7 +198,11 @@ async function verifySchemaCatalog({ client, schema, expected }) {
     not_null: column.notNull,
     identity_kind: column.identityKind,
     generated_kind: column.generatedKind,
-    default_expression: column.defaultExpression
+    default_expression: column.defaultExpression,
+    collation_name: column.collation?.name ?? null,
+    collation_schema: column.collation?.schema ?? null,
+    collation_provider: column.collation?.provider ?? null,
+    collation_deterministic: column.collation?.deterministic ?? null
   })));
   const expectedSequences = expected.relations.flatMap(relation => relation.sequences.map(sequence => ({
     name: sequence.name,
@@ -227,7 +242,8 @@ async function verifySchemaCatalog({ client, schema, expected }) {
 
   return sameRows(relations.rows, expectedRelations, ["name", "kind", "persistence"]) &&
     sameRows(columns.rows, expectedColumns,
-      ["relation", "name", "data_type", "not_null", "identity_kind", "generated_kind", "default_expression"],
+      ["relation", "name", "data_type", "not_null", "identity_kind", "generated_kind", "default_expression",
+        "collation_name", "collation_schema", "collation_provider", "collation_deterministic"],
       ["default_expression"]) &&
     sameRows(sequences.rows, expectedSequences,
       ["name", "relation", "column_name", "data_type", "start_value", "increment_by", "min_value",
