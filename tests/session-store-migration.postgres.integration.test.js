@@ -47,7 +47,7 @@ test("session store migration callback creates the exact schema on disposable Po
       "SELECT indexname,indexdef FROM pg_indexes WHERE schemaname=$1 AND tablename='session' ORDER BY indexname",
       [schema]
     );
-    assert.deepEqual(indexes.rows.map(row => row.indexname), ["IDX_session_expire", "session_pkey"]);
+    assert.deepEqual(indexes.rows.map(row => row.indexname).sort(), ["IDX_session_expire", "session_pkey"].sort());
     assert.match(indexes.rows.find(row => row.indexname === "IDX_session_expire").indexdef,
       /USING btree \(expire\)/i);
     assert.equal(await client.query("SELECT COUNT(*)::int AS count FROM session").then(r => r.rows[0].count), 0);
