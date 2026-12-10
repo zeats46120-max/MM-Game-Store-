@@ -153,3 +153,16 @@ test("captured migration SQL excludes non-transactional and operational side eff
     }
   }
 });
+
+
+test("supplier provider seed fixture inserts only disabled placeholders without overwriting existing rows", () => {
+  const inline = JSON.parse(fs.readFileSync(inlinePath, "utf8"));
+  const fixture = inline.fixtures.find(item => item.id === "WEB-039");
+  assert.ok(fixture, "WEB-039 provider seed fixture exists");
+  const sql = fixture.payload.sql;
+  const rows = [...sql.matchAll(/\('([A-Z0-9]+)'\s*,\s*'[^']*'\s*,\s*NULL\s*,\s*FALSE\s*\)/g)]
+    .map(match => match[1]);
+  assert.deepEqual(rows, ["HEXZ", "PACKETUP", "IMOTOP"]);
+  assert.match(sql, /ON\s+CONFLICT\s*\(\s*code\s*\)\s+DO\s+NOTHING/i);
+  assert.doesNotMatch(sql, /DO\s+UPDATE|,\s*TRUE\s*\)/i);
+});
