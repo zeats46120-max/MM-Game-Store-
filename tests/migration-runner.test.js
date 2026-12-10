@@ -18,7 +18,9 @@ function makeMigration(version, name, sql, options = {}) {
     up: async client => client.query("EXECUTE " + sql),
     ...(options.verify ? { verify: async client => {
       await client.query("VERIFY " + sql);
-      return options.verifyResult === undefined ? true : options.verifyResult;
+      return Object.prototype.hasOwnProperty.call(options, "verifyResult")
+        ? options.verifyResult
+        : true;
     } } : {})
   });
 }
