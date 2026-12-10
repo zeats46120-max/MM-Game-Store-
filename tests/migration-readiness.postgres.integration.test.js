@@ -86,3 +86,104 @@ test("readiness verifier succeeds with SELECT-only role and cannot mutate schema
     await adminPool.end();
   }
 });
+
+
+test("catalog verifier checks real PostgreSQL metadata through a SELECT-only role", {
+  skip: !connectionString && "TEST_DATABASE_URL is required"
+}, async () => {
+  const { CATALOG_QUERIES, verifySchemaCatalog } = require("../src/db/migrations/catalog-probes");
+  const adminPool = new Pool({ connectionString, max: 1 });
+  let admin;
+  let schemaCreated = false;
+  let roleCreated = false;
+  const suffix = crypto.randomBytes(6).toString("hex");
+  const schema = "catalog_ro_" + suffix;
+  const role = "catalog_ro_role_" + suffix;
+  const password = crypto.randomBytes(24).toString("hex");
+
+  function deepFreeze(value) {
+    if (value && typeof value === "object" && !Object.isFrozen(value)) {
+      for (const child of Object.values(value)) deepFreeze(child);
+      Object.freeze(value);
+    }
+    return value;
+  }
+
+  try {
+    admin = await adminPool.connect();
+    await admin.query('CREATE SCHEMA "' + schema + '"');
+    schemaCreated = true;
+    await admin.query(
+      'CREATE TABLE "' + schema + '".catalog_probe (' +
+      'id INTEGER PRIMARY KEY, label TEXT NOT NULL DEFAULT \\'ok\\', ' +
+      'CONSTRAINT catalog_probe_label_check CHECK (label <> \\'\\'))'
+    );
+    await admin.query(
+      'CREATE INDEX catalog_probe_label_idx ON "' + schema + '".catalog_probe(label)'
+    );
+    await admin.query('CREATE ROLE "' + role + '" LOGIN PASSWORD \\' ' + password + '\\'');
+    roleCreated = true;
+    await admin.query('GRANT USAGE ON SCHEMA "' + schema + '" TO "' + role + '"');
+    await admin.query('GRANT SELECT ON ALL TABLES IN SCHEMA "' + schema + '" TO "' + role + '"');
+
+    const params = [schema, ["catalog_probe"]];
+    const [relations, columns, constraints, indexes] = await Promise.all([
+      admin.query(CATALOG_QUERIES.relations, params),
+      admin.query(CATALOG_QUERIES.columns, params),
+      admin.query(CATALOG_QUERIES.constraints, params),
+      admin.query(CATALOG_QUERIES.indexes, params)
+    ]);
+    const expected = deepFreeze({
+      relations: relations.rows.map(relation => ({
+        name: relation.name,
+        kind: relation.kind,
+        persistence: relation.persistence,
+        columns: columns.rows.filter(row => row.relation === relation.name).map(row => ({
+          name: row.name,
+          dataType: row.data_type,
+          notNull: row.not_null,
+          identityKind: row.identity_kind,
+          generatedKind: row.generated_kind,
+          defaultExpression: row.default_expression
+        })),
+        constraints: constraints.rows.filter(row => row.relation === relation.name).map(row => ({
+          name: row.name,
+          type: row.type,
+          definition: row.definition,
+          validated: row.validated,
+          deferrable: row.deferrable,
+          initiallyDeferred: row.initially_deferred,
+          noInherit: row.no_inherit
+        })),
+        indexes: indexes.rows.filter(row => row.relation === relation.name).map(row => ({
+          name: row.name,
+          definition: row.definition,
+          valid: row.valid,
+          ready: row.ready,
+          live: row.live,
+          uniqueIndex: row.unique_index,
+          primaryIndex: row.primary_index,
+          exclusionIndex: row.exclusion_index,
+          nullsNotDistinct: row.nulls_not_distinct
+        }))
+      }))
+    });
+
+    await admin.query('SET ROLE "' + role + '"');
+    assert.equal(await verifySchemaCatalog({ client: admin, schema, expected }), true);
+    await admin.query("RESET ROLE");
+    await admin.query(
+      'ALTER TABLE "' + schema + '".catalog_probe ALTER COLUMN label TYPE VARCHAR(20)'
+    );
+    await admin.query('SET ROLE "' + role + '"');
+    assert.equal(await verifySchemaCatalog({ client: admin, schema, expected }), false);
+  } finally {
+    if (admin) {
+      await admin.query("RESET ROLE").catch(() => {});
+      if (schemaCreated) await admin.query('DROP SCHEMA "' + schema + '" CASCADE').catch(() => {});
+      if (roleCreated) await admin.query('DROP ROLE "' + role + '"').catch(() => {});
+      admin.release();
+    }
+    await adminPool.end();
+  }
+});
