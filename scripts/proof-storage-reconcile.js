@@ -15,17 +15,19 @@ async function main() {
     connectionString: process.env.DATABASE_URL,
     max: 2,
     connectionTimeoutMillis: 10000,
-    idleTimeoutMillis: 10000
+    idleTimeoutMillis: 10000,
+    options: "-c default_transaction_read_only=on"
   });
-  const storage = createS3ProofStorageFromEnv();
+  let storage;
   try {
+    storage = createS3ProofStorageFromEnv();
     const summary = await reconcileProofStorage({ pool, storage });
     process.stdout.write(JSON.stringify({
       generatedAt: new Date().toISOString(),
       ...summary
     }, null, 2) + "\n");
   } finally {
-    storage.close?.();
+    storage?.close?.();
     await pool.end();
   }
 }
