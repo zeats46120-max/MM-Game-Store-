@@ -107,6 +107,14 @@ test("catalog verifier fails closed when any catalog property drifts", async () 
     { columns: [{ relation: "catalog_probe", name: "id", data_type: "bigint", not_null: true,
       identity_kind: "", generated_kind: "", default_expression: null, collation_name: null,
       collation_schema: null, collation_provider: null, collation_deterministic: null }] },
+    { columns: [
+      { relation: "catalog_probe", name: "id", data_type: "integer", not_null: true,
+        identity_kind: "", generated_kind: "", default_expression: null, collation_name: null,
+        collation_schema: null, collation_provider: null, collation_deterministic: null },
+      { relation: "catalog_probe", name: "label", data_type: "text", not_null: false,
+        identity_kind: "", generated_kind: "", default_expression: "'ok'::text", collation_name: "C",
+        collation_schema: "pg_catalog", collation_provider: "c", collation_deterministic: true }
+    ] },
     { sequences: [{ name: "catalog_probe_id_seq", relation: "catalog_probe", column_name: "id",
       data_type: "integer", start_value: "1", increment_by: "2", min_value: "1", max_value: "2147483647",
       cache_size: "1", cycle: false, ownership_kind: "a" }] },
