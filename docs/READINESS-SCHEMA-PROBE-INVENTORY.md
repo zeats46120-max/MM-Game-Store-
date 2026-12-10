@@ -1101,3 +1101,11 @@ The verifier must not issue DDL/DML, BEGIN/COMMIT/ROLLBACK, advisory locks, SET/
 6. Refactor web and supplier-worker startup only in the same coordinated change that installs and tests the verifier. Until then, do not remove the worker's legacy migration call or any web startup DDL.
 7. Keep PR #56 draft and unmerged. No staging/production database, object storage, supplier API, wallet, refund, or deployment operation is authorized by readiness success.
 
+
+## Machine-readable source candidate (review only)
+
+`tests/fixtures/readiness-schema-catalog-candidate.json` now captures the source-derived review input in machine-readable form. Its regression test proves exact coverage of all 70 fixture IDs and exact SQL parity for every extracted column definition, constraint fragment, explicit index, ALTER TABLE payload, and remaining seed/data statement.
+
+Candidate totals: 24 CREATE TABLE relations, 180 CREATE TABLE column definitions, 91 source constraint fragments, 23 explicit CREATE INDEX statements, 17 ALTER TABLE occurrences, and 6 remaining seed/data statements.
+
+This artifact deliberately retains raw source definitions and does not pretend to be final PostgreSQL catalog expectations. In particular, ALTER TABLE effects must be folded into final column/constraint/index state, serial/sequence dependencies must be reviewed, and baseline tables/session schema/data invariants still require independent review. It is not imported by runtime code and must not be used to authorize migration apply or startup readiness.
