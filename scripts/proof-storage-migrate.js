@@ -7,6 +7,23 @@ const { Pool } = require("pg");
 const { createS3ProofStorageFromEnv } = require("../proof-storage/s3");
 const { migrateLocalProofReferences } = require("../proof-storage/migrate");
 
+function sameDatabaseTarget(left, right) {
+  if (!left || !right) return false;
+  try {
+    const a = new URL(left);
+    const b = new URL(right);
+    const protocol = value => value === "postgresql:" ? "postgres:" : value;
+    const port = value => value.port || "5432";
+    const database = value => decodeURIComponent(value.pathname.replace(/^\\/+/, ""));
+    return protocol(a.protocol) === protocol(b.protocol) &&
+      a.hostname.toLowerCase() === b.hostname.toLowerCase() &&
+      port(a) === port(b) &&
+      database(a) === database(b);
+  } catch (_) {
+    return String(left) === String(right);
+  }
+}
+
 function parseArgs(argv) {
   const options = { apply: false, limit: 100 };
   for (const arg of argv) {
@@ -31,7 +48,7 @@ async function main() {
         process.env.PROOF_MIGRATION_CONFIRM !== "I_UNDERSTAND_STAGING_ONLY" ||
         process.env.PROOF_STORAGE_DRIVER !== "s3" ||
         !migrationDatabaseUrl ||
-        migrationDatabaseUrl === process.env.DATABASE_URL) {
+        sameDatabaseTarget(migrationDatabaseUrl, process.env.DATABASE_URL)) {
       throw new Error("Apply mode requires a separate staging database URL, explicit staging flags, and S3 driver");
     }
     connectionString = migrationDatabaseUrl;
