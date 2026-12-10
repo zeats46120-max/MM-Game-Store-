@@ -24,7 +24,7 @@ test("proof storage remains local by default and requires explicit S3 driver con
 
 test("deposit upload validates the actual image signature before storage and persists only the returned reference", () => {
   const upload = fs.readFileSync(path.join(__dirname, "..", "proof-storage", "deposit-upload.js"), "utf8");
-  const signatureCheck = upload.indexOf("if (!extension)");
+  const signatureCheck = upload.indexOf("detectProofImage(head)");
   const storageWrite = upload.indexOf("proofRuntime.storeUpload");
   const databaseWrite = upload.indexOf("storedProof.reference");
   assert.ok(signatureCheck >= 0 && storageWrite > signatureCheck);
