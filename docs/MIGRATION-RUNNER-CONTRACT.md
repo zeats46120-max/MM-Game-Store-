@@ -74,7 +74,7 @@ Do not checksum a mutable function's incidental transpiled representation. Prefe
 
 The branch now contains `src/db/migrations/legacy-sql-payloads.js`, an immutable copy of the 70 historical SQL payload strings. It is deliberately only a payload catalog: it does not assign migration versions, transaction boundaries, checksums, or a session-lock key. Unit tests compare all 70 strings, byte lengths, and SHA-256 digests with the frozen fixture files.
 
-`src/db/migrations/legacy-helper-callbacks.js` exposes five caller-owned-client callbacks for the helper SQL groups. The callbacks issue statements only; the future runner must own connection lifecycle, transactions, ledger writes, lock lifecycle, and migration ordering. They are not imported by either application entrypoint and do not replace the legacy startup helpers yet.
+`src/db/migrations/legacy-inline-callbacks.js` executes one captured WEB statement at a time on the caller-owned client, leaving order and transaction boundaries to the runner. `src/db/migrations/legacy-helper-callbacks.js` exposes five caller-owned-client callbacks for the helper SQL groups. These callbacks issue statements only; the future runner must own connection lifecycle, transactions, ledger writes, lock lifecycle, and migration ordering. They are not imported by either application entrypoint and do not replace the legacy startup helpers yet.
 
 These files are preparatory building blocks, not the immutable versioned manifest or a permission to apply migrations.
 
