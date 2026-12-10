@@ -64,7 +64,7 @@ test("machine-readable schema candidate covers every frozen fixture exactly once
   assert.ok(position("WAL-016") < position("PRT-001"));
   assert.ok(position("PRT-005") < position("ORF-001"));
   assert.ok(position("ORF-002") < position("WEB-040"));
-  assert.match(candidate.executionOrderStatus, /verified against server\\.pg\\.js/);
+  assert.match(candidate.executionOrderStatus, /verified against server\.pg\.js/);
   assert.deepEqual(candidate.baselineRelations.map(item => item.name),
     ["customers", "games", "packages", "orders"]);
   assert.ok(candidate.baselineRelations.every(item =>
