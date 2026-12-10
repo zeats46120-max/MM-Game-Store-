@@ -139,6 +139,7 @@ The isolated catalog comparison primitive now issues four static, parameterized 
 - Every non-dropped column's formatted type, nullability, identity/generated markers, and default expression.
 - Every table constraint's name, type, normalized definition, validation state, deferrability, initial-deferred state, and inheritance flag.
 - Every index's normalized definition, validity/readiness/liveness, uniqueness, primary/exclusion status, and NULLS NOT DISTINCT flag.
+- Every owned serial/identity sequence's name, owning relation/column, integer type, start/increment/min/max/cache values, cycle flag, and ownership dependency type.
 
 The expected descriptor rejects duplicate relation/column/constraint/index names and mutable descriptor objects. Catalog SQL is passed through the same SELECT-only query guard in unit tests. A PostgreSQL integration test exercises the queries using a role with schema USAGE and table SELECT only, then changes a column type and expects a mismatch.
 
