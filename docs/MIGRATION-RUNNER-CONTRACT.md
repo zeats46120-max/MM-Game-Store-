@@ -76,6 +76,8 @@ The branch now contains `src/db/migrations/legacy-sql-payloads.js`, an immutable
 
 `src/db/migrations/legacy-inline-callbacks.js` executes one captured WEB statement at a time on the caller-owned client, leaving order and transaction boundaries to the runner. `src/db/migrations/legacy-helper-callbacks.js` exposes five caller-owned-client callbacks for the helper SQL groups. These callbacks issue statements only; the future runner must own connection lifecycle, transactions, ledger writes, lock lifecycle, and migration ordering. They are not imported by either application entrypoint and do not replace the legacy startup helpers yet.
 
+A separate `src/db/migrations/session-store-callback.js` provides a caller-owned callback for the `connect-pg-simple` session table and expiry index. It uses compatible DDL without the package's legacy OIDS clause and remains outside the 70 historical fixture payloads.
+
 These files are preparatory building blocks, not the immutable versioned manifest or a permission to apply migrations.
 
 ## Ledger schema and locking
