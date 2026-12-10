@@ -7,7 +7,7 @@ function sameDatabaseTarget(left, right) {
     const b = new URL(right);
     const protocol = value => value === "postgresql:" ? "postgres:" : value;
     const port = value => value.port || "5432";
-    const database = value => decodeURIComponent(value.pathname.replace(/^\\/+/, ""));
+    const database = value => decodeURIComponent(value.pathname.split("/").filter(Boolean).join("/"));
     return protocol(a.protocol) === protocol(b.protocol) &&
       a.hostname.toLowerCase() === b.hostname.toLowerCase() &&
       port(a) === port(b) &&
