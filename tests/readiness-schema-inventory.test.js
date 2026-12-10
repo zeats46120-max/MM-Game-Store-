@@ -164,3 +164,20 @@ test("readiness inventory accounts for the package-managed session schema outsid
     assert.ok(doc.includes(term), "session-store readiness dependency missing: " + term);
   }
 });
+
+
+test("readiness verifier contract requires session schema and disables implicit creation", () => {
+  const contract = fs.readFileSync(
+    path.join(root, "docs/READINESS-VERIFIER-CONTRACT.md"),
+    "utf8"
+  );
+  for (const term of [
+    "Session-store dependency outside the frozen fixture set",
+    "`createTableIfMissing: false`",
+    "missing session table must fail readiness",
+    "automatic expiry pruning is runtime maintenance"
+  ]) {
+    assert.ok(contract.toLowerCase().includes(term.toLowerCase()),
+      "readiness contract session-store rule missing: " + term);
+  }
+});
