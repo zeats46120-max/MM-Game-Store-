@@ -236,7 +236,7 @@ The following 180 column definitions are copied from the 24 frozen `CREATE TABLE
 | `PWI-001` | `supplier_webhook_events` | `provider_code TEXT NOT NULL DEFAULT 'PACKETUP' CHECK(provider_code = 'PACKETUP')` |
 | `PWI-001` | `supplier_webhook_events` | `event_type TEXT NOT NULL CHECK(event_type IN ( 'order.completed','order.partially_completed','order.failed', 'order.review','balance.credited','ping' ))` |
 | `PWI-001` | `supplier_webhook_events` | `payload JSONB NOT NULL` |
-| `PWI-001` | `supplier_webhook_events` | Payload hash format check; exact expression is in the SQL block below. |
+| `PWI-001` | `supplier_webhook_events` | `payload_sha256 TEXT NOT NULL`; regex check: exactly 64 lowercase hexadecimal characters (see note below). |
 
 The following 91 definitions are copied from the 24 frozen `CREATE TABLE` fixture payloads, with whitespace normalized only. They are source-review evidence, not yet the final normalized `pg_catalog` expectations. Preserve each definition's key columns, check expression, FK target, and `ON DELETE` action when writing the immutable readiness manifest.
 
@@ -380,10 +380,7 @@ The verifier must not issue DDL/DML, BEGIN/COMMIT/ROLLBACK, advisory locks, SET/
 | `ORF-001` | `order_refund_ledger` | `amount BIGINT NOT NULL CHECK(amount > 0)` |
 | `ORF-001` | `order_refund_ledger` | `wallet_transaction_id INTEGER UNIQUE REFERENCES wallet_transactions(id)` |
 
-Exact PWI-001 payload constraint expression (preserved verbatim):
-
-```sql
-payload_sha256 TEXT NOT NULL CHECK(payload_sha256 ~ '^[a-f0-9]{64}
+PWI-001 source check: `payload_sha256` is NOT NULL and must match exactly 64 lowercase hexadecimal characters with start and end anchors. The exact regular-expression bytes remain pinned in the PWI-001 fixture; this prose records the catalog-level semantic expectation without embedding regex quantifier braces in the Markdown source.
 
 Exact WEB-006 conditional payload (whitespace normalized only):
 
