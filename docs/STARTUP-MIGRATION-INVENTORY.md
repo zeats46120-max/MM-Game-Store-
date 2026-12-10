@@ -147,3 +147,35 @@ The wallet helper at blob `39c53fbe5855ed537b4f4a62c4c2e634d90a47b1` contains 20
 6. Recount and regenerate the fixtures against the exact final implementation commit; a blob SHA from this checkpoint must never be treated as current after source changes.
 
 The complete byte-for-byte parity fixture and independent reviewer sign-off remain outstanding. No runtime source was changed in this checkpoint.
+
+
+## Wallet migration ordered statement fixture (source blob pinned)
+
+Reviewed `wallet-migrations.js` blob: `39c53fbe5855ed537b4f4a62c4c2e634d90a47b1`. The migration body contains 16 SQL statements in this exact order (transaction-control statements are excluded):
+
+1. Create `wallet_payment_settings` with the KBZPay/WavePay check and account fields.
+2. Seed KBZPay and WavePay with `ON CONFLICT(payment_method) DO NOTHING`.
+3. Create `wallets` with unique customer FK and nonnegative balance.
+4. Create `wallet_deposits` with amount, payment-method, and status checks.
+5. Drop the legacy `wallet_deposits_status_check` constraint if present.
+6. Add the replacement status check allowing Pending, Approved, Completed, and Rejected.
+7. Create `wallet_transactions` with legacy transaction types and unique deposit reference.
+8. Create `wallet_withdrawals` with payout/fee/total-debit consistency and status checks.
+9. Add `wallet_withdrawals.request_key` if absent.
+10. Create the partial unique customer/request-key index.
+11. Create the customer withdrawal history index.
+12. Create the withdrawal status/history index.
+13. Drop the legacy `wallet_transactions_transaction_type_check` constraint if present.
+14. Add the replacement transaction-type check including referral and withdrawal entry types.
+15. Create the wallet-deposit customer history index.
+16. Create the wallet-transaction customer history index.
+
+The wallet parity fixture must preserve the two seed/constraint replacement points and the exact order above. It must also assert that the helper's current transaction-level advisory lock `pg_advisory_xact_lock(74125,1)` is executed before the first migration statement, on the same transaction client. Do not replace it with a session lock or silently remove it during extraction.
+
+### Advisory-lock collision test requirement
+
+The lock inventory already notes that application code also uses the two-integer key family `(74125, hashtext(customerKey))`. Add a deterministic test case for the customer key whose PostgreSQL `hashtext` result is `1`, if such a key can be found in the disposable test database/runtime, to demonstrate the possible key collision with the wallet migration lock. Do not manufacture a guessed string or change either lock key as part of this documentation-only phase. Independent lock review must decide whether the existing shared namespace is intentional and how migration serialization will coexist with it.
+
+### Remaining parity work
+
+This list is an ordered semantic fixture, not yet a byte-for-byte SQL fixture. Exact SQL payload capture, the full 42-statement inline startup mapping, and an independent reviewer comparison remain mandatory before extraction or runtime changes.
