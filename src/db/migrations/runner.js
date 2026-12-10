@@ -2,6 +2,7 @@
 
 const { performance } = require("node:perf_hooks");
 const { validateMigrationManifest } = require("./manifest-utils");
+const { createReadOnlyClient } = require("./read-only-client");
 
 const LEDGER_TABLE = "mmgs_schema_migrations";
 
@@ -131,7 +132,7 @@ async function applyOne(client, migration, schema) {
     if (typeof migration.verify !== "function") {
       throw new Error("MIGRATION_SCHEMA_VERIFICATION_REQUIRED");
     }
-    if (await migration.verify(client) !== true) {
+    if (await migration.verify(createReadOnlyClient(client)) !== true) {
       throw new Error("MIGRATION_SCHEMA_VERIFICATION_FAILED");
     }
     const executionMs = Math.max(0, Math.floor(performance.now() - started));
