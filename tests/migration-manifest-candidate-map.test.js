@@ -52,7 +52,7 @@ test("candidate migration map accounts for each frozen SQL fixture exactly once"
   const candidateSection = manifest.split("## Candidate ordered migration map")[1]
     .split("## Why this is not frozen")[0];
   assert.ok(candidateSection, "candidate migration table exists");
-  const mappedIds = tableIds(candidateSection, /^\\|\\s*\\d+\\s*\\|/, 3);
+  const mappedIds = tableIds(candidateSection, /^\|\s*\d+\s*\|/, 3);
   assert.equal(mappedIds.length, 70, "candidate map payload count");
   assert.equal(new Set(mappedIds).size, 70, "candidate map has no duplicate payload IDs");
   assert.deepEqual([...mappedIds].sort(), [...fixtureIds].sort(),
@@ -65,7 +65,7 @@ test("candidate map preserves the original interleaved global startup payload or
   const helper = JSON.parse(fs.readFileSync(helperPath, "utf8"));
   const section = manifest.split("## Original global startup order — verified cross-check")[1];
   assert.ok(section, "global startup order section exists");
-  const globalIds = tableIds(section, /^\\|\\s*[\\d–-]+\\s*\\|/, 2);
+  const globalIds = tableIds(section, /^\|\s*[\d–-]+\s*\|/, 2);
   const expected = [
     ...inline.fixtures.filter(item => item.id <= "WEB-034").map(item => item.id),
     ...helper.fixtures.filter(item => item.id.startsWith("OUT-")).map(item => item.id),
