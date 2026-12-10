@@ -57,8 +57,8 @@ function validateMigrationManifest(manifest) {
     if (typeof migration.up !== "function") {
       throw new TypeError("Migration up(client) callback is required");
     }
-    if (migration.verify !== undefined && typeof migration.verify !== "function") {
-      throw new TypeError("Migration verify(client) must be a function when provided");
+    if (typeof migration.verify !== "function") {
+      throw new TypeError("Migration verify(client) postcondition callback is required");
     }
     if (!CHECKSUM_PATTERN.test(migration.checksum || "")) {
       throw new TypeError("Migration checksum must be lowercase SHA-256 hex");
