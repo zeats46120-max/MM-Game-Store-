@@ -1335,7 +1335,7 @@
     "WEB-041",
     "WEB-042"
   ],
-  "executionOrderStatus": "provisional source-order reconstruction; must be rechecked against startup source before migration IDs are frozen",
+  "executionOrderStatus": "verified against server.pg.js start() source order and the exact callback statement arrays in legacy-helper-callbacks.js; all 70 fixture payload IDs appear exactly once in execution order",
   "executionOrderBasis": "docs/STARTUP-MIGRATION-INVENTORY.md operation sequence and original WEB global ordinals; helper groups remain source-order-sensitive",
   "sequenceCandidates": [
     {
@@ -1573,5 +1573,42 @@
       "sourceFixtureId": "PRT-004"
     }
   ],
-  "sequenceCandidateStatus": "source-derived review candidates; expected runtime sequence ownership and options require PostgreSQL fixture verification"
+  "sequenceCandidateStatus": "source-derived review candidates; expected runtime sequence ownership and options require PostgreSQL fixture verification",
+  "executionOrderSource": {
+    "applicationEntrypoint": "server.pg.js",
+    "reviewedRef": "fix/staging-proof-cleanup-guard",
+    "helperOrderSource": "src/db/migrations/legacy-helper-callbacks.js",
+    "transactionLockPreserved": "wallet helper acquires pg_advisory_xact_lock(74125,1) before WAL-001..WAL-016"
+  },
+  "baselineRelations": [
+    {
+      "name": "customers",
+      "requiredColumns": [
+        "id"
+      ],
+      "reason": "foreign-key target referenced by customer_daily_visits, customer_order_idempotency, and wallet relations"
+    },
+    {
+      "name": "games",
+      "requiredColumns": [
+        "id"
+      ],
+      "reason": "foreign-key target referenced by supplier_game_mappings, supplier_catalog_games relationships, and game_topup_settings"
+    },
+    {
+      "name": "packages",
+      "requiredColumns": [
+        "id"
+      ],
+      "reason": "foreign-key target referenced by supplier_package_mappings and price-history relations"
+    },
+    {
+      "name": "orders",
+      "requiredColumns": [
+        "id"
+      ],
+      "reason": "foreign-key target referenced by supplier_orders, customer_order_idempotency, supplier_attempt_reconciliations, supplier_order_outbox, and order_refund_ledger"
+    }
+  ],
+  "baselineRelationStatus": "source-derived external foreign-key targets only; complete baseline table definitions and live data invariants are not established by this candidate"
 }
