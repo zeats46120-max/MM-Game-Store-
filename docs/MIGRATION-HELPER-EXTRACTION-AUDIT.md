@@ -79,3 +79,23 @@ The current module constructs its PacketUP client and worker object before `main
 ## Safety boundary
 
 No database was connected, no SQL was executed, and no staging/production service, supplier API, wallet, refund, proof cleanup, R2 object, deployment, or environment setting was changed during this audit. PR #56 remains draft and unmerged. This document records source findings; it does not authorize migration apply or staging/production changes.
+
+
+## Additional runtime schema dependency: PostgreSQL session store
+
+A source review of `session-security.js` found:
+
+```js
+store: new PgSession({ pool, createTableIfMissing: true })
+```
+
+The repository's `package.json` allows `connect-pg-simple@^10.0.0`. The upstream v10.0.0 implementation documents that `createTableIfMissing` creates the session table when it is absent. Its shipped `table.sql` defines a `session` relation with `sid varchar NOT NULL` as the primary key, `sess json NOT NULL`, `expire timestamp(6) NOT NULL`, and an `IDX_session_expire` index. The package's stock SQL also contains `WITH (OIDS=FALSE)`; do not copy that legacy clause into a new migration without checking the target PostgreSQL version and compatibility.
+
+This session-store schema is **not** among the 70 frozen startup SQL fixtures or the 24 fixture-derived CREATE TABLE relations. It is a separate runtime dependency that the readiness design must account for. Before enabling read-only startup:
+
+- include the session table and exact expected primary-key/index/column semantics in the reviewed migration/readiness scope, or document and verify a separately managed provisioning contract;
+- set `createTableIfMissing: false` after the table is provisioned through the explicit, reviewed path, so normal application requests cannot silently bootstrap schema;
+- ensure the session store's automatic expired-session pruning is treated as runtime maintenance, not a migration, and cannot begin before readiness and listener activation;
+- add tests proving a missing session table causes readiness failure and is not auto-created by the application.
+
+The adapter's automatic prune timer is initialized when the store handles a session lookup; its `pruneSessions` path issues DELETE. This is another reason readiness must pass before the HTTP listener is exposed. No session table was inspected in any live database.
