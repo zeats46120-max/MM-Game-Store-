@@ -89,11 +89,12 @@ async function readLedger(client) {
 }
 
 function compareLedgerToManifest(rows, manifest) {
+  const byVersion = new Map(manifest.map(migration => [migration.version, migration]));
   for (let index = 0; index < rows.length; index += 1) {
     const row = rows[index];
-    const migration = manifest[index];
+    const migration = byVersion.get(row.version);
     if (!migration) throw new Error("MIGRATION_LEDGER_UNKNOWN_VERSION");
-    if (row.version !== migration.version) throw new Error("MIGRATION_LEDGER_GAP");
+    if (row.version !== manifest[index]?.version) throw new Error("MIGRATION_LEDGER_GAP");
     if (migration.name !== row.name || migration.checksum !== row.checksum) {
       throw new Error("MIGRATION_LEDGER_CHECKSUM_MISMATCH");
     }
