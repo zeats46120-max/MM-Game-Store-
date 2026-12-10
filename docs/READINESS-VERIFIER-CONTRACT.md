@@ -16,12 +16,12 @@ Candidate module: `src/db/migrations/readiness.js` (not imported by either appli
 
 Proposed API:
 
-- `verifyReadiness({ client, manifest })`
+- `verifyReadiness({ client, manifest, schema })`\n- `schema` is mandatory, must be a lowercase PostgreSQL identifier of at most 63 ASCII characters, and selects the one schema used for the migration ledger.
 - returns a safe `{ ready, code, ... }` result; it does not expose SQL, parameters, row contents, hostnames, credentials, or raw database errors.
 - Current codes include `READY`, `MIGRATIONS_PENDING`, `MIGRATION_LEDGER_MISSING`, `MIGRATION_LEDGER_CORRUPT`, `MIGRATION_LEDGER_CHECKSUM_MISMATCH`, `READINESS_PROBE_MISSING`, `SCHEMA_PROBE_FAILED`, and `READINESS_CHECK_FAILED`.
 - never returns database URLs, SQL text, parameters, row contents, hostnames, credentials, or raw database error messages.
 
-The verifier receives an already-connected client. It must not create a pool, acquire another connection, start a transaction, or change connection/session settings. This keeps connection ownership and startup cleanup in the entrypoint.
+The verifier receives an already-connected client and an explicit schema. The ledger is resolved and queried using a schema-qualified identifier; it never relies on `search_path` to locate the ledger. It must not create a pool, acquire another connection, start a transaction, or change connection/session settings. This keeps connection ownership and startup cleanup in the entrypoint.
 
 ## Read-only guarantee
 
