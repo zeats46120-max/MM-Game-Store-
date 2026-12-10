@@ -14,7 +14,7 @@ const groups = [
   { prefix: "OUT", file: "supplier-outbox.js", blob: "4c43d551e21a1ef949f44876f2f40ae0d5bdf60d", start: "async function runSupplierOutboxMigration", end: "/**", count: 3 },
   { prefix: "PWI", file: "suppliers/packetup-webhook-inbox.js", blob: "3df0318a69ded928ac1afe514aeb350e8a4b183a", start: "async function runPacketUpWebhookInboxMigration", end: "async function acceptPacketUpWebhookEvent", count: 2 },
   { prefix: "WAL", file: "wallet-migrations.js", blob: "39c53fbe5855ed537b4f4a62c4c2e634d90a47b1", start: "async function runWalletMigrations", end: "module.exports", count: 16 },
-  { prefix: "PRT", file: "wallet-proof-retention.js", blob: "5d12fe5ee27693e7ff66fe1e7c3956871229d4bb", start: "async function runProofRetentionMigration", end: "/**", count: 5 },
+  { prefix: "PRT", file: "wallet-proof-retention.js", blob: "04358d94961da89610c5af426aa01f0262a5ccb1", start: "async function runProofRetentionMigration", end: "/**", count: 5 },
   { prefix: "ORF", file: "order-refunds.js", blob: "19174c01b560a09fa39f67c19c83c4e3fe644122", start: "async function runOrderRefundLedgerMigration", end: "async function refundOrderOnce", count: 2 }
 ];
 
