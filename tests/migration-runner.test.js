@@ -1,0 +1,256 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { computeMigrationChecksum } = require("../src/db/migrations/manifest-utils");
+const { runMigrations } = require("../src/db/migrations/runner");
+
+function makeMigration(version, name, sql, options = {}) {
+  const fields = {
+    version,
+    name,
+    transactional: options.transactional !== false,
+    payloads: Object.freeze([sql])
+  };
+  return Object.freeze({
+    ...fields,
+    checksum: computeMigrationChecksum(fields),
+    up: async client => client.query("EXECUTE " + sql),
+    ...(options.verify ? { verify: async client => client.query("VERIFY " + sql) } : {})
+  });
+}
+
+class FakeClient {
+  constructor(options = {}) {
+    this.options = options;
+    this.events = [];
+    this.ledger = [...(options.ledger || [])];
+    this.ledgerExists = options.ledgerExists !== false;
+    this.snapshot = null;
+    this.locked = false;
+    this.releaseError = undefined;
+  }
+
+  async query(sql, params = []) {
+    const normalized = String(sql).trim();
+    this.events.push({ sql: normalized, params });
+
+    if (normalized.startsWith("SELECT pg_advisory_lock")) {
+      assert.equal(this.locked, false);
+      this.locked = true;
+      return { rows: [{ pg_advisory_lock: null }] };
+    }
+    if (normalized.startsWith("SELECT pg_advisory_unlock")) {
+      if (this.options.failUnlock) return { rows: [{ unlocked: false }] };
+      this.locked = false;
+      return { rows: [{ unlocked: true }] };
+    }
+    if (normalized.startsWith("CREATE TABLE IF NOT EXISTS mmgs_schema_migrations")) {
+      this.ledgerExists = true;
+      return { rows: [] };
+    }
+    if (normalized.startsWith("SELECT to_regclass")) {
+      return { rows: [{ present: this.ledgerExists }] };
+    }
+    if (normalized.startsWith("SELECT version::text AS version")) {
+      return {
+        rows: this.ledger.map(row => ({
+          version: String(row.version),
+          name: row.name,
+          checksum: row.checksum,
+          execution_ms: String(row.execution_ms ?? 0)
+        }))
+      };
+    }
+    if (normalized === "BEGIN") {
+      assert.equal(this.snapshot, null);
+      this.snapshot = structuredClone(this.ledger);
+      return { rows: [] };
+    }
+    if (normalized === "COMMIT") {
+      this.snapshot = null;
+      return { rows: [] };
+    }
+    if (normalized === "ROLLBACK") {
+      if (this.snapshot) this.ledger = this.snapshot;
+      this.snapshot = null;
+      return { rows: [] };
+    }
+    if (normalized.startsWith("INSERT INTO mmgs_schema_migrations")) {
+      if (this.options.failLedgerInsert) throw new Error("injected ledger insert failure");
+      this.ledger.push({
+        version: params[0],
+        name: params[1],
+        checksum: params[2],
+        execution_ms: params[3]
+      });
+      return { rows: [], rowCount: 1 };
+    }
+    if (this.options.failQuery && normalized === this.options.failQuery) {
+      throw new Error("injected migration statement failure");
+    }
+    return { rows: [], rowCount: 0 };
+  }
+
+  release(error) {
+    this.releaseError = error;
+    this.events.push({ sql: "RELEASE", error: error || null });
+  }
+}
+
+function makePool(client) {
+  let connects = 0;
+  return {
+    async connect() {
+      connects += 1;
+      return client;
+    },
+    get connects() { return connects; }
+  };
+}
+
+const LOCK_KEY_FOR_TESTS_ONLY = [2147483000, 2147483001];
+
+test("runner serializes apply, commits each migration with its ledger row, and releases the same session lock", async () => {
+  const client = new FakeClient();
+  const pool = makePool(client);
+  const manifest = Object.freeze([
+    makeMigration(1, "first-schema", "FIRST", { verify: true }),
+    makeMigration(2, "second-schema", "SECOND")
+  ]);
+
+  const result = await runMigrations({ pool, manifest, mode: "apply", lockKey: LOCK_KEY_FOR_TESTS_ONLY });
+
+  assert.equal(result.complete, true);
+  assert.equal(result.applied, 2);
+  assert.deepEqual(result.appliedNow.map(row => row.version), [1, 2]);
+  assert.deepEqual(client.ledger.map(row => row.version), [1, 2]);
+  const statements = client.events.map(event => event.sql);
+  assert.ok(statements.indexOf("SELECT pg_advisory_lock($1::integer, $2::integer)") <
+    statements.indexOf("CREATE TABLE IF NOT EXISTS mmgs_schema_migrations"));
+  assert.equal(statements.filter(sql => sql === "BEGIN").length, 2);
+  assert.equal(statements.filter(sql => sql === "COMMIT").length, 2);
+  assert.ok(statements.indexOf("SELECT pg_advisory_unlock($1::integer, $2::integer) AS unlocked") >
+    statements.lastIndexOf("COMMIT"));
+  assert.equal(client.locked, false);
+  assert.equal(client.releaseError, undefined);
+});
+
+test("second apply is a no-op and report mode is read-only without a session lock", async () => {
+  const client = new FakeClient();
+  const pool = makePool(client);
+  const manifest = Object.freeze([makeMigration(1, "first-schema", "FIRST")]);
+
+  await runMigrations({ pool, manifest, mode: "apply", lockKey: LOCK_KEY_FOR_TESTS_ONLY });
+  const before = client.events.length;
+  const result = await runMigrations({ pool, manifest, mode: "report" });
+
+  assert.equal(result.complete, true);
+  assert.deepEqual(result.pending, []);
+  const secondEvents = client.events.slice(before).map(event => event.sql);
+  assert.equal(secondEvents.some(sql => /CREATE TABLE|pg_advisory_|^(BEGIN|COMMIT|ROLLBACK)$|^INSERT INTO/i.test(sql)), false);
+});
+
+test("read-only report fails closed when the migration ledger is missing and never bootstraps it", async () => {
+  const client = new FakeClient({ ledgerExists: false });
+  const pool = makePool(client);
+  await assert.rejects(
+    runMigrations({ pool, manifest: Object.freeze([makeMigration(1, "first-schema", "FIRST")]), mode: "report" }),
+    /MIGRATION_LEDGER_MISSING/
+  );
+  assert.equal(client.events.some(event => event.sql.startsWith("CREATE TABLE")), false);
+  assert.equal(client.events.some(event => event.sql.includes("pg_advisory_")), false);
+});
+
+test("failed migration rolls back and retry applies exactly once", async () => {
+  const client = new FakeClient({ failQuery: "EXECUTE SECOND" });
+  const pool = makePool(client);
+  const manifest = Object.freeze([
+    makeMigration(1, "first-schema", "FIRST"),
+    makeMigration(2, "second-schema", "SECOND")
+  ]);
+
+  await assert.rejects(
+    runMigrations({ pool, manifest, mode: "apply", lockKey: LOCK_KEY_FOR_TESTS_ONLY }),
+    /injected migration statement failure/
+  );
+  assert.deepEqual(client.ledger.map(row => row.version), [1]);
+  assert.equal(client.events.filter(event => event.sql === "ROLLBACK").length, 1);
+  assert.equal(client.locked, false);
+
+  client.options.failQuery = null;
+  const result = await runMigrations({ pool, manifest, mode: "apply", lockKey: LOCK_KEY_FOR_TESTS_ONLY });
+  assert.equal(result.applied, 2);
+  assert.deepEqual(client.ledger.map(row => row.version), [1, 2]);
+});
+
+test("ledger insert failure rolls back migration work and does not leave an applied row", async () => {
+  const client = new FakeClient({ failLedgerInsert: true });
+  await assert.rejects(
+    runMigrations({
+      pool: makePool(client),
+      manifest: Object.freeze([makeMigration(1, "first-schema", "FIRST")]),
+      mode: "apply",
+      lockKey: LOCK_KEY_FOR_TESTS_ONLY
+    }),
+    /injected ledger insert failure/
+  );
+  assert.deepEqual(client.ledger, []);
+  assert.equal(client.events.some(event => event.sql === "ROLLBACK"), true);
+});
+
+test("runner rejects ledger gaps, unknown versions, and checksum drift before calling up", async () => {
+  const migration = makeMigration(1, "first-schema", "FIRST");
+  const second = makeMigration(2, "second-schema", "SECOND");
+  const cases = [
+    { ledger: [{ version: 2, name: second.name, checksum: second.checksum }], error: /MIGRATION_LEDGER_GAP/ },
+    { ledger: [{ version: 9, name: "unknown-schema", checksum: "a".repeat(64) }], error: /MIGRATION_LEDGER_UNKNOWN_VERSION/ },
+    { ledger: [{ version: 1, name: migration.name, checksum: "b".repeat(64) }], error: /MIGRATION_LEDGER_CHECKSUM_MISMATCH/ }
+  ];
+
+  for (const item of cases) {
+    const client = new FakeClient({ ledger: item.ledger });
+    await assert.rejects(
+      runMigrations({
+        pool: makePool(client),
+        manifest: Object.freeze([migration, second]),
+        mode: "apply",
+        lockKey: LOCK_KEY_FOR_TESTS_ONLY
+      }),
+      item.error
+    );
+    assert.equal(client.events.some(event => event.sql.startsWith("EXECUTE ")), false);
+    assert.equal(client.locked, false);
+  }
+});
+
+test("runner refuses a non-transactional migration and requires an explicit lock key", async () => {
+  const manifest = Object.freeze([makeMigration(1, "non-transactional", "SELECT 1", { transactional: false })]);
+  const client = new FakeClient();
+  await assert.rejects(
+    runMigrations({ pool: makePool(client), manifest, mode: "apply" }),
+    /explicitly reviewed two-integer migration lock key/
+  );
+  assert.equal(client.events.length, 0);
+
+  await assert.rejects(
+    runMigrations({ pool: makePool(client), manifest, mode: "apply", lockKey: LOCK_KEY_FOR_TESTS_ONLY }),
+    /NON_TRANSACTIONAL_MIGRATIONS_NOT_SUPPORTED/
+  );
+  assert.equal(client.ledger.length, 0);
+  assert.equal(client.locked, false);
+});
+
+test("lock release failure is reported and the dedicated client is still closed", async () => {
+  const client = new FakeClient({ failUnlock: true });
+  await assert.rejects(
+    runMigrations({
+      pool: makePool(client),
+      manifest: Object.freeze([makeMigration(1, "first-schema", "FIRST")]),
+      mode: "apply",
+      lockKey: LOCK_KEY_FOR_TESTS_ONLY
+    }),
+    /Migration session lock ownership was not confirmed/
+  );
+  assert.ok(client.releaseError instanceof Error);
+});
