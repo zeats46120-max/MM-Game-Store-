@@ -7,7 +7,7 @@ Status: source audit plus isolated caller-owned helper callbacks; the migration 
 
 ## Scope
 
-The recursive Git tree for the reviewed branch was not truncated. It contained 116 tracked files and 78 tracked JavaScript/TypeScript/SQL/shell source and test files, including 33 production source files. All 33 production source files were fetched and checked for direct PostgreSQL advisory-lock expressions, query execution sites, and common generic SQL-wrapper patterns. Relevant startup, worker, migration-helper, and proof-storage modules were also read in context.
+The recursive Git tree for the reviewed branch was not truncated. It contained 116 tracked files and 78 tracked JavaScript/TypeScript/SQL/shell source and test files, including 34 production source files. All 34 production source files were fetched and checked for direct PostgreSQL advisory-lock expressions, query execution sites, and common generic SQL-wrapper patterns. Relevant startup, worker, migration-helper, and proof-storage modules were also read in context.
 
 This is not an independent review, a SQL parser, or a runtime database trace. Text scans cannot prove the absence of arbitrarily constructed SQL, generated code, or behavior inside third-party dependencies. Re-run the scan on the exact implementation commit and obtain independent reproduction before selecting a migration session-lock key.
 
