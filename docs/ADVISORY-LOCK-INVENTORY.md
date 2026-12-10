@@ -12,7 +12,7 @@ No database connection or SQL execution was performed.
 |---|---|---|
 | `server.pg.js` | `pg_advisory_xact_lock(74124, 1)` | Two-integer transaction lock used by pricing and supplier catalog/mapping coordination. |
 | `server.pg.js` | `pg_advisory_xact_lock(74123, $1::int)` | Two-integer transaction lock scoped to a package ID. |
-| `server.pg.js` | `pg_advisory_xact_lock(74125, hashtext($1))` | Two-integer transaction lock scoped to the wallet operation's string key. |
+| `server.pg.js` | `pg_advisory_xact_lock(74125, hashtext($1))` | Two-integer transaction lock scoped to the customer order idempotency key (`customerId:idempotencyKey`). |
 | `wallet-migrations.js` | `pg_advisory_xact_lock(74125, 1)` | Two-integer transaction lock protecting wallet schema migration. |
 | `proof-storage/reference-lock.js` | `pg_advisory_xact_lock(hashtextextended($1, 0))` | Single-bigint transaction lock derived from an opaque proof-storage reference; shared by proof-reference writers and orphan deletion. |
 
@@ -36,11 +36,11 @@ The following additional tracked application, proof-storage, supplier, script, a
 
 The tests that explicitly mention advisory locks include the customer-order-idempotency PostgreSQL integration test, proof-storage deposit-upload test, proof-storage migration test, and wallet-proof-retention concurrency test. These are test references to already identified lock behavior, not additional lock reservations.
 
-This was a direct source-text scan, not a proof that no indirect wrapper or dynamically assembled SQL can acquire advisory locks. The direct-text inventory is complete for the reviewed 71-file tree, but wrapper tracing and independent review remain required; this does not authorize selection of a migration lock key.
+This was a direct source-text scan, not a proof that no indirect wrapper or dynamically assembled SQL can acquire advisory locks. The direct-text inventory was complete only for that historical 71-file snapshot. The later 77-file exact-commit scan and wrapper-pattern scan are recorded in `ADVISORY-LOCK-WRAPPER-TRACE.md`; independent review remains required and this does not authorize selection of a migration lock key.
 
 ## Tracked-source coverage and migration readiness cross-check
 
-The branch tree at the reviewed base contained 71 tracked JavaScript/TypeScript/SQL/shell source and test files. A direct source-text scan was completed across all 71 paths. The only direct advisory-lock SQL expressions found were the five lock-expression categories already listed above; repeated `server.pg.js` call sites and test assertions are not additional lock reservations. This closes the direct-text scan for the enumerated tracked source/test files on that tree.
+The earlier reviewed base contained 71 tracked JavaScript/TypeScript/SQL/shell source and test files. A later exact-commit scan covered 77 tracked source and test paths; see `ADVISORY-LOCK-WRAPPER-TRACE.md` for its commit pin and wrapper-pattern results. The only direct advisory-lock SQL expressions found were the five lock-expression categories already listed above; repeated `server.pg.js` call sites and test assertions are not additional lock reservations. This closes the direct-text scan for the enumerated tracked source/test files on that tree.
 
 This does **not** prove absence of indirect lock acquisition through dynamically assembled SQL, imported third-party code, generated code, or helper abstractions whose implementation does not contain the searched terms. A final implementation review must trace database query wrappers and dynamic SQL construction, and re-run the scan against the exact final implementation commit before reserving a key.
 
@@ -48,7 +48,7 @@ The migration-gate design was also cross-checked against the current `package.js
 
 ## What remains before selecting a migration lock
 
-Direct advisory-lock SQL/function text has been scanned across all 71 tracked source/test files on the reviewed tree. Before choosing a migration lock key:
+Direct advisory-lock SQL/function text has been scanned across all 77 tracked source/test files on the later exact-commit tree; the original 71-file scan is historical. Before choosing a migration lock key:
 
 1. Trace indirect database-query wrappers and dynamically assembled SQL, including imported helper abstractions, on the exact target commit.
 2. Record each lock's key form, namespace, scope, and lifecycle; distinguish transaction locks from session locks.
