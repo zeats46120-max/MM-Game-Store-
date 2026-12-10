@@ -1,7 +1,7 @@
 "use strict";
 
 const DATA_INVARIANT_QUERY = [
-  "SELECT",
+  "SELECT current_schema() = $1 AS expected_schema,",
   "  (SELECT COUNT(*) = 2 FROM store_settings",
   "   WHERE key IN ('usd_mmk_rate', 'profit_margin_percent')) AS pricing_settings_present,",
   "  (SELECT COUNT(*) = 3 FROM supplier_providers",
@@ -21,14 +21,16 @@ const REQUIRED_INVARIANTS = Object.freeze([
   "supplier_slots_present",
   "payment_methods_present",
   "package_usd_prices_complete",
-  "game_topup_settings_complete"
+  "game_topup_settings_complete",
+  "expected_schema"
 ]);
 
-async function verifyStartupDataInvariants(client) {
-  if (!client || typeof client.query !== "function") {
-    throw new TypeError("A PostgreSQL query client is required");
+async function verifyStartupDataInvariants(client, schema) {
+  if (!client || typeof client.query !== "function" ||
+      typeof schema !== "string" || !/^[a-z_][a-z0-9_]*$/.test(schema)) {
+    throw new TypeError("A query client and explicit schema name are required");
   }
-  const result = await client.query(DATA_INVARIANT_QUERY);
+  const result = await client.query(DATA_INVARIANT_QUERY, [schema]);
   if (!Array.isArray(result?.rows) || result.rows.length !== 1) return false;
   return REQUIRED_INVARIANTS.every(key => result.rows[0][key] === true);
 }
