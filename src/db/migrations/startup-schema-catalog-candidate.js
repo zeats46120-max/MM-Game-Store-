@@ -1,6 +1,7 @@
 "use strict";
 
 const { verifySchemaCatalog } = require("./catalog-probes");
+const { verifyBaselineRelations } = require("./baseline-probes");
 const EXPECTED_STARTUP_SCHEMA_CATALOG_CANDIDATE = require("./startup-schema-catalog-candidate.json");
 
 function deepFreeze(value) {
@@ -16,6 +17,7 @@ function deepFreeze(value) {
 deepFreeze(EXPECTED_STARTUP_SCHEMA_CATALOG_CANDIDATE);
 
 async function verifyStartupSchemaCatalogCandidate(client, schema) {
+  if (!await verifyBaselineRelations({ client, schema })) return false;
   return verifySchemaCatalog({
     client,
     schema,
