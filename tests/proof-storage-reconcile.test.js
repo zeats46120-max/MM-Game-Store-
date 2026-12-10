@@ -1,0 +1,81 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { reconcileProofStorage } = require("../proof-storage/reconcile");
+
+const key = (hex) => "proofs/v1/" + hex.repeat(48) + ".jpg";
+
+test("read-only reconciliation detects missing, unreferenced, duplicate and malformed references across pages", async () => {
+  const present = key("a");
+  const missing = key("b");
+  const orphan = key("c");
+  const rows = {
+    orders: [
+      { id: 1, proof_file: "legacy.jpg" },
+      { id: 2, proof_file: "s3:v1:" + present },
+      { id: 3, proof_file: "s3:v1:" + missing },
+      { id: 4, proof_file: "../bad.jpg" }
+    ],
+    wallet_deposits: [
+      { id: 5, proof_file: "s3:v1:" + present }
+    ]
+  };
+  const pool = {
+    async query(sql) {
+      const table = sql.includes("FROM orders ") ? "orders" : "wallet_deposits";
+      return { rows: rows[table], rowCount: rows[table].length };
+    }
+  };
+  const calls = [];
+  const storage = {
+    async list({ continuationToken, maxKeys }) {
+      calls.push({ continuationToken: continuationToken || null, maxKeys });
+      if (!continuationToken) {
+        return { objects: [{ key: present }, { key: orphan }], isTruncated: true, nextContinuationToken: "page-2" };
+      }
+      return { objects: [{ key: "proofs/v1/invalid-key" }], isTruncated: false };
+    }
+  };
+  const result = await reconcileProofStorage({ pool, storage, pageSize: 2 });
+  assert.deepEqual(result, {
+    databaseReferences: 5,
+    localReferences: 1,
+    s3References: 3,
+    invalidReferences: 1,
+    duplicateReferences: 1,
+    listedObjects: 2,
+    unreferencedObjects: 1,
+    missingObjects: 1,
+    unsupportedObjects: 1,
+    pages: 2,
+    mode: "read-only",
+    destructiveActions: 0
+  });
+  assert.deepEqual(calls, [
+    { continuationToken: null, maxKeys: 2 },
+    { continuationToken: "page-2", maxKeys: 2 }
+  ]);
+});
+
+test("reconciliation rejects a truncated listing without a continuation token", async () => {
+  const pool = { async query() { return { rows: [], rowCount: 0 }; } };
+  const storage = {
+    async list() { return { objects: [], isTruncated: true }; }
+  };
+  await assert.rejects(
+    reconcileProofStorage({ pool, storage }),
+    { code: "PROOF_STORAGE_LIST_TOKEN_MISSING" }
+  );
+});
+
+test("reconciliation rejects repeated continuation tokens rather than looping forever", async () => {
+  const pool = { async query() { return { rows: [], rowCount: 0 }; } };
+  const storage = {
+    async list() { return { objects: [], isTruncated: true, nextContinuationToken: "same" }; }
+  };
+  await assert.rejects(
+    reconcileProofStorage({ pool, storage }),
+    { code: "PROOF_STORAGE_LIST_PAGINATION_LOOP" }
+  );
+});
