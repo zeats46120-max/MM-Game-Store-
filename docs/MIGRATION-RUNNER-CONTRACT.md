@@ -87,11 +87,17 @@ Ledger bootstrap itself is a special, minimal operation: create the ledger table
 
 ## Transaction policy and migration grouping
 
+### Reconciliation with the 21-unit fixture candidate map
+
+The 17 rows in the earlier table below are logical groupings only; their row numbers are **not** migration version IDs and must not be used to build a runtime manifest. The later, fixture-backed 21-unit map in `docs/MIGRATION-MANIFEST-CANDIDATE-MAP.md` is the current source-level candidate decomposition. It assigns one proposed unit to each explicitly reviewed payload group and records the original 70-statement global interleaving. Even those 21 units remain provisional: the final version IDs, grouping, transaction boundaries, and checksums must be frozen only after independent source/dependency review and disposable-PostgreSQL rollback testing.
+
+The 17-row outline is retained below as historical logical grouping context, not as a competing manifest.
+
 PostgreSQL supports transactional DDL for the operations observed in the current startup path, provided no future migration introduces commands such as `CREATE INDEX CONCURRENTLY`. The first extraction should therefore favor one transaction per migration, not one transaction for the entire historical startup sequence.
 
 Proposed first-pass grouping (IDs are proposed; freeze only after source-parity review):
 
-| Version | Proposed migration | Existing behavior to preserve | Transaction policy |
+| Earlier logical group | Earlier grouping label | Existing behavior to preserve | Transaction policy |
 |---:|---|---|---|
 | 1 | customer visit table/index | Existing customer FK and date index | One transaction |
 | 2 | store settings + default settings seed | Preserve `ON CONFLICT DO NOTHING` and current defaults | One transaction |
