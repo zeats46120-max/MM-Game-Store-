@@ -158,7 +158,13 @@ test("catalog verifier checks real PostgreSQL metadata through a SELECT-only rol
           notNull: row.not_null,
           identityKind: row.identity_kind,
           generatedKind: row.generated_kind,
-          defaultExpression: row.default_expression
+          defaultExpression: row.default_expression,
+          collation: row.collation_name === null ? null : {
+            name: row.collation_name,
+            schema: row.collation_schema,
+            provider: row.collation_provider,
+            deterministic: row.collation_deterministic
+          }
         })),
         constraints: constraints.rows.filter(row => row.relation === relation.name).map(row => ({
           name: row.name,
