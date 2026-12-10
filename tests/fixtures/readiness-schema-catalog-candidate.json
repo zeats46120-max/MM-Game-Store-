@@ -1,0 +1,1266 @@
+{
+  "formatVersion": 1,
+  "status": "source-derived review candidate; not runtime authority",
+  "source": {
+    "inlineFixtureBlobSha": "fe35bde06d4e1d6e95257ba45eedd292e6ce3510",
+    "helperFixtureBlobSha": "8be8c469b59eb5c326b60b9245ef3c4688a447a8",
+    "inlineFixtureCount": 42,
+    "helperFixtureCount": 28
+  },
+  "counts": {
+    "fixtures": 70,
+    "relations": 24,
+    "columns": 180,
+    "constraintFragments": 91,
+    "explicitIndexes": 23,
+    "alterStatements": 17,
+    "otherStatements": 6
+  },
+  "relations": [
+    {
+      "name": "customer_daily_visits",
+      "fixtureId": "WEB-001",
+      "columns": [
+        {
+          "name": "id",
+          "definition": "id BIGSERIAL PRIMARY KEY"
+        },
+        {
+          "name": "customer_id",
+          "definition": "customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE"
+        },
+        {
+          "name": "visit_date",
+          "definition": "visit_date DATE NOT NULL"
+        },
+        {
+          "name": "created_at",
+          "definition": "created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()"
+        }
+      ],
+      "constraintFragments": [
+        "id BIGSERIAL PRIMARY KEY",
+        "customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE",
+        "UNIQUE(customer_id,visit_date)"
+      ]
+    },
+    {
+      "name": "store_settings",
+      "fixtureId": "WEB-003",
+      "columns": [
+        {
+          "name": "key",
+          "definition": "key TEXT PRIMARY KEY"
+        },
+        {
+          "name": "value",
+          "definition": "value NUMERIC(14,4) NOT NULL"
+        }
+      ],
+      "constraintFragments": [
+        "key TEXT PRIMARY KEY"
+      ]
+    },
+    {
+      "name": "supplier_providers",
+      "fixtureId": "WEB-008",
+      "columns": [
+        {
+          "name": "id",
+          "definition": "id SERIAL PRIMARY KEY"
+        },
+        {
+          "name": "code",
+          "definition": "code TEXT NOT NULL UNIQUE"
+        },
+        {
+          "name": "name",
+          "definition": "name TEXT NOT NULL"
+        },
+        {
+          "name": "base_url",
+          "definition": "base_url TEXT"
+        },
+        {
+          "name": "enabled",
+          "definition": "enabled BOOLEAN NOT NULL DEFAULT FALSE"
+        },
+        {
+          "name": "created_at",
+          "definition": "created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()"
+        },
+        {
+          "name": "updated_at",
+          "definition": "updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()"
+        }
+      ],
+      "constraintFragments": [
+        "id SERIAL PRIMARY KEY",
+        "code TEXT NOT NULL UNIQUE"
+      ]
+    },
+    {
+      "name": "supplier_game_mappings",
+      "fixtureId": "WEB-009",
+      "columns": [
+        {
+          "name": "id",
+          "definition": "id SERIAL PRIMARY KEY"
+        },
+        {
+          "name": "provider_id",
+          "definition": "provider_id INTEGER NOT NULL REFERENCES supplier_providers(id) ON DELETE CASCADE"
+        },
+        {
+          "name": "game_id",
+          "definition": "game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE"
+        },
+        {
+          "name": "supplier_game_code",
+          "definition": "supplier_game_code TEXT NOT NULL"
+        },
+        {
+          "name": "active",
+          "definition": "active BOOLEAN NOT NULL DEFAULT FALSE"
+        },
+        {
+          "name": "created_at",
+          "definition": "created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()"
+        }
+      ],
+      "constraintFragments": [
+        "id SERIAL PRIMARY KEY",
+        "provider_id INTEGER NOT NULL REFERENCES supplier_providers(id) ON DELETE CASCADE",
+        "game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE",
+        "UNIQUE(provider_id, game_id)",
+        "UNIQUE(provider_id, supplier_game_code)"
+      ]
+    },
+    {
+      "name": "supplier_package_mappings",
+      "fixtureId": "WEB-010",
+      "columns": [
+        {
+          "name": "id",
+          "definition": "id SERIAL PRIMARY KEY"
+        },
+        {
+          "name": "provider_id",
+          "definition": "provider_id INTEGER NOT NULL REFERENCES supplier_providers(id) ON DELETE CASCADE"
+        },
+        {
+          "name": "package_id",
+          "definition": "package_id INTEGER NOT NULL REFERENCES packages(id) ON DELETE CASCADE"
+        },
+        {
+          "name": "supplier_package_code",
+          "definition": "supplier_package_code TEXT NOT NULL"
+        },
+        {
+          "name": "active",
+          "definition": "active BOOLEAN NOT NULL DEFAULT FALSE"
+        },
+        {
+          "name": "created_at",
+          "definition": "created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()"
+        }
+      ],
+      "constraintFragments": [
+        "id SERIAL PRIMARY KEY",
+        "provider_id INTEGER NOT NULL REFERENCES supplier_providers(id) ON DELETE CASCADE",
+        "package_id INTEGER NOT NULL REFERENCES packages(id) ON DELETE CASCADE",
+        "UNIQUE(provider_id, package_id)",
+        "UNIQUE(provider_id, supplier_package_code)"
+      ]
+    },
+    {
+      "name": "supplier_catalog_games",
+      "fixtureId": "WEB-011",
+      "columns": [
+        {
+          "name": "id",
+          "definition": "id SERIAL PRIMARY KEY"
+        },
+        {
+          "name": "provider_id",
+          "definition": "provider_id INTEGER NOT NULL REFERENCES supplier_providers(id) ON DELETE CASCADE"
+        },
+        {
+          "name": "supplier_game_code",
+          "definition": "supplier_game_code TEXT"
+        },
+        {
+          "name": "name",
+          "definition": "name TEXT NOT NULL"
+        },
+        {
+          "name": "active",
+          "definition": "active BOOLEAN NOT NULL DEFAULT FALSE"
+        },
+        {
+          "name": "created_at",
+          "definition": "created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()"
+        },
+        {
+          "name": "updated_at",
+          "definition": "updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()"
+        }
+      ],
+      "constraintFragments": [
+        "id SERIAL PRIMARY KEY",
+        "provider_id INTEGER NOT NULL REFERENCES supplier_providers(id) ON DELETE CASCADE"
+      ]
+    },
+    {
+      "name": "supplier_catalog_packages",
+      "fixtureId": "WEB-013",
+      "columns": [
+        {
+          "name": "id",
+          "definition": "id SERIAL PRIMARY KEY"
+        },
+        {
+          "name": "provider_id",
+          "definition": "provider_id INTEGER NOT NULL REFERENCES supplier_providers(id) ON DELETE CASCADE"
+        },
+        {
+          "name": "supplier_game_id",
+          "definition": "supplier_game_id INTEGER NOT NULL REFERENCES supplier_catalog_games(id) ON DELETE CASCADE"
+        },
+        {
+          "name": "supplier_package_code",
+          "definition": "supplier_package_code TEXT"
+        },
+        {
+          "name": "name",
+          "definition": "name TEXT NOT NULL"
+        },
+        {
+          "name": "cost",
+          "definition": "cost NUMERIC(18,6)"
+        },
+        {
+          "name": "currency",
+          "definition": "currency TEXT NOT NULL DEFAULT 'USD'"
+        },
+        {
+          "name": "active",
+          "definition": "active BOOLEAN NOT NULL DEFAULT FALSE"
+        },
+        {
+          "name": "created_at",
+          "definition": "created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()"
+        },
+        {
+          "name": "updated_at",
+          "definition": "updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()"
+        }
+      ],
+      "constraintFragments": [
+        "id SERIAL PRIMARY KEY",
+        "provider_id INTEGER NOT NULL REFERENCES supplier_providers(id) ON DELETE CASCADE",
+        "supplier_game_id INTEGER NOT NULL REFERENCES supplier_catalog_games(id) ON DELETE CASCADE"
+      ]
+    },
+    {
+      "name": "supplier_price_history",
+      "fixtureId": "WEB-015",
+      "columns": [
+        {
+          "name": "id",
+          "definition": "id BIGSERIAL PRIMARY KEY"
+        },
+        {
+          "name": "provider_id",
+          "definition": "provider_id INTEGER NOT NULL REFERENCES supplier_providers(id) ON DELETE CASCADE"
+        },
+        {
+          "name": "supplier_catalog_package_id",
+          "definition": "supplier_catalog_package_id INTEGER REFERENCES supplier_catalog_packages(id) ON DELETE SET NULL"
+        },
+        {
+          "name": "package_name",
+          "definition": "package_name TEXT NOT NULL"
+        },
+        {
+          "name": "old_cost",
+          "definition": "old_cost NUMERIC(18,6)"
+        },
+        {
+          "name": "new_cost",
+          "definition": "new_cost NUMERIC(18,6)"
+        },
+        {
+          "name": "old_currency",
+          "definition": "old_currency TEXT NOT NULL"
+        },
+        {
+          "name": "new_currency",
+          "definition": "new_currency TEXT NOT NULL"
+        },
+        {
+          "name": "changed_at",
+          "definition": "changed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()"
+        }
+      ],
+      "constraintFragments": [
+        "id BIGSERIAL PRIMARY KEY",
+        "provider_id INTEGER NOT NULL REFERENCES supplier_providers(id) ON DELETE CASCADE",
+        "supplier_catalog_package_id INTEGER REFERENCES supplier_catalog_packages(id) ON DELETE SET NULL"
+      ]
+    },
+    {
+      "name": "store_package_price_history",
+      "fixtureId": "WEB-017",
+      "columns": [
+        {
+          "name": "id",
+          "definition": "id BIGSERIAL PRIMARY KEY"
+        },
+        {
+          "name": "package_id",
+          "definition": "package_id INTEGER REFERENCES packages(id) ON DELETE SET NULL"
+        },
+        {
+          "name": "package_title",
+          "definition": "package_title TEXT NOT NULL"
+        },
+        {
+          "name": "game_name",
+          "definition": "game_name TEXT NOT NULL"
+        },
+        {
+          "name": "old_price_usd",
+          "definition": "old_price_usd NUMERIC(18,6) NOT NULL"
+        },
+        {
+          "name": "new_price_usd",
+          "definition": "new_price_usd NUMERIC(18,6) NOT NULL"
+        },
+        {
+          "name": "old_price_mmk",
+          "definition": "old_price_mmk NUMERIC(18,2) NOT NULL"
+        },
+        {
+          "name": "new_price_mmk",
+          "definition": "new_price_mmk NUMERIC(18,2) NOT NULL"
+        },
+        {
+          "name": "old_supplier_cost_usd",
+          "definition": "old_supplier_cost_usd NUMERIC(18,6) NOT NULL"
+        },
+        {
+          "name": "new_supplier_cost_usd",
+          "definition": "new_supplier_cost_usd NUMERIC(18,6) NOT NULL"
+        },
+        {
+          "name": "changed_at",
+          "definition": "changed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()"
+        }
+      ],
+      "constraintFragments": [
+        "id BIGSERIAL PRIMARY KEY",
+        "package_id INTEGER REFERENCES packages(id) ON DELETE SET NULL"
+      ]
+    },
+    {
+      "name": "pricing_settings_history",
+      "fixtureId": "WEB-021",
+      "columns": [
+        {
+          "name": "id",
+          "definition": "id BIGSERIAL PRIMARY KEY"
+        },
+        {
+          "name": "old_usd_mmk_rate",
+          "definition": "old_usd_mmk_rate NUMERIC(18,4)"
+        },
+        {
+          "name": "new_usd_mmk_rate",
+          "definition": "new_usd_mmk_rate NUMERIC(18,4)"
+        },
+        {
+          "name": "old_profit_margin_percent",
+          "definition": "old_profit_margin_percent NUMERIC(8,2)"
+        },
+        {
+          "name": "new_profit_margin_percent",
+          "definition": "new_profit_margin_percent NUMERIC(8,2)"
+        },
+        {
+          "name": "changed_at",
+          "definition": "changed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()"
+        }
+      ],
+      "constraintFragments": [
+        "id BIGSERIAL PRIMARY KEY"
+      ]
+    },
+    {
+      "name": "supplier_orders",
+      "fixtureId": "WEB-029",
+      "columns": [
+        {
+          "name": "id",
+          "definition": "id SERIAL PRIMARY KEY"
+        },
+        {
+          "name": "order_id",
+          "definition": "order_id INTEGER NOT NULL UNIQUE REFERENCES orders(id) ON DELETE CASCADE"
+        },
+        {
+          "name": "provider_id",
+          "definition": "provider_id INTEGER NOT NULL REFERENCES supplier_providers(id)"
+        },
+        {
+          "name": "idempotency_key",
+          "definition": "idempotency_key TEXT NOT NULL UNIQUE"
+        },
+        {
+          "name": "supplier_order_id",
+          "definition": "supplier_order_id TEXT"
+        },
+        {
+          "name": "status",
+          "definition": "status TEXT NOT NULL DEFAULT 'Pending'\n        CHECK(status IN ('Pending','Submitted','Processing','Completed','Failed','Unknown'))"
+        },
+        {
+          "name": "attempts",
+          "definition": "attempts INTEGER NOT NULL DEFAULT 0 CHECK(attempts >= 0)"
+        },
+        {
+          "name": "last_error",
+          "definition": "last_error TEXT"
+        },
+        {
+          "name": "created_at",
+          "definition": "created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()"
+        },
+        {
+          "name": "updated_at",
+          "definition": "updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()"
+        },
+        {
+          "name": "completed_at",
+          "definition": "completed_at TIMESTAMPTZ"
+        }
+      ],
+      "constraintFragments": [
+        "id SERIAL PRIMARY KEY",
+        "order_id INTEGER NOT NULL UNIQUE REFERENCES orders(id) ON DELETE CASCADE",
+        "provider_id INTEGER NOT NULL REFERENCES supplier_providers(id)",
+        "idempotency_key TEXT NOT NULL UNIQUE",
+        "status TEXT NOT NULL DEFAULT 'Pending'\n        CHECK(status IN ('Pending','Submitted','Processing','Completed','Failed','Unknown'))",
+        "attempts INTEGER NOT NULL DEFAULT 0 CHECK(attempts >= 0)"
+      ]
+    },
+    {
+      "name": "customer_order_idempotency",
+      "fixtureId": "WEB-035",
+      "columns": [
+        {
+          "name": "customer_id",
+          "definition": "customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE"
+        },
+        {
+          "name": "idempotency_key",
+          "definition": "idempotency_key TEXT NOT NULL CHECK(char_length(idempotency_key) BETWEEN 16 AND 100)"
+        },
+        {
+          "name": "request_hash",
+          "definition": "request_hash TEXT NOT NULL CHECK(char_length(request_hash)=64)"
+        },
+        {
+          "name": "order_id",
+          "definition": "order_id INTEGER NOT NULL UNIQUE REFERENCES orders(id) ON DELETE CASCADE"
+        },
+        {
+          "name": "created_at",
+          "definition": "created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()"
+        }
+      ],
+      "constraintFragments": [
+        "customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE",
+        "idempotency_key TEXT NOT NULL CHECK(char_length(idempotency_key) BETWEEN 16 AND 100)",
+        "request_hash TEXT NOT NULL CHECK(char_length(request_hash)=64)",
+        "order_id INTEGER NOT NULL UNIQUE REFERENCES orders(id) ON DELETE CASCADE",
+        "PRIMARY KEY(customer_id,idempotency_key)"
+      ]
+    },
+    {
+      "name": "supplier_attempt_reconciliations",
+      "fixtureId": "WEB-036",
+      "columns": [
+        {
+          "name": "id",
+          "definition": "id BIGSERIAL PRIMARY KEY"
+        },
+        {
+          "name": "supplier_order_id",
+          "definition": "supplier_order_id INTEGER NOT NULL UNIQUE\n        REFERENCES supplier_orders(id) ON DELETE CASCADE"
+        },
+        {
+          "name": "order_id",
+          "definition": "order_id INTEGER NOT NULL\n        REFERENCES orders(id) ON DELETE CASCADE"
+        },
+        {
+          "name": "previous_status",
+          "definition": "previous_status TEXT NOT NULL CHECK(previous_status='Unknown')"
+        },
+        {
+          "name": "new_status",
+          "definition": "new_status TEXT NOT NULL CHECK(new_status IN ('Completed','Failed'))"
+        },
+        {
+          "name": "admin_actor",
+          "definition": "admin_actor TEXT NOT NULL"
+        },
+        {
+          "name": "reason",
+          "definition": "reason TEXT NOT NULL CHECK(char_length(reason) BETWEEN 10 AND 500)"
+        },
+        {
+          "name": "created_at",
+          "definition": "created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()"
+        }
+      ],
+      "constraintFragments": [
+        "id BIGSERIAL PRIMARY KEY",
+        "supplier_order_id INTEGER NOT NULL UNIQUE\n        REFERENCES supplier_orders(id) ON DELETE CASCADE",
+        "order_id INTEGER NOT NULL\n        REFERENCES orders(id) ON DELETE CASCADE",
+        "previous_status TEXT NOT NULL CHECK(previous_status='Unknown')",
+        "new_status TEXT NOT NULL CHECK(new_status IN ('Completed','Failed'))",
+        "reason TEXT NOT NULL CHECK(char_length(reason) BETWEEN 10 AND 500)"
+      ]
+    },
+    {
+      "name": "game_topup_settings",
+      "fixtureId": "WEB-040",
+      "columns": [
+        {
+          "name": "game_id",
+          "definition": "game_id INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE"
+        },
+        {
+          "name": "player_id_required",
+          "definition": "player_id_required BOOLEAN NOT NULL DEFAULT TRUE"
+        },
+        {
+          "name": "server_id_required",
+          "definition": "server_id_required BOOLEAN NOT NULL DEFAULT FALSE"
+        },
+        {
+          "name": "account_verification_enabled",
+          "definition": "account_verification_enabled BOOLEAN NOT NULL DEFAULT FALSE"
+        },
+        {
+          "name": "updated_at",
+          "definition": "updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()"
+        }
+      ],
+      "constraintFragments": [
+        "game_id INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE"
+      ]
+    },
+    {
+      "name": "supplier_order_outbox",
+      "fixtureId": "OUT-001",
+      "columns": [
+        {
+          "name": "id",
+          "definition": "id BIGSERIAL PRIMARY KEY"
+        },
+        {
+          "name": "order_id",
+          "definition": "order_id INTEGER NOT NULL UNIQUE REFERENCES orders(id) ON DELETE CASCADE"
+        },
+        {
+          "name": "event_type",
+          "definition": "event_type TEXT NOT NULL DEFAULT 'supplier.order.submit'\n          CHECK(event_type = 'supplier.order.submit')"
+        },
+        {
+          "name": "payload",
+          "definition": "payload JSONB NOT NULL"
+        },
+        {
+          "name": "idempotency_key",
+          "definition": "idempotency_key TEXT NOT NULL UNIQUE"
+        },
+        {
+          "name": "supplier_order_id",
+          "definition": "supplier_order_id TEXT"
+        },
+        {
+          "name": "status",
+          "definition": "status TEXT NOT NULL DEFAULT 'Pending'\n          CHECK(status IN ('Pending','Processing','Completed','Failed','Unknown'))"
+        },
+        {
+          "name": "attempts",
+          "definition": "attempts INTEGER NOT NULL DEFAULT 0 CHECK(attempts >= 0)"
+        },
+        {
+          "name": "max_attempts",
+          "definition": "max_attempts INTEGER NOT NULL DEFAULT 5\n          CHECK(max_attempts BETWEEN 1 AND 20)"
+        },
+        {
+          "name": "available_at",
+          "definition": "available_at TIMESTAMPTZ NOT NULL DEFAULT NOW()"
+        },
+        {
+          "name": "lease_owner",
+          "definition": "lease_owner TEXT"
+        },
+        {
+          "name": "lease_expires_at",
+          "definition": "lease_expires_at TIMESTAMPTZ"
+        },
+        {
+          "name": "last_error",
+          "definition": "last_error TEXT"
+        },
+        {
+          "name": "created_at",
+          "definition": "created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()"
+        },
+        {
+          "name": "updated_at",
+          "definition": "updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()"
+        },
+        {
+          "name": "completed_at",
+          "definition": "completed_at TIMESTAMPTZ"
+        }
+      ],
+      "constraintFragments": [
+        "id BIGSERIAL PRIMARY KEY",
+        "order_id INTEGER NOT NULL UNIQUE REFERENCES orders(id) ON DELETE CASCADE",
+        "event_type TEXT NOT NULL DEFAULT 'supplier.order.submit'\n          CHECK(event_type = 'supplier.order.submit')",
+        "idempotency_key TEXT NOT NULL UNIQUE",
+        "status TEXT NOT NULL DEFAULT 'Pending'\n          CHECK(status IN ('Pending','Processing','Completed','Failed','Unknown'))",
+        "attempts INTEGER NOT NULL DEFAULT 0 CHECK(attempts >= 0)",
+        "max_attempts INTEGER NOT NULL DEFAULT 5\n          CHECK(max_attempts BETWEEN 1 AND 20)",
+        "CHECK (\n          (status = 'Processing' AND lease_owner IS NOT NULL AND lease_expires_at IS NOT NULL)\n          OR\n          (status <> 'Processing' AND lease_owner IS NULL AND lease_expires_at IS NULL)\n        )"
+      ]
+    },
+    {
+      "name": "supplier_webhook_events",
+      "fixtureId": "PWI-001",
+      "columns": [
+        {
+          "name": "event_id",
+          "definition": "event_id TEXT PRIMARY KEY"
+        },
+        {
+          "name": "provider_code",
+          "definition": "provider_code TEXT NOT NULL DEFAULT 'PACKETUP'\n          CHECK(provider_code = 'PACKETUP')"
+        },
+        {
+          "name": "event_type",
+          "definition": "event_type TEXT NOT NULL\n          CHECK(event_type IN (\n            'order.completed','order.partially_completed','order.failed',\n            'order.review','balance.credited','ping'\n          ))"
+        },
+        {
+          "name": "payload",
+          "definition": "payload JSONB NOT NULL"
+        },
+        {
+          "name": "payload_sha256",
+          "definition": "payload_sha256 TEXT NOT NULL CHECK(payload_sha256 ~ '^[a-f0-9]{64}$')"
+        },
+        {
+          "name": "status",
+          "definition": "status TEXT NOT NULL DEFAULT 'Pending'\n          CHECK(status IN ('Pending','Processing','Processed','Failed'))"
+        },
+        {
+          "name": "attempts",
+          "definition": "attempts INTEGER NOT NULL DEFAULT 0 CHECK(attempts >= 0)"
+        },
+        {
+          "name": "received_at",
+          "definition": "received_at TIMESTAMPTZ NOT NULL DEFAULT NOW()"
+        },
+        {
+          "name": "updated_at",
+          "definition": "updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()"
+        },
+        {
+          "name": "processed_at",
+          "definition": "processed_at TIMESTAMPTZ"
+        },
+        {
+          "name": "last_error",
+          "definition": "last_error TEXT"
+        }
+      ],
+      "constraintFragments": [
+        "event_id TEXT PRIMARY KEY",
+        "provider_code TEXT NOT NULL DEFAULT 'PACKETUP'\n          CHECK(provider_code = 'PACKETUP')",
+        "event_type TEXT NOT NULL\n          CHECK(event_type IN (\n            'order.completed','order.partially_completed','order.failed',\n            'order.review','balance.credited','ping'\n          ))",
+        "payload_sha256 TEXT NOT NULL CHECK(payload_sha256 ~ '^[a-f0-9]{64}$')",
+        "status TEXT NOT NULL DEFAULT 'Pending'\n          CHECK(status IN ('Pending','Processing','Processed','Failed'))",
+        "attempts INTEGER NOT NULL DEFAULT 0 CHECK(attempts >= 0)"
+      ]
+    },
+    {
+      "name": "wallet_payment_settings",
+      "fixtureId": "WAL-001",
+      "columns": [
+        {
+          "name": "payment_method",
+          "definition": "payment_method TEXT PRIMARY KEY CHECK(payment_method IN ('KBZPay','WavePay'))"
+        },
+        {
+          "name": "account_name",
+          "definition": "account_name TEXT NOT NULL DEFAULT ''"
+        },
+        {
+          "name": "phone_number",
+          "definition": "phone_number TEXT NOT NULL DEFAULT ''"
+        },
+        {
+          "name": "updated_at",
+          "definition": "updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()"
+        }
+      ],
+      "constraintFragments": [
+        "payment_method TEXT PRIMARY KEY CHECK(payment_method IN ('KBZPay','WavePay'))"
+      ]
+    },
+    {
+      "name": "wallets",
+      "fixtureId": "WAL-003",
+      "columns": [
+        {
+          "name": "id",
+          "definition": "id SERIAL PRIMARY KEY"
+        },
+        {
+          "name": "customer_id",
+          "definition": "customer_id INTEGER NOT NULL UNIQUE REFERENCES customers(id) ON DELETE CASCADE"
+        },
+        {
+          "name": "balance",
+          "definition": "balance BIGINT NOT NULL DEFAULT 0 CHECK(balance >= 0)"
+        },
+        {
+          "name": "updated_at",
+          "definition": "updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()"
+        }
+      ],
+      "constraintFragments": [
+        "id SERIAL PRIMARY KEY",
+        "customer_id INTEGER NOT NULL UNIQUE REFERENCES customers(id) ON DELETE CASCADE",
+        "balance BIGINT NOT NULL DEFAULT 0 CHECK(balance >= 0)"
+      ]
+    },
+    {
+      "name": "wallet_deposits",
+      "fixtureId": "WAL-004",
+      "columns": [
+        {
+          "name": "id",
+          "definition": "id SERIAL PRIMARY KEY"
+        },
+        {
+          "name": "customer_id",
+          "definition": "customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE"
+        },
+        {
+          "name": "amount",
+          "definition": "amount BIGINT NOT NULL CHECK(amount BETWEEN 5000 AND 1000000)"
+        },
+        {
+          "name": "payment_method",
+          "definition": "payment_method TEXT NOT NULL CHECK(payment_method IN ('KBZPay','WavePay'))"
+        },
+        {
+          "name": "proof_file",
+          "definition": "proof_file TEXT NOT NULL"
+        },
+        {
+          "name": "status",
+          "definition": "status TEXT NOT NULL DEFAULT 'Pending'\n          CHECK(status IN ('Pending','Approved','Rejected'))"
+        },
+        {
+          "name": "created_at",
+          "definition": "created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()"
+        },
+        {
+          "name": "reviewed_at",
+          "definition": "reviewed_at TIMESTAMPTZ"
+        },
+        {
+          "name": "rejection_reason",
+          "definition": "rejection_reason TEXT"
+        }
+      ],
+      "constraintFragments": [
+        "id SERIAL PRIMARY KEY",
+        "customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE",
+        "amount BIGINT NOT NULL CHECK(amount BETWEEN 5000 AND 1000000)",
+        "payment_method TEXT NOT NULL CHECK(payment_method IN ('KBZPay','WavePay'))",
+        "status TEXT NOT NULL DEFAULT 'Pending'\n          CHECK(status IN ('Pending','Approved','Rejected'))"
+      ]
+    },
+    {
+      "name": "wallet_transactions",
+      "fixtureId": "WAL-007",
+      "columns": [
+        {
+          "name": "id",
+          "definition": "id SERIAL PRIMARY KEY"
+        },
+        {
+          "name": "customer_id",
+          "definition": "customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE"
+        },
+        {
+          "name": "deposit_id",
+          "definition": "deposit_id INTEGER UNIQUE REFERENCES wallet_deposits(id)"
+        },
+        {
+          "name": "transaction_type",
+          "definition": "transaction_type TEXT NOT NULL\n          CHECK(transaction_type IN ('DEPOSIT','PURCHASE','REFUND','ADJUSTMENT'))"
+        },
+        {
+          "name": "amount",
+          "definition": "amount BIGINT NOT NULL CHECK(amount > 0)"
+        },
+        {
+          "name": "reference_id",
+          "definition": "reference_id TEXT"
+        },
+        {
+          "name": "description",
+          "definition": "description TEXT"
+        },
+        {
+          "name": "created_at",
+          "definition": "created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()"
+        }
+      ],
+      "constraintFragments": [
+        "id SERIAL PRIMARY KEY",
+        "customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE",
+        "deposit_id INTEGER UNIQUE REFERENCES wallet_deposits(id)",
+        "transaction_type TEXT NOT NULL\n          CHECK(transaction_type IN ('DEPOSIT','PURCHASE','REFUND','ADJUSTMENT'))",
+        "amount BIGINT NOT NULL CHECK(amount > 0)"
+      ]
+    },
+    {
+      "name": "wallet_withdrawals",
+      "fixtureId": "WAL-008",
+      "columns": [
+        {
+          "name": "id",
+          "definition": "id SERIAL PRIMARY KEY"
+        },
+        {
+          "name": "customer_id",
+          "definition": "customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE"
+        },
+        {
+          "name": "payout_amount",
+          "definition": "payout_amount BIGINT NOT NULL CHECK(payout_amount > 0)"
+        },
+        {
+          "name": "fee_amount",
+          "definition": "fee_amount BIGINT NOT NULL CHECK(fee_amount >= 0)"
+        },
+        {
+          "name": "total_debit",
+          "definition": "total_debit BIGINT NOT NULL CHECK(total_debit = payout_amount + fee_amount)"
+        },
+        {
+          "name": "payment_method",
+          "definition": "payment_method TEXT NOT NULL CHECK(payment_method IN ('KBZPay','WavePay'))"
+        },
+        {
+          "name": "account_name",
+          "definition": "account_name TEXT NOT NULL"
+        },
+        {
+          "name": "account_number",
+          "definition": "account_number TEXT NOT NULL"
+        },
+        {
+          "name": "request_key",
+          "definition": "request_key TEXT"
+        },
+        {
+          "name": "status",
+          "definition": "status TEXT NOT NULL DEFAULT 'Pending' CHECK(status IN ('Pending','Completed','Rejected'))"
+        },
+        {
+          "name": "created_at",
+          "definition": "created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()"
+        },
+        {
+          "name": "reviewed_at",
+          "definition": "reviewed_at TIMESTAMPTZ"
+        }
+      ],
+      "constraintFragments": [
+        "id SERIAL PRIMARY KEY",
+        "customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE",
+        "payout_amount BIGINT NOT NULL CHECK(payout_amount > 0)",
+        "fee_amount BIGINT NOT NULL CHECK(fee_amount >= 0)",
+        "total_debit BIGINT NOT NULL CHECK(total_debit = payout_amount + fee_amount)",
+        "payment_method TEXT NOT NULL CHECK(payment_method IN ('KBZPay','WavePay'))",
+        "status TEXT NOT NULL DEFAULT 'Pending' CHECK(status IN ('Pending','Completed','Rejected'))"
+      ]
+    },
+    {
+      "name": "proof_deletion_outbox",
+      "fixtureId": "PRT-001",
+      "columns": [
+        {
+          "name": "id",
+          "definition": "id BIGSERIAL PRIMARY KEY"
+        },
+        {
+          "name": "source_table",
+          "definition": "source_table TEXT NOT NULL CHECK(source_table IN ('orders','wallet_deposits'))"
+        },
+        {
+          "name": "source_record_id",
+          "definition": "source_record_id BIGINT NOT NULL"
+        },
+        {
+          "name": "storage_ref",
+          "definition": "storage_ref TEXT NOT NULL"
+        },
+        {
+          "name": "attempts",
+          "definition": "attempts INTEGER NOT NULL DEFAULT 0 CHECK(attempts >= 0)"
+        },
+        {
+          "name": "last_error_code",
+          "definition": "last_error_code TEXT"
+        },
+        {
+          "name": "next_attempt_at",
+          "definition": "next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT NOW()"
+        },
+        {
+          "name": "created_at",
+          "definition": "created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()"
+        }
+      ],
+      "constraintFragments": [
+        "id BIGSERIAL PRIMARY KEY",
+        "source_table TEXT NOT NULL CHECK(source_table IN ('orders','wallet_deposits'))",
+        "attempts INTEGER NOT NULL DEFAULT 0 CHECK(attempts >= 0)",
+        "UNIQUE(source_table,source_record_id,storage_ref)"
+      ]
+    },
+    {
+      "name": "proof_storage_orphan_outbox",
+      "fixtureId": "PRT-004",
+      "columns": [
+        {
+          "name": "id",
+          "definition": "id BIGSERIAL PRIMARY KEY"
+        },
+        {
+          "name": "storage_ref",
+          "definition": "storage_ref TEXT NOT NULL UNIQUE"
+        },
+        {
+          "name": "attempts",
+          "definition": "attempts INTEGER NOT NULL DEFAULT 0 CHECK(attempts >= 0)"
+        },
+        {
+          "name": "last_error_code",
+          "definition": "last_error_code TEXT"
+        },
+        {
+          "name": "next_attempt_at",
+          "definition": "next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT NOW()"
+        },
+        {
+          "name": "created_at",
+          "definition": "created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()"
+        }
+      ],
+      "constraintFragments": [
+        "id BIGSERIAL PRIMARY KEY",
+        "storage_ref TEXT NOT NULL UNIQUE",
+        "attempts INTEGER NOT NULL DEFAULT 0 CHECK(attempts >= 0)"
+      ]
+    },
+    {
+      "name": "order_refund_ledger",
+      "fixtureId": "ORF-001",
+      "columns": [
+        {
+          "name": "order_id",
+          "definition": "order_id INTEGER PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE"
+        },
+        {
+          "name": "customer_id",
+          "definition": "customer_id INTEGER NOT NULL REFERENCES customers(id)"
+        },
+        {
+          "name": "amount",
+          "definition": "amount BIGINT NOT NULL CHECK(amount > 0)"
+        },
+        {
+          "name": "wallet_transaction_id",
+          "definition": "wallet_transaction_id INTEGER UNIQUE REFERENCES wallet_transactions(id)"
+        },
+        {
+          "name": "created_at",
+          "definition": "created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()"
+        }
+      ],
+      "constraintFragments": [
+        "order_id INTEGER PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE",
+        "customer_id INTEGER NOT NULL REFERENCES customers(id)",
+        "amount BIGINT NOT NULL CHECK(amount > 0)",
+        "wallet_transaction_id INTEGER UNIQUE REFERENCES wallet_transactions(id)"
+      ]
+    }
+  ],
+  "indexes": [
+    {
+      "name": "customer_daily_visits_date_idx",
+      "unique": false,
+      "fixtureId": "WEB-002",
+      "sql": "\n    CREATE INDEX IF NOT EXISTS customer_daily_visits_date_idx\n    ON customer_daily_visits(visit_date,customer_id)\n  "
+    },
+    {
+      "name": "supplier_catalog_games_code_unique",
+      "unique": true,
+      "fixtureId": "WEB-012",
+      "sql": "\n    CREATE UNIQUE INDEX IF NOT EXISTS supplier_catalog_games_code_unique\n    ON supplier_catalog_games(provider_id, supplier_game_code)\n    WHERE supplier_game_code IS NOT NULL AND supplier_game_code <> ''\n  "
+    },
+    {
+      "name": "supplier_catalog_packages_code_unique",
+      "unique": true,
+      "fixtureId": "WEB-014",
+      "sql": "\n    CREATE UNIQUE INDEX IF NOT EXISTS supplier_catalog_packages_code_unique\n    ON supplier_catalog_packages(provider_id, supplier_package_code)\n    WHERE supplier_package_code IS NOT NULL AND supplier_package_code <> ''\n  "
+    },
+    {
+      "name": "supplier_price_history_package_idx",
+      "unique": false,
+      "fixtureId": "WEB-016",
+      "sql": "\n    CREATE INDEX IF NOT EXISTS supplier_price_history_package_idx\n    ON supplier_price_history(provider_id, supplier_catalog_package_id, changed_at DESC)\n  "
+    },
+    {
+      "name": "store_package_price_history_changed_idx",
+      "unique": false,
+      "fixtureId": "WEB-018",
+      "sql": "\n    CREATE INDEX IF NOT EXISTS store_package_price_history_changed_idx\n    ON store_package_price_history(changed_at DESC, id DESC)\n  "
+    },
+    {
+      "name": "pricing_settings_history_changed_idx",
+      "unique": false,
+      "fixtureId": "WEB-022",
+      "sql": "\n    CREATE INDEX IF NOT EXISTS pricing_settings_history_changed_idx\n    ON pricing_settings_history(changed_at DESC, id DESC)\n  "
+    },
+    {
+      "name": "supplier_game_mappings_catalog_idx",
+      "unique": false,
+      "fixtureId": "WEB-025",
+      "sql": "\n    CREATE INDEX IF NOT EXISTS supplier_game_mappings_catalog_idx\n    ON supplier_game_mappings(provider_id, supplier_catalog_game_id)\n  "
+    },
+    {
+      "name": "supplier_package_mappings_catalog_idx",
+      "unique": false,
+      "fixtureId": "WEB-028",
+      "sql": "\n    CREATE INDEX IF NOT EXISTS supplier_package_mappings_catalog_idx\n    ON supplier_package_mappings(provider_id, supplier_catalog_package_id)\n  "
+    },
+    {
+      "name": "supplier_orders_provider_status_idx",
+      "unique": false,
+      "fixtureId": "WEB-030",
+      "sql": "\n    CREATE INDEX IF NOT EXISTS supplier_orders_provider_status_idx\n    ON supplier_orders(provider_id, status, id DESC)\n  "
+    },
+    {
+      "name": "supplier_orders_order_attempt_unique",
+      "unique": true,
+      "fixtureId": "WEB-033",
+      "sql": "\n    CREATE UNIQUE INDEX IF NOT EXISTS supplier_orders_order_attempt_unique\n    ON supplier_orders(order_id, attempt_number)\n  "
+    },
+    {
+      "name": "supplier_orders_order_history_idx",
+      "unique": false,
+      "fixtureId": "WEB-034",
+      "sql": "\n    CREATE INDEX IF NOT EXISTS supplier_orders_order_history_idx\n    ON supplier_orders(order_id, id DESC)\n  "
+    },
+    {
+      "name": "supplier_attempt_reconciliations_order_idx",
+      "unique": false,
+      "fixtureId": "WEB-037",
+      "sql": "\n    CREATE INDEX IF NOT EXISTS supplier_attempt_reconciliations_order_idx\n    ON supplier_attempt_reconciliations(order_id, created_at DESC, id DESC)\n  "
+    },
+    {
+      "name": "supplier_package_mappings_package_idx",
+      "unique": false,
+      "fixtureId": "WEB-038",
+      "sql": "\n    CREATE INDEX IF NOT EXISTS supplier_package_mappings_package_idx\n\n    ON supplier_package_mappings(package_id)\n  "
+    },
+    {
+      "name": "supplier_order_outbox_pending_idx",
+      "unique": false,
+      "fixtureId": "OUT-002",
+      "sql": "\n      CREATE INDEX IF NOT EXISTS supplier_order_outbox_pending_idx\n      ON supplier_order_outbox(available_at, id)\n      WHERE status = 'Pending'\n    "
+    },
+    {
+      "name": "supplier_order_outbox_order_idx",
+      "unique": false,
+      "fixtureId": "OUT-003",
+      "sql": "\n      CREATE INDEX IF NOT EXISTS supplier_order_outbox_order_idx\n      ON supplier_order_outbox(order_id, id DESC)\n    "
+    },
+    {
+      "name": "supplier_webhook_events_pending_idx",
+      "unique": false,
+      "fixtureId": "PWI-002",
+      "sql": "\n      CREATE INDEX IF NOT EXISTS supplier_webhook_events_pending_idx\n      ON supplier_webhook_events(received_at, event_id)\n      WHERE status = 'Pending'\n    "
+    },
+    {
+      "name": "wallet_withdrawals_customer_request_key_uidx",
+      "unique": true,
+      "fixtureId": "WAL-010",
+      "sql": "\n      CREATE UNIQUE INDEX IF NOT EXISTS wallet_withdrawals_customer_request_key_uidx\n      ON wallet_withdrawals(customer_id,request_key)\n      WHERE request_key IS NOT NULL\n    "
+    },
+    {
+      "name": "wallet_withdrawals_customer_idx",
+      "unique": false,
+      "fixtureId": "WAL-011",
+      "sql": "\n      CREATE INDEX IF NOT EXISTS wallet_withdrawals_customer_idx\n      ON wallet_withdrawals(customer_id,id DESC)\n    "
+    },
+    {
+      "name": "wallet_withdrawals_status_idx",
+      "unique": false,
+      "fixtureId": "WAL-012",
+      "sql": "\n      CREATE INDEX IF NOT EXISTS wallet_withdrawals_status_idx\n      ON wallet_withdrawals(status,id DESC)\n    "
+    },
+    {
+      "name": "wallet_deposits_customer_idx",
+      "unique": false,
+      "fixtureId": "WAL-015",
+      "sql": "\n      CREATE INDEX IF NOT EXISTS wallet_deposits_customer_idx\n      ON wallet_deposits(customer_id,id DESC)\n    "
+    },
+    {
+      "name": "wallet_transactions_customer_idx",
+      "unique": false,
+      "fixtureId": "WAL-016",
+      "sql": "\n      CREATE INDEX IF NOT EXISTS wallet_transactions_customer_idx\n      ON wallet_transactions(customer_id,id DESC)\n    "
+    },
+    {
+      "name": "proof_deletion_outbox_created_idx",
+      "unique": false,
+      "fixtureId": "PRT-003",
+      "sql": "\n    CREATE INDEX IF NOT EXISTS proof_deletion_outbox_created_idx\n    ON proof_deletion_outbox(created_at,id)\n  "
+    },
+    {
+      "name": "proof_storage_orphan_outbox_created_idx",
+      "unique": false,
+      "fixtureId": "PRT-005",
+      "sql": "\n    CREATE INDEX IF NOT EXISTS proof_storage_orphan_outbox_created_idx\n    ON proof_storage_orphan_outbox(created_at,id)\n  "
+    }
+  ],
+  "alterStatements": [
+    {
+      "fixtureId": "WEB-005",
+      "sql": "\n    ALTER TABLE packages\n    ADD COLUMN IF NOT EXISTS price_usd NUMERIC(18,6)\n  "
+    },
+    {
+      "fixtureId": "WEB-006",
+      "sql": "\n    DO $$\n    BEGIN\n      IF EXISTS (\n        SELECT 1 FROM information_schema.columns\n        WHERE table_schema=current_schema()\n          AND table_name='packages'\n          AND column_name='price_usd'\n          AND (numeric_precision<>18 OR numeric_scale<>6)\n      ) THEN\n        ALTER TABLE packages\n        ALTER COLUMN price_usd TYPE NUMERIC(18,6)\n        USING price_usd::numeric(18,6);\n      END IF;\n    END $$\n  "
+    },
+    {
+      "fixtureId": "WEB-019",
+      "sql": "\n    ALTER TABLE store_package_price_history\n    ADD COLUMN IF NOT EXISTS change_source TEXT NOT NULL DEFAULT 'supplier_auto',\n    ADD COLUMN IF NOT EXISTS old_package_title TEXT\n  "
+    },
+    {
+      "fixtureId": "WEB-020",
+      "sql": "\n    ALTER TABLE store_package_price_history\n    ALTER COLUMN old_supplier_cost_usd DROP NOT NULL,\n    ALTER COLUMN new_supplier_cost_usd DROP NOT NULL\n  "
+    },
+    {
+      "fixtureId": "WEB-023",
+      "sql": "\n    ALTER TABLE supplier_game_mappings\n    ALTER COLUMN supplier_game_code DROP NOT NULL\n  "
+    },
+    {
+      "fixtureId": "WEB-024",
+      "sql": "\n    ALTER TABLE supplier_game_mappings\n    ADD COLUMN IF NOT EXISTS supplier_catalog_game_id INTEGER\n    REFERENCES supplier_catalog_games(id) ON DELETE SET NULL\n  "
+    },
+    {
+      "fixtureId": "WEB-026",
+      "sql": "\n    ALTER TABLE supplier_package_mappings\n    ALTER COLUMN supplier_package_code DROP NOT NULL\n  "
+    },
+    {
+      "fixtureId": "WEB-027",
+      "sql": "\n    ALTER TABLE supplier_package_mappings\n    ADD COLUMN IF NOT EXISTS supplier_catalog_package_id INTEGER\n    REFERENCES supplier_catalog_packages(id) ON DELETE SET NULL\n  "
+    },
+    {
+      "fixtureId": "WEB-031",
+      "sql": "\n    ALTER TABLE supplier_orders\n    DROP CONSTRAINT IF EXISTS supplier_orders_order_id_key\n  "
+    },
+    {
+      "fixtureId": "WEB-032",
+      "sql": "\n    ALTER TABLE supplier_orders\n    ADD COLUMN IF NOT EXISTS attempt_number INTEGER NOT NULL DEFAULT 1\n    CHECK(attempt_number >= 1)\n  "
+    },
+    {
+      "fixtureId": "WEB-041",
+      "sql": "\n    ALTER TABLE game_topup_settings\n      ADD COLUMN IF NOT EXISTS server_input_type TEXT NOT NULL DEFAULT 'text',\n      ADD COLUMN IF NOT EXISTS server_options JSONB NOT NULL DEFAULT '[]'::jsonb,\n      ADD COLUMN IF NOT EXISTS server_label TEXT NOT NULL DEFAULT 'Server ID'\n  "
+    },
+    {
+      "fixtureId": "WAL-005",
+      "sql": "\n      ALTER TABLE wallet_deposits\n      DROP CONSTRAINT IF EXISTS wallet_deposits_status_check\n    "
+    },
+    {
+      "fixtureId": "WAL-006",
+      "sql": "\n      ALTER TABLE wallet_deposits\n      ADD CONSTRAINT wallet_deposits_status_check\n      CHECK(status IN ('Pending','Approved','Completed','Rejected'))\n    "
+    },
+    {
+      "fixtureId": "WAL-009",
+      "sql": "\n      ALTER TABLE wallet_withdrawals\n      ADD COLUMN IF NOT EXISTS request_key TEXT\n    "
+    },
+    {
+      "fixtureId": "WAL-013",
+      "sql": "\n      ALTER TABLE wallet_transactions\n      DROP CONSTRAINT IF EXISTS wallet_transactions_transaction_type_check\n    "
+    },
+    {
+      "fixtureId": "WAL-014",
+      "sql": "\n      ALTER TABLE wallet_transactions\n      ADD CONSTRAINT wallet_transactions_transaction_type_check\n      CHECK(transaction_type IN ('DEPOSIT','PURCHASE','REFUND','ADJUSTMENT','REFERRAL_BONUS','WITHDRAWAL_DEBIT','WITHDRAWAL_PAYOUT','WITHDRAWAL_FEE','WITHDRAWAL_REFUND'))\n    "
+    },
+    {
+      "fixtureId": "PRT-002",
+      "sql": "\n    ALTER TABLE proof_deletion_outbox\n    ADD COLUMN IF NOT EXISTS next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT NOW()\n  "
+    }
+  ],
+  "otherStatements": [
+    {
+      "fixtureId": "WEB-004",
+      "sha256": "5ecf99800bc575bdcd96cec9a947950be56bc71896e4f9f63d6807a305f1b133",
+      "sql": "\n    INSERT INTO store_settings(key,value)\n    VALUES('usd_mmk_rate',6000),('profit_margin_percent',3.5)\n    ON CONFLICT(key) DO NOTHING\n  "
+    },
+    {
+      "fixtureId": "WEB-007",
+      "sha256": "0ca2d3ff107e181a5c88ad105ca4eeb558ae63125dc44eccec0c044c9713433f",
+      "sql": "\n    UPDATE packages\n    SET price_usd=ROUND(price::numeric/6000,4)\n    WHERE price_usd IS NULL\n  "
+    },
+    {
+      "fixtureId": "WEB-039",
+      "sha256": "8e2e968bcf5b90145fb15f551232192858132bcfae57a8d058ba3fc044fac167",
+      "sql": "\n    INSERT INTO supplier_providers (code, name, base_url, enabled)\n    VALUES\n      ('HEXZ', 'Hexz Distribution', NULL, FALSE),\n      ('PACKETUP', 'PacketUP', NULL, FALSE),\n      ('IMOTOP', 'iMo Top', NULL, FALSE)\n    ON CONFLICT(code) DO NOTHING\n  "
+    },
+    {
+      "fixtureId": "WEB-042",
+      "sha256": "a48d70757c0335d56f124722936ca9c84d3f1c810b518be948b768b5fb26352b",
+      "sql": "\n    INSERT INTO game_topup_settings(game_id)\n    SELECT id FROM games\n    ON CONFLICT(game_id) DO NOTHING\n  "
+    },
+    {
+      "fixtureId": "WAL-002",
+      "sha256": "2ab8ff59da727f6536b1fe101c938df79c4deedf7e5588de1974972beb262b34",
+      "sql": "\n      INSERT INTO wallet_payment_settings(payment_method)\n      VALUES ('KBZPay'),('WavePay')\n      ON CONFLICT(payment_method) DO NOTHING\n    "
+    },
+    {
+      "fixtureId": "ORF-002",
+      "sha256": "f925361f134f77462a0bd3bf05a5006e9008547ad87f6c70b2821f94c4887348",
+      "sql": "\n    WITH legacy_refunds AS (\n      SELECT\n        id,\n        customer_id,\n        amount,\n        CASE\n          WHEN reference_id LIKE 'ORDER_REFUND:%'\n            AND split_part(reference_id,':',1)='ORDER_REFUND'\n            AND char_length(split_part(reference_id,':',2)) BETWEEN 1 AND 10\n            AND translate(split_part(reference_id,':',2),'0123456789','')=''\n          THEN\n            CASE\n              WHEN split_part(reference_id,':',2)::NUMERIC BETWEEN 1 AND 2147483647\n              THEN split_part(reference_id,':',2)::INTEGER\n            END\n        END AS order_id\n      FROM wallet_transactions\n      WHERE transaction_type='REFUND'\n    )\n    INSERT INTO order_refund_ledger(order_id,customer_id,amount,wallet_transaction_id)\n    SELECT DISTINCT ON (legacy_refunds.order_id)\n      legacy_refunds.order_id,\n      legacy_refunds.customer_id,\n      legacy_refunds.amount,\n      legacy_refunds.id\n    FROM legacy_refunds\n    JOIN orders ON orders.id=legacy_refunds.order_id\n    WHERE legacy_refunds.order_id IS NOT NULL\n    ORDER BY legacy_refunds.order_id,legacy_refunds.id ASC\n    ON CONFLICT(order_id) DO NOTHING\n  "
+    }
+  ]
+}
