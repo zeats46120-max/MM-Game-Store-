@@ -219,10 +219,29 @@ test("all 70 captured startup SQL payloads replay in the audited interleaving on
       schema,
       expected: deepFreeze(replayedCatalog)
     }), true);
+    const readonlyCatalogClient = createReadOnlyClient(client);
     assert.equal(await verifyStartupSchemaCatalogCandidate(
-      createReadOnlyClient(client),
+      readonlyCatalogClient,
       schema
     ), true);
+
+    await client.query("UPDATE packages SET price_usd = NULL WHERE id = 1");
+    assert.equal(await verifyStartupSchemaCatalogCandidate(readonlyCatalogClient, schema), false,
+      "missing package USD price must fail data readiness");
+    await client.query("UPDATE packages SET price_usd = 1.000000 WHERE id = 1");
+
+    await client.query("DELETE FROM wallet_payment_settings WHERE payment_method = 'KBZPay'");
+    assert.equal(await verifyStartupSchemaCatalogCandidate(readonlyCatalogClient, schema), false,
+      "missing payment method seed must fail data readiness");
+    await client.query(
+      "INSERT INTO wallet_payment_settings(payment_method) VALUES ('KBZPay')"
+    );
+
+    await client.query("DELETE FROM game_topup_settings WHERE game_id = 1");
+    assert.equal(await verifyStartupSchemaCatalogCandidate(readonlyCatalogClient, schema), false,
+      "missing per-game top-up settings must fail data readiness");
+    await client.query("INSERT INTO game_topup_settings(game_id) VALUES (1)");
+
     console.log("STARTUP_SCHEMA_CATALOG_SNAPSHOT_BEGIN");
     console.log(JSON.stringify(snapshot));
     console.log("STARTUP_SCHEMA_CATALOG_SNAPSHOT_END");
