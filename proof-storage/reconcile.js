@@ -89,6 +89,12 @@ async function reconcileProofStorage({
     }
     summary.pages++;
     for (const item of page.objects) {
+      // Count every returned object, including malformed/unsupported keys, so
+      // an unexpected bucket listing cannot bypass the total-work limit.
+      summary.listedObjects++;
+      if (summary.listedObjects > maxObjects) {
+        throw limitError("PROOF_RECONCILE_OBJECT_LIMIT", "Bucket object limit exceeded; reconciliation stopped without a partial report");
+      }
       if (typeof item.key !== "string" || !item.key.startsWith("proofs/v1/")) {
         summary.unsupportedObjects++;
         continue;
@@ -98,10 +104,6 @@ async function reconcileProofStorage({
       } catch (_) {
         summary.unsupportedObjects++;
         continue;
-      }
-      summary.listedObjects++;
-      if (summary.listedObjects > maxObjects) {
-        throw limitError("PROOF_RECONCILE_OBJECT_LIMIT", "Bucket object limit exceeded; reconciliation stopped without a partial report");
       }
       found.add(item.key);
       if (!referenced.has(item.key)) summary.unreferencedObjects++;
