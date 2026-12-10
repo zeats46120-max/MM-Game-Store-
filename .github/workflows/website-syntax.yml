@@ -29,6 +29,8 @@ jobs:
         run: node --check order-refunds.js
       - name: Check supplier worker entrypoint syntax
         run: node --check supplier-worker.pg.js
+      - name: Check pool close helper syntax
+        run: node --check pool-close-once.js
       - name: Check referral module syntax
         run: node --check referral-rewards.js
       - name: Check PacketUP adapter syntax
