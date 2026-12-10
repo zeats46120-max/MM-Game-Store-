@@ -1,0 +1,107 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const {
+  canonicalMigrationBytes,
+  computeMigrationChecksum,
+  validateMigrationManifest
+} = require("../src/db/migrations/manifest-utils");
+
+function makeMigration(version, name, payloads = ["CREATE TABLE sample (id INTEGER)"], transactional = true) {
+  const migration = {
+    version,
+    name,
+    transactional,
+    payloads: Object.freeze([...payloads]),
+    up: async () => {}
+  };
+  return Object.freeze({
+    ...migration,
+    checksum: computeMigrationChecksum(migration)
+  });
+}
+
+test("migration checksum is deterministic and covers version, name, transaction mode, and exact SQL bytes", () => {
+  const base = {
+    version: 1,
+    name: "sample-schema",
+    transactional: true,
+    payloads: ["CREATE TABLE sample (id INTEGER)"]
+  };
+  const checksum = computeMigrationChecksum(base);
+  assert.equal(checksum, computeMigrationChecksum(base));
+  assert.match(checksum, /^[a-f0-9]{64}$/);
+  assert.notEqual(checksum, computeMigrationChecksum({ ...base, version: 2 }));
+  assert.notEqual(checksum, computeMigrationChecksum({ ...base, name: "sample-schema-next" }));
+  assert.notEqual(checksum, computeMigrationChecksum({ ...base, transactional: false }));
+  assert.notEqual(checksum, computeMigrationChecksum({
+    ...base,
+    payloads: ["CREATE TABLE sample (id INTEGER);"]
+  }));
+  assert.equal(canonicalMigrationBytes(base).toString("utf8").includes("mmgs-migration-checksum-v1"), true);
+});
+
+test("manifest validator accepts frozen, ordered descriptors with matching checksums", () => {
+  const manifest = Object.freeze([
+    makeMigration(1, "sample-schema"),
+    makeMigration(2, "sample-seed", ["INSERT INTO sample(id) VALUES(1)"], true)
+  ]);
+  assert.equal(validateMigrationManifest(manifest), true);
+});
+
+test("manifest validator rejects mutable manifests and descriptors", () => {
+  const valid = makeMigration(1, "sample-schema");
+  assert.throws(() => validateMigrationManifest([valid]), /frozen array/);
+  const mutablePayloads = ["CREATE TABLE sample (id INTEGER)"];
+  const mutableDescriptor = Object.freeze({
+    version: 1,
+    name: "sample-schema",
+    transactional: true,
+    payloads: mutablePayloads,
+    checksum: computeMigrationChecksum({
+      version: 1,
+      name: "sample-schema",
+      transactional: true,
+      payloads: mutablePayloads
+    }),
+    up: async () => {}
+  });
+  assert.throws(() => validateMigrationManifest(Object.freeze([mutableDescriptor])), /payload arrays must be frozen/);
+});
+
+test("manifest validator rejects duplicate IDs/names and non-ascending versions", () => {
+  const first = makeMigration(1, "sample-schema");
+  const duplicateVersion = makeMigration(1, "sample-seed");
+  const duplicateName = makeMigration(2, "sample-schema");
+  const descending = makeMigration(3, "sample-next");
+  assert.throws(() => validateMigrationManifest(Object.freeze([first, duplicateVersion])), /must be unique/);
+  assert.throws(() => validateMigrationManifest(Object.freeze([first, duplicateName])), /must be unique/);
+  assert.throws(() => validateMigrationManifest(Object.freeze([descending, makeMigration(2, "sample-old")])), /ascending version order/);
+});
+
+test("manifest validator rejects checksum drift, missing callbacks, and malformed fields", () => {
+  const valid = makeMigration(1, "sample-schema");
+  const drifted = Object.freeze({ ...valid, payloads: Object.freeze(["DROP TABLE sample"]) });
+  assert.throws(() => validateMigrationManifest(Object.freeze([drifted])), /checksum does not match/);
+  const noUp = Object.freeze({ ...valid, up: undefined });
+  assert.throws(() => validateMigrationManifest(Object.freeze([noUp])), /up\(client\) callback is required/);
+  assert.throws(() => computeMigrationChecksum({
+    version: 0,
+    name: "bad name",
+    transactional: true,
+    payloads: []
+  }), /positive safe integer/);
+  assert.throws(() => computeMigrationChecksum({
+    version: 1,
+    name: "Bad_Name",
+    transactional: true,
+    payloads: ["SELECT 1"]
+  }), /stable kebab-case/);
+  assert.throws(() => computeMigrationChecksum({
+    version: 1,
+    name: "sample",
+    transactional: "true",
+    payloads: ["SELECT 1"]
+  }), /transaction mode must be explicit/);
+});
