@@ -63,8 +63,13 @@ async function reconcileProofStorage({ pool, storage, pageSize = 500 }) {
   const seenTokens = new Set();
   do {
     const page = await storage.list({ continuationToken, maxKeys: pageSize });
+    if (!page || !Array.isArray(page.objects) || typeof page.isTruncated !== "boolean") {
+      const error = new Error("Object listing returned an invalid page");
+      error.code = "PROOF_STORAGE_LIST_RESPONSE_INVALID";
+      throw error;
+    }
     summary.pages++;
-    for (const item of page.objects || []) {
+    for (const item of page.objects) {
       if (typeof item.key !== "string" || !item.key.startsWith("proofs/v1/")) {
         summary.unsupportedObjects++;
         continue;
@@ -80,6 +85,11 @@ async function reconcileProofStorage({ pool, storage, pageSize = 500 }) {
       if (!referenced.has(item.key)) summary.unreferencedObjects++;
     }
     const next = page.nextContinuationToken || null;
+    if (!page.isTruncated && next) {
+      const error = new Error("Complete object listing unexpectedly returned a continuation token");
+      error.code = "PROOF_STORAGE_LIST_TOKEN_UNEXPECTED";
+      throw error;
+    }
     if (next && seenTokens.has(next)) {
       const error = new Error("Object listing repeated a continuation token");
       error.code = "PROOF_STORAGE_LIST_PAGINATION_LOOP";
