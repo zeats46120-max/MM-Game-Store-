@@ -1,7 +1,7 @@
 # Advisory-lock inventory — partial source audit
 
 Date: 2026-12-10
-Reviewed ref: `fix/staging-proof-cleanup-guard`
+Reviewed ref: `feat/explicit-startup-migration-gate` (commit `59bcb504cd042c4ec1c982c0408004b47a92f037`)
 Status: partial static inventory; **not sufficient to reserve a migration lock key**.
 
 No database connection or SQL execution was performed.
@@ -24,6 +24,19 @@ The pricing/package locks are also acquired in multiple route handlers in `serve
 - `hashtext($1)` and `hashtextextended($1, 0)` are derived keys. Their runtime values are data-dependent; this source inventory does not enumerate those values.
 - Transaction-level locks release at transaction end. The migration runner contract requires a **session-level** lock on one dedicated connection held across per-migration transactions. The lock form and lifecycle therefore need to be reviewed independently of existing transaction locks.
 - The wallet migration's `(74125, 1)` and wallet operation's `(74125, hashtext($1))` share the same two-key namespace. A collision is possible if the derived hash equals `1`; preserve this existing behavior during extraction and assess it separately rather than silently changing a live key.
+
+## Additional scan performed on the migration-gate branch
+
+The following additional tracked application, proof-storage, supplier, script, and test files were screened for direct advisory-lock SQL/function references. No additional direct lock expressions were found in these files:
+
+- Application and worker modules: `server.js`, `supplier-worker.pg.js`, `supplier-outbox-worker.js`, `wallet-deposits.js`, `wallet-withdrawals.js`, `referral-rewards.js`, `graceful-shutdown.js`, `session-security.js`.
+- Proof-storage modules: `proof-storage/database-target.js`, `inventory.js`, `routes.js`, `runtime.js`, `s3.js`, `references.js`, `validation.js`, `reconcile.js`, `migrate.js`.
+- Scripts and supplier modules: health/proof-storage scripts, `suppliers/packetup-client.js`, `packetup-webhook-processor.js`, and `packetup-webhook.js`.
+- Tests: customer idempotency, order-refund safety, PacketUP webhook/client, proof-storage, referral, session, supplier-outbox/worker, wallet API/UI, health, and graceful-shutdown tests.
+
+The tests that explicitly mention advisory locks include the customer-order-idempotency PostgreSQL integration test, proof-storage deposit-upload test, proof-storage migration test, and wallet-proof-retention concurrency test. These are test references to already identified lock behavior, not additional lock reservations.
+
+This was a targeted source-text scan, not a formal proof that no indirect wrapper, generated SQL, or uninspected artifact can acquire advisory locks. The inventory therefore remains partial and does not authorize selection of a migration lock key.
 
 ## What remains before selecting a migration lock
 
