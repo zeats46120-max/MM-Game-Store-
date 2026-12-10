@@ -47,6 +47,7 @@ jobs:
           node --check proof-storage/runtime.js
           node --check proof-storage/routes.js
           node --check proof-storage/validation.js
+          node --check proof-storage/deposit-upload.js
           node --check proof-storage/database-target.js
       - name: Check proof migration engine syntax
         run: node --check proof-storage/migrate.js
