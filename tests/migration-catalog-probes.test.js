@@ -12,40 +12,33 @@ function freezeExpected() {
   const relation = Object.freeze({
     name: "catalog_probe",
     kind: "r",
+    persistence: "p",
     columns: Object.freeze([
       Object.freeze({
-        name: "id",
-        dataType: "integer",
-        notNull: true,
-        defaultExpression: null
+        name: "id", dataType: "integer", notNull: true,
+        identityKind: "", generatedKind: "", defaultExpression: null
       }),
       Object.freeze({
-        name: "label",
-        dataType: "text",
-        notNull: false,
-        defaultExpression: "'ok'::text"
+        name: "label", dataType: "text", notNull: false,
+        identityKind: "", generatedKind: "", defaultExpression: "'ok'::text"
       })
     ]),
     constraints: Object.freeze([
       Object.freeze({
-        name: "catalog_probe_pkey",
-        type: "p",
-        definition: "PRIMARY KEY (id)",
-        validated: true
+        name: "catalog_probe_pkey", type: "p", definition: "PRIMARY KEY (id)",
+        validated: true, deferrable: false, initiallyDeferred: false, noInherit: false
       }),
       Object.freeze({
-        name: "catalog_probe_label_check",
-        type: "c",
-        definition: "CHECK ((label <> ''::text))",
-        validated: true
+        name: "catalog_probe_label_check", type: "c", definition: "CHECK ((label <> ''::text))",
+        validated: true, deferrable: false, initiallyDeferred: false, noInherit: false
       })
     ]),
     indexes: Object.freeze([
       Object.freeze({
         name: "catalog_probe_pkey",
         definition: "CREATE UNIQUE INDEX catalog_probe_pkey ON catalog_probe USING btree (id)",
-        valid: true,
-        ready: true
+        valid: true, ready: true, live: true, uniqueIndex: true, primaryIndex: true,
+        exclusionIndex: false, nullsNotDistinct: false
       })
     ])
   });
@@ -55,17 +48,26 @@ function freezeExpected() {
 function createClient(overrides = {}) {
   const calls = [];
   const rows = {
-    relations: [{ name: "catalog_probe", kind: "r" }],
+    relations: [{ name: "catalog_probe", kind: "r", persistence: "p" }],
     columns: [
-      { relation: "catalog_probe", name: "id", data_type: "integer", not_null: true, default_expression: null },
-      { relation: "catalog_probe", name: "label", data_type: "text", not_null: false, default_expression: "'ok'::text" }
+      { relation: "catalog_probe", name: "id", data_type: "integer", not_null: true,
+        identity_kind: "", generated_kind: "", default_expression: null },
+      { relation: "catalog_probe", name: "label", data_type: "text", not_null: false,
+        identity_kind: "", generated_kind: "", default_expression: "'ok'::text" }
     ],
     constraints: [
-      { relation: "catalog_probe", name: "catalog_probe_pkey", type: "p", definition: "PRIMARY KEY (id)", validated: true },
-      { relation: "catalog_probe", name: "catalog_probe_label_check", type: "c", definition: "CHECK ((label <> ''::text))", validated: true }
+      { relation: "catalog_probe", name: "catalog_probe_pkey", type: "p",
+        definition: "PRIMARY KEY (id)", validated: true, deferrable: false,
+        initially_deferred: false, no_inherit: false },
+      { relation: "catalog_probe", name: "catalog_probe_label_check", type: "c",
+        definition: "CHECK ((label <> ''::text))", validated: true, deferrable: false,
+        initially_deferred: false, no_inherit: false }
     ],
     indexes: [
-      { relation: "catalog_probe", name: "catalog_probe_pkey", definition: "CREATE UNIQUE INDEX catalog_probe_pkey ON catalog_probe USING btree (id)", valid: true, ready: true }
+      { relation: "catalog_probe", name: "catalog_probe_pkey",
+        definition: "CREATE UNIQUE INDEX catalog_probe_pkey ON catalog_probe USING btree (id)",
+        valid: true, ready: true, live: true, unique_index: true, primary_index: true,
+        exclusion_index: false, nulls_not_distinct: false }
     ],
     ...overrides
   };
@@ -83,9 +85,7 @@ function createClient(overrides = {}) {
 test("catalog verifier compares exact relations, columns, constraints, and indexes", async () => {
   const client = createClient();
   assert.equal(await verifySchemaCatalog({
-    client,
-    schema: "public",
-    expected: freezeExpected()
+    client, schema: "public", expected: freezeExpected()
   }), true);
   assert.deepEqual(client.calls.map(call => call.name).sort(),
     ["columns", "constraints", "indexes", "relations"]);
@@ -99,9 +99,12 @@ test("catalog verifier fails closed when any catalog property drifts", async () 
   const expected = freezeExpected();
   const cases = [
     { relations: [] },
-    { columns: [{ relation: "catalog_probe", name: "id", data_type: "bigint", not_null: true, default_expression: null }] },
+    { columns: [{ relation: "catalog_probe", name: "id", data_type: "bigint", not_null: true,
+      identity_kind: "", generated_kind: "", default_expression: null }] },
     { constraints: [] },
-    { indexes: [{ relation: "catalog_probe", name: "catalog_probe_pkey", definition: "CREATE INDEX wrong", valid: true, ready: true }] }
+    { indexes: [{ relation: "catalog_probe", name: "catalog_probe_pkey", definition: "CREATE INDEX wrong",
+      valid: true, ready: true, live: true, unique_index: true, primary_index: true,
+      exclusion_index: false, nulls_not_distinct: false }] }
   ];
   for (const change of cases) {
     const client = createClient(change);
@@ -113,19 +116,18 @@ test("catalog verifier rejects mutable expectations and unsafe schema identifier
   const client = createClient();
   await assert.rejects(
     verifySchemaCatalog({
-      client,
-      schema: "public; DROP SCHEMA public",
-      expected: freezeExpected()
+      client, schema: "public; DROP SCHEMA public", expected: freezeExpected()
     }),
     /explicit schema name/
   );
   await assert.rejects(
-    verifySchemaCatalog({
-      client,
-      schema: "public",
-      expected: { relations: [] }
-    }),
-    /non-empty expected relation catalog/
+    verifySchemaCatalog({ client, schema: "public", expected: { relations: [] } }),
+    /frozen expected relation catalog/
+  );
+  const mutable = { ...freezeExpected(), relations: [...freezeExpected().relations] };
+  await assert.rejects(
+    verifySchemaCatalog({ client, schema: "public", expected: mutable }),
+    /frozen expected relation catalog/
   );
 });
 
