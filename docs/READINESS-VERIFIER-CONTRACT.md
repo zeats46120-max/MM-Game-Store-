@@ -35,6 +35,12 @@ Forbidden operations include all DDL, DML, transaction control, advisory locks, 
 
 The implementation must be tested with a PostgreSQL role that has CONNECT and SELECT access to the required relations but no CREATE, INSERT, UPDATE, DELETE, TRUNCATE, sequence USAGE/UPDATE, or schema ownership privileges. The verifier must pass when the schema is correct and must not be able to repair a missing object.
 
+## Schema probe inventory
+
+The source-derived relation, column, index, ALTER TABLE, baseline-dependency, and data-invariant checklist is maintained in `docs/READINESS-SCHEMA-PROBE-INVENTORY.md`. It is derived from the 70 frozen startup SQL payload fixtures (42 inline and 28 helper statements), and a regression test verifies that its relation/index/ALTER coverage stays aligned with those fixtures.
+
+That inventory is a review aid, not runtime authority. Before implementing catalog comparisons, an independent reviewer must verify every expected type, nullability, default, constraint, foreign-key action, index key/predicate, and data invariant against the exact fixture payloads and application runtime query dependencies. The final immutable runtime manifest must be separate from editable documentation and fixture files.
+
 ## Required checks and order
 
 1. Database connectivity: a minimal `SELECT 1`.
