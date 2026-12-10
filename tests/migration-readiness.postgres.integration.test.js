@@ -92,6 +92,7 @@ test("catalog verifier checks real PostgreSQL metadata through a SELECT-only rol
   skip: !connectionString && "TEST_DATABASE_URL is required"
 }, async () => {
   const { CATALOG_QUERIES, verifySchemaCatalog } = require("../src/db/migrations/catalog-probes");
+  const { createReadOnlyClient } = require("../src/db/migrations/readiness");
   const adminPool = new Pool({ connectionString, max: 1 });
   let admin;
   let schemaCreated = false;
@@ -170,13 +171,14 @@ test("catalog verifier checks real PostgreSQL metadata through a SELECT-only rol
     });
 
     await admin.query('SET ROLE "' + role + '"');
-    assert.equal(await verifySchemaCatalog({ client: admin, schema, expected }), true);
+    const readonlyClient = createReadOnlyClient(admin);
+    assert.equal(await verifySchemaCatalog({ client: readonlyClient, schema, expected }), true);
     await admin.query("RESET ROLE");
     await admin.query(
       'ALTER TABLE "' + schema + '".catalog_probe ALTER COLUMN label TYPE VARCHAR(20)'
     );
     await admin.query('SET ROLE "' + role + '"');
-    assert.equal(await verifySchemaCatalog({ client: admin, schema, expected }), false);
+    assert.equal(await verifySchemaCatalog({ client: readonlyClient, schema, expected }), false);
   } finally {
     if (admin) {
       await admin.query("RESET ROLE").catch(() => {});
