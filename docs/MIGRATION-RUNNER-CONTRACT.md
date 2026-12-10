@@ -21,6 +21,18 @@ The runner must satisfy all of these invariants:
 9. **Workers after readiness:** cleanup is not started by the migration runner. Application workers start only after readiness passes and only under explicit enablement.
 10. **No production access:** production targets must be rejected before opening a database connection, using a separately maintained denylist/fingerprint plus the explicit staging marker. A marker alone is not proof that a URL is staging.
 
+## Additional startup-path findings from wrapper/lifecycle trace
+
+The database access layer currently uses direct `pg` `Pool` instances in both `server.pg.js` and `supplier-worker.pg.js`; the reviewed source does not reveal a shared query wrapper that dynamically acquires advisory locks. The lock calls are issued through the transaction client supplied by those pools. This is a source-level trace of the current paths, not a guarantee about future modules or third-party code.
+
+A migration-gate implementation must cover **both** executable entrypoints, not just the web server:
+
+- `server.pg.js` calls `runSupplierOutboxMigration`, `runPacketUpWebhookInboxMigration`, `runWalletMigrations`, `runProofRetentionMigration`, and `runOrderRefundLedgerMigration` during normal startup before `app.listen()`.
+- `supplier-worker.pg.js` independently calls `runOrderRefundLedgerMigration(pool)` in `main()` before entering its worker loop. Therefore extracting migrations from web startup but leaving this call in the worker would retain implicit DDL/DML at worker startup and bypass the explicit one-shot runner.
+- `server.pg.js` schedules proof cleanup before creating/seeding `game_topup_settings` and before starting the HTTP listener. A readiness-gated refactor must ensure readiness passes before any cleanup scheduler or worker is started, and a failed readiness check must close the pool without side effects.
+
+Required implementation rule: both web and supplier-worker processes must perform read-only readiness checks only; neither process may apply schema/data migrations. The supplier worker must not start its loop until readiness succeeds. The standalone migration command remains the sole schema/data migration entrypoint.
+
 ## Proposed command interface
 
 - `npm run db:migrate`: report mode only; validates required configuration and prints pending migration IDs without applying changes.
