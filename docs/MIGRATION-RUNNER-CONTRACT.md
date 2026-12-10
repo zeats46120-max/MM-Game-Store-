@@ -207,3 +207,27 @@ Do not proceed to staging apply until all of these are independently satisfied:
 - The user separately approves staging deployment and migration.
 
 No production action is included in this contract.
+
+
+## Helper-specific rollback and preservation fixtures
+
+The generic rollback matrix above must be instantiated for each extracted helper. A single synthetic migration test is not sufficient because the legacy helpers have different transaction and data-preservation risks.
+
+| Extracted migration body | Injected failure point | Required post-rollback assertions |
+|---|---|---|
+| Supplier outbox schema | After the first table/index statement but before the final schema statement and ledger insert | No newly created outbox relation/index remains; no ledger row exists; a retry on the same disposable schema succeeds exactly once. |
+| PacketUP webhook inbox schema | After table creation but before index creation and ledger insert | Neither inbox table nor partial index remains; no ledger row exists; retry succeeds. No webhook event is processed and no supplier API call occurs. |
+| Wallet schema/seed | After schema DDL and separately after payment-method seed writes, before ledger insert | All migration-created DDL and seed rows roll back; pre-existing wallet balances, wallet transactions, payment methods, and configuration remain unchanged; no ledger row exists. The existing transaction advisory lock (74125,1) remains held on the same transaction client and concurrent migration behavior is tested. |
+| Proof retention / deletion outbox schema | After each DDL statement in turn, including the additive column and index | No partial table/column/index remains after rollback; no ledger row exists; existing proof references and object-store contents are untouched. The migration body must not invoke cleanup, deletion, or scheduler functions. |
+| Order refund ledger + legacy backfill | After table creation; after backfill insert; before ledger insert | Table and all backfill rows roll back together; no ledger row exists; wallet balances and wallet transaction counts remain unchanged; earliest qualifying legacy refund selection is stable; pre-existing ledger rows are preserved. |
+| Inline startup migration groups | After each statement/seed boundary within each proposed version | All statements for that one version roll back; prior committed versions remain intact and accurately ledgered; later versions do not run. Compare extracted SQL/order against the captured source fixture. |
+
+### Fixture rules
+
+- Each test uses a newly created disposable PostgreSQL database or isolated schema with a dedicated test role; never point fault-injection tests at staging or production.
+- Inject failures through a test-only client/query hook or a controlled database constraint/permission failure. Do not add production environment flags that can trigger partial failures.
+- Assert catalog state (pg_class, pg_attribute, pg_indexes, constraints) as well as ledger rows after rollback; checking only that the helper rejected is insufficient.
+- Snapshot relevant pre-existing rows before each run and compare them after failure and after successful retry. Include wallet balances/transactions, enabled supplier-provider configuration, game settings, package prices, refund-ledger rows, and proof-reference rows where applicable.
+- For each migration, run: clean apply, immediate second apply (no-op), injected failure from a clean baseline, post-failure catalog/data inspection, and retry. Record which earlier versions remain committed when a later version fails.
+- The runner must insert the migration ledger row using the exact same transaction client as the migration body. Tests must fail if a helper calls pool.connect(), pool.query(), BEGIN, COMMIT, or ROLLBACK instead of using the supplied client.
+- Do not assert that an external object-store deletion can be rolled back by PostgreSQL. Instead assert that migration code performs zero object-store calls; object lifecycle remains a separate approved workflow.
