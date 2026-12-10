@@ -31,6 +31,16 @@ async function verifyReadiness(options) {
   let readonlyClient;
 
   try {
+    if (Array.isArray(manifest)) {
+      const missingProbe = manifest.find(migration => !migration || typeof migration.verify !== "function");
+      if (missingProbe) {
+        return Object.freeze({
+          ready: false,
+          code: "READINESS_PROBE_MISSING",
+          migrationVersion: Number.isSafeInteger(missingProbe.version) ? missingProbe.version : null
+        });
+      }
+    }
     validateMigrationManifest(manifest);
     readonlyClient = createReadOnlyClient(client);
     await readonlyClient.query("SELECT 1");
