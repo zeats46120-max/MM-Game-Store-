@@ -90,6 +90,8 @@ After the source review, `src/db/migrations/legacy-sql-payloads.js`, `src/db/mig
 - A callback stops immediately if a supplied-client statement rejects.
 - `tests/migration-helper-callbacks.test.js` covers these properties.
 
+A separate `src/db/migrations/session-store-callback.js` provisions the package-managed `session` table and expiry index using PostgreSQL-compatible DDL without the upstream legacy `WITH (OIDS=FALSE)` clause. It is also caller-owned and not wired into startup. Its test verifies the expected table shape, index, fail-fast behavior, and absence of transaction control.
+
 These callbacks are not imported by `server.pg.js` or `supplier-worker.pg.js`, and they do not change current startup behavior. They are not a complete runner, immutable versioned manifest, or readiness verifier. Disposable-PostgreSQL rollback/retry tests and independent review are still required before wiring them into a runner.
 
 ## Safety boundary
