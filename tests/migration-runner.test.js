@@ -136,7 +136,7 @@ test("runner serializes apply, commits each migration with its ledger row, and r
   assert.deepEqual(client.ledger.map(row => row.version), [1, 2]);
   const statements = client.events.map(event => event.sql);
   assert.ok(statements.findIndex(sql => sql.startsWith("SELECT pg_advisory_lock(")) <
-    statements.findIndex(sql => sql.startsWith("CREATE TABLE IF NOT EXISTS mmgs_schema_migrations")));
+    statements.findIndex(sql => sql.startsWith('CREATE TABLE IF NOT EXISTS "public"."mmgs_schema_migrations"')));
   assert.equal(statements.filter(sql => sql === "BEGIN").length, 2);
   assert.equal(statements.filter(sql => sql === "COMMIT").length, 2);
   assert.ok(statements.indexOf("SELECT pg_advisory_unlock($1::integer, $2::integer) AS unlocked") >
@@ -263,6 +263,19 @@ test("runner refuses a migration without a schema postcondition before any SQL i
     /postcondition callback is required/
   );
   assert.equal(client.events.length, 0);
+});
+
+test("runner requires an explicit safe schema and rejects identifier injection before connecting", async () => {
+  let connects = 0;
+  const pool = { async connect() { connects += 1; throw new Error("must not connect"); } };
+  const manifest = Object.freeze([makeMigration(1, "schema-check", "SCHEMA")]);
+  for (const schema of [undefined, "", "public; DROP SCHEMA public", "MixedCase", "x".repeat(64)]) {
+    await assert.rejects(
+      runMigrationsCore({ pool, manifest, mode: "report", schema }),
+      /explicit lowercase PostgreSQL schema identifier/
+    );
+  }
+  assert.equal(connects, 0);
 });
 
 test("runner refuses a non-transactional migration and requires an explicit lock key", async () => {
