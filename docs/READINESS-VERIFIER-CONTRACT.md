@@ -2,7 +2,7 @@
 
 Date: 2026-12-10
 
-Status: implementation contract only. No runtime code, database, staging service, production service, supplier API, wallet, refund, or object storage was changed or invoked.
+Status: design contract plus an isolated candidate read-only verifier. No database, staging service, production service, supplier API, wallet, refund, or object storage was connected, changed, or invoked.
 
 ## Purpose
 
@@ -12,13 +12,13 @@ This verifier is separate from the migration runner. It is safe to call from app
 
 ## Public API
 
-Proposed module: `src/db/readiness.js`.
+Candidate module: `src/db/migrations/readiness.js` (not imported by either application entrypoint).
 
 Proposed API:
 
-- `verifyDatabaseReadiness({ client, manifest, requiredBaseline, logger })`
-- returns `{ ready: true, checkedVersions: [...], checkedProbes: [...] }` only after every check passes.
-- throws a typed error with a stable non-secret `code` such as `READINESS_LEDGER_MISSING`, `READINESS_VERSION_MISSING`, `READINESS_CHECKSUM_MISMATCH`, `READINESS_SCHEMA_PROBE_FAILED`, or `READINESS_DATABASE_UNAVAILABLE`.
+- `verifyReadiness({ client, manifest })`
+- returns a safe `{ ready, code, ... }` result; it does not expose SQL, parameters, row contents, hostnames, credentials, or raw database errors.
+- Current codes include `READY`, `MIGRATIONS_PENDING`, `MIGRATION_LEDGER_MISSING`, `MIGRATION_LEDGER_CORRUPT`, `MIGRATION_LEDGER_CHECKSUM_MISMATCH`, `READINESS_PROBE_MISSING`, `SCHEMA_PROBE_FAILED`, and `READINESS_CHECK_FAILED`.
 - never returns database URLs, SQL text, parameters, row contents, hostnames, credentials, or raw database error messages.
 
 The verifier receives an already-connected client. It must not create a pool, acquire another connection, start a transaction, or change connection/session settings. This keeps connection ownership and startup cleanup in the entrypoint.
@@ -65,6 +65,13 @@ The manifest and probe definitions must be immutable, versioned, and reviewed wi
 The runtime dependency inventory includes the PostgreSQL session table used by `connect-pg-simple`, even though its DDL is not part of the 70 captured startup SQL fixtures. The verifier must check the reviewed `session` table definition (`sid` primary key, `sess` JSON, `expire` timestamp, and expiry index) as part of readiness. Provision it through an explicitly reviewed migration/provisioning path; do not treat it as optional merely because it is absent from the historical fixture set.
 
 After provisioning, configure `createSessionMiddleware` with `createTableIfMissing: false`. A missing session table must fail readiness rather than being created implicitly on the first session lookup. The session store's automatic expiry pruning is runtime maintenance and must not run before the listener is exposed after readiness succeeds. Avoid copying the package's legacy `WITH (OIDS=FALSE)` table.sql clause into modern PostgreSQL DDL without compatibility review.
+
+
+## Current implementation boundary
+
+The candidate verifier currently performs connectivity, ledger presence/integrity, complete version-prefix comparison, and per-migration read-only probes through a guarded client wrapper. It does not yet implement the required baseline relation inventory or exact \`pg_catalog\` checks for every table/column/default/constraint/index. Its query wrapper blocks non-SELECT statements, multi-statement SQL, comments, and known mutation/lock/sequence/session-setting tokens; this is defense in depth, not a guarantee against side-effecting user-defined functions. The final implementation must also pass tests using a dedicated PostgreSQL role that has SELECT but no write/DDL privileges.
+
+The verifier is not yet called from \`server.pg.js\` or \`supplier-worker.pg.js\`; current legacy startup migrations remain active until a complete replacement and entrypoint tests are ready.
 
 ## Application startup integration
 
