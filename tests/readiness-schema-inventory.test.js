@@ -122,3 +122,21 @@ test("readiness inventory preserves all 17 exact ALTER TABLE source payloads", (
       fixture.id + " exact ALTER TABLE payload missing");
   }
 });
+
+
+test("readiness inventory records all exact CREATE TABLE column definitions", () => {
+  let count = 0;
+  for (const fixture of fixtures) {
+    const match = fixture.payload.sql.match(/CREATE TABLE IF NOT EXISTS\s+([a-z_][a-z0-9_]*)\s*\(([\s\S]*)\)\s*$/i);
+    if (!match) continue;
+    const columns = splitTopLevelComma(match[2])
+      .filter(entry => !/^(CONSTRAINT|PRIMARY KEY|UNIQUE|CHECK|FOREIGN KEY)\b/i.test(entry));
+    for (const column of columns) {
+      const normalized = column.replace(/\s+/g, " ").trim();
+      assert.ok(doc.includes("`" + normalized + "`"),
+        fixture.id + " " + match[1] + " column definition missing: " + normalized);
+      count += 1;
+    }
+  }
+  assert.equal(count, 180);
+});
