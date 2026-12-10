@@ -20,7 +20,7 @@ function validatePayloadFields(migration) {
     throw new TypeError("Migration transaction mode must be explicit");
   }
   if (!Array.isArray(migration.payloads) || migration.payloads.length < 1 ||
-      migration.payloads.some(payload => typeof payload !== "string" || payload.length < 1)) {
+      migration.payloads.some(payload => typeof payload !== "string" || payload.trim().length < 1)) {
     throw new TypeError("Migration payloads must be a non-empty array of SQL strings");
   }
 }
