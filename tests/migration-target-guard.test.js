@@ -170,7 +170,7 @@ test("target parser rejects percent-encoded destination override names", () => {
 });
 
 test("target parser rejects percent-encoded database separators and malformed escapes", () => {
-  for (const pathname of ["/mmgs%2Fprod", "/mmgs%5Cprod", "/mmgs%ZZ"]) {
+  for (const pathname of ["/mmgs%2Fprod", "/mmgs%00prod", "/mmgs%ZZ"]) {
     assert.throws(
       () => parseDatabaseIdentity(
         "postgres://u:p@staging-db.example.internal" + pathname
