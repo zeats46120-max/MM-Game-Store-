@@ -802,88 +802,14 @@ registerWalletWithdrawalRoutes(app,{pool,customer,admin,customerLimiter});
 registerPrivateProofDownloadRoutes(app,{pool,runtime:proofRuntime});
 
 // Submit wallet deposit request
-app.post("/api/customer/wallet/deposits",customer,uploadProof,async(q,s)=>{
-  let savedFile=null;
-  let savedObjectKey=null;
-  let proofInsertStarted=false;
-  let proofInsertCompleted=false;
-  try{
-    if(!q.file){
-      return s.status(400).json({error:"ငွေလွှဲ Screenshot တင်ပေးပါ။"});
-    }
-
-    const amount=Number(q.body.amount);
-    const payment=String(q.body.payment||"");
-    if(!Number.isSafeInteger(amount)||amount<5000||amount>1000000){
-      await discardUpload(q.file);
-      return s.status(400).json({error:"ငွေဖြည့်ပမာဏသည် 5,000 မှ 1,000,000 MMK အတွင်း ဖြစ်ရပါမည်။"});
-    }
-    if(!["KBZPay","WavePay"].includes(payment)){
-      await discardUpload(q.file);
-      return s.status(400).json({error:"KBZPay သို့မဟုတ် WavePay ရွေးပါ။"});
-    }
-
-    const head=await fs.promises.readFile(q.file.path);
-    const ext=detectProofImage(head);
-
-    if(!ext){
-      await discardUpload(q.file);
-      return s.status(400).json({error:"JPG, PNG သို့မဟုတ် WEBP ပုံအစစ်ကိုသာ တင်နိုင်ပါတယ်။"});
-    }
-
-    const storedProof=await proofRuntime.storeUpload({file:q.file,extension:ext});
-    if(storedProof.localPath){
-      q.file.filename=path.basename(storedProof.localPath);
-      q.file.path=storedProof.localPath;
-      savedFile=q.file;
-    }else{
-      savedObjectKey=storedProof.objectKey;
-      await discardUpload(q.file);
-      q.file=null;
-    }
-
-    await pool.query(
-      "INSERT INTO wallets(customer_id) VALUES($1) ON CONFLICT(customer_id) DO NOTHING",
-      [q.session.customerId]
-    );
-
-    proofInsertStarted=true;
-    const r=await pool.query(
-      `INSERT INTO wallet_deposits(customer_id,amount,payment_method,proof_file)
-       VALUES($1,$2,$3,$4) RETURNING id`,
-      [q.session.customerId,amount,payment,storedProof.reference]
-    );
-    proofInsertCompleted=true;
-    savedObjectKey=null;
-    s.json({ok:true,depositId:r.rows[0].id});
-  }catch(e){
-    const orphanKey=savedObjectKey||e.proofObjectKey||null;
-    const insertOutcomeUncertain=proofInsertStarted&&!proofInsertCompleted;
-    if(orphanKey&&proofStorage&&!insertOutcomeUncertain){
-      try{
-        await proofStorage.delete({key:orphanKey});
-      }catch(deleteError){
-        try{
-          await enqueueProofStorageOrphan(pool,"s3:v1:"+orphanKey);
-        }catch(queueError){
-          console.error("Proof orphan outbox enqueue failed:",{
-            errorCode:String(queueError.code||"OUTBOX_FAILED").slice(0,64)
-          });
-        }
-      }
-    }else if(orphanKey&&insertOutcomeUncertain){
-      // PostgreSQL may have committed before the connection failed. Keep the
-      // object rather than risk deleting the proof now referenced by a row.
-      console.error("Proof insert outcome uncertain; object preserved for reconciliation.");
-    }
-    await discardUpload(savedFile||q.file);
-    console.error("Deposit request failed:",{
-      errorName:String(e.name||"Error").slice(0,64),
-      errorCode:String(e.code||"DEPOSIT_FAILED").slice(0,64)
-    });
-    s.status(500).json({error:"Deposit request failed"});
-  }
-});
+app.post("/api/customer/wallet/deposits",customer,uploadProof,createDepositProofUploadHandler({
+  pool,
+  proofRuntime,
+  proofStorage,
+  enqueueProofStorageOrphan,
+  detectProofImage,
+  logger:console
+}));
 
 // Place order
 app.post("/api/orders",customer,async(q,s)=>{
