@@ -5,6 +5,7 @@ const crypto = require("node:crypto");
 const CHECKSUM_FORMAT = "mmgs-migration-checksum-v1";
 const NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const CHECKSUM_PATTERN = /^[a-f0-9]{64}$/;
+const DESCRIPTOR_KEYS = new Set(["version", "name", "transactional", "payloads", "checksum", "verify"]);
 
 function validatePayloadFields(migration) {
   if (!migration || typeof migration !== "object" || Array.isArray(migration)) {
@@ -53,6 +54,11 @@ function validateMigrationManifest(manifest) {
     validatePayloadFields(migration);
     if (!Object.isFrozen(migration) || !Object.isFrozen(migration.payloads)) {
       throw new TypeError("Migration descriptors and payload arrays must be frozen");
+    }
+    for (const key of Reflect.ownKeys(migration)) {
+      if (typeof key !== "string" || !DESCRIPTOR_KEYS.has(key)) {
+        throw new TypeError("Migration descriptor contains an unsupported field");
+      }
     }
     if (typeof migration.verify !== "function") {
       throw new TypeError("Migration verify(client) postcondition callback is required");
