@@ -25,7 +25,17 @@ test("session store migration callback creates the exact schema on disposable Po
     await client.query('SET LOCAL search_path TO "' + schema + '"');
     await applySessionStoreSchema(client);
     await applySessionStoreSchema(client); // Repeated apply must remain a no-op.
-    assert.equal(await verifySessionStoreCatalog(createReadOnlyClient(client), schema), true);
+    const readonlyClient = createReadOnlyClient(client);
+    const catalogSnapshots = {};
+    const { CATALOG_QUERIES } = require("../src/db/migrations/catalog-probes");
+    for (const [name, sql] of Object.entries(CATALOG_QUERIES)) {
+      catalogSnapshots[name] = (await readonlyClient.query(sql, [schema, ["session"]])).rows;
+    }
+    assert.equal(
+      await verifySessionStoreCatalog(readonlyClient, schema),
+      true,
+      "Session catalog mismatch: " + JSON.stringify(catalogSnapshots)
+    );
 
     const columns = await client.query(
       "SELECT column_name,data_type,is_nullable,datetime_precision " +
