@@ -21,6 +21,25 @@ const CATALOG_QUERIES = Object.freeze({
     "AND a.attnum > 0 AND NOT a.attisdropped",
     "ORDER BY c.relname, a.attnum"
   ].join(" "),
+  sequences: [
+    "SELECT seq.relname AS name, tbl.relname AS relation, att.attname AS column_name,",
+    "pg_catalog.format_type(ps.seqtypid, NULL) AS data_type,",
+    "ps.seqstart::text AS start_value, ps.seqincrement::text AS increment_by,",
+    "ps.seqmin::text AS min_value, ps.seqmax::text AS max_value,",
+    "ps.seqcache::text AS cache_size, ps.seqcycle AS cycle, dep.deptype AS ownership_kind",
+    "FROM pg_catalog.pg_class AS seq",
+    "JOIN pg_catalog.pg_namespace AS sn ON sn.oid = seq.relnamespace",
+    "JOIN pg_catalog.pg_sequence AS ps ON ps.seqrelid = seq.oid",
+    "JOIN pg_catalog.pg_depend AS dep ON dep.classid = 'pg_catalog.pg_class'::regclass",
+    "AND dep.objid = seq.oid AND dep.refclassid = 'pg_catalog.pg_class'::regclass",
+    "AND dep.deptype IN ('a', 'i')",
+    "JOIN pg_catalog.pg_class AS tbl ON tbl.oid = dep.refobjid",
+    "JOIN pg_catalog.pg_namespace AS tn ON tn.oid = tbl.relnamespace",
+    "JOIN pg_catalog.pg_attribute AS att ON att.attrelid = tbl.oid AND att.attnum = dep.refobjsubid",
+    "WHERE sn.nspname = $1 AND tn.nspname = $1 AND tbl.relname = ANY($2::text[])",
+    "AND seq.relkind = 'S'",
+    "ORDER BY tbl.relname, att.attname, seq.relname"
+  ].join(" "),
   constraints: [
     "SELECT c.relname AS relation, con.conname AS name, con.contype AS type,",
     "pg_catalog.pg_get_constraintdef(con.oid, true) AS definition,",
@@ -65,6 +84,7 @@ function assertExpectedCatalog(expected) {
         !["r", "p"].includes(relation.kind) ||
         !["p", "u"].includes(relation.persistence) ||
         !Array.isArray(relation.columns) || !Object.isFrozen(relation.columns) ||
+        !Array.isArray(relation.sequences) || !Object.isFrozen(relation.sequences) ||
         !Array.isArray(relation.constraints) || !Object.isFrozen(relation.constraints) ||
         !Array.isArray(relation.indexes) || !Object.isFrozen(relation.indexes) ||
         names.has(relation.name)) {
@@ -84,6 +104,21 @@ function assertExpectedCatalog(expected) {
         throw new TypeError("Invalid frozen expected column catalog");
       }
       columnNames.add(column.name);
+    }
+
+    const sequenceNames = new Set();
+    for (const sequence of relation.sequences) {
+      if (!sequence || !Object.isFrozen(sequence) ||
+          typeof sequence.name !== "string" || !/^[a-z_][a-z0-9_]*$/.test(sequence.name) ||
+          typeof sequence.column !== "string" || !/^[a-z_][a-z0-9_]*$/.test(sequence.column) ||
+          !["smallint", "integer", "bigint"].includes(sequence.dataType) ||
+          !["a", "i"].includes(sequence.ownershipKind) ||
+          !["startValue", "incrementBy", "minValue", "maxValue", "cacheSize"].every(key =>
+            typeof sequence[key] === "string" && /^-?[0-9]+$/.test(sequence[key])) ||
+          typeof sequence.cycle !== "boolean" || sequenceNames.has(sequence.name)) {
+        throw new TypeError("Invalid frozen expected sequence catalog");
+      }
+      sequenceNames.add(sequence.name);
     }
 
     const constraintNames = new Set();
@@ -134,9 +169,10 @@ async function verifySchemaCatalog({ client, schema, expected }) {
 
   const relationNames = assertExpectedCatalog(expected);
   const params = [schema, relationNames];
-  const [relations, columns, constraints, indexes] = await Promise.all([
+  const [relations, columns, sequences, constraints, indexes] = await Promise.all([
     client.query(CATALOG_QUERIES.relations, params),
     client.query(CATALOG_QUERIES.columns, params),
+    client.query(CATALOG_QUERIES.sequences, params),
     client.query(CATALOG_QUERIES.constraints, params),
     client.query(CATALOG_QUERIES.indexes, params)
   ]);
@@ -152,6 +188,19 @@ async function verifySchemaCatalog({ client, schema, expected }) {
     identity_kind: column.identityKind,
     generated_kind: column.generatedKind,
     default_expression: column.defaultExpression
+  })));
+  const expectedSequences = expected.relations.flatMap(relation => relation.sequences.map(sequence => ({
+    name: sequence.name,
+    relation: relation.name,
+    column_name: sequence.column,
+    data_type: sequence.dataType,
+    start_value: sequence.startValue,
+    increment_by: sequence.incrementBy,
+    min_value: sequence.minValue,
+    max_value: sequence.maxValue,
+    cache_size: sequence.cacheSize,
+    cycle: sequence.cycle,
+    ownership_kind: sequence.ownershipKind
   })));
   const expectedConstraints = expected.relations.flatMap(relation => relation.constraints.map(item => ({
     relation: relation.name,
@@ -180,6 +229,9 @@ async function verifySchemaCatalog({ client, schema, expected }) {
     sameRows(columns.rows, expectedColumns,
       ["relation", "name", "data_type", "not_null", "identity_kind", "generated_kind", "default_expression"],
       ["default_expression"]) &&
+    sameRows(sequences.rows, expectedSequences,
+      ["name", "relation", "column_name", "data_type", "start_value", "increment_by", "min_value",
+        "max_value", "cache_size", "cycle", "ownership_kind"]) &&
     sameRows(constraints.rows, expectedConstraints,
       ["relation", "name", "type", "definition", "validated", "deferrable", "initially_deferred", "no_inherit"],
       ["definition"]) &&
