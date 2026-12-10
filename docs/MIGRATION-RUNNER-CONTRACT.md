@@ -69,7 +69,7 @@ Proposed ledger fields:
 
 Do not store database URLs, secrets, full SQL, customer identifiers, or payment data in the ledger.
 
-Use a dedicated advisory lock key distinct from existing wallet lock `74125,1` and pricing locks `74124,1` / `74123,id`. Acquire it with `pg_advisory_lock` on a dedicated client, not a pool-level query that may use a different connection. Release it in `finally` and close the client even after errors. If the process/session disappears, PostgreSQL releases the session lock.
+Use a dedicated advisory lock key distinct from existing wallet lock `74125,1` and pricing locks `74124,1` / `74123,id`. Do not select or hardcode the migration lock key until a repository-wide audit of every advisory-lock use is complete; then reserve and document a collision-free key pair. Acquire it with `pg_advisory_lock` on a dedicated client, not a pool-level query that may use a different connection. Release it in `finally` and close the client even after errors. If the process/session disappears, PostgreSQL releases the session lock.
 
 Ledger bootstrap itself is a special, minimal operation: create the ledger table only in explicit apply mode, under the migration lock. Read-only readiness must report missing ledger as not ready and must not create it.
 
