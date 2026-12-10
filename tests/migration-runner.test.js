@@ -126,8 +126,8 @@ test("runner serializes apply, commits each migration with its ledger row, and r
   assert.deepEqual(result.appliedNow.map(row => row.version), [1, 2]);
   assert.deepEqual(client.ledger.map(row => row.version), [1, 2]);
   const statements = client.events.map(event => event.sql);
-  assert.ok(statements.indexOf("SELECT pg_advisory_lock($1::integer, $2::integer)") <
-    statements.indexOf("CREATE TABLE IF NOT EXISTS mmgs_schema_migrations"));
+  assert.ok(statements.findIndex(sql => sql.startsWith("SELECT pg_advisory_lock(")) <
+    statements.findIndex(sql => sql.startsWith("CREATE TABLE IF NOT EXISTS mmgs_schema_migrations")));
   assert.equal(statements.filter(sql => sql === "BEGIN").length, 2);
   assert.equal(statements.filter(sql => sql === "COMMIT").length, 2);
   assert.ok(statements.indexOf("SELECT pg_advisory_unlock($1::integer, $2::integer) AS unlocked") >
