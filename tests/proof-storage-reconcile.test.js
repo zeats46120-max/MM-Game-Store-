@@ -91,3 +91,25 @@ test("reconciliation rejects repeated continuation tokens rather than looping fo
     { code: "PROOF_STORAGE_LIST_PAGINATION_LOOP" }
   );
 });
+
+test("reconciliation rejects malformed object listing responses", async () => {
+  const pool = { async query() { return { rows: [], rowCount: 0 }; } };
+  const storage = { async list() { return { objects: null, isTruncated: false }; } };
+  await assert.rejects(
+    reconcileProofStorage({ pool, storage }),
+    { code: "PROOF_STORAGE_LIST_RESPONSE_INVALID" }
+  );
+});
+
+test("reconciliation rejects continuation tokens on a completed listing", async () => {
+  const pool = { async query() { return { rows: [], rowCount: 0 }; } };
+  const storage = {
+    async list() {
+      return { objects: [], isTruncated: false, nextContinuationToken: "unexpected" };
+    }
+  };
+  await assert.rejects(
+    reconcileProofStorage({ pool, storage }),
+    { code: "PROOF_STORAGE_LIST_TOKEN_UNEXPECTED" }
+  );
+});
