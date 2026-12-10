@@ -241,7 +241,6 @@ test("baseline relation probe requires all external id keys through SELECT-only 
     schemaCreated = true;
     for (const name of ["customers", "games", "orders", "packages"]) {
       await admin.query('CREATE TABLE "' + schema + '"."' + name + '" (id INTEGER PRIMARY KEY)');
-      await admin.query('GRANT SELECT ON "' + schema + '"."' + name + '" TO "' + role + '"').catch(() => {});
     }
     await admin.query('CREATE ROLE "' + role + '" LOGIN PASSWORD $$' + password + '$$');
     roleCreated = true;
