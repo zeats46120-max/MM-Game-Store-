@@ -103,7 +103,7 @@ For helper records, preserve the original global invocation position and helper-
 - Reserved inventory: 70 payload IDs and global ordering documented.
 - Inline web payloads: 42 source templates captured in `tests/fixtures/startup-inline-sql.json`.
 - Helper payloads: 28 source templates captured in `tests/fixtures/startup-helper-sql.json`.
-- Executable byte-parity tests: added for both fixture sets; tests compare exact UTF-8 bytes against the pinned source files.
+- Executable byte-parity tests: added for both fixture sets; tests compare exact UTF-8 bytes against the pinned source files and independently recompute each source file's Git blob SHA-1.
 - Dynamic helper interpolation: supplier outbox default is explicitly resolved to `DEFAULT_MAX_ATTEMPTS=5` and recorded in fixture metadata.
 - SHA-256 fields: populated for all 70 payloads; both Node.js parity tests now require a 64-character digest and verify it against the exact UTF-8 source bytes.
 - Independent second review: outstanding.
