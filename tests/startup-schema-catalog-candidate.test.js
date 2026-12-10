@@ -118,3 +118,24 @@ test("startup data invariant probe is bounded, SELECT-only, and literal-true", a
   await assert.rejects(verifyStartupDataInvariants({ query: async () => ({ rows: [] }) }, "bad;schema"),
     /explicit lowercase PostgreSQL schema identifier/);
 });
+
+test("startup data invariants query only the explicitly named non-public schema", async () => {
+  const { verifyStartupDataInvariants, REQUIRED_INVARIANTS } =
+    require("../src/db/migrations/data-invariants");
+  let observed = false;
+  const result = await verifyStartupDataInvariants({
+    query: async (sql, params) => {
+      observed = true;
+      assert.deepEqual(params, ["tenant_data"]);
+      assert.match(sql, /"tenant_data"\\.store_settings/);
+      assert.match(sql, /"tenant_data"\\.supplier_providers/);
+      assert.match(sql, /"tenant_data"\\.wallet_payment_settings/);
+      assert.match(sql, /"tenant_data"\\.packages/);
+      assert.match(sql, /"tenant_data"\\.games/);
+      assert.match(sql, /"tenant_data"\\.game_topup_settings/);
+      return { rows: [Object.fromEntries(REQUIRED_INVARIANTS.map(key => [key, true]))] };
+    }
+  }, "tenant_data");
+  assert.equal(observed, true);
+  assert.equal(result, true);
+});
