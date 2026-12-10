@@ -3,7 +3,11 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { computeMigrationChecksum } = require("../src/db/migrations/manifest-utils");
-const { runMigrations } = require("../src/db/migrations/runner");
+const { runMigrations: runMigrationsCore } = require("../src/db/migrations/runner");
+
+function runMigrations(options) {
+  return runMigrationsCore({ schema: "public", ...options });
+}
 
 function makeMigration(version, name, sql, options = {}) {
   const fields = {
@@ -50,7 +54,7 @@ class FakeClient {
       this.locked = false;
       return { rows: [{ unlocked: true }] };
     }
-    if (normalized.startsWith("CREATE TABLE IF NOT EXISTS mmgs_schema_migrations")) {
+    if (normalized.startsWith('CREATE TABLE IF NOT EXISTS "public"."mmgs_schema_migrations"')) {
       this.ledgerExists = true;
       return { rows: [] };
     }
@@ -81,7 +85,7 @@ class FakeClient {
       this.snapshot = null;
       return { rows: [] };
     }
-    if (normalized.startsWith("INSERT INTO mmgs_schema_migrations")) {
+    if (normalized.startsWith('INSERT INTO "public"."mmgs_schema_migrations"')) {
       if (this.options.failLedgerInsert) throw new Error("injected ledger insert failure");
       this.ledger.push({
         version: params[0],
