@@ -101,6 +101,73 @@ test("transactional migration runner applies once, verifies, and records atomica
   }
 });
 
+
+test("runner ignores a shadow ledger earlier in search_path and applies only to the explicit schema", {
+  skip: !connectionString && "TEST_DATABASE_URL is required"
+}, async () => {
+  const pool = new Pool({ connectionString, max: 1 });
+  const target = "migration_target_" + crypto.randomBytes(6).toString("hex");
+  const shadow = "migration_shadow_" + crypto.randomBytes(6).toString("hex");
+  let targetCreated = false;
+  let shadowCreated = false;
+  try {
+    const setup = await pool.connect();
+    try {
+      await setup.query('CREATE SCHEMA "' + target + '"');
+      targetCreated = true;
+      await setup.query('CREATE SCHEMA "' + shadow + '"');
+      shadowCreated = true;
+      await setup.query('CREATE TABLE "' + shadow + '".mmgs_schema_migrations (version BIGINT PRIMARY KEY, name TEXT UNIQUE, checksum CHAR(64), execution_ms BIGINT)');
+      await setup.query('INSERT INTO "' + shadow + '".mmgs_schema_migrations VALUES (77, $1, $2, 0)', ["decoy-ledger", "d".repeat(64)]);
+      await setup.query('SET search_path TO "' + shadow + '", "' + target + '"');
+    } finally {
+      setup.release();
+    }
+
+    const item = migration(
+      1,
+      "isolated-target",
+      "CREATE TABLE isolated_target(id INTEGER PRIMARY KEY)",
+      async client => { await client.query("CREATE TABLE isolated_target(id INTEGER PRIMARY KEY)"); },
+      async client => {
+        const result = await client.query("SELECT to_regclass('isolated_target') IS NOT NULL AS present");
+        return result.rows[0].present === true;
+      }
+    );
+    const result = await runMigrations({
+      pool,
+      manifest: Object.freeze([item]),
+      mode: "apply",
+      lockKey: LOCK_KEY_FOR_TESTS_ONLY,
+      schema: target
+    });
+    assert.equal(result.appliedNow.length, 1);
+
+    const verify = await pool.connect();
+    try {
+      const targetLedger = await verify.query('SELECT version::int FROM "' + target + '".mmgs_schema_migrations ORDER BY version');
+      const shadowLedger = await verify.query('SELECT version::int FROM "' + shadow + '".mmgs_schema_migrations ORDER BY version');
+      const targetTable = await verify.query("SELECT to_regclass('" + target + ".isolated_target') IS NOT NULL AS present");
+      const shadowTable = await verify.query("SELECT to_regclass('" + shadow + ".isolated_target') IS NOT NULL AS present");
+      assert.deepEqual(targetLedger.rows, [{ version: 1 }]);
+      assert.deepEqual(shadowLedger.rows, [{ version: 77 }]);
+      assert.equal(targetTable.rows[0].present, true);
+      assert.equal(shadowTable.rows[0].present, false);
+    } finally {
+      verify.release();
+    }
+  } finally {
+    const cleanup = await pool.connect();
+    try {
+      if (targetCreated) await cleanup.query('DROP SCHEMA IF EXISTS "' + target + '" CASCADE');
+      if (shadowCreated) await cleanup.query('DROP SCHEMA IF EXISTS "' + shadow + '" CASCADE');
+    } finally {
+      cleanup.release();
+      await pool.end();
+    }
+  }
+});
+
 test("migration failure rolls back schema and ledger together, then retry succeeds", {
   skip: !connectionString && "TEST_DATABASE_URL is required"
 }, async () => {
