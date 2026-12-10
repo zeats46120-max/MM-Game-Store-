@@ -66,7 +66,8 @@ test("transactional migration runner applies once, verifies, and records atomica
       pool,
       manifest,
       mode: "apply",
-      lockKey: LOCK_KEY_FOR_TESTS_ONLY
+      lockKey: LOCK_KEY_FOR_TESTS_ONLY,
+      schema
     });
     const second = await runMigrations({
       pool,
@@ -126,7 +127,7 @@ test("migration failure rolls back schema and ledger together, then retry succee
     );
     const manifest = Object.freeze([failing]);
     await assert.rejects(
-      runMigrations({ pool, manifest, mode: "apply", lockKey: LOCK_KEY_FOR_TESTS_ONLY }),
+      runMigrations({ pool, manifest, mode: "apply", lockKey: LOCK_KEY_FOR_TESTS_ONLY, schema }),
       /injected failure after DDL/
     );
 
