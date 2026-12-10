@@ -1593,7 +1593,7 @@
       "requiredColumns": [
         "id"
       ],
-      "reason": "foreign-key target referenced by supplier_game_mappings, supplier_catalog_games relationships, and game_topup_settings"
+      "reason": "foreign-key target referenced by supplier_game_mappings and game_topup_settings"
     },
     {
       "name": "packages",
