@@ -61,6 +61,16 @@ test("production source advisory locks match the reviewed fixed inventory", () =
       pattern: /pg_advisory_xact_lock\s*\(\s*hashtextextended\s*\(\s*\$1\s*,\s*0\s*\)\s*\)/g,
       count: 1
     }
+    {
+      file: "src/db/migrations/runner.js",
+      pattern: /pg_advisory_lock\\s*\\(\\s*\\$1::integer\\s*,\\s*\\$2::integer\\s*\\)/g,
+      count: 1
+    },
+    {
+      file: "src/db/migrations/runner.js",
+      pattern: /pg_advisory_unlock\\s*\\(\\s*\\$1::integer\\s*,\\s*\\$2::integer\\s*\\)/g,
+      count: 1
+    }
   ];
 
   const remaining = new Map(source);
@@ -94,4 +104,17 @@ test("reviewed advisory lock guard recognizes PostgreSQL try/shared/unlock APIs"
   ]) {
     assert.match(sql, pattern, sql);
   }
+});
+
+test("migration session lock SQL remains parameterized and receives an explicit caller-owned key", () => {
+  const source = fs.readFileSync(
+    path.join(root, "src/db/migrations/runner.js"),
+    "utf8"
+  );
+  assert.match(source, /function validateLockKey\\(lockKey\\)/);
+  assert.match(source, /validateLockKey\\(lockKey\\)/);
+  assert.match(source, /pg_advisory_lock\\(\\$1::integer, \\$2::integer\\)/);
+  assert.match(source, /pg_advisory_unlock\\(\\$1::integer, \\$2::integer\\)/);
+  assert.doesNotMatch(source, /pg_advisory_(?:un)?lock\\(\\s*\\d/);
+  assert.doesNotMatch(source, /(?:MIGRATION_LOCK_KEY|DEFAULT_LOCK_KEY)\\s*=/);
 });
