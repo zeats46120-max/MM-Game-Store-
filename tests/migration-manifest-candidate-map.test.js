@@ -112,3 +112,21 @@ test("runner contract distinguishes its historical 17 logical groups from 21 pro
   assert.match(runnerContract, /their row numbers are \*\*not\*\* migration version IDs/);
   assert.match(runnerContract, /21-unit map in `docs\/MIGRATION-MANIFEST-CANDIDATE-MAP\.md`/);
 });
+
+
+test("candidate versions and names are unique, ordered, and stable-format", () => {
+  const manifest = fs.readFileSync(manifestPath, "utf8");
+  const section = manifest.split("## Candidate ordered migration map")[1]
+    .split("## Why this is not frozen")[0];
+  const rows = section.split("\n")
+    .filter(line => /^\|\s*\d+\s*\|/.test(line))
+    .map(line => line.split("|").map(cell => cell.trim()));
+  const versions = rows.map(cells => Number(cells[1]));
+  const names = rows.map(cells => cells[2]);
+  assert.deepEqual(versions, Array.from({ length: 21 }, (_, index) => index + 1));
+  assert.equal(new Set(names).size, 21, "candidate names must be unique");
+  for (const name of names) {
+    assert.match(name, /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+      "candidate name must use stable kebab-case: " + name);
+  }
+});
