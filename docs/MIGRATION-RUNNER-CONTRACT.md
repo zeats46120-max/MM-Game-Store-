@@ -314,3 +314,29 @@ Required post-refactor scheduler contract:
 7. Add deterministic tests using deferred promises/fake timers: immediate-run cancellation, cancellation during a DB phase, cancellation during storage deletion, repeated stop calls, no future interval ticks, and stop-task rejection.
 
 The current stop function is synchronous and interval-only. This checkpoint records the required target behavior; it does not alter the scheduler or run cleanup against any database or object store.
+
+
+## Supplier-worker pool ownership and startup failure edge case
+
+Pinned worker source reviewed: `supplier-worker.pg.js` blob `8e57b6c4f926c873b54a06b3163fe3f14c1dbacc`.
+
+The worker currently has a top-level `main().catch(... pool.end())` and a `finally { await pool.end(); }` around its polling loop. The migration call occurs before that `try/finally`.
+
+Observed behavior:
+
+- If the current migration call fails, the top-level catch closes the pool.
+- If the polling loop exits normally, the finally block closes the pool.
+- If `pool.end()` itself rejects inside the finally block, that rejection reaches the top-level catch, which attempts `pool.end()` a second time. Pool close is therefore not represented by one shared idempotent promise.
+- SIGTERM/SIGINT only set a stopping flag; the loop may finish its current awaited webhook/worker cycle and delay before it observes the flag. Preserve graceful in-flight operation, but make shutdown state explicit and tested.
+
+Required worker refactor tests and contract:
+
+1. Create one shared idempotent `closePool()` promise and route readiness failure, loop exit, unexpected errors, and signals through it.
+2. Install signal handling before asynchronous readiness begins. A signal during readiness must prevent processing from starting and still close the pool once.
+3. Readiness must finish successfully before the webhook processor or `worker.runOnce()` is invoked. No migration import or fallback may remain.
+4. On readiness rejection, no processing collaborator or supplier adapter method may run; close the pool once and set non-zero exit status only after cleanup settles.
+5. If pool close rejects, do not recursively retry close through a second catch path; report a safe error and preserve non-zero exit status.
+6. If a processing cycle is in flight when shutdown is requested, do not begin another cycle. Bound and document the maximum shutdown wait; do not close the pool while the current cycle is still using it.
+7. Cover readiness rejection, signal during readiness, signal during webhook processing, signal during worker processing, cycle error, and pool.end rejection with deterministic stubs.
+
+This is a static source finding and test contract only. No worker was started and no supplier credential or API was used.
