@@ -6,6 +6,23 @@ const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
 const { migrateLocalProofReferences } = require("../proof-storage/migrate");
+const { sameDatabaseTarget } = require("../proof-storage/database-target");
+
+test("staging migration guard rejects equivalent production database URLs", () => {
+  assert.equal(sameDatabaseTarget(
+    "postgres://app:one@db.example.test:5432/store?sslmode=require",
+    "postgresql://other:two@db.example.test/store?sslmode=disable"
+  ), true);
+  assert.equal(sameDatabaseTarget(
+    "postgres://app:one@db.example.test:5432/store",
+    "postgres://app:one@db.example.test:5432/staging"
+  ), false);
+  assert.equal(sameDatabaseTarget(
+    "postgres://app:one@db-a.example.test/store",
+    "postgres://app:one@db-b.example.test/store"
+  ), false);
+  assert.equal(sameDatabaseTarget("not-a-url", "not-a-url"), true);
+});
 
 function jpegBytes() {
   return Buffer.from([0xff, 0xd8, 0xff, 0x00, 0x01]);
