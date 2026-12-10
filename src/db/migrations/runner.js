@@ -1,0 +1,220 @@
+"use strict";
+
+const { performance } = require("node:perf_hooks");
+const { validateMigrationManifest } = require("./manifest-utils");
+
+const LEDGER_TABLE = "mmgs_schema_migrations";
+
+function assertPool(pool) {
+  if (!pool || typeof pool.connect !== "function") {
+    throw new TypeError("A PostgreSQL pool with connect() is required");
+  }
+}
+
+function validateLockKey(lockKey) {
+  if (!Array.isArray(lockKey) || lockKey.length !== 2 ||
+      lockKey.some(value => !Number.isInteger(value) || value < -2147483648 || value > 2147483647)) {
+    throw new TypeError("An explicitly reviewed two-integer migration lock key is required");
+  }
+}
+
+async function acquireMigrationLock(client, lockKey) {
+  validateLockKey(lockKey);
+  await client.query("SELECT pg_advisory_lock($1::integer, $2::integer)", lockKey);
+}
+
+async function releaseMigrationLock(client, lockKey) {
+  validateLockKey(lockKey);
+  const result = await client.query(
+    "SELECT pg_advisory_unlock($1::integer, $2::integer) AS unlocked",
+    lockKey
+  );
+  if (!result.rows || result.rows[0]?.unlocked !== true) {
+    throw new Error("Migration session lock ownership was not confirmed during release");
+  }
+}
+
+async function ensureLedger(client) {
+  await client.query(`
+    CREATE TABLE IF NOT EXISTS ${LEDGER_TABLE} (
+      version BIGINT PRIMARY KEY,
+      name TEXT NOT NULL UNIQUE,
+      checksum CHAR(64) NOT NULL CHECK (checksum ~ '^[a-f0-9]{64}$'),
+      applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      execution_ms BIGINT NOT NULL CHECK (execution_ms >= 0)
+    )
+  `);
+}
+
+async function readLedger(client) {
+  const exists = await client.query(
+    "SELECT to_regclass($1) IS NOT NULL AS present",
+    [LEDGER_TABLE]
+  );
+  if (exists.rows?.[0]?.present !== true) {
+    throw new Error("MIGRATION_LEDGER_MISSING");
+  }
+
+  const result = await client.query(
+    "SELECT version::text AS version, name, checksum, execution_ms::text AS execution_ms " +
+    "FROM " + LEDGER_TABLE + " ORDER BY version"
+  );
+  const seenVersions = new Set();
+  const seenNames = new Set();
+  const rows = [];
+
+  for (const row of result.rows || []) {
+    if (!/^[1-9][0-9]*$/.test(String(row.version)) ||
+        !Number.isSafeInteger(Number(row.version)) ||
+        typeof row.name !== "string" || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(row.name) ||
+        typeof row.checksum !== "string" || !/^[a-f0-9]{64}$/.test(row.checksum.trim()) ||
+        !/^(0|[1-9][0-9]*)$/.test(String(row.execution_ms)) ||
+        !Number.isSafeInteger(Number(row.execution_ms))) {
+      throw new Error("MIGRATION_LEDGER_CORRUPT");
+    }
+    const version = Number(row.version);
+    if (seenVersions.has(version) || seenNames.has(row.name)) {
+      throw new Error("MIGRATION_LEDGER_DUPLICATE");
+    }
+    seenVersions.add(version);
+    seenNames.add(row.name);
+    rows.push({
+      version,
+      name: row.name,
+      checksum: row.checksum.trim(),
+      executionMs: Number(row.execution_ms)
+    });
+  }
+  return rows;
+}
+
+function compareLedgerToManifest(rows, manifest) {
+  const byVersion = new Map(manifest.map(migration => [migration.version, migration]));
+  const applied = new Set();
+
+  for (const row of rows) {
+    const migration = byVersion.get(row.version);
+    if (!migration) throw new Error("MIGRATION_LEDGER_UNKNOWN_VERSION");
+    if (migration.name !== row.name || migration.checksum !== row.checksum) {
+      throw new Error("MIGRATION_LEDGER_CHECKSUM_MISMATCH");
+    }
+    applied.add(row.version);
+  }
+
+  return manifest.filter(migration => !applied.has(migration.version));
+}
+
+async function applyOne(client, migration) {
+  if (migration.transactional !== true) {
+    throw new Error("NON_TRANSACTIONAL_MIGRATIONS_NOT_SUPPORTED");
+  }
+  const started = performance.now();
+  let transactionOpen = false;
+  try {
+    await client.query("BEGIN");
+    transactionOpen = true;
+    await migration.up(client);
+    if (migration.verify) await migration.verify(client);
+    const executionMs = Math.max(0, Math.floor(performance.now() - started));
+    await client.query(
+      "INSERT INTO " + LEDGER_TABLE + " (version, name, checksum, execution_ms) " +
+      "VALUES ($1, $2, $3, $4)",
+      [migration.version, migration.name, migration.checksum, executionMs]
+    );
+    await client.query("COMMIT");
+    transactionOpen = false;
+    return { version: migration.version, name: migration.name, executionMs };
+  } catch (error) {
+    if (transactionOpen) {
+      try {
+        await client.query("ROLLBACK");
+      } catch (rollbackError) {
+        throw new AggregateError([error, rollbackError], "Migration failed and rollback could not be confirmed");
+      }
+    }
+    throw error;
+  }
+}
+
+async function runMigrations(options) {
+  const { pool, manifest, mode = "report", lockKey } = options || {};
+  assertPool(pool);
+  validateMigrationManifest(manifest);
+  if (!["apply", "report", "status"].includes(mode)) {
+    throw new TypeError("Migration mode must be apply, report, or status");
+  }
+  if (mode === "apply") validateLockKey(lockKey);
+
+  const client = await pool.connect();
+  let lockHeld = false;
+  let releaseError = null;
+  let primaryError = null;
+
+  try {
+    if (mode === "apply") {
+      await acquireMigrationLock(client, lockKey);
+      lockHeld = true;
+      await ensureLedger(client);
+    }
+
+    const rows = await readLedger(client);
+    const pending = compareLedgerToManifest(rows, manifest);
+    if (mode !== "apply") {
+      return Object.freeze({
+        mode,
+        applied: rows.length,
+        pending: pending.map(item => ({ version: item.version, name: item.name })),
+        complete: pending.length === 0
+      });
+    }
+
+    const appliedNow = [];
+    for (const migration of pending) {
+      appliedNow.push(await applyOne(client, migration));
+    }
+    return Object.freeze({
+      mode,
+      applied: rows.length + appliedNow.length,
+      pending: [],
+      complete: true,
+      appliedNow
+    });
+  } catch (error) {
+    primaryError = error;
+    throw error;
+  } finally {
+    if (lockHeld) {
+      try {
+        await releaseMigrationLock(client, lockKey);
+      } catch (error) {
+        releaseError = error;
+      }
+    }
+    try {
+      client.release(releaseError || undefined);
+    } catch (error) {
+      if (releaseError) {
+        releaseError = new AggregateError([releaseError, error], "Lock release and client close both failed");
+      } else {
+        releaseError = error;
+      }
+    }
+    if (releaseError) {
+      if (primaryError) {
+        // Preserve both failures without hiding the migration/ledger failure.
+        throw new AggregateError([primaryError, releaseError], "Migration failed and cleanup also failed");
+      }
+      throw releaseError;
+    }
+  }
+}
+
+module.exports = Object.freeze({
+  LEDGER_TABLE,
+  acquireMigrationLock,
+  releaseMigrationLock,
+  ensureLedger,
+  readLedger,
+  compareLedgerToManifest,
+  runMigrations
+});
