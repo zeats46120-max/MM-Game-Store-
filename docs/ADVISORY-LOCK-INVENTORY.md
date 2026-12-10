@@ -38,6 +38,14 @@ The tests that explicitly mention advisory locks include the customer-order-idem
 
 This was a targeted source-text scan, not a formal proof that no indirect wrapper, generated SQL, or uninspected artifact can acquire advisory locks. The inventory therefore remains partial and does not authorize selection of a migration lock key.
 
+## Tracked-source coverage and migration readiness cross-check
+
+The branch tree at the reviewed base contained 71 tracked JavaScript/TypeScript/SQL/shell source and test files. A direct source-text scan was completed across all 71 paths. The only direct advisory-lock SQL expressions found were the five lock-expression categories already listed above; repeated `server.pg.js` call sites and test assertions are not additional lock reservations. This closes the direct-text scan for the enumerated tracked source/test files on that tree.
+
+This does **not** prove absence of indirect lock acquisition through dynamically assembled SQL, imported third-party code, generated code, or helper abstractions whose implementation does not contain the searched terms. A final implementation review must trace database query wrappers and dynamic SQL construction, and re-run the scan against the exact final implementation commit before reserving a key.
+
+The migration-gate design was also cross-checked against the current `package.json`: there is no `db:migrate` or `db:verify` script yet. The wallet migration integration test is skipped unless `TEST_DATABASE_URL` is configured, so a green default CI run alone does not establish that wallet migration integration behavior ran against PostgreSQL. No migration runner or runtime migration code has been implemented by this audit.
+
 ## What remains before selecting a migration lock
 
 This is not a complete repository-wide audit. Before choosing a migration lock key:
