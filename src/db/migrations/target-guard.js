@@ -99,7 +99,7 @@ function parseDatabaseIdentity(databaseUrl) {
   } catch {
     throw new Error("MIGRATION_DATABASE_URL_INVALID");
   }
-  if (!database || database.includes("/")) {
+  if (!database || database.includes("/") || database.includes("\\0")) {
     throw new Error("MIGRATION_DATABASE_URL_INVALID");
   }
 
