@@ -14,7 +14,6 @@ function makeMigration(version, name, payloads = ["CREATE TABLE sample (id INTEG
     name,
     transactional,
     payloads: Object.freeze([...payloads]),
-    up: async () => {},
     verify: async () => true
   };
   return Object.freeze({
@@ -66,7 +65,6 @@ test("manifest validator rejects mutable manifests and descriptors", () => {
       transactional: true,
       payloads: mutablePayloads
     }),
-    up: async () => {}
   });
   assert.throws(() => validateMigrationManifest(Object.freeze([mutableDescriptor])), /payload arrays must be frozen/);
 });
@@ -85,8 +83,8 @@ test("manifest validator rejects checksum drift, missing callbacks, and malforme
   const valid = makeMigration(1, "sample-schema");
   const drifted = Object.freeze({ ...valid, payloads: Object.freeze(["DROP TABLE sample"]) });
   assert.throws(() => validateMigrationManifest(Object.freeze([drifted])), /checksum does not match/);
-  const noUp = Object.freeze({ ...valid, up: undefined });
-  assert.throws(() => validateMigrationManifest(Object.freeze([noUp])), /up\(client\) callback is required/);
+  const noVerify = Object.freeze({ ...valid, verify: undefined });
+  assert.throws(() => validateMigrationManifest(Object.freeze([noVerify])), /verify\(client\) postcondition callback is required/);
   assert.throws(() => computeMigrationChecksum({
     version: 0,
     name: "bad name",
