@@ -409,7 +409,7 @@ if (!databaseUrl) {
     const retried = await drainProofStorageOrphanOutbox(appPool, {
       storage: { async delete(input) { deleted.push(input.key); } }
     });
-    assert.deepEqual(retried, { deleted: 1, failed: 0, processed: 1 });
+    assert.deepEqual(retried, { deleted: 1, failed: 0, protected: 0, processed: 1 });
     assert.deepEqual(deleted, [objectKey]);
     const remaining = await appPool.query("SELECT count(*)::int AS count FROM proof_storage_orphan_outbox");
     assert.equal(remaining.rows[0].count, 0);
