@@ -45,7 +45,8 @@ async function main() {
     connectionString,
     max: 2,
     connectionTimeoutMillis: 10000,
-    idleTimeoutMillis: 10000
+    idleTimeoutMillis: 10000,
+    ...(options.apply ? {} : { options: "-c default_transaction_read_only=on" })
   });
   try {
     const summary = await migrateLocalProofReferences({
