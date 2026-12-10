@@ -14,6 +14,30 @@ const TARGET_OVERRIDE_PARAMETERS = new Set([
   "load_balance_hosts",
   "replication"
 ]);
+const ALLOWED_URI_PARAMETERS = new Set([
+  "sslmode",
+  "sslrootcert",
+  "sslcert",
+  "sslkey",
+  "sslpassword",
+  "sslcrl",
+  "sslcrldir",
+  "ssl_min_protocol_version",
+  "ssl_max_protocol_version",
+  "sslsni",
+  "gssencmode",
+  "krbsrvname",
+  "gsslib",
+  "channel_binding",
+  "application_name",
+  "fallback_application_name",
+  "connect_timeout",
+  "keepalives",
+  "keepalives_idle",
+  "keepalives_interval",
+  "keepalives_count",
+  "client_encoding"
+]);
 
 function normalizeFingerprint(value) {
   if (!value || typeof value !== "object" ||
@@ -27,6 +51,23 @@ function normalizeFingerprint(value) {
     throw new TypeError("Database target fingerprint port is invalid");
   }
   return Object.freeze({ host, port, database: value.database.trim() });
+}
+
+function validateUriParameters(parsed) {
+  const seen = new Set();
+  for (const parameter of parsed.searchParams.keys()) {
+    const normalized = parameter.toLowerCase();
+    if (TARGET_OVERRIDE_PARAMETERS.has(normalized)) {
+      throw new Error("MIGRATION_DATABASE_URL_TARGET_OVERRIDE_REJECTED");
+    }
+    if (!ALLOWED_URI_PARAMETERS.has(normalized)) {
+      throw new Error("MIGRATION_DATABASE_URL_QUERY_PARAMETER_NOT_ALLOWED");
+    }
+    if (seen.has(normalized)) {
+      throw new Error("MIGRATION_DATABASE_URL_QUERY_PARAMETER_DUPLICATE");
+    }
+    seen.add(normalized);
+  }
 }
 
 function parseDatabaseIdentity(databaseUrl) {
@@ -48,13 +89,9 @@ function parseDatabaseIdentity(databaseUrl) {
   }
 
   // PostgreSQL URI query parameters can override the authority/path fields
-  // used for the allowlist comparison. Never approve a URL whose effective
-  // destination could differ from the identity parsed above.
-  for (const parameter of parsed.searchParams.keys()) {
-    if (TARGET_OVERRIDE_PARAMETERS.has(parameter.toLowerCase())) {
-      throw new Error("MIGRATION_DATABASE_URL_TARGET_OVERRIDE_REJECTED");
-    }
-  }
+  // used for the allowlist comparison. Accept only known connection options
+  // that cannot redirect the target or override URL credentials.
+  validateUriParameters(parsed);
 
   let database;
   try {
