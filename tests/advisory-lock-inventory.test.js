@@ -69,7 +69,25 @@ test("production source advisory locks match the reviewed fixed inventory", () =
   }
 
   for (const [file, text] of remaining) {
-    assert.doesNotMatch(text, /pg_advisory_(?:xact_)?lock\s*\(/,
-      "unreviewed advisory lock expression in " + file);
+    assert.doesNotMatch(text, /\bpg_(?:try_)?advisory_(?:xact_)?(?:lock|unlock)(?:_shared|_all)?\s*\(/i,
+      "unreviewed advisory lock API in " + file);
   }
+});
+
+test("reviewed advisory lock guard recognizes PostgreSQL try/shared/unlock APIs", () => {
+  const pattern = /\bpg_(?:try_)?advisory_(?:xact_)?(?:lock|unlock)(?:_shared|_all)?\s*\(/i;
+  for (const sql of [
+    "SELECT pg_advisory_lock(1, 2)",
+    "SELECT pg_try_advisory_lock(1, 2)",
+    "SELECT pg_advisory_lock_shared(1, 2)",
+    "SELECT pg_try_advisory_lock_shared(1, 2)",
+    "SELECT pg_advisory_unlock(1, 2)",
+    "SELECT pg_advisory_unlock_shared(1, 2)",
+    "SELECT pg_advisory_unlock_all()",
+    "SELECT pg_advisory_xact_lock(1, 2)",
+    "SELECT pg_try_advisory_xact_lock(1, 2)"
+  ]) {
+    assert.match(sql, pattern, sql);
+  }
+  assert.doesNotMatch("SELECT pg_advisory_xact_lock(74124, 1)", pattern);
 });
