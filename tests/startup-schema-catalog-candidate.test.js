@@ -84,9 +84,11 @@ test("startup data invariant probe is bounded, SELECT-only, and literal-true", a
   assertReadOnlyQuery(DATA_INVARIANT_QUERY);
   assert.equal(REQUIRED_INVARIANTS.length, 5);
   assert.equal(await verifyStartupDataInvariants({
-    query: async sql => {
+    query: async (sql, params) => {
       assert.equal(sql, DATA_INVARIANT_QUERY);
+      assert.deepEqual(params, ["public"]);
       return { rows: [{
+        expected_schema: true,
         pricing_settings_present: true,
         supplier_slots_present: true,
         payment_methods_present: true,
@@ -94,17 +96,20 @@ test("startup data invariant probe is bounded, SELECT-only, and literal-true", a
         game_topup_settings_complete: true
       }] };
     }
-  }), true);
+  }, "public"), true);
   assert.equal(await verifyStartupDataInvariants({
     query: async () => ({ rows: [{
+      expected_schema: true,
       pricing_settings_present: true,
       supplier_slots_present: true,
       payment_methods_present: true,
       package_usd_prices_complete: false,
       game_topup_settings_complete: true
     }] })
-  }), false);
+  }, "public"), false);
   assert.equal(await verifyStartupDataInvariants({
     query: async () => ({ rows: [{ ...Object.fromEntries(REQUIRED_INVARIANTS.map(k => [k, 1])) }] })
-  }), false);
+  }, "public"), false);
+  await assert.rejects(verifyStartupDataInvariants({ query: async () => ({ rows: [] }) }, "bad;schema"),
+    /explicit schema name/);
 });
