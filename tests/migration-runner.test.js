@@ -276,3 +276,54 @@ test("ambiguous session-lock acquisition failure discards the dedicated client",
   );
   assert.ok(client.releaseError instanceof Error);
 });
+
+
+test("runner rejects duplicate or malformed ledger rows before applying anything", async () => {
+  const migration = makeMigration(1, "first-schema", "FIRST");
+  const malformedCases = [
+    {
+      ledger: [
+        { version: 1, name: migration.name, checksum: migration.checksum, execution_ms: 0 },
+        { version: 1, name: migration.name, checksum: migration.checksum, execution_ms: 0 }
+      ],
+      error: /MIGRATION_LEDGER_DUPLICATE/
+    },
+    {
+      ledger: [{ version: "bad", name: migration.name, checksum: migration.checksum, execution_ms: 0 }],
+      error: /MIGRATION_LEDGER_CORRUPT/
+    },
+    {
+      ledger: [{ version: 1, name: migration.name, checksum: "bad", execution_ms: 0 }],
+      error: /MIGRATION_LEDGER_CORRUPT/
+    },
+    {
+      ledger: [{ version: 1, name: migration.name, checksum: migration.checksum, execution_ms: -1 }],
+      error: /MIGRATION_LEDGER_CORRUPT/
+    }
+  ];
+
+  for (const item of malformedCases) {
+    const client = new FakeClient({ ledger: item.ledger });
+    await assert.rejects(
+      runMigrations({
+        pool: makePool(client),
+        manifest: Object.freeze([migration]),
+        mode: "apply",
+        lockKey: LOCK_KEY_FOR_TESTS_ONLY
+      }),
+      item.error
+    );
+    assert.equal(client.events.some(event => event.sql.startsWith("EXECUTE ")), false);
+    assert.equal(client.locked, false);
+  }
+});
+
+test("manifest validation happens before the runner opens a database connection", async () => {
+  let connects = 0;
+  const pool = { async connect() { connects += 1; throw new Error("must not connect"); } };
+  await assert.rejects(
+    runMigrations({ pool, manifest: [], mode: "report" }),
+    /frozen array/
+  );
+  assert.equal(connects, 0);
+});
