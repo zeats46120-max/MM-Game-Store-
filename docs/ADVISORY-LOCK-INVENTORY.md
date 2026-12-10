@@ -1,0 +1,42 @@
+# Advisory-lock inventory — partial source audit
+
+Date: 2026-12-10
+Reviewed ref: `fix/staging-proof-cleanup-guard`
+Status: partial static inventory; **not sufficient to reserve a migration lock key**.
+
+No database connection or SQL execution was performed.
+
+## Verified advisory-lock references
+
+| Source | Lock expression | Lock form / purpose |
+|---|---|---|
+| `server.pg.js` | `pg_advisory_xact_lock(74124, 1)` | Two-integer transaction lock used by pricing and supplier catalog/mapping coordination. |
+| `server.pg.js` | `pg_advisory_xact_lock(74123, $1::int)` | Two-integer transaction lock scoped to a package ID. |
+| `server.pg.js` | `pg_advisory_xact_lock(74125, hashtext($1))` | Two-integer transaction lock scoped to the wallet operation's string key. |
+| `wallet-migrations.js` | `pg_advisory_xact_lock(74125, 1)` | Two-integer transaction lock protecting wallet schema migration. |
+| `proof-storage/reference-lock.js` | `pg_advisory_xact_lock(hashtextextended($1, 0))` | Single-bigint transaction lock derived from an opaque proof-storage reference; shared by proof-reference writers and orphan deletion. |
+
+The pricing/package locks are also acquired in multiple route handlers in `server.pg.js`; those are repeated uses of the same lock keys, not separate key reservations.
+
+## Important distinctions
+
+- PostgreSQL's one-bigint and two-integer advisory-lock key forms are distinct lock-tag forms. Do not compare their numeric values as if they shared one namespace.
+- `hashtext($1)` and `hashtextextended($1, 0)` are derived keys. Their runtime values are data-dependent; this source inventory does not enumerate those values.
+- Transaction-level locks release at transaction end. The migration runner contract requires a **session-level** lock on one dedicated connection held across per-migration transactions. The lock form and lifecycle therefore need to be reviewed independently of existing transaction locks.
+- The wallet migration's `(74125, 1)` and wallet operation's `(74125, hashtext($1))` share the same two-key namespace. A collision is possible if the derived hash equals `1`; preserve this existing behavior during extraction and assess it separately rather than silently changing a live key.
+
+## What remains before selecting a migration lock
+
+This is not a complete repository-wide audit. Before choosing a migration lock key:
+
+1. Search every tracked source file, SQL file, test fixture, script, and migration artifact on the exact target branch for all advisory-lock SQL/functions and wrapper abstractions.
+2. Inspect dynamic lock-key construction, including hashes, constants, and values passed through helper functions.
+3. Record each lock's key form, namespace, scope, and lifecycle; distinguish transaction locks from session locks.
+4. Reserve a documented key pair only after the complete scan and a second review.
+5. Add a regression test that asserts the migration lock reservation does not reuse any existing fixed two-key lock pair.
+
+Until those steps are complete, the migration lock key remains intentionally **unassigned**.
+
+## Safety boundary
+
+This document records source-level findings only. It does not add runtime migration code, connect to a database, run SQL, deploy, change environment variables, modify R2 objects, or authorize a migration.
