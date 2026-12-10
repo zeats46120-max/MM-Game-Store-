@@ -132,6 +132,24 @@ Use catalog queries (`pg_catalog` / `information_schema`) and explicit `SELECT` 
 
 The readiness route must not disclose SQL, schema internals, hostnames, credentials, or stack traces. Keep liveness and readiness distinct. A readiness failure must close the startup pool and prevent the HTTP listener and all workers from starting.
 
+## Legacy migration-helper transaction ownership audit
+
+The current helpers do not share one transaction contract. The migration extraction must normalize them to an explicit `up(client)` contract; do not simply call the existing pool-oriented functions from inside a runner transaction, because some helpers acquire their own connection and issue nested `BEGIN/COMMIT` while others issue independent autocommit statements.
+
+| Existing helper | Current behavior | Required extraction |
+|---|---|---|
+| `runSupplierOutboxMigration(pool)` | Acquires its own client and owns BEGIN/COMMIT/ROLLBACK | Extract a client-only DDL function; runner owns transaction. Keep a compatibility wrapper only if another supported caller still needs it. |
+| `runPacketUpWebhookInboxMigration(pool)` | Acquires its own client and owns transaction | Same client-only extraction; no nested transaction from runner. |
+| `runWalletMigrations(pool)` | Acquires client, owns transaction, and takes transaction advisory lock `74125,1` | Extract schema/seed work to client-only function. Preserve the existing wallet lock in the migration's documented concurrency policy; runner-level session lock is additional, not a replacement. Decide explicitly whether the transaction lock remains inside the same transaction and add concurrency tests. |
+| `runProofRetentionMigration(pool)` | Executes five independent `pool.query` DDL statements, without a wrapping transaction | Convert all statements to the supplied client and run as one reviewed transaction. Verify that exact ordering and existing table/column/index definitions are preserved. No cleanup/deletion functions belong in migration `up`. |
+| `runOrderRefundLedgerMigration(pool)` | Executes table creation and legacy refund backfill as two independent pool queries | Convert both statements to the supplied client and one transaction. Backfill must only record the earliest existing qualifying refund; it must not credit wallets or insert wallet transactions. |
+| `server.pg.js` inline startup DDL/seeds | Many independent `pool.query` calls interleaved with the helper calls | Extract exact statements in their existing dependency order into immutable migration descriptors. Do not wrap the entire historical startup sequence in one transaction; preserve one transaction per version. |
+| `supplier-worker.pg.js` | Calls `runOrderRefundLedgerMigration(pool)` before its polling loop | Remove all migration imports/calls; require read-only readiness before any webhook or outbox processing. |
+
+Implementation detail: prefer exporting named client-only functions such as `applySupplierOutboxSchema(client)`, `applyPacketUpWebhookInboxSchema(client)`, `applyWalletSchema(client)`, `applyProofRetentionSchema(client)`, and `applyOrderRefundLedgerSchema(client)`. The runner starts the transaction, calls exactly one migration's `up(client)`, runs that migration's postcondition probes on the same client, inserts its ledger row, then commits. Each function must reject an object without a callable `query`; it must never call `connect`, `release`, `BEGIN`, `COMMIT`, or `ROLLBACK` itself. This keeps transaction ownership unambiguous and testable.
+
+Before extraction, capture the full SQL and statement order from the exact source commit. For the inline `server.pg.js` statements, create source-parity fixtures/tests that compare every extracted SQL payload and seed behavior; the brief helper inventory above is not sufficient to authorize implementation. Add fault-injection tests proving DDL/backfill and ledger row roll back together, and rerun each migration twice on a disposable PostgreSQL schema. The existing wallet integration test is skipped unless `TEST_DATABASE_URL` is set, so CI must explicitly provision and pass a disposable test database or report that integration coverage did not run.
+
 ## Startup extraction regression tests (required)
 
 The current startup test coverage is not sufficient to guard a migration-gate extraction: the supplier-worker entrypoint test currently verifies only its enable flag/credentials and separate-process script, while the web health test verifies only a database `SELECT 1`. Add focused tests before changing either entrypoint:
