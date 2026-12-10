@@ -1,0 +1,106 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fixtures = require("../../tests/fixtures/startup-helper-sql.json");
+const callbacks = require("./legacy-helper-callbacks");
+
+const cases = [
+  {
+    name: "supplier outbox",
+    run: callbacks.applySupplierOutboxSchema,
+    ids: ["OUT-001", "OUT-002", "OUT-003"]
+  },
+  {
+    name: "PacketUP webhook inbox",
+    run: callbacks.applyPacketUpWebhookInboxSchema,
+    ids: ["PWI-001", "PWI-002"]
+  },
+  {
+    name: "wallet",
+    run: callbacks.applyWalletSchema,
+    ids: Array.from({ length: 16 }, (_, index) => "WAL-" + String(index + 1).padStart(3, "0")),
+    prefix: ["SELECT pg_advisory_xact_lock(74125,1)"]
+  },
+  {
+    name: "proof retention",
+    run: callbacks.applyProofRetentionSchema,
+    ids: Array.from({ length: 5 }, (_, index) => "PRT-" + String(index + 1).padStart(3, "0"))
+  },
+  {
+    name: "order refund ledger",
+    run: callbacks.applyOrderRefundLedgerSchema,
+    ids: ["ORF-001", "ORF-002"]
+  }
+];
+
+function expectedSql(ids) {
+  return ids.map(id => {
+    const fixture = fixtures.fixtures.find(item => item.id === id);
+    assert.ok(fixture, "missing SQL fixture " + id);
+    return fixture.payload.sql;
+  });
+}
+
+for (const item of cases) {
+  test(item.name + " callback executes the exact frozen SQL payloads on the supplied client", async () => {
+    const calls = [];
+    const client = {
+      async query(sql) {
+        calls.push(sql);
+        return { rowCount: 0, rows: [] };
+      }
+    };
+    await item.run(client);
+    assert.deepEqual(calls, [...(item.prefix || []), ...expectedSql(item.ids)]);
+    assert.equal(calls.some(sql => /^\\s*(?:BEGIN|COMMIT|ROLLBACK)\\b/i.test(sql)), false,
+      "transaction ownership belongs to the migration runner");
+  });
+}
+
+test("wallet schema callback preserves the existing transaction-scoped lock before wallet SQL", async () => {
+  const calls = [];
+  await callbacks.applyWalletSchema({
+    async query(sql) {
+      calls.push(sql);
+      return { rowCount: 0, rows: [] };
+    }
+  });
+  assert.equal(calls[0], "SELECT pg_advisory_xact_lock(74125,1)");
+  assert.deepEqual(calls.slice(1), expectedSql(cases.find(item => item.name === "wallet").ids));
+});
+
+test("callbacks require a caller-owned query client and never acquire or release a pool", async () => {
+  for (const item of cases) {
+    await assert.rejects(item.run(null), {
+      name: "TypeError",
+      message: "A caller-owned PostgreSQL transaction client is required"
+    });
+  }
+  const calls = [];
+  const client = {
+    connect() { throw new Error("callback must not acquire a connection"); },
+    release() { throw new Error("callback must not release a connection"); },
+    async query(sql) {
+      calls.push(sql);
+      return { rowCount: 0, rows: [] };
+    }
+  };
+  await callbacks.applySupplierOutboxSchema(client);
+  assert.equal(calls.length, 3);
+});
+
+test("a callback stops immediately when a supplied-client statement fails", async () => {
+  const calls = [];
+  await assert.rejects(
+    callbacks.applyProofRetentionSchema({
+      async query(sql) {
+        calls.push(sql);
+        if (calls.length === 2) throw new Error("injected statement failure");
+        return { rowCount: 0, rows: [] };
+      }
+    }),
+    /injected statement failure/
+  );
+  assert.equal(calls.length, 2);
+});
