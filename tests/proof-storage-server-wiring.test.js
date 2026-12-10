@@ -61,7 +61,7 @@ test("private proof responses preserve no-store and nosniff headers and stream S
 test("migration apply CLI requires a distinct staging database URL and explicit confirmation", () => {
   const cli = fs.readFileSync(path.join(__dirname, "..", "scripts", "proof-storage-migrate.js"), "utf8");
   assert.match(cli, /PROOF_MIGRATION_DATABASE_URL/);
-  assert.match(cli, /migrationDatabaseUrl\s*===\s*process\.env\.DATABASE_URL/);
+  assert.match(cli, /sameDatabaseTarget\(migrationDatabaseUrl,\s*process\.env\.DATABASE_URL\)/);
   assert.match(cli, /PROOF_MIGRATION_ENV\s*!==\s*"staging"/);
   assert.match(cli, /PROOF_MIGRATION_CONFIRM\s*!==\s*"I_UNDERSTAND_STAGING_ONLY"/);
   assert.match(cli, /connectionString: migrationDatabaseUrl|connectionString,/);
