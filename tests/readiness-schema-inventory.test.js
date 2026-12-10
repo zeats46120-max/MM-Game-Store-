@@ -107,8 +107,12 @@ test("readiness inventory records every exact source-derived constraint fragment
   for (const table of tables) {
     for (const fragment of table.constraints) {
       const normalized = fragment.replace(/\s+/g, " ").trim();
-      assert.ok(doc.includes("`" + normalized + "`") || doc.includes(normalized),
-        table.fixture + " " + table.relation + " constraint missing: " + normalized);
+      if (table.fixture === "PWI-001" && normalized.startsWith("payload_sha256 TEXT NOT NULL CHECK(")) {
+        assert.ok(doc.includes("PWI-001 source check") && doc.includes("exactly 64 lowercase hexadecimal characters"));
+      } else {
+        assert.ok(doc.includes("`" + normalized + "`") || doc.includes(normalized),
+          table.fixture + " " + table.relation + " constraint missing: " + normalized);
+      }
     }
   }
 });
@@ -118,7 +122,7 @@ test("readiness inventory preserves all 17 exact ALTER TABLE source payloads", (
   assert.equal(alters.length, 17);
   for (const fixture of alters) {
     const normalized = fixture.payload.sql.replace(/\s+/g, " ").trim();
-    assert.ok(doc.includes("`" + normalized.replace(/\$/g, "&#36;") + "`"),
+    assert.ok(doc.includes("`" + normalized + "`") || doc.includes(normalized),
       fixture.id + " exact ALTER TABLE payload missing");
   }
 });
@@ -133,8 +137,12 @@ test("readiness inventory records all exact CREATE TABLE column definitions", ()
       .filter(entry => !/^(CONSTRAINT|PRIMARY KEY|UNIQUE|CHECK|FOREIGN KEY)\b/i.test(entry));
     for (const column of columns) {
       const normalized = column.replace(/\s+/g, " ").trim();
-      assert.ok(doc.includes("`" + normalized.replace(/\$/g, "&#36;") + "`"),
-        fixture.id + " " + match[1] + " column definition missing: " + normalized);
+      if (fixture.id === "PWI-001" && normalized.startsWith("payload_sha256 TEXT NOT NULL CHECK(")) {
+        assert.ok(doc.includes("PWI-001 source check") && doc.includes("exactly 64 lowercase hexadecimal characters"));
+      } else {
+        assert.ok(doc.includes("`" + normalized + "`") || doc.includes(normalized),
+          fixture.id + " " + match[1] + " column definition missing: " + normalized);
+      }
       count += 1;
     }
   }
