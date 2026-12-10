@@ -124,20 +124,20 @@ test("stopping proof cleanup waits for an active run before shutdown can close t
     }
   };
   const stop = scheduleDepositProofCleanup(pool, "/tmp/mmgs-proof-retention-test", {
-    intervalMs: 60000,
+    intervalMs: 10,
     logger: { info() {}, error() {} }
   });
 
   await firstSelectStarted;
   let stopResolved = false;
   const stopping = stop().then(() => { stopResolved = true; });
-  await Promise.resolve();
+  await new Promise(resolve => setTimeout(resolve, 25));
   assert.equal(stopResolved, false);
   releaseFirstSelect();
   await stopping;
   assert.equal(stopResolved, true);
   const completedCallCount = calls.length;
-  await new Promise(resolve => setTimeout(resolve, 10));
+  await new Promise(resolve => setTimeout(resolve, 35));
   assert.equal(calls.length, completedCallCount);
 });
 
