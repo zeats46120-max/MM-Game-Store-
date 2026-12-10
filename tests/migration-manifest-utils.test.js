@@ -104,4 +104,10 @@ test("manifest validator rejects checksum drift, missing callbacks, and malforme
     transactional: "true",
     payloads: ["SELECT 1"]
   }), /transaction mode must be explicit/);
+  assert.throws(() => computeMigrationChecksum({
+    version: 1,
+    name: "sample",
+    transactional: true,
+    payloads: ["   "]
+  }), /non-empty array of SQL strings/);
 });
