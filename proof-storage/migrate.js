@@ -157,24 +157,11 @@ async function migrateLocalProofReferences({
           [newReference, row.id, reference.reference]
         );
       } catch (_) {
-        // A database connection can fail after PostgreSQL committed the UPDATE.
-        // Confirm the reference before deleting the uploaded object; if the
-        // confirmation query also fails, preserve the object for reconciliation.
-        try {
-          const confirmation = await pool.query(
-            "SELECT 1 FROM " + table + " WHERE id=$1 AND proof_file=$2",
-            [row.id, newReference]
-          );
-          if (confirmation.rowCount === 1) {
-            summary.migrated++;
-            continue;
-          }
-        } catch (_) {
-          summary.uncertain++;
-          continue;
-        }
-        await removeOrQueueOrphan(objectKey);
-        summary.failed++;
+        // The original UPDATE may still commit after this connection reports
+        // an error. A follow-up SELECT can race that in-flight commit and see
+        // the old reference, so it is not proof that the new object is unused.
+        // Preserve the object and let read-only reconciliation classify it.
+        summary.uncertain++;
         continue;
       }
 
