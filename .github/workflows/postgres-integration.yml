@@ -58,3 +58,5 @@ jobs:
         run: node --test tests/session-store-migration.postgres.integration.test.js
       - name: Run caller-owned migration helper PostgreSQL integration tests
         run: node --test tests/migration-helper-callbacks.postgres.integration.test.js
+      - name: Run migration readiness read-only role integration test
+        run: node --test tests/migration-readiness.postgres.integration.test.js
