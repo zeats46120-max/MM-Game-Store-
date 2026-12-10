@@ -13,7 +13,7 @@ const BASELINE_QUERY = [
   "EXISTS (",
   "  SELECT 1 FROM pg_catalog.pg_index AS ix",
   "  WHERE ix.indrelid = c.oid AND ix.indisunique AND ix.indisvalid",
-  "    AND ix.indisready AND ix.indislive AND ix.indnkeyatts = 1",
+  "    AND ix.indisready AND ix.indislive AND ix.indpred IS NULL AND ix.indexprs IS NULL AND ix.indnkeyatts = 1",
   "    AND ix.indkey[0] = a.attnum",
   ") AS has_unique_key",
   "FROM pg_catalog.pg_class AS c",
