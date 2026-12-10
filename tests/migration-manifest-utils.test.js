@@ -14,7 +14,8 @@ function makeMigration(version, name, payloads = ["CREATE TABLE sample (id INTEG
     name,
     transactional,
     payloads: Object.freeze([...payloads]),
-    up: async () => {}
+    up: async () => {},
+    verify: async () => true
   };
   return Object.freeze({
     ...migration,
