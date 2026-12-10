@@ -5,7 +5,8 @@ const {
   PutObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
-  DeleteObjectCommand
+  DeleteObjectCommand,
+  ListObjectsV2Command
 } = require("@aws-sdk/client-s3");
 const { NodeHttpHandler } = require("@smithy/node-http-handler");
 
@@ -66,7 +67,8 @@ function createS3ProofStorage({ client, bucket, commands = {} }) {
     PutObjectCommand: commands.PutObjectCommand || PutObjectCommand,
     GetObjectCommand: commands.GetObjectCommand || GetObjectCommand,
     HeadObjectCommand: commands.HeadObjectCommand || HeadObjectCommand,
-    DeleteObjectCommand: commands.DeleteObjectCommand || DeleteObjectCommand
+    DeleteObjectCommand: commands.DeleteObjectCommand || DeleteObjectCommand,
+    ListObjectsV2Command: commands.ListObjectsV2Command || ListObjectsV2Command
   };
 
   return Object.freeze({
@@ -130,6 +132,31 @@ function createS3ProofStorage({ client, bucket, commands = {} }) {
           : null,
         etag: result.ETag || null,
         lastModified: result.LastModified || null
+      };
+    },
+
+    async list({ continuationToken, maxKeys = 500 } = {}) {
+      if (!Number.isSafeInteger(maxKeys) || maxKeys < 1 || maxKeys > 1000) {
+        throw new TypeError("Invalid proof object listing page size");
+      }
+      if (continuationToken != null && (typeof continuationToken !== "string" ||
+          continuationToken.length < 1 || continuationToken.length > 4096)) {
+        throw new TypeError("Invalid proof object listing continuation token");
+      }
+      const result = await client.send(new Command.ListObjectsV2Command({
+        Bucket: bucket,
+        Prefix: "proofs/v1/",
+        MaxKeys: maxKeys,
+        ...(continuationToken ? { ContinuationToken: continuationToken } : {})
+      }));
+      return {
+        objects: (result.Contents || []).map(item => ({
+          key: item.Key,
+          size: Number.isSafeInteger(Number(item.Size)) ? Number(item.Size) : null,
+          lastModified: item.LastModified || null
+        })),
+        isTruncated: result.IsTruncated === true,
+        nextContinuationToken: result.NextContinuationToken || null
       };
     },
 
