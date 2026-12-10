@@ -8,6 +8,10 @@ const PAYLOADS = require("../src/db/migrations/legacy-sql-payloads");
 const { applySessionStoreSchema } = require("../src/db/migrations/session-store-callback");
 const { CATALOG_QUERIES, verifySchemaCatalog } = require("../src/db/migrations/catalog-probes");
 const { createReadOnlyClient } = require("../src/db/migrations/readiness");
+const {
+  EXPECTED_STARTUP_SCHEMA_CATALOG_CANDIDATE,
+  verifyStartupSchemaCatalogCandidate
+} = require("../src/db/migrations/startup-schema-catalog-candidate");
 const candidate = require("./fixtures/readiness-schema-catalog-candidate.json");
 const replayedCatalog = require("./fixtures/readiness-schema-catalog-replayed.json");
 
@@ -208,11 +212,17 @@ test("all 70 captured startup SQL payloads replay in the audited interleaving on
       candidate.finalReplayCatalog.postReplayIndexes);
     assert.deepEqual(snapshot, replayedCatalog,
       "PostgreSQL 16 replayed schema must match the reviewed static catalog snapshot");
+    assert.deepEqual(snapshot, EXPECTED_STARTUP_SCHEMA_CATALOG_CANDIDATE,
+      "Runtime catalog candidate must match the PostgreSQL replay fixture");
     assert.equal(await verifySchemaCatalog({
       client: createReadOnlyClient(client),
       schema,
       expected: deepFreeze(replayedCatalog)
     }), true);
+    assert.equal(await verifyStartupSchemaCatalogCandidate(
+      createReadOnlyClient(client),
+      schema
+    ), true);
     console.log("STARTUP_SCHEMA_CATALOG_SNAPSHOT_BEGIN");
     console.log(JSON.stringify(snapshot));
     console.log("STARTUP_SCHEMA_CATALOG_SNAPSHOT_END");
