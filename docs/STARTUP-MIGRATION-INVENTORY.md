@@ -364,3 +364,22 @@ The original startup interleaves helper calls in this exact order: after WEB-034
 Each fixture record must include: stable fixture ID; migration ID (unassigned until lock audit/review); source path and frozen blob SHA; source line range; original statement ordinal across its source call path; exact UTF-8 byte length; SHA-256 of exact runtime SQL bytes; interpolation inputs and resolved values (if any); expected schema/data effects; and whether the statement is DDL or data backfill. For helpers, record both helper-local ordinal and original web-startup invocation position. The fixture test must compare the extracted migration payload byte-for-byte against the frozen baseline and fail on any whitespace-only drift.
 
 This boundary index does not yet contain SQL payload bytes or their SHA-256 digests. Do not mark parity complete until those artifacts and executable disposable-PostgreSQL rollback/retry tests exist.
+
+
+### Original global migration payload order
+
+Counting only the 70 DDL/DML/backfill payloads (excluding the initial `SELECT 1` connectivity probe and excluding BEGIN/COMMIT/ROLLBACK plus the wallet transaction advisory-lock statement), the frozen startup call graph orders the fixtures as follows:
+
+| Global ordinal(s) | Fixture IDs | Source group |
+|---:|---|---|
+| 1–34 | WEB-001–WEB-034 | Web inline startup SQL |
+| 35–37 | OUT-001–OUT-003 | Supplier outbox helper |
+| 38–40 | WEB-035–WEB-037 | Web inline startup SQL |
+| 41–42 | PWI-001–PWI-002 | PacketUP webhook inbox helper |
+| 43–44 | WEB-038–WEB-039 | Web inline startup SQL |
+| 45–60 | WAL-001–WAL-016 | Wallet schema/seed statements; wallet xact lock is a separate invariant before these statements |
+| 61–65 | PRT-001–PRT-005 | Proof-retention outbox schema |
+| 66–67 | ORF-001–ORF-002 | Order refund ledger and legacy backfill |
+| 68–70 | WEB-040–WEB-042 | Web inline startup SQL |
+
+Fixture IDs in this global-order table are reserved names for the capture artifact; when the executable fixture manifest is introduced, retain these IDs exactly. The original initial connection probe is call-order zero in the runtime startup function but is not assigned a migration ordinal. This 70-payload count is an audit cross-check, not a substitute for capturing and hashing the exact payloads.
