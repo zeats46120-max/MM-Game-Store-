@@ -8,28 +8,28 @@ const callbacks = require("../src/db/migrations/legacy-helper-callbacks");
 const cases = [
   {
     name: "supplier outbox",
-    run: callbacks.applySupplierOutboxSchema,
+    run: callbacks.applySupplierOutboxMigration,
     ids: ["OUT-001", "OUT-002", "OUT-003"]
   },
   {
     name: "PacketUP webhook inbox",
-    run: callbacks.applyPacketUpWebhookInboxSchema,
+    run: callbacks.applyPacketUpWebhookInboxMigration,
     ids: ["PWI-001", "PWI-002"]
   },
   {
     name: "wallet",
-    run: callbacks.applyWalletSchema,
+    run: callbacks.applyWalletMigration,
     ids: Array.from({ length: 16 }, (_, index) => "WAL-" + String(index + 1).padStart(3, "0")),
     prefix: ["SELECT pg_advisory_xact_lock(74125,1)"]
   },
   {
     name: "proof retention",
-    run: callbacks.applyProofRetentionSchema,
+    run: callbacks.applyProofRetentionMigration,
     ids: Array.from({ length: 5 }, (_, index) => "PRT-" + String(index + 1).padStart(3, "0"))
   },
   {
     name: "order refund ledger",
-    run: callbacks.applyOrderRefundLedgerSchema,
+    run: callbacks.applyOrderRefundLedgerMigration,
     ids: ["ORF-001", "ORF-002"]
   }
 ];
@@ -60,7 +60,7 @@ for (const item of cases) {
 
 test("wallet schema callback preserves the existing transaction-scoped lock before wallet SQL", async () => {
   const calls = [];
-  await callbacks.applyWalletSchema({
+  await callbacks.applyWalletMigration({
     async query(sql) {
       calls.push(sql);
       return { rowCount: 0, rows: [] };
@@ -86,14 +86,14 @@ test("callbacks require a caller-owned query client and never acquire or release
       return { rowCount: 0, rows: [] };
     }
   };
-  await callbacks.applySupplierOutboxSchema(client);
+  await callbacks.applySupplierOutboxMigration(client);
   assert.equal(calls.length, 3);
 });
 
 test("a callback stops immediately when a supplied-client statement fails", async () => {
   const calls = [];
   await assert.rejects(
-    callbacks.applyProofRetentionSchema({
+    callbacks.applyProofRetentionMigration({
       async query(sql) {
         calls.push(sql);
         if (calls.length === 2) throw new Error("injected statement failure");
