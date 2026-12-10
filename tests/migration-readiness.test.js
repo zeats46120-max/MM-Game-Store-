@@ -128,6 +128,7 @@ test("readiness query wrapper rejects mutation, transaction, lock, sequence, and
     "SELECT nextval('sample_id_seq')",
     "SELECT pg_advisory_lock(1,2)",
     "SELECT pg_sleep(30)",
+    'SELECT pg_catalog."pg_sleep"(30)',
     "SELECT pg_read_file('/etc/passwd')",
     "SELECT dblink_exec('host=localhost', 'DROP TABLE sample')",
     "SELECT lo_import('/tmp/secret')",
