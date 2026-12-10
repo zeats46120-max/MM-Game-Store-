@@ -8,7 +8,7 @@ const FORBIDDEN_FUNCTION_CALL = /\b(?:PG_SLEEP(?:_FOR|_UNTIL)?|PG_READ_FILE|PG_R
 
 function assertReadOnlyQuery(sql) {
   if (typeof sql !== "string" || !/^\s*SELECT\b/i.test(sql) ||
-      FORBIDDEN_SQL.test(sql) || FORBIDDEN_FUNCTION_CALL.test(sql) || /;\s*\S/.test(sql) ||
+      FORBIDDEN_SQL.test(sql) || FORBIDDEN_FUNCTION_CALL.test(sql) || /\bFOR\s+(?:NO\s+KEY\s+UPDATE|KEY\s+SHARE|SHARE|UPDATE)\b/i.test(sql) || /;\s*\S/.test(sql) ||
       /--|\/\*/.test(sql)) {
     throw new Error("READINESS_QUERY_NOT_READ_ONLY");
   }
