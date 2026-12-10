@@ -113,3 +113,24 @@ test("reconciliation rejects continuation tokens on a completed listing", async 
     { code: "PROOF_STORAGE_LIST_TOKEN_UNEXPECTED" }
   );
 });
+
+
+test("reconciliation stops at configured database reference limits without returning partial counts", async () => {
+  const pool = { async query() { return { rows: [{ id: 1, proof_file: "legacy.jpg" }], rowCount: 1 }; } };
+  const storage = { async list() { throw new Error("bucket listing must not start after the database limit is exceeded"); } };
+  await assert.rejects(
+    reconcileProofStorage({ pool, storage, pageSize: 1, maxReferences: 1 }),
+    { code: "PROOF_RECONCILE_REFERENCE_LIMIT" }
+  );
+});
+
+test("reconciliation stops at configured bucket object limits without returning partial counts", async () => {
+  const pool = { async query() { return { rows: [], rowCount: 0 }; } };
+  const storage = {
+    async list() { return { objects: [{ key: key("a") }, { key: key("b") }], isTruncated: false }; }
+  };
+  await assert.rejects(
+    reconcileProofStorage({ pool, storage, maxObjects: 1 }),
+    { code: "PROOF_RECONCILE_OBJECT_LIMIT" }
+  );
+});
