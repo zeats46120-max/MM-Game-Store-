@@ -3,7 +3,11 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { computeMigrationChecksum } = require("../src/db/migrations/manifest-utils");
-const { verifyReadiness, assertReadOnlyQuery } = require("../src/db/migrations/readiness");
+const { verifyReadiness: verifyReadinessCore, assertReadOnlyQuery } = require("../src/db/migrations/readiness");
+
+function verifyReadiness(options) {
+  return verifyReadinessCore({ schema: "public", ...options });
+}
 
 function makeMigration(version, name, probe = "SELECT 1") {
   const fields = {
