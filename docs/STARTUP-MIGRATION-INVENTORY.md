@@ -292,3 +292,75 @@ Required worker invariants after extraction:
 - Ensure pool shutdown is exactly-once on readiness failure, signals, and unexpected errors.
 
 The acceptance tests are specified in `docs/MIGRATION-RUNNER-CONTRACT.md`. No worker source was edited in this documentation-only phase.
+
+
+## Frozen-source statement boundary index (pre-extraction)
+
+This index pins the exact source locations to be captured as byte-exact fixtures before any migration extraction. Source line ranges include the SQL template contents and exclude the surrounding JavaScript call syntax. These ranges are a locator only; they are **not** the fixture payload, payload hash, or proof of parity. Capture the runtime SQL string exactly as supplied to `pg`, preserve statement order, and record UTF-8 byte length plus SHA-256 for each payload. Do not normalize whitespace, trim leading/trailing newlines, rewrite case, or interpolate dynamic defaults differently from the frozen source.
+
+### `server.pg.js` inline startup SQL
+
+Source blob: `d61e2744256e4cc7846bee1f9121828547819ee9`. `start()` begins at line 3062. Call 1 (`SELECT 1`) is a connectivity probe and is not a migration fixture. The following 42 DDL/DML calls are the migration candidates; the call sequence below deliberately excludes the probe.
+
+| Fixture ID | Source lines | SQL purpose |
+|---|---:|---|
+| WEB-001 | 3065–3073 | `customer_daily_visits` table |
+| WEB-002 | 3075–3078 | customer visit date index |
+| WEB-003 | 3081–3086 | `store_settings` table |
+| WEB-004 | 3087–3091 | default USD/MMK and margin settings seed |
+| WEB-005 | 3092–3095 | add package `price_usd` |
+| WEB-006 | 3096–3111 | conditional `price_usd` precision conversion |
+| WEB-007 | 3112–3116 | null-only package USD backfill |
+| WEB-008 | 3119–3129 | supplier providers table |
+| WEB-009 | 3131–3142 | supplier game mappings table |
+| WEB-010 | 3144–3155 | supplier package mappings table |
+| WEB-011 | 3158–3168 | supplier catalog games table |
+| WEB-012 | 3170–3174 | supplier catalog game code unique index |
+| WEB-013 | 3176–3189 | supplier catalog packages table |
+| WEB-014 | 3191–3195 | supplier catalog package code unique index |
+| WEB-015 | 3198–3210 | supplier price history table |
+| WEB-016 | 3212–3215 | supplier price history package index |
+| WEB-017 | 3218–3232 | store package price history table |
+| WEB-018 | 3233–3236 | store package price history changed index |
+| WEB-019 | 3239–3243 | add manual-change history columns |
+| WEB-020 | 3244–3248 | relax supplier-cost nullability |
+| WEB-021 | 3251–3260 | pricing settings history table |
+| WEB-022 | 3261–3264 | pricing settings history index |
+| WEB-023 | 3267–3270 | relax supplier game code nullability |
+| WEB-024 | 3271–3275 | add supplier catalog game reference |
+| WEB-025 | 3276–3279 | supplier game catalog index |
+| WEB-026 | 3281–3284 | relax supplier package code nullability |
+| WEB-027 | 3285–3289 | add supplier catalog package reference |
+| WEB-028 | 3290–3293 | supplier package catalog index |
+| WEB-029 | 3295–3310 | supplier orders table |
+| WEB-030 | 3312–3315 | supplier orders provider/status index |
+| WEB-031 | 3317–3320 | drop old one-attempt-per-order constraint |
+| WEB-032 | 3321–3325 | add supplier attempt number |
+| WEB-033 | 3326–3329 | supplier order/attempt unique index |
+| WEB-034 | 3330–3333 | supplier order history index |
+| WEB-035 | 3337–3346 | customer order idempotency table |
+| WEB-036 | 3348–3361 | supplier attempt reconciliation table |
+| WEB-037 | 3362–3365 | reconciliation order index |
+| WEB-038 | 3369–3373 | supplier package mapping package index |
+| WEB-039 | 3376–3383 | disabled supplier provider seed |
+| WEB-040 | 3404–3412 | game top-up settings table |
+| WEB-041 | 3414–3419 | game top-up settings additive columns |
+| WEB-042 | 3420–3424 | game top-up settings seed |
+
+The original startup interleaves helper calls after WEB-034, WEB-038, and WEB-039; those helper payloads must remain separate fixtures with their own IDs and source order. Do not collapse the web inline SQL and helper SQL into one synthetic statement group.
+
+### Extracted helper migration payload boundaries
+
+| Helper | Frozen source blob | Ordered migration payload locations |
+|---|---|---|
+| Supplier outbox | `supplier-outbox.js` — `4c43d551e21a1ef949f44876f2f40ae0d5bdf60d` | 38–65 (table), 66–70 (pending index), 71–74 (order index). Transaction control at 37, 75, 77 is runner-owned after extraction and must not be captured as DDL fixtures. `DEFAULT_MAX_ATTEMPTS` is interpolated at line 50; freeze the resolved value and record it in fixture metadata. |
+| PacketUP webhook inbox | `suppliers/packetup-webhook-inbox.js` — `3df0318a69ded928ac1afe514aeb350e8a4b183a` | 72–92 (events table), 93–97 (pending index). Transaction control at 71, 98, 100 is not a migration payload. |
+| Wallet migrations | `wallet-migrations.js` — `39c53fbe5855ed537b4f4a62c4c2e634d90a47b1` | 13–20, 21–25, 27–34, 36–49, 52–55, 56–60, 62–74, 76–91, 92–95, 96–100, 101–104, 105 onward through the final schema/index statements. Preserve the lock call at line 11 as an explicit existing transaction-lock invariant, not as schema SQL. Preserve the original ordered query list exactly. |
+| Proof retention outboxes | `wallet-proof-retention.js` — `5d12fe5ee27693e7ff66fe1e7c3956871229d4bb` | 14–26, 27–30, 31–34, 35–44, 45–48. These are five separate pool queries today; target extraction must pass the runner-owned client and one migration transaction. |
+| Order refund ledger | `order-refunds.js` — `19174c01b560a09fa39f67c19c83c4e3fe644122` | 4–12 (ledger table), 14–45 (legacy refund backfill). Capture only these two migration statements; runtime refund functions below line 48 are expressly excluded. |
+
+### Fixture metadata required for every payload
+
+Each fixture record must include: stable fixture ID; migration ID (unassigned until lock audit/review); source path and frozen blob SHA; source line range; original statement ordinal across its source call path; exact UTF-8 byte length; SHA-256 of exact runtime SQL bytes; interpolation inputs and resolved values (if any); expected schema/data effects; and whether the statement is DDL or data backfill. For helpers, record both helper-local ordinal and original web-startup invocation position. The fixture test must compare the extracted migration payload byte-for-byte against the frozen baseline and fail on any whitespace-only drift.
+
+This boundary index does not yet contain SQL payload bytes or their SHA-256 digests. Do not mark parity complete until those artifacts and executable disposable-PostgreSQL rollback/retry tests exist.
