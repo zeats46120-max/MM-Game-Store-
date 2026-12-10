@@ -3,6 +3,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { parseProofStorageReference } = require("./proof-storage/references");
+const { lockProofStorageReference } = require("./proof-storage/reference-lock");
 
 const RETENTION_DAYS = 15;
 const CLEANUP_INTERVAL_MS = 6 * 60 * 60 * 1000;
@@ -173,9 +174,11 @@ async function drainProofStorageOrphanOutbox(pool, {
         const row = result.rows[0];
         try {
           const reference = parseProofStorageReference(row.storage_ref, "orphan", row.id);
-          // An orphan intent is not sufficient authority to delete: a prior
-          // ambiguous write may have become visible after the intent was queued.
-          // Re-check both authoritative tables while holding the outbox row lock.
+          // This lock is shared with every S3 proof-reference writer. Holding it
+          // through the provider delete closes the EXISTS-check/delete race.
+          await lockProofStorageReference(client, reference.reference);
+          // Re-check both authoritative tables only after acquiring the shared
+          // per-object lock; writers cannot insert this reference until commit.
           const linked = await client.query(
             "SELECT EXISTS (" +
             "SELECT 1 FROM orders WHERE proof_file=$1 " +
