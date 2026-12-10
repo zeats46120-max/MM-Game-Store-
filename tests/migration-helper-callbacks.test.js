@@ -53,7 +53,7 @@ for (const item of cases) {
     };
     await item.run(client);
     assert.deepEqual(calls, [...(item.prefix || []), ...expectedSql(item.ids)]);
-    assert.equal(calls.some(sql => /^\\s*(?:BEGIN|COMMIT|ROLLBACK)\\b/i.test(sql)), false,
+    assert.equal(calls.some(sql => /^\s*(?:BEGIN|COMMIT|ROLLBACK)\b/i.test(sql)), false,
       "transaction ownership belongs to the migration runner");
   });
 }
