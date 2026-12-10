@@ -59,7 +59,7 @@ No database was connected and no SQL was executed.
 - [ ] Independent reviewer confirms source order, dependencies, transaction boundaries, and candidate grouping.
 - [ ] For each candidate, define a deterministic checksum over canonical SQL bytes plus version/name/transaction mode.
 - [ ] Bind read-only readiness probes to exact manifest versions and postconditions.
-- [ ] Implement caller-owned-client helper callbacks without changing SQL payload bytes.
+- [x] Implement isolated caller-owned-client helper callbacks for all five helper groups without changing SQL payload bytes; exact fixture parity is tested. They are not yet wired into the migration runner or application startup.
 - [ ] Add disposable-PostgreSQL rollback-at-each-statement, retry, replay, and ledger-atomicity tests.
 - [x] Add a fixture-level regression guard rejecting concurrent-index/database/system DDL, advisory-lock calls, wallet balance/transaction mutations, row deletion, truncation, and explicit sequence mutation in the captured 70 SQL payloads. This guards the SQL payloads only; callback-level operational isolation still requires implementation tests.
 - [ ] Add explicit callback-level tests that proof cleanup, supplier network calls, wallet credits, and refund execution cannot run in migrations.
