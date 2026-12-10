@@ -213,3 +213,65 @@ Query #1 at line 3064 is `SELECT 1` and must remain a connectivity check, not be
 ### Status
 
 The nine logical groups above account for all 42 inline startup DDL/DML calls (#2–#43). This is an ordered source map based on the pinned blob, not yet the required raw-SQL fixture or a database-executed parity proof. No runtime source was edited and no SQL was executed.
+
+
+## Remaining extracted-helper SQL and side-effect boundary fixtures
+
+The helper source blobs below are pinned by the earlier source-parity checkpoint. These are ordered semantic fixtures; raw SQL byte capture and SHA-256 generation remain outstanding.
+
+### Supplier outbox — `supplier-outbox.js`
+
+Source blob: `4c43d551e21a1ef949f44876f2f40ae0d5bdf60d`.
+
+1. Create `supplier_order_outbox`: one row per order; order FK cascades; fixed event type check; JSONB payload; unique idempotency key; supplier order ID; status allowlist; attempts and max-attempt checks; availability and lease fields; timestamps; and the invariant that lease owner/expiry are both present only while Processing.
+2. Create pending partial index on `(available_at,id)` where status is Pending.
+3. Create order history index on `(order_id,id DESC)`.
+
+Extraction boundary: only these three DDL statements move into `up(client)`. The existing helper owns a client and transaction today; that ownership must move to the runner. Do not move enqueue, lease claiming, retry, completion, Unknown-state reconciliation, or any supplier API behavior into migration code. The DDL's default `max_attempts` is interpolated from `DEFAULT_MAX_ATTEMPTS`; freeze the resolved value (currently 5) in the reviewed SQL fixture and test that drift is detected.
+
+### PacketUP webhook inbox — `suppliers/packetup-webhook-inbox.js`
+
+Source blob: `3df0318a69ded928ac1afe514aeb350e8a4b183a`.
+
+1. Create `supplier_webhook_events`: event ID primary key; provider code fixed to PACKETUP; event type check matching the six-event allowlist; JSONB payload; lowercase 64-character SHA-256 check; status allowlist; nonnegative attempts; received/updated/processed timestamps; last error.
+2. Create pending partial index on `(received_at,event_id)` where status is Pending.
+
+Extraction boundary: schema only. Signature verification, raw-body size checks, JSON/event/header validation, event acceptance, idempotency conflict checks, and webhook processing remain outside migration code. No secret is read and no webhook is accepted or processed by a migration. The helper owns its client and transaction today; extraction must leave transaction ownership with the runner.
+
+### Proof retention and orphan outboxes — `wallet-proof-retention.js`
+
+Source blob: `5d12fe5ee27693e7ff66fe1e7c3956871229d4bb`.
+
+1. Create `proof_deletion_outbox` with source table allowlist (`orders`, `wallet_deposits`), source record ID, storage reference, nonnegative attempts, error code, retry timestamp, creation timestamp, and unique source/reference tuple.
+2. Add `next_attempt_at` if absent, preserving compatibility with an existing older outbox table.
+3. Create `proof_deletion_outbox_created_idx` on `(created_at,id)`.
+4. Create `proof_storage_orphan_outbox` with unique storage reference, nonnegative attempts, error code, retry timestamp and creation timestamp.
+5. Create `proof_storage_orphan_outbox_created_idx` on `(created_at,id)`.
+
+The existing implementation issues five independent `pool.query` calls. Convert to five ordered `client.query` calls inside one runner-owned transaction. Preserve the additive column step even though the create-table definition also contains that column: it is part of the existing upgrade path for older installations.
+
+Hard boundary: do not include retention selection, proof-reference parsing, reference locks, outbox draining, local unlink, S3/R2 HEAD/DELETE, orphan discovery, scheduling, or cleanup startup. Migration tests must assert that no storage provider method or cleanup function is called and that proof references and object storage are unchanged.
+
+### Order refund ledger and legacy backfill — `order-refunds.js`
+
+Source blob: `19174c01b560a09fa39f67c19c83c4e3fe644122`.
+
+1. Create `order_refund_ledger`: order ID primary key/FK with cascade; customer FK; positive amount; unique nullable wallet transaction FK; creation timestamp.
+2. Backfill from legacy `wallet_transactions` rows whose type is REFUND. Preserve the guarded `ORDER_REFUND:<digits>` parsing (prefix/split/length/numeric-range checks), join to existing orders, choose the earliest qualifying transaction per order with `DISTINCT ON` ordered by transaction ID ascending, and `ON CONFLICT(order_id) DO NOTHING`.
+
+Hard boundary: the migration backfill records existing refunds only. It must not call `refundOrderOnce`, `finalizeFailedSupplierOrder`, create wallets, change balances, insert wallet transactions, update order statuses, or mutate supplier outbox/attempt state. Test with multiple legacy refunds per order, malformed/overflow references, missing orders, pre-existing ledger rows, and snapshot equality of all wallet balances/transactions before and after migration.
+
+### Cross-helper transaction and call-graph assertions
+
+For all five extracted helpers:
+
+- The exported migration body accepts exactly the runner-supplied transaction client and uses only `client.query`; it must not call `pool.connect()`, `pool.query()`, or own BEGIN/COMMIT/ROLLBACK.
+- The runner owns client acquisition, dedicated session migration lock, BEGIN/COMMIT/ROLLBACK, ledger insert, and release.
+- A forced failure after each individual DDL/DML statement leaves no partial objects/data and no applied ledger row for that migration. A subsequent clean retry succeeds.
+- A second apply after success is a no-op and does not rerun seed/backfill statements.
+- Tests use disposable PostgreSQL only. Do not run migrations against staging or production during this phase.
+- The wallet helper is the deliberate exception for its existing transaction advisory lock: it must execute on the same supplied client within the migration transaction, before wallet schema statements, and must not be confused with the runner's session-level migration lock.
+
+### Current parity completion status
+
+The inline startup source has an ordered 42-statement grouping map; the wallet helper has an ordered 16-statement semantic map; and the remaining helper DDL/backfill statements now have ordered semantic maps above. None of these semantic maps substitutes for the required byte-exact SQL fixture. Runtime extraction remains blocked pending fixture generation from the frozen source, lock audit/independent review, and disposable PostgreSQL rollback/retry proof.
