@@ -114,14 +114,14 @@ test("catalog verifier checks real PostgreSQL metadata through a SELECT-only rol
     await admin.query('CREATE SCHEMA "' + schema + '"');
     schemaCreated = true;
     await admin.query(
-      'CREATE TABLE "' + schema + '".catalog_probe (' +
-      'id INTEGER PRIMARY KEY, label TEXT NOT NULL DEFAULT \\'ok\\', ' +
-      'CONSTRAINT catalog_probe_label_check CHECK (label <> \\'\\'))'
+      "CREATE TABLE \\"" + schema + "\".catalog_probe (" +
+      "id INTEGER PRIMARY KEY, label TEXT NOT NULL DEFAULT 'ok', " +
+      "CONSTRAINT catalog_probe_label_check CHECK (label <> ''))"
     );
     await admin.query(
       'CREATE INDEX catalog_probe_label_idx ON "' + schema + '".catalog_probe(label)'
     );
-    await admin.query('CREATE ROLE "' + role + '" LOGIN PASSWORD \\' ' + password + '\\'');
+    await admin.query("CREATE ROLE \\"" + role + "\" LOGIN PASSWORD '" + password + "'");
     roleCreated = true;
     await admin.query('GRANT USAGE ON SCHEMA "' + schema + '" TO "' + role + '"');
     await admin.query('GRANT SELECT ON ALL TABLES IN SCHEMA "' + schema + '" TO "' + role + '"');
