@@ -28,6 +28,22 @@ Minimum baseline columns directly referenced by the frozen SQL:
 
 This is only the minimum dependency set visible in the migration fixtures. The verifier must additionally include any baseline columns/constraints referenced by application runtime queries after a separate source audit; do not infer a complete application schema from this list.
 
+## Additional runtime dependency outside the 70 SQL fixtures
+
+The session middleware in `session-security.js` configures `connect-pg-simple` with `createTableIfMissing: true`. This dependency is not represented in the 70 startup SQL fixtures and is not included in the 24 fixture-derived relation count.
+
+The upstream `connect-pg-simple@10.0.0` table definition expects:
+
+- relation `session`;
+- `sid` VARCHAR NOT NULL, primary key;
+- `sess` JSON NOT NULL;
+- `expire` TIMESTAMP(6) NOT NULL;
+- index `IDX_session_expire` on `expire`.
+
+The package's stock `table.sql` includes the legacy `WITH (OIDS=FALSE)` clause. Do not copy that clause blindly; define a PostgreSQL-version-compatible migration and verify catalog semantics independently. The application must set `createTableIfMissing: false` once this relation is provisioned by the explicit migration path. Missing session schema must fail readiness, not trigger automatic creation after the server starts. The session store's expiry-pruning DELETE is runtime maintenance and must only become possible after readiness passes.
+
+This relation is an additional runtime schema dependency, not part of the 24-table / 180-column / 91-constraint / 23-explicit-index source-derived fixture totals.
+
 ## Migration-owned relations and column inventory
 
 Column names below are extracted from each frozen CREATE TABLE payload. Exact types, nullability, defaults, generated/identity attributes, and column-level constraints must be checked from the corresponding SQL fixture and catalog metadata; a name-only existence check is insufficient. Table-level constraints are not repeated in this column-name list and must be separately verified.
