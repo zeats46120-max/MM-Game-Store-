@@ -1,0 +1,25 @@
+"use strict";
+
+const PAYLOADS = require("./legacy-sql-payloads");
+
+function assertTransactionClient(client) {
+  if (!client || typeof client.query !== "function") {
+    throw new TypeError("A caller-owned PostgreSQL transaction client is required");
+  }
+}
+
+/**
+ * Execute exactly one captured WEB startup statement on the caller's client.
+ * The caller chooses ordering and transaction boundaries; this function owns neither.
+ */
+async function applyInlineStartupStatement(client, fixtureId) {
+  assertTransactionClient(client);
+  if (typeof fixtureId !== "string" ||
+      !/^WEB-[0-9]{3}$/.test(fixtureId) ||
+      !Object.prototype.hasOwnProperty.call(PAYLOADS, fixtureId)) {
+    throw new TypeError("Unknown inline startup SQL fixture ID");
+  }
+  return client.query(PAYLOADS[fixtureId]);
+}
+
+module.exports = Object.freeze({ applyInlineStartupStatement });
