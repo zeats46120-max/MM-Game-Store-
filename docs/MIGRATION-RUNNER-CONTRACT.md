@@ -257,3 +257,38 @@ Required tests (stubbed pool and worker collaborators; no live supplier credenti
 - Assert shutdown closes the pool once even if a processing cycle throws.
 
 This gate must not weaken the existing `ENABLE_SUPPLIER_WORKER=true`, PacketUP credential, or staging-approval protections. It adds schema readiness; it does not authorize enabling the worker, supplier calls, or a staging deployment.
+
+
+## Web-startup failure and shutdown lifecycle audit
+
+Pinned source reviewed: `server.pg.js` blob `d61e2744256e4cc7846bee1f9121828547819ee9`; `graceful-shutdown.js` blob `207947ec4ca5a8ee64823e316e45c0a4bb8b019f`.
+
+The current startup ordering has a concrete cleanup hazard:
+
+- `scheduleDepositProofCleanup(...)` is invoked after the proof/refund helpers but **before** the final three `game_topup_settings` DDL/seed queries.
+- The HTTP listener and `installGracefulShutdown(...)` are created only after those final queries.
+- Therefore, if any of the final queries rejects, the outer `start().catch(... process.exit(1))` exits without stopping the already-started cleanup scheduler, explicitly ending the PostgreSQL pool, or awaiting `proofStorage.close()`.
+- Any failure earlier in startup also bypasses explicit pool/storage cleanup because the graceful-shutdown handlers are not installed until after `app.listen()`.
+- The current graceful-shutdown implementation invokes each `stopTask` synchronously without awaiting a returned promise. The supplied `()=>proofStorage?.close()` therefore may still be in flight when the pool shutdown and process exit proceed.
+
+Required lifecycle refactor (design requirement; no runtime edits made):
+
+1. Establish one idempotent resource-cleanup function as soon as the pool and optional proof-storage adapter exist. It must stop any scheduler if one has started, await adapter close, and await pool end; repeated calls must share the same promise.
+2. Install signal handling before any asynchronous startup/readiness work, not after binding the HTTP listener. It must be safe when no listener or scheduler has been created yet.
+3. Keep startup in strict order: connection probe; read-only migration/schema readiness; all remaining read-only initialization; then bind listener; only after successful readiness and listener startup, start explicitly enabled background cleanup.
+4. In the migration-gate target architecture, normal startup must not execute any of the current 42 DDL/DML statements or helper migration functions. Readiness must be read-only and must pass before listener binding or any scheduler/worker activation.
+5. On any startup exception, await the same idempotent cleanup function before setting a non-zero exit code. Do not call immediate `process.exit()` before cleanup completes.
+6. Make graceful shutdown await asynchronous stop tasks, collect failures without skipping later cleanup, close the HTTP listener (if it exists), then close storage and pool in a documented safe order. Retain timeout handling and exactly-once semantics.
+7. Keep liveness/readiness separate. A healthy `SELECT 1` does not authorize listener startup; readiness must verify the migration ledger and required schema without writes.
+
+Required tests:
+
+- Inject a failure after each startup phase: connection, readiness, listener bind, scheduler start. Assert the pool and storage adapter are closed exactly once and no scheduler remains active.
+- Specifically simulate readiness success followed by listener bind failure; verify no scheduler was started.
+- Simulate the legacy final-settings-query failure point; assert no cleanup task is left running (this protects against the current scheduler-before-final-DDL ordering).
+- Use an async stop task that resolves only after a controlled promise; assert pool.end and process exit do not occur until it resolves.
+- Make one stop task reject and verify remaining stop tasks and pool close still run; final exit code must be non-zero.
+- Send SIGTERM and SIGINT concurrently; assert one shared shutdown promise and one pool.end call.
+- Trigger startup failure and a signal concurrently; assert cleanup is still exactly once and no unhandled rejection occurs.
+
+No changes to `server.pg.js`, `graceful-shutdown.js`, or runtime behavior were made in this documentation-only checkpoint. Do not enable cleanup, deploy, or apply migrations as part of these tests; use stubs/unit tests and disposable PostgreSQL only.
