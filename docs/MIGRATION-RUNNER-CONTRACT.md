@@ -72,6 +72,13 @@ Do not checksum a mutable function's incidental transpiled representation. Prefe
 
 ### Current payload/callback building blocks
 
+
+### Explicit database target guard
+
+\`src/db/migrations/target-guard.js\` provides a pure guard that accepts only an explicit PostgreSQL URL, the exact staging environment marker, the exact operator confirmation string, a non-empty staging identity allowlist, and a non-empty production identity denylist. It compares host, port, and database name, rejects production matches before any connection is opened, and returns only non-secret target identity. It does not read \`DATABASE_URL\` or any environment variable itself.
+
+No Render staging database identity or production fingerprint has been copied into a runtime policy. Until those identities are independently confirmed and a policy file is populated, the target guard intentionally rejects every apply request as not configured. No migration CLI exists yet.
+
 ### Isolated runner-core implementation
 
 \`src/db/migrations/runner.js\` now implements the generic transactional execution core:
