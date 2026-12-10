@@ -76,3 +76,24 @@ No database was connected and no SQL was executed.
 - `order-refunds.js`: blob `19174c01b560a09fa39f67c19c83c4e3fe644122`.
 
 If any pinned source or fixture blob changes, regenerate and re-review this map; do not silently reuse these IDs against different source content.
+
+
+## Original global startup order — verified cross-check
+
+The 70 candidate payload IDs must execute in the original interleaving, not simply by sorting fixture prefixes or helper groups. The exact order recorded in the startup inventory is:
+
+| Global ordinal(s) | Payload IDs | Source |
+|---:|---|---|
+| 1–34 | WEB-001–WEB-034 | Web inline startup |
+| 35–37 | OUT-001–OUT-003 | Supplier outbox helper |
+| 38–40 | WEB-035–WEB-037 | Web inline startup |
+| 41–42 | PWI-001–PWI-002 | PacketUP webhook inbox helper |
+| 43–44 | WEB-038–WEB-039 | Web inline startup |
+| 45–60 | WAL-001–WAL-016 | Wallet helper; transaction advisory lock precedes these statements |
+| 61–65 | PRT-001–PRT-005 | Proof-retention helper |
+| 66–67 | ORF-001–ORF-002 | Refund-ledger helper |
+| 68–70 | WEB-040–WEB-042 | Web inline startup |
+
+The initial `SELECT 1` is a connectivity probe and is excluded. BEGIN/COMMIT/ROLLBACK and the wallet transaction advisory-lock statement are control/locking invariants, not members of the 70 DDL/DML payload count.
+
+Candidate versions in this document follow the above ordering. The 21 candidate units are intentionally more granular than the 17 logical groups outlined in the earlier runner contract; do not merge or reorder units until an independent reviewer confirms that doing so preserves partial-commit recovery, dependency order, and rollback semantics. The original startup interleaving is the ordering authority.
