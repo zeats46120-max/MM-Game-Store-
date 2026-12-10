@@ -129,3 +129,21 @@ The following helper implementations were fetched directly from the migration-ga
 - This checkpoint verifies helper-level statement counts/order for supplier outbox (3), PacketUP inbox (2), proof retention (5), and refund ledger/backfill (2), plus the wallet lock/transaction behavior.
 - It does **not** yet constitute complete SQL parity for the wallet helper or the inline `server.pg.js` startup statements. Those require full-file, statement-by-statement extraction against a frozen source commit and independent review.
 - No source file was changed by this checkpoint. No database connection, SQL execution, migration, deployment, or object-store operation was performed.
+
+
+## Inline startup statement count checkpoint
+
+A fresh scan of the complete `start()` body in `server.pg.js` at blob `d61e2744256e4cc7846bee1f9121828547819ee9` counted 43 direct `await pool.query(...)` calls: one initial `SELECT 1` connectivity probe and 42 schema/data statements. The same body calls five migration helpers in this order: supplier outbox, PacketUP webhook inbox, wallet, proof retention, and order refund ledger. This count is a mechanical inventory checkpoint, not a SQL-equivalence proof.
+
+The wallet helper at blob `39c53fbe5855ed537b4f4a62c4c2e634d90a47b1` contains 20 `client.query(...)` calls: BEGIN, the existing transaction advisory lock, 16 schema/seed statements, COMMIT, and ROLLBACK. The 16 migration statements must retain their original order, including the payment-method seed, both constraint replacement pairs, request-key/index creation, and customer-history indexes.
+
+### Parity gate before any extraction
+
+1. Freeze the exact source commit and blob SHAs for `server.pg.js` and all five helper modules.
+2. Capture each of the 42 inline DDL/DML payloads byte-for-byte, with source line, order, proposed migration version, and dependency notes. Keep the initial `SELECT 1` as a connectivity check, not a migration.
+3. Capture the 16 wallet migration SQL payloads separately from transaction-control statements; retain `pg_advisory_xact_lock(74125,1)` on the same supplied transaction client.
+4. Capture the helper SQL payloads and compare normalized execution traces against the frozen source. Do not normalize away meaningful whitespace inside literals, defaults, predicates, checks, or casts.
+5. Build tests that compare the extracted ordered payload list with the frozen fixtures and fail on missing, reordered, duplicated, or altered statements.
+6. Recount and regenerate the fixtures against the exact final implementation commit; a blob SHA from this checkpoint must never be treated as current after source changes.
+
+The complete byte-for-byte parity fixture and independent reviewer sign-off remain outstanding. No runtime source was changed in this checkpoint.
