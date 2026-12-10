@@ -85,3 +85,15 @@ The complete migration-runner lock-key audit is still open. The runner key remai
 - Keep the session-level lock on the exact client that performs all ledger and migration transactions.
 
 Until these gates are satisfied, no migration lock key should be selected and no migration apply implementation should be enabled.
+
+
+## Candidate runner session-lock call-site review
+
+The isolated `src/db/migrations/runner.js` adds one parameterized session-level acquisition and one matching release on the dedicated client:
+
+- `pg_advisory_lock($1::integer, $2::integer)`
+- `pg_advisory_unlock($1::integer, $2::integer)`
+
+The key is caller-injected and validated as two signed 32-bit integers. No numeric pair is defined in the module, and the runner does not choose a default. The advisory-lock source regression test now pins exactly one occurrence of each parameterized call in this file and rejects any other advisory API or literal numeric pair.
+
+This documents the new API call site only. It does not reserve a key or close the audit: the current full-tree source/wrapper scan and independent second review are still required before any caller is allowed to supply a staging migration lock key. The runner is not connected to a CLI or either application startup path.
