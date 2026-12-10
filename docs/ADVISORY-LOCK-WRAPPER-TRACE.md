@@ -10,7 +10,7 @@ No database connection or SQL execution was performed.
 
 The existing `ADVISORY-LOCK-INVENTORY.md` records a direct source-text scan of the then-reviewed 71-file source/test tree and explicitly says it does not prove the absence of indirect or dynamically assembled lock acquisition.
 
-At the earlier supplemental snapshot, the branch tree contained 116 tracked files. The exact-commit scan below later corrected its source/test count to 77 at commit `8d554606e61acd5bc37018c13f4fc9f7d859d419`. The current branch now contains 140 tracked files, including 80 JavaScript/TypeScript/SQL/shell source and test files (35 production files). This supplemental pass fetched and inspected the following startup, worker, and proof-storage boundary modules:
+At the earlier supplemental snapshot, the branch tree contained 116 tracked files. The exact-commit scan below later corrected its source/test count to 77 at commit `8d554606e61acd5bc37018c13f4fc9f7d859d419`. The current branch now contains 150 tracked files, including 90 JavaScript/TypeScript/SQL/shell source and test files (39 production files). This supplemental pass fetched and inspected the following startup, worker, and proof-storage boundary modules:
 
 | File | Finding |
 |---|---|
