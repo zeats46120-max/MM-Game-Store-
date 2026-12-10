@@ -172,6 +172,7 @@ async function runMigrations(options) {
       lockAttempted = true;
       await acquireMigrationLock(client, lockKey);
       lockHeld = true;
+      await client.query("SET search_path TO " + validateSchema(schema) + ", pg_catalog");
       await ensureLedger(client, schema);
     }
 
@@ -228,7 +229,8 @@ async function runMigrations(options) {
 }
 
 module.exports = Object.freeze({
-  LEDGER_TABLE,\n  validateSchema,
+  LEDGER_TABLE,
+  validateSchema,
   acquireMigrationLock,
   releaseMigrationLock,
   ensureLedger,
