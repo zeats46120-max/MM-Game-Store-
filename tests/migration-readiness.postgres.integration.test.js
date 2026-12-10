@@ -51,11 +51,11 @@ test("readiness verifier succeeds with SELECT-only role and cannot mutate schema
     );
     await admin.query('CREATE ROLE "' + role + '" LOGIN PASSWORD \'' + password + '\'');
     roleCreated = true;
-    await admin.query('GRANT USAGE ON SCHEMA "' + schema + '" TO "' + role + '"');
+    await admin.query('GRANT USAGE ON SCHEMA ' + schema + ' TO ' + role);
     await admin.query('GRANT SELECT ON "' + schema + '".mmgs_schema_migrations TO "' + role + '"');
 
     await admin.query('SET search_path TO "' + schema + '"');
-    await admin.query('SET ROLE "' + role + '"');
+    await admin.query('SET ROLE ' + role);
 
     const result = await verifyReadiness({ client: admin, manifest });
     assert.deepEqual(result, { ready: true, code: "READY", appliedCount: 1 });
@@ -79,8 +79,8 @@ test("readiness verifier succeeds with SELECT-only role and cannot mutate schema
     if (admin) {
       await admin.query("RESET ROLE").catch(() => {});
       await admin.query("RESET search_path").catch(() => {});
-      if (schemaCreated) await admin.query('DROP SCHEMA "' + schema + '" CASCADE').catch(() => {});
-      if (roleCreated) await admin.query('DROP ROLE "' + role + '"').catch(() => {});
+      if (schemaCreated) await admin.query('DROP SCHEMA ' + schema + ' CASCADE').catch(() => {});
+      if (roleCreated) await admin.query('DROP ROLE ' + role).catch(() => {});
       admin.release();
     }
     await adminPool.end();
@@ -114,17 +114,17 @@ test("catalog verifier checks real PostgreSQL metadata through a SELECT-only rol
     await admin.query('CREATE SCHEMA "' + schema + '"');
     schemaCreated = true;
     await admin.query(
-      "CREATE TABLE \\"" + schema + "\".catalog_probe (" +
+      "CREATE TABLE " + schema + ".catalog_probe (" +
       "id INTEGER PRIMARY KEY, label TEXT NOT NULL DEFAULT 'ok', " +
       "CONSTRAINT catalog_probe_label_check CHECK (label <> ''))"
     );
     await admin.query(
-      'CREATE INDEX catalog_probe_label_idx ON "' + schema + '".catalog_probe(label)'
+      "CREATE INDEX catalog_probe_label_idx ON " + schema + ".catalog_probe(label)"
     );
-    await admin.query("CREATE ROLE \\"" + role + "\" LOGIN PASSWORD '" + password + "'");
+    await admin.query("CREATE ROLE " + role + " LOGIN PASSWORD $$" + password + "$$");
     roleCreated = true;
     await admin.query('GRANT USAGE ON SCHEMA "' + schema + '" TO "' + role + '"');
-    await admin.query('GRANT SELECT ON ALL TABLES IN SCHEMA "' + schema + '" TO "' + role + '"');
+    await admin.query('GRANT SELECT ON ALL TABLES IN SCHEMA ' + schema + ' TO ' + role);
 
     const params = [schema, ["catalog_probe"]];
     const [relations, columns, constraints, indexes] = await Promise.all([
