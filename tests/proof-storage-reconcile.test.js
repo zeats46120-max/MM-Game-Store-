@@ -49,7 +49,7 @@ test("read-only reconciliation detects missing, unreferenced, duplicate and malf
     s3References: 3,
     invalidReferences: 1,
     duplicateReferences: 1,
-    listedObjects: 2,
+    listedObjects: 3,
     unreferencedObjects: 1,
     missingObjects: 1,
     unsupportedObjects: 1,
@@ -128,6 +128,20 @@ test("reconciliation stops at configured bucket object limits without returning 
   const pool = { async query() { return { rows: [], rowCount: 0 }; } };
   const storage = {
     async list() { return { objects: [{ key: key("a") }, { key: key("b") }], isTruncated: false }; }
+  };
+  await assert.rejects(
+    reconcileProofStorage({ pool, storage, maxObjects: 1 }),
+    { code: "PROOF_RECONCILE_OBJECT_LIMIT" }
+  );
+});
+
+
+test("unsupported bucket objects also count toward the total reconciliation limit", async () => {
+  const pool = { async query() { return { rows: [], rowCount: 0 }; } };
+  const storage = {
+    async list() {
+      return { objects: [{ key: "proofs/v1/not-a-valid-key" }, { key: "proofs/v1/also-invalid" }], isTruncated: false };
+    }
   };
   await assert.rejects(
     reconcileProofStorage({ pool, storage, maxObjects: 1 }),
