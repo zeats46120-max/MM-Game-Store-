@@ -113,7 +113,7 @@ test("helper migration callbacks import no operational cleanup, supplier, or ref
     path.join(__dirname, "../src/db/migrations/legacy-helper-callbacks.js"),
     "utf8"
   );
-  const imports = [...source.matchAll(/require\\(["']([^"']+)["']\\)/g)].map(match => match[1]);
+  const imports = [...source.matchAll(/require\(["']([^"']+)["']\)/g)].map(match => match[1]);
   assert.deepEqual(imports, ["./legacy-sql-payloads"]);
   for (const forbidden of [
     "scheduleDepositProofCleanup",
