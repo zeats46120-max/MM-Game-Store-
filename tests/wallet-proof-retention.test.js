@@ -296,7 +296,7 @@ test("S3 provider timeout keeps the outbox intent for a later idempotent retry",
     storage: failedStorage,
     logger: { error() {} }
   });
-  assert.deepEqual(first, { deleted: 0, failed: 1, protected: 0, processed: 1 });
+  assert.deepEqual(first, { deleted: 0, failed: 1, processed: 1 });
   assert.equal(pool.outbox.length, 1);
   assert.equal(pool.outbox[0].attempts, 1);
   assert.equal(pool.outbox[0].last_error_code, "ETIMEDOUT");
