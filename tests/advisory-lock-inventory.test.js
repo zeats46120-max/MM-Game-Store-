@@ -60,7 +60,7 @@ test("production source advisory locks match the reviewed fixed inventory", () =
       file: "proof-storage/reference-lock.js",
       pattern: /pg_advisory_xact_lock\s*\(\s*hashtextextended\s*\(\s*\$1\s*,\s*0\s*\)\s*\)/g,
       count: 1
-    }
+    },
     {
       file: "src/db/migrations/runner.js",
       pattern: /pg_advisory_lock\\s*\\(\\s*\\$1::integer\\s*,\\s*\\$2::integer\\s*\\)/g,
