@@ -52,9 +52,8 @@ test("helper migration SQL fixtures preserve exact source payload bytes and orde
       assert.equal(record.source.blobSha, group.blob);
       assert.deepEqual(actual, expected, record.id + " byte parity");
       assert.equal(record.payload.byteLength, expected.length, record.id + " byte length");
-      if (record.payload.sha256 !== null) {
-        assert.equal(record.payload.sha256, crypto.createHash("sha256").update(expected).digest("hex"));
-      }
+      assert.match(record.payload.sha256, /^[a-f0-9]{64}$/, record.id + " SHA-256 must be populated");
+      assert.equal(record.payload.sha256, crypto.createHash("sha256").update(expected).digest("hex"));
     }
   }
 });
