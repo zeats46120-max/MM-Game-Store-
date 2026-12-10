@@ -50,7 +50,7 @@ function normalizeCatalogSql(value) {
 }
 
 function assertExpectedCatalog(expected) {
-  if (!expected || !Array.isArray(expected.relations) || expected.relations.length < 1) {
+  if (!expected || !Object.isFrozen(expected) || !Array.isArray(expected.relations) ||\n      !Object.isFrozen(expected.relations) || expected.relations.length < 1) {
     throw new TypeError("A non-empty expected relation catalog is required");
   }
   const names = new Set();
