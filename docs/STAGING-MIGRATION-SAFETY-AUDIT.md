@@ -67,3 +67,8 @@ Do not use the cleanup flag as a substitute for this migration gate.
 - Staging database: no migration or SQL write executed.
 - R2 bucket: private; no public access enabled; no proof objects migrated.
 - PRs remain draft and unmerged.
+
+
+## CI trigger correction
+
+The two existing validation workflows originally targeted pull requests whose base was `main` (and, for PostgreSQL integration, `supplier/packetup-client-current-main`). PR #55 targets `feat/r2-proof-storage-implementation`, so neither workflow was eligible to run for it. The base feature branch now includes that branch in both pull-request trigger filters. This is CI configuration only; it does not change application runtime or deploy any service.
