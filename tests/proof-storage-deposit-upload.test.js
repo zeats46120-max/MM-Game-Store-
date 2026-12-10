@@ -175,7 +175,7 @@ test("HTTP upload cleans the S3 object and queues an orphan when wallet setup fa
 test("HTTP upload preserves an S3 object when the deposit insert outcome is ambiguous", async () => {
   const directory = await tempDirectory();
   let deletes = 0;
-  const objectKey = "proofs/v1/" + "c".repeat(48) + ".webp";
+  const objectKey = "proofs/v1/" + "c".repeat(48) + ".jpg";
   let queryCount = 0;
   try {
     await withUploadServer({
@@ -197,7 +197,7 @@ test("HTTP upload preserves an S3 object when the deposit insert outcome is ambi
         }
       },
       proofStorage: {
-        async head() { return { contentType: "image/webp", contentLength: JPEG.length }; },
+        async head() { return { contentType: "image/jpeg", contentLength: JPEG.length }; },
         async delete() { deletes++; }
       },
       enqueueOrphan: async () => assert.fail("ambiguous commit must not queue deletion")
