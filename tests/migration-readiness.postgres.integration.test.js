@@ -116,7 +116,7 @@ test("catalog verifier checks real PostgreSQL metadata through a SELECT-only rol
     schemaCreated = true;
     await admin.query(
       "CREATE TABLE " + schema + ".catalog_probe (" +
-      "id INTEGER PRIMARY KEY, label TEXT NOT NULL DEFAULT 'ok', " +
+      "id BIGSERIAL PRIMARY KEY, label TEXT NOT NULL DEFAULT 'ok', " +
       "CONSTRAINT catalog_probe_label_check CHECK (label <> ''))"
     );
     await admin.query(
@@ -128,9 +128,10 @@ test("catalog verifier checks real PostgreSQL metadata through a SELECT-only rol
     await admin.query('GRANT SELECT ON ALL TABLES IN SCHEMA ' + schema + ' TO ' + role);
 
     const params = [schema, ["catalog_probe"]];
-    const [relations, columns, constraints, indexes] = await Promise.all([
+    const [relations, columns, sequences, constraints, indexes] = await Promise.all([
       admin.query(CATALOG_QUERIES.relations, params),
       admin.query(CATALOG_QUERIES.columns, params),
+      admin.query(CATALOG_QUERIES.sequences, params),
       admin.query(CATALOG_QUERIES.constraints, params),
       admin.query(CATALOG_QUERIES.indexes, params)
     ]);
@@ -139,6 +140,18 @@ test("catalog verifier checks real PostgreSQL metadata through a SELECT-only rol
         name: relation.name,
         kind: relation.kind,
         persistence: relation.persistence,
+        sequences: sequences.rows.filter(row => row.relation === relation.name).map(row => ({
+          name: row.name,
+          column: row.column_name,
+          dataType: row.data_type,
+          startValue: row.start_value,
+          incrementBy: row.increment_by,
+          minValue: row.min_value,
+          maxValue: row.max_value,
+          cacheSize: row.cache_size,
+          cycle: row.cycle,
+          ownershipKind: row.ownership_kind
+        })),
         columns: columns.rows.filter(row => row.relation === relation.name).map(row => ({
           name: row.name,
           dataType: row.data_type,
