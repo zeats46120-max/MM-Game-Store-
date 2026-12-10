@@ -1,0 +1,75 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const root = path.join(__dirname, "..");
+
+function listSourceFiles(directory, relative = "") {
+  const files = [];
+  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+    if (entry.name === ".git" || entry.name === "node_modules" ||
+        entry.name === "safety-backup" || entry.name === "tests") continue;
+    const absolute = path.join(directory, entry.name);
+    const childRelative = path.join(relative, entry.name);
+    if (entry.isDirectory()) {
+      files.push(...listSourceFiles(absolute, childRelative));
+    } else if (/\.(?:js|cjs|mjs|ts|tsx|sql|sh)$/.test(entry.name)) {
+      files.push({ absolute, relative: childRelative.split(path.sep).join("/") });
+    }
+  }
+  return files;
+}
+
+test("production source advisory locks match the reviewed fixed inventory", () => {
+  const files = listSourceFiles(root);
+  const source = new Map(files.map(file => [
+    file.relative,
+    fs.readFileSync(file.absolute, "utf8")
+  ]));
+
+  const allowed = [
+    {
+      file: "server.pg.js",
+      pattern: /pg_advisory_xact_lock\s*\(\s*74124\s*,\s*1\s*\)/g,
+      count: 11
+    },
+    {
+      file: "server.pg.js",
+      pattern: /pg_advisory_xact_lock\s*\(\s*74123\s*,\s*\$1::int\s*\)/g,
+      count: 1
+    },
+    {
+      file: "server.pg.js",
+      pattern: /pg_advisory_xact_lock\s*\(\s*74125\s*,\s*hashtext\s*\(\s*\$1\s*\)\s*\)/g,
+      count: 1
+    },
+    {
+      file: "wallet-migrations.js",
+      pattern: /pg_advisory_xact_lock\s*\(\s*74125\s*,\s*1\s*\)/g,
+      count: 1
+    },
+    {
+      file: "proof-storage/reference-lock.js",
+      pattern: /pg_advisory_xact_lock\s*\(\s*hashtextextended\s*\(\s*\$1\s*,\s*0\s*\)\s*\)/g,
+      count: 1
+    }
+  ];
+
+  const remaining = new Map(source);
+  for (const item of allowed) {
+    const text = remaining.get(item.file);
+    assert.ok(text !== undefined, "expected lock source exists: " + item.file);
+    const matches = text.match(item.pattern) || [];
+    assert.equal(matches.length, item.count,
+      item.file + " lock expression count must match the reviewed inventory");
+    remaining.set(item.file, text.replace(item.pattern, ""));
+  }
+
+  for (const [file, text] of remaining) {
+    assert.doesNotMatch(text, /pg_advisory_(?:xact_)?lock\s*\(/,
+      "unreviewed advisory lock expression in " + file);
+  }
+});
