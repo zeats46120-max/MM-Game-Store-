@@ -37,6 +37,7 @@ class ReadinessClient {
     this.calls.push({ sql, params });
     if (sql === "SELECT 1") return { rows: [{ "?column?": 1 }] };
     if (sql.startsWith("SELECT to_regclass")) {
+      assert.deepEqual(params, ["public.mmgs_schema_migrations"]);
       return { rows: [{ present: this.options.ledgerExists !== false }] };
     }
     if (sql.startsWith("SELECT version::text AS version")) {
@@ -187,4 +188,12 @@ test("readiness query wrapper rejects mutation, transaction, lock, sequence, and
     assert.throws(() => assertReadOnlyQuery(sql), /READINESS_QUERY_NOT_READ_ONLY/, sql);
   }
   assert.doesNotThrow(() => assertReadOnlyQuery("SELECT column_name FROM information_schema.columns"));
+});
+
+test("readiness requires an explicit schema before querying the ledger", async () => {
+  const migration = makeMigration(1, "explicit-schema");
+  const client = new ReadinessClient({ ledger: [ledgerRow(migration)] });
+  const result = await verifyReadiness({ client, manifest: Object.freeze([migration]) });
+  assert.deepEqual(result, { ready: false, code: "READINESS_CHECK_FAILED" });
+  assert.equal(client.calls.length, 0);
 });
