@@ -95,3 +95,20 @@ test("candidate map source pins match every fixture source identity", () => {
     assert.ok(manifest.includes("`" + blobSha + "`"), sourcePath + " source blob pin is documented");
   }
 });
+
+
+test("runner contract distinguishes its historical 17 logical groups from 21 provisional fixture units", () => {
+  const candidate = fs.readFileSync(manifestPath, "utf8");
+  const runnerContract = fs.readFileSync(
+    path.join(root, "docs", "MIGRATION-RUNNER-CONTRACT.md"),
+    "utf8"
+  );
+  const candidateSection = candidate.split("## Candidate ordered migration map")[1]
+    .split("## Why this is not frozen")[0];
+  const candidateRows = candidateSection.split("\n")
+    .filter(line => /^\|\s*\d+\s*\|/.test(line));
+  assert.equal(candidateRows.length, 21, "fixture-backed candidate map has 21 provisional units");
+  assert.match(runnerContract, /17 rows in the earlier table below are logical groupings only/);
+  assert.match(runnerContract, /their row numbers are \*\*not\*\* migration version IDs/);
+  assert.match(runnerContract, /21-unit map in `docs\/MIGRATION-MANIFEST-CANDIDATE-MAP\.md`/);
+});
