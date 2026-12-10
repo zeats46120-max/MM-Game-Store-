@@ -203,9 +203,9 @@ test("runner rejects ledger gaps, unknown versions, and checksum drift before ca
   const migration = makeMigration(1, "first-schema", "FIRST");
   const second = makeMigration(2, "second-schema", "SECOND");
   const cases = [
-    { ledger: [{ version: 2, name: second.name, checksum: second.checksum }], error: /MIGRATION_LEDGER_GAP/ },
-    { ledger: [{ version: 9, name: "unknown-schema", checksum: "a".repeat(64) }], error: /MIGRATION_LEDGER_UNKNOWN_VERSION/ },
-    { ledger: [{ version: 1, name: migration.name, checksum: "b".repeat(64) }], error: /MIGRATION_LEDGER_CHECKSUM_MISMATCH/ }
+    { ledger: [{ version: 2, name: second.name, checksum: second.checksum, execution_ms: 0 }], error: /MIGRATION_LEDGER_GAP/ },
+    { ledger: [{ version: 9, name: "unknown-schema", checksum: "a".repeat(64), execution_ms: 0 }], error: /MIGRATION_LEDGER_UNKNOWN_VERSION/ },
+    { ledger: [{ version: 1, name: migration.name, checksum: "b".repeat(64), execution_ms: 0 }], error: /MIGRATION_LEDGER_CHECKSUM_MISMATCH/ }
   ];
 
   for (const item of cases) {
