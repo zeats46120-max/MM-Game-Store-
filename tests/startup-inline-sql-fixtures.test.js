@@ -12,6 +12,11 @@ const sourcePath = path.join(__dirname, "..", "server.pg.js");
 const source = fs.readFileSync(sourcePath, "utf8");
 
 test("inline startup SQL fixtures preserve exact source payload bytes and order", () => {
+  const sourceBytes = fs.readFileSync(sourcePath);
+  const gitBlobSha = crypto.createHash("sha1")
+    .update(Buffer.concat([Buffer.from("blob " + sourceBytes.length + "\0"), sourceBytes]))
+    .digest("hex");
+  assert.equal(fixture.sourceBlobSha, gitBlobSha, "pinned server.pg.js Git blob SHA");
   assert.equal(fixture.formatVersion, 1);
   assert.equal(fixture.sourceBlobSha, "d61e2744256e4cc7846bee1f9121828547819ee9");
   assert.equal(fixture.fixtureCount, 42);
