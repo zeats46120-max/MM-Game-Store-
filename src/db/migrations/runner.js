@@ -5,6 +5,13 @@ const { validateMigrationManifest } = require("./manifest-utils");
 
 const LEDGER_TABLE = "mmgs_schema_migrations";
 
+function validateSchema(schema) {
+  if (typeof schema !== "string" || !/^[a-z_][a-z0-9_]{0,62}$/.test(schema)) {
+    throw new TypeError("An explicit lowercase PostgreSQL schema identifier is required");
+  }
+  return '"' + schema + '"';
+}
+
 function assertPool(pool) {
   if (!pool || typeof pool.connect !== "function") {
     throw new TypeError("A PostgreSQL pool with connect() is required");
@@ -34,9 +41,10 @@ async function releaseMigrationLock(client, lockKey) {
   }
 }
 
-async function ensureLedger(client) {
+async function ensureLedger(client, schema) {
+  const qualifiedLedger = validateSchema(schema) + '."'+ LEDGER_TABLE + '"';
   await client.query(`
-    CREATE TABLE IF NOT EXISTS ${LEDGER_TABLE} (
+    CREATE TABLE IF NOT EXISTS ${qualifiedLedger} (
       version BIGINT PRIMARY KEY,
       name TEXT NOT NULL UNIQUE,
       checksum CHAR(64) NOT NULL CHECK (checksum ~ '^[a-f0-9]{64}$'),
@@ -46,7 +54,9 @@ async function ensureLedger(client) {
   `);
 }
 
-async function readLedger(client) {
+async function readLedger(client, schema) {
+  const qualifiedLedger = validateSchema(schema) + '."'+ LEDGER_TABLE + '"';
+  const ledgerRegclass = schema + "." + LEDGER_TABLE;
   const exists = await client.query(
     "SELECT to_regclass($1) IS NOT NULL AS present",
     [LEDGER_TABLE]
@@ -57,7 +67,7 @@ async function readLedger(client) {
 
   const result = await client.query(
     "SELECT version::text AS version, name, checksum, execution_ms::text AS execution_ms " +
-    "FROM " + LEDGER_TABLE + " ORDER BY version"
+    "FROM " + qualifiedLedger + " ORDER BY version"
   );
   const seenVersions = new Set();
   const seenNames = new Set();
@@ -103,7 +113,8 @@ function compareLedgerToManifest(rows, manifest) {
   return manifest.slice(rows.length);
 }
 
-async function applyOne(client, migration) {
+async function applyOne(client, migration, schema) {
+  const qualifiedLedger = validateSchema(schema) + '."'+ LEDGER_TABLE + '"';
   if (migration.transactional !== true) {
     throw new Error("NON_TRANSACTIONAL_MIGRATIONS_NOT_SUPPORTED");
   }
@@ -121,7 +132,7 @@ async function applyOne(client, migration) {
     }
     const executionMs = Math.max(0, Math.floor(performance.now() - started));
     await client.query(
-      "INSERT INTO " + LEDGER_TABLE + " (version, name, checksum, execution_ms) " +
+      "INSERT INTO " + qualifiedLedger + " (version, name, checksum, execution_ms) " +
       "VALUES ($1, $2, $3, $4)",
       [migration.version, migration.name, migration.checksum, executionMs]
     );
@@ -141,7 +152,7 @@ async function applyOne(client, migration) {
 }
 
 async function runMigrations(options) {
-  const { pool, manifest, mode = "report", lockKey } = options || {};
+  const { pool, manifest, mode = "report", lockKey, schema } = options || {};\n  validateSchema(schema);
   assertPool(pool);
   validateMigrationManifest(manifest);
   if (!["apply", "report", "status"].includes(mode)) {
@@ -160,10 +171,10 @@ async function runMigrations(options) {
       lockAttempted = true;
       await acquireMigrationLock(client, lockKey);
       lockHeld = true;
-      await ensureLedger(client);
+      await ensureLedger(client, schema);
     }
 
-    const rows = await readLedger(client);
+    const rows = await readLedger(client, schema);
     const pending = compareLedgerToManifest(rows, manifest);
     if (mode !== "apply") {
       return Object.freeze({
@@ -176,7 +187,7 @@ async function runMigrations(options) {
 
     const appliedNow = [];
     for (const migration of pending) {
-      appliedNow.push(await applyOne(client, migration));
+      appliedNow.push(await applyOne(client, migration, schema));
     }
     return Object.freeze({
       mode,
@@ -216,7 +227,7 @@ async function runMigrations(options) {
 }
 
 module.exports = Object.freeze({
-  LEDGER_TABLE,
+  LEDGER_TABLE,\n  validateSchema,
   acquireMigrationLock,
   releaseMigrationLock,
   ensureLedger,
