@@ -111,10 +111,10 @@ test("migration session lock SQL remains parameterized and receives an explicit 
     path.join(root, "src/db/migrations/runner.js"),
     "utf8"
   );
-  assert.match(source, /function validateLockKey\\(lockKey\\)/);
-  assert.match(source, /validateLockKey\\(lockKey\\)/);
-  assert.match(source, /pg_advisory_lock\\(\\$1::integer, \\$2::integer\\)/);
-  assert.match(source, /pg_advisory_unlock\\(\\$1::integer, \\$2::integer\\)/);
-  assert.doesNotMatch(source, /pg_advisory_(?:un)?lock\\(\\s*\\d/);
-  assert.doesNotMatch(source, /(?:MIGRATION_LOCK_KEY|DEFAULT_LOCK_KEY)\\s*=/);
+  assert.match(source, /function validateLockKey\(lockKey\)/);
+  assert.match(source, /validateLockKey\(lockKey\)/);
+  assert.match(source, /pg_advisory_lock\(\$1::integer, \$2::integer\)/);
+  assert.match(source, /pg_advisory_unlock\(\$1::integer, \$2::integer\)/);
+  assert.doesNotMatch(source, /pg_advisory_(?:un)?lock\(\s*\d/);
+  assert.doesNotMatch(source, /(?:MIGRATION_LOCK_KEY|DEFAULT_LOCK_KEY)\s*=/);
 });
