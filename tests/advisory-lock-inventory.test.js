@@ -53,7 +53,7 @@ test("production source advisory locks match the reviewed fixed inventory", () =
     },
     {
       file: "src/db/migrations/legacy-helper-callbacks.js",
-      pattern: /pg_advisory_xact_lock\\s*\\(\\s*74125\\s*,\\s*1\\s*\\)/g,
+      pattern: /pg_advisory_xact_lock\s*\(\s*74125\s*,\s*1\s*\)/g,
       count: 1
     },
     {
