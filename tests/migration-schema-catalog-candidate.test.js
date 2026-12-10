@@ -85,7 +85,7 @@ test("candidate indexes, ALTER payloads, and other statements retain byte-exact 
   for (const item of candidate.alterStatements) {
     const fixture = fixtures.find(entry => entry.id === item.fixtureId);
     assert.equal(item.sql, fixture.payload.sql);
-    assert.match(item.sql, /\\bALTER TABLE\\b/i);
+    assert.match(item.sql, /\bALTER TABLE\b/i);
   }
   for (const item of candidate.otherStatements) {
     const fixture = fixtures.find(entry => entry.id === item.fixtureId);
