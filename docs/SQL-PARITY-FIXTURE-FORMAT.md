@@ -101,10 +101,13 @@ For helper records, preserve the original global invocation position and helper-
 ## Current status
 
 - Reserved inventory: 70 payload IDs and global ordering documented.
-- Exact payload bytes: not yet captured.
-- Per-payload byte lengths and SHA-256: not yet generated.
-- Executable byte-parity tests: not yet implemented.
+- Inline web payloads: 42 source templates captured in `tests/fixtures/startup-inline-sql.json`.
+- Helper payloads: 28 source templates captured in `tests/fixtures/startup-helper-sql.json`.
+- Executable byte-parity tests: added for both fixture sets; tests compare exact UTF-8 bytes against the pinned source files.
+- Dynamic helper interpolation: supplier outbox default is explicitly resolved to `DEFAULT_MAX_ATTEMPTS=5` and recorded in fixture metadata.
+- SHA-256 fields: intentionally null pending execution of the Node.js parity harness; tests compute and verify hashes when populated.
 - Independent second review: outstanding.
-- Disposable PostgreSQL failure/rollback/retry proof: outstanding.
+- Disposable PostgreSQL failure/rollback/retry proof for the proposed runner: outstanding.
+- Runtime migration extraction/refactor: not started; no migration IDs assigned.
 
-This document is a capture contract, not evidence that parity or migration implementation is complete. No runtime code, database, staging environment, production service, supplier integration, or object storage was changed or invoked.
+The fixture files are capture artifacts, not proof that migration execution is implemented or that the independent review gate is complete. No runtime code, database, staging environment, production service, supplier integration, or object storage was changed or invoked.
