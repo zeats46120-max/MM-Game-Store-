@@ -98,6 +98,25 @@ test("readiness fails closed when ledger is missing, corrupt, or schema probe fa
   });
 });
 
+test("readiness fails closed unless every schema probe returns literal true", async () => {
+  for (const probeResult of [undefined, null, 0, 1, "true", {}]) {
+    const migration = makeMigration(1, "strict-probe", "SELECT schema_probe");
+    const descriptor = Object.freeze({
+      ...migration,
+      verify: async () => probeResult
+    });
+    const result = await verifyReadiness({
+      client: new ReadinessClient({ ledger: [ledgerRow(descriptor)] }),
+      manifest: Object.freeze([descriptor])
+    });
+    assert.deepEqual(result, {
+      ready: false,
+      code: "SCHEMA_PROBE_FAILED",
+      migrationVersion: 1
+    });
+  }
+});
+
 test("readiness requires an explicit probe for every manifest migration", async () => {
   const fields = {
     version: 1,
