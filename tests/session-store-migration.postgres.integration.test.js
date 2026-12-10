@@ -22,6 +22,7 @@ test("session store migration callback creates the exact schema on disposable Po
     await client.query('CREATE SCHEMA "' + schema + '"');
     await client.query('SET LOCAL search_path TO "' + schema + '"');
     await applySessionStoreSchema(client);
+    await applySessionStoreSchema(client); // Repeated apply must remain a no-op.
 
     const columns = await client.query(
       "SELECT column_name,data_type,is_nullable,datetime_precision " +
