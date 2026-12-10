@@ -219,3 +219,56 @@ test("catalog verifier checks real PostgreSQL metadata through a SELECT-only rol
     await adminPool.end();
   }
 });
+
+
+test("baseline relation probe requires all external id keys through SELECT-only access", {
+  skip: !connectionString && "TEST_DATABASE_URL is required"
+}, async () => {
+  const { verifyBaselineRelations } = require("../src/db/migrations/baseline-probes");
+  const { createReadOnlyClient } = require("../src/db/migrations/readiness");
+  const adminPool = new Pool({ connectionString, max: 1 });
+  let admin;
+  let schemaCreated = false;
+  let roleCreated = false;
+  const suffix = crypto.randomBytes(6).toString("hex");
+  const schema = "baseline_ro_" + suffix;
+  const role = "baseline_ro_role_" + suffix;
+  const password = crypto.randomBytes(24).toString("hex");
+
+  try {
+    admin = await adminPool.connect();
+    await admin.query('CREATE SCHEMA "' + schema + '"');
+    schemaCreated = true;
+    for (const name of ["customers", "games", "orders", "packages"]) {
+      await admin.query('CREATE TABLE "' + schema + '"."' + name + '" (id INTEGER PRIMARY KEY)');
+      await admin.query('GRANT SELECT ON "' + schema + '"."' + name + '" TO "' + role + '"').catch(() => {});
+    }
+    await admin.query('CREATE ROLE "' + role + '" LOGIN PASSWORD $$' + password + '$$');
+    roleCreated = true;
+    await admin.query('GRANT USAGE ON SCHEMA "' + schema + '" TO "' + role + '"');
+    await admin.query('GRANT SELECT ON ALL TABLES IN SCHEMA "' + schema + '" TO "' + role + '"');
+    await admin.query('SET search_path TO "' + schema + '"');
+    await admin.query('SET ROLE "' + role + '"');
+    const readonlyClient = createReadOnlyClient(admin);
+    assert.equal(await verifyBaselineRelations({ client: readonlyClient, schema }), true);
+
+    await admin.query("RESET ROLE");
+    await admin.query('ALTER TABLE "' + schema + '".customers DROP CONSTRAINT customers_pkey');
+    await admin.query('SET ROLE "' + role + '"');
+    assert.equal(await verifyBaselineRelations({ client: readonlyClient, schema }), false);
+    await admin.query("RESET ROLE");
+    await admin.query('ALTER TABLE "' + schema + '".customers ADD PRIMARY KEY (id)');
+    await admin.query('DROP TABLE "' + schema + '".orders');
+    await admin.query('SET ROLE "' + role + '"');
+    assert.equal(await verifyBaselineRelations({ client: readonlyClient, schema }), false);
+  } finally {
+    if (admin) {
+      await admin.query("RESET ROLE").catch(() => {});
+      await admin.query("RESET search_path").catch(() => {});
+      if (schemaCreated) await admin.query('DROP SCHEMA "' + schema + '" CASCADE').catch(() => {});
+      if (roleCreated) await admin.query('DROP ROLE "' + role + '"').catch(() => {});
+      admin.release();
+    }
+    await adminPool.end();
+  }
+});
