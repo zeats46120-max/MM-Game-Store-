@@ -13,6 +13,7 @@ function freezeExpected() {
     name: "catalog_probe",
     kind: "r",
     persistence: "p",
+    sequences: Object.freeze([]),
     columns: Object.freeze([
       Object.freeze({
         name: "id", dataType: "integer", notNull: true,
@@ -49,6 +50,7 @@ function createClient(overrides = {}) {
   const calls = [];
   const rows = {
     relations: [{ name: "catalog_probe", kind: "r", persistence: "p" }],
+    sequences: [],
     columns: [
       { relation: "catalog_probe", name: "id", data_type: "integer", not_null: true,
         identity_kind: "", generated_kind: "", default_expression: null },
@@ -88,7 +90,7 @@ test("catalog verifier compares exact relations, columns, constraints, and index
     client, schema: "public", expected: freezeExpected()
   }), true);
   assert.deepEqual(client.calls.map(call => call.name).sort(),
-    ["columns", "constraints", "indexes", "relations"]);
+    ["columns", "constraints", "indexes", "relations", "sequences"]);
   for (const call of client.calls) {
     assert.deepEqual(call.params, ["public", ["catalog_probe"]]);
     assertReadOnlyQuery(CATALOG_QUERIES[call.name]);
@@ -101,7 +103,7 @@ test("catalog verifier fails closed when any catalog property drifts", async () 
     { relations: [] },
     { columns: [{ relation: "catalog_probe", name: "id", data_type: "bigint", not_null: true,
       identity_kind: "", generated_kind: "", default_expression: null }] },
-    { constraints: [] },
+    { sequences: [{ name: "catalog_probe_id_seq", relation: "catalog_probe", column_name: "id",\n      data_type: "integer", start_value: "1", increment_by: "2", min_value: "1", max_value: "2147483647",\n      cache_size: "1", cycle: false, ownership_kind: "a" }] },\n    { constraints: [] },
     { indexes: [{ relation: "catalog_probe", name: "catalog_probe_pkey", definition: "CREATE INDEX wrong",
       valid: true, ready: true, live: true, unique_index: true, primary_index: true,
       exclusion_index: false, nulls_not_distinct: false }] }
