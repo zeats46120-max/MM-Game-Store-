@@ -107,7 +107,7 @@ test("readiness inventory records every exact source-derived constraint fragment
   for (const table of tables) {
     for (const fragment of table.constraints) {
       const normalized = fragment.replace(/\s+/g, " ").trim();
-      assert.ok(doc.includes("`" + normalized + "`"),
+      assert.ok(doc.includes("`" + normalized.replace(/\$/g, "&#36;") + "`"),
         table.fixture + " " + table.relation + " constraint missing: " + normalized);
     }
   }
@@ -118,7 +118,7 @@ test("readiness inventory preserves all 17 exact ALTER TABLE source payloads", (
   assert.equal(alters.length, 17);
   for (const fixture of alters) {
     const normalized = fixture.payload.sql.replace(/\s+/g, " ").trim();
-    assert.ok(doc.includes("`" + normalized + "`"),
+    assert.ok(doc.includes("`" + normalized.replace(/\$/g, "&#36;") + "`"),
       fixture.id + " exact ALTER TABLE payload missing");
   }
 });
