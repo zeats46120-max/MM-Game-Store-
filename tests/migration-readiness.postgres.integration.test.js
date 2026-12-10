@@ -253,9 +253,11 @@ test("baseline relation probe requires all external id keys through SELECT-only 
 
     await admin.query("RESET ROLE");
     await admin.query('ALTER TABLE "' + schema + '".customers DROP CONSTRAINT customers_pkey');
+    await admin.query('CREATE UNIQUE INDEX customers_id_partial_idx ON "' + schema + '".customers(id) WHERE id IS NOT NULL');
     await admin.query('SET ROLE "' + role + '"');
     assert.equal(await verifyBaselineRelations({ client: readonlyClient, schema }), false);
     await admin.query("RESET ROLE");
+    await admin.query('DROP INDEX "' + schema + '".customers_id_partial_idx');
     await admin.query('ALTER TABLE "' + schema + '".customers ADD PRIMARY KEY (id)');
     await admin.query('DROP TABLE "' + schema + '".orders');
     await admin.query('SET ROLE "' + role + '"');
