@@ -62,7 +62,7 @@ Each migration is a plain immutable descriptor with:
 - exact SQL/source payload whose bytes contribute to the checksum;
 - explicit `transactional: true|false`;
 - the runner executes each exact SQL string in `payloads` sequentially on its transaction client;
-- optional read-only `verify(client)` probe;
+- mandatory read-only `verify(client)` postcondition callback;
 - documented preconditions, postconditions, and recovery notes.
 
 The manifest is sorted by version and validated for duplicate IDs/names before any database connection is opened. The checksum is SHA-256 over a canonical serialization of version, name, transaction mode, and exact migration payload. Runtime timestamps, environment variables, and secrets are excluded.
@@ -102,7 +102,7 @@ The runner currently rejects non-transactional migrations. Its lock key remains 
 
 `["mmgs-migration-checksum-v1", version, name, transactional, payloads]`
 
-The checksum is SHA-256 over those exact bytes. Validation requires a frozen manifest, frozen descriptors and payload arrays, strictly ascending positive versions, unique names/versions, explicit transaction mode, the exact SQL payload array, an optional `verify(client)` callback, and a matching lowercase 64-character checksum.
+The checksum is SHA-256 over those exact bytes. Validation requires a frozen manifest, frozen descriptors and payload arrays, strictly ascending positive versions, unique names/versions, explicit transaction mode, the exact SQL payload array, a mandatory `verify(client)` postcondition callback, and a matching lowercase 64-character checksum.
 
 This serialization is implemented and unit-tested, but it is not yet frozen as the released manifest format. Independent review must approve the canonical bytes and descriptor contract before any migration version is assigned or applied.
 
@@ -438,7 +438,7 @@ This audit is a documentation and test-gap checkpoint. It does not claim that th
 
 ## Strict postcondition result
 
-- When an apply-mode migration includes `verify(client)`, it must return literal `true` before the ledger row can be inserted and committed. False, missing/ambiguous return values, or exceptions abort and roll back the migration transaction. The readiness verifier independently requires a probe for every manifest entry and the same literal-true result.
+- Every apply-mode migration's mandatory `verify(client)` callback must return literal `true` before the ledger row can be inserted and committed. False, missing/ambiguous return values, or exceptions abort and roll back the migration transaction. The readiness verifier independently requires a probe for every manifest entry and the same literal-true result.
 
 
 ## Mandatory schema postconditions
