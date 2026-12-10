@@ -42,7 +42,7 @@ Search both SQL function spellings and call sites, then manually trace every can
 ## Existing lock behavior that extraction must preserve
 
 1. `wallet-migrations.js` takes transaction-level two-integer lock `(74125, 1)`. When converted from a pool-owning helper to `up(client)`, the lock must execute on the runner's transaction client and remain transaction-scoped. Do not convert it to a session lock.
-2. `server.pg.js` also uses `(74125, hashtext($1))` for wallet operation coordination. The possible collision at derived value `1` is an existing behavior to document and assess separately; do not change it as part of migration extraction.
+2. `server.pg.js` also uses `(74125, hashtext($1))` for customer order idempotency coordination (`customerId:idempotencyKey`). The possible collision at derived value `1` is an existing behavior to document and assess separately; do not change it as part of migration extraction.
 3. `proof-storage/reference-lock.js` uses the one-bigint `hashtextextended($1, 0)` transaction-lock form. PostgreSQL treats the one-bigint and two-integer key forms as distinct lock-tag forms.
 4. The migration runner needs a session-level lock held across multiple migration transactions on one dedicated connection. Its key is still deliberately unassigned. The runner must not reuse `(74125, 1)`, `(74124, 1)`, or a package-scoped key.
 
