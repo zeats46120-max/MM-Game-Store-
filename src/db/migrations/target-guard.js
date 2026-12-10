@@ -103,9 +103,14 @@ function parseDatabaseIdentity(databaseUrl) {
     throw new Error("MIGRATION_DATABASE_URL_INVALID");
   }
 
+  const port = parsed.port ? Number(parsed.port) : 5432;
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error("MIGRATION_DATABASE_URL_INVALID");
+  }
+
   return Object.freeze({
     host: parsed.hostname.toLowerCase(),
-    port: parsed.port ? Number(parsed.port) : 5432,
+    port,
     database
   });
 }
