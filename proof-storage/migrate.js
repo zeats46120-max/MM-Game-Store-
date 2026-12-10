@@ -5,6 +5,7 @@ const fsConstants = require("node:fs").constants;
 const path = require("node:path");
 const crypto = require("node:crypto");
 const { parseProofStorageReference } = require("./references");
+const { lockProofStorageReference } = require("./reference-lock");
 const { detectProofImage } = require("./validation");
 const { enqueueProofStorageOrphan } = require("../wallet-proof-retention");
 
@@ -151,18 +152,28 @@ async function migrateLocalProofReferences({
 
       const newReference = "s3:v1:" + objectKey;
       let updated;
+      const client = await pool.connect();
+      let transactionOpen = false;
       try {
-        updated = await pool.query(
+        await client.query("BEGIN");
+        transactionOpen = true;
+        await lockProofStorageReference(client, newReference);
+        updated = await client.query(
           "UPDATE " + table + " SET proof_file=$1 WHERE id=$2 AND proof_file=$3",
           [newReference, row.id, reference.reference]
         );
+        await client.query("COMMIT");
+        transactionOpen = false;
       } catch (_) {
-        // The original UPDATE may still commit after this connection reports
-        // an error. A follow-up SELECT can race that in-flight commit and see
-        // the old reference, so it is not proof that the new object is unused.
-        // Preserve the object and let read-only reconciliation classify it.
+        if (transactionOpen) {
+          try { await client.query("ROLLBACK"); } catch (_) {}
+        }
+        // The UPDATE or COMMIT may have succeeded despite a connection error.
+        // Never delete the object based on a follow-up SELECT; reconcile later.
         summary.uncertain++;
         continue;
+      } finally {
+        client.release();
       }
 
       if (updated.rowCount !== 1) {
