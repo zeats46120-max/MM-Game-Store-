@@ -2,6 +2,7 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
+const { lockProofStorageReference } = require("./reference-lock");
 
 async function discardUpload(file) {
   if (file?.path) {
@@ -61,17 +62,65 @@ function createDepositProofUploadHandler({
         request.file = null;
       }
 
-      await pool.query(
-        "INSERT INTO wallets(customer_id) VALUES($1) ON CONFLICT(customer_id) DO NOTHING",
-        [request.session.customerId]
-      );
-
-      proofInsertStarted = true;
-      const result = await pool.query(
-        `INSERT INTO wallet_deposits(customer_id,amount,payment_method,proof_file)
-         VALUES($1,$2,$3,$4) RETURNING id`,
-        [request.session.customerId, amount, payment, storedProof.reference]
-      );
+      let result;
+      if (savedObjectKey) {
+        // S3 reference writers and orphan deletion share this transaction lock.
+        // If cleanup wins first, HEAD observes the deleted object and no
+        // database reference is allowed to be inserted afterward.
+        const client = await pool.connect();
+        let transactionOpen = false;
+        try {
+          await client.query("BEGIN");
+          transactionOpen = true;
+          await lockProofStorageReference(client, storedProof.reference);
+          if (!proofStorage || typeof proofStorage.head !== "function") {
+            const error = new Error("S3 proof storage HEAD verification is unavailable");
+            error.code = "PROOF_STORAGE_HEAD_UNAVAILABLE";
+            throw error;
+          }
+          const metadata = await proofStorage.head({ key: savedObjectKey });
+          const expectedContentType = {
+            jpg: "image/jpeg", png: "image/png", webp: "image/webp"
+          }[extension];
+          if (!metadata || metadata.contentType !== expectedContentType ||
+              !Number.isSafeInteger(metadata.contentLength) ||
+              metadata.contentLength < 1 || metadata.contentLength > 5 * 1024 * 1024) {
+            const error = new Error("Uploaded proof object is missing or has invalid metadata");
+            error.code = "PROOF_STORAGE_HEAD_INVALID";
+            throw error;
+          }
+          await client.query(
+            "INSERT INTO wallets(customer_id) VALUES($1) ON CONFLICT(customer_id) DO NOTHING",
+            [request.session.customerId]
+          );
+          proofInsertStarted = true;
+          result = await client.query(
+            `INSERT INTO wallet_deposits(customer_id,amount,payment_method,proof_file)
+             VALUES($1,$2,$3,$4) RETURNING id`,
+            [request.session.customerId, amount, payment, storedProof.reference]
+          );
+          await client.query("COMMIT");
+          transactionOpen = false;
+        } catch (error) {
+          if (transactionOpen) {
+            try { await client.query("ROLLBACK"); } catch (_) {}
+          }
+          throw error;
+        } finally {
+          client.release();
+        }
+      } else {
+        await pool.query(
+          "INSERT INTO wallets(customer_id) VALUES($1) ON CONFLICT(customer_id) DO NOTHING",
+          [request.session.customerId]
+        );
+        proofInsertStarted = true;
+        result = await pool.query(
+          `INSERT INTO wallet_deposits(customer_id,amount,payment_method,proof_file)
+           VALUES($1,$2,$3,$4) RETURNING id`,
+          [request.session.customerId, amount, payment, storedProof.reference]
+        );
+      }
       proofInsertCompleted = true;
       savedObjectKey = null;
       return response.json({ ok: true, depositId: result.rows[0].id });
