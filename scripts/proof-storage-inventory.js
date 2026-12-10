@@ -14,7 +14,8 @@ async function main() {
     connectionString: process.env.DATABASE_URL,
     max: 2,
     connectionTimeoutMillis: 10000,
-    idleTimeoutMillis: 10000
+    idleTimeoutMillis: 10000,
+    options: "-c default_transaction_read_only=on"
   });
   try {
     const summary = await buildProofStorageInventory({
