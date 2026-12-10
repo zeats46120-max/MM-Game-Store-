@@ -2,6 +2,18 @@
 
 const REQUIRED_ENVIRONMENT = "staging";
 const REQUIRED_CONFIRMATION = "I_UNDERSTAND_STAGING_ONLY";
+const TARGET_OVERRIDE_PARAMETERS = new Set([
+  "host",
+  "hostaddr",
+  "port",
+  "dbname",
+  "database",
+  "service",
+  "servicefile",
+  "target_session_attrs",
+  "load_balance_hosts",
+  "replication"
+]);
 
 function normalizeFingerprint(value) {
   if (!value || typeof value !== "object" ||
@@ -33,6 +45,15 @@ function parseDatabaseIdentity(databaseUrl) {
       !parsed.hostname || !parsed.pathname || parsed.pathname === "/" ||
       parsed.hash) {
     throw new Error("MIGRATION_DATABASE_URL_INVALID");
+  }
+
+  // PostgreSQL URI query parameters can override the authority/path fields
+  // used for the allowlist comparison. Never approve a URL whose effective
+  // destination could differ from the identity parsed above.
+  for (const parameter of parsed.searchParams.keys()) {
+    if (TARGET_OVERRIDE_PARAMETERS.has(parameter.toLowerCase())) {
+      throw new Error("MIGRATION_DATABASE_URL_TARGET_OVERRIDE_REJECTED");
+    }
   }
 
   let database;
