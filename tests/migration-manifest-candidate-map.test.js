@@ -34,12 +34,12 @@ function expandFixtureCell(cell) {
   return ids;
 }
 
-function tableIds(section, rowPattern) {
+function tableIds(section, rowPattern, fixtureCellIndex) {
   const ids = [];
   for (const line of section.split("\n")) {
     if (!line.startsWith("|") || !rowPattern.test(line)) continue;
     const cells = line.split("|").map(cell => cell.trim());
-    ids.push(...expandFixtureCell(cells[2] || ""));
+    ids.push(...expandFixtureCell(cells[fixtureCellIndex] || ""));
   }
   return ids;
 }
