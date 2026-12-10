@@ -113,6 +113,174 @@ These changes are part of the final schema contract even though they are not CRE
 
 Also verify WEB-006's conditional numeric normalization: `packages.price_usd` must be `NUMERIC(18,6)` after migration, regardless of whether it was newly added or converted from a prior numeric precision/scale.
 
+## Exact source-derived constraint definitions
+
+The following 91 definitions are copied from the 24 frozen `CREATE TABLE` fixture payloads, with whitespace normalized only. They are source-review evidence, not yet the final normalized `pg_catalog` expectations. Preserve each definition's key columns, check expression, FK target, and `ON DELETE` action when writing the immutable readiness manifest.
+
+| Fixture | Relation | Exact column/table constraint fragment |
+|---|---|---|
+| `WEB-001` | `customer_daily_visits` | `id BIGSERIAL PRIMARY KEY` |
+| `WEB-001` | `customer_daily_visits` | `customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE` |
+| `WEB-001` | `customer_daily_visits` | `UNIQUE(customer_id,visit_date)` |
+| `WEB-003` | `store_settings` | `key TEXT PRIMARY KEY` |
+| `WEB-008` | `supplier_providers` | `id SERIAL PRIMARY KEY` |
+| `WEB-008` | `supplier_providers` | `code TEXT NOT NULL UNIQUE` |
+| `WEB-009` | `supplier_game_mappings` | `id SERIAL PRIMARY KEY` |
+| `WEB-009` | `supplier_game_mappings` | `provider_id INTEGER NOT NULL REFERENCES supplier_providers(id) ON DELETE CASCADE` |
+| `WEB-009` | `supplier_game_mappings` | `game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE` |
+| `WEB-009` | `supplier_game_mappings` | `UNIQUE(provider_id, game_id)` |
+| `WEB-009` | `supplier_game_mappings` | `UNIQUE(provider_id, supplier_game_code)` |
+| `WEB-010` | `supplier_package_mappings` | `id SERIAL PRIMARY KEY` |
+| `WEB-010` | `supplier_package_mappings` | `provider_id INTEGER NOT NULL REFERENCES supplier_providers(id) ON DELETE CASCADE` |
+| `WEB-010` | `supplier_package_mappings` | `package_id INTEGER NOT NULL REFERENCES packages(id) ON DELETE CASCADE` |
+| `WEB-010` | `supplier_package_mappings` | `UNIQUE(provider_id, package_id)` |
+| `WEB-010` | `supplier_package_mappings` | `UNIQUE(provider_id, supplier_package_code)` |
+| `WEB-011` | `supplier_catalog_games` | `id SERIAL PRIMARY KEY` |
+| `WEB-011` | `supplier_catalog_games` | `provider_id INTEGER NOT NULL REFERENCES supplier_providers(id) ON DELETE CASCADE` |
+| `WEB-013` | `supplier_catalog_packages` | `id SERIAL PRIMARY KEY` |
+| `WEB-013` | `supplier_catalog_packages` | `provider_id INTEGER NOT NULL REFERENCES supplier_providers(id) ON DELETE CASCADE` |
+| `WEB-013` | `supplier_catalog_packages` | `supplier_game_id INTEGER NOT NULL REFERENCES supplier_catalog_games(id) ON DELETE CASCADE` |
+| `WEB-015` | `supplier_price_history` | `id BIGSERIAL PRIMARY KEY` |
+| `WEB-015` | `supplier_price_history` | `provider_id INTEGER NOT NULL REFERENCES supplier_providers(id) ON DELETE CASCADE` |
+| `WEB-015` | `supplier_price_history` | `supplier_catalog_package_id INTEGER REFERENCES supplier_catalog_packages(id) ON DELETE SET NULL` |
+| `WEB-017` | `store_package_price_history` | `id BIGSERIAL PRIMARY KEY` |
+| `WEB-017` | `store_package_price_history` | `package_id INTEGER REFERENCES packages(id) ON DELETE SET NULL` |
+| `WEB-021` | `pricing_settings_history` | `id BIGSERIAL PRIMARY KEY` |
+| `WEB-029` | `supplier_orders` | `id SERIAL PRIMARY KEY` |
+| `WEB-029` | `supplier_orders` | `order_id INTEGER NOT NULL UNIQUE REFERENCES orders(id) ON DELETE CASCADE` |
+| `WEB-029` | `supplier_orders` | `provider_id INTEGER NOT NULL REFERENCES supplier_providers(id)` |
+| `WEB-029` | `supplier_orders` | `idempotency_key TEXT NOT NULL UNIQUE` |
+| `WEB-029` | `supplier_orders` | `status TEXT NOT NULL DEFAULT 'Pending' CHECK(status IN ('Pending','Submitted','Processing','Completed','Failed','Unknown'))` |
+| `WEB-029` | `supplier_orders` | `attempts INTEGER NOT NULL DEFAULT 0 CHECK(attempts >= 0)` |
+| `WEB-035` | `customer_order_idempotency` | `customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE` |
+| `WEB-035` | `customer_order_idempotency` | `idempotency_key TEXT NOT NULL CHECK(char_length(idempotency_key) BETWEEN 16 AND 100)` |
+| `WEB-035` | `customer_order_idempotency` | `request_hash TEXT NOT NULL CHECK(char_length(request_hash)=64)` |
+| `WEB-035` | `customer_order_idempotency` | `order_id INTEGER NOT NULL UNIQUE REFERENCES orders(id) ON DELETE CASCADE` |
+| `WEB-035` | `customer_order_idempotency` | `PRIMARY KEY(customer_id,idempotency_key)` |
+| `WEB-036` | `supplier_attempt_reconciliations` | `id BIGSERIAL PRIMARY KEY` |
+| `WEB-036` | `supplier_attempt_reconciliations` | `supplier_order_id INTEGER NOT NULL UNIQUE REFERENCES supplier_orders(id) ON DELETE CASCADE` |
+| `WEB-036` | `supplier_attempt_reconciliations` | `order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE` |
+| `WEB-036` | `supplier_attempt_reconciliations` | `previous_status TEXT NOT NULL CHECK(previous_status='Unknown')` |
+| `WEB-036` | `supplier_attempt_reconciliations` | `new_status TEXT NOT NULL CHECK(new_status IN ('Completed','Failed'))` |
+| `WEB-036` | `supplier_attempt_reconciliations` | `reason TEXT NOT NULL CHECK(char_length(reason) BETWEEN 10 AND 500)` |
+| `WEB-040` | `game_topup_settings` | `game_id INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE` |
+| `OUT-001` | `supplier_order_outbox` | `id BIGSERIAL PRIMARY KEY` |
+| `OUT-001` | `supplier_order_outbox` | `order_id INTEGER NOT NULL UNIQUE REFERENCES orders(id) ON DELETE CASCADE` |
+| `OUT-001` | `supplier_order_outbox` | `event_type TEXT NOT NULL DEFAULT 'supplier.order.submit' CHECK(event_type = 'supplier.order.submit')` |
+| `OUT-001` | `supplier_order_outbox` | `idempotency_key TEXT NOT NULL UNIQUE` |
+| `OUT-001` | `supplier_order_outbox` | `status TEXT NOT NULL DEFAULT 'Pending' CHECK(status IN ('Pending','Processing','Completed','Failed','Unknown'))` |
+| `OUT-001` | `supplier_order_outbox` | `attempts INTEGER NOT NULL DEFAULT 0 CHECK(attempts >= 0)` |
+| `OUT-001` | `supplier_order_outbox` | `max_attempts INTEGER NOT NULL DEFAULT 5 CHECK(max_attempts BETWEEN 1 AND 20)` |
+| `OUT-001` | `supplier_order_outbox` | `CHECK ( (status = 'Processing' AND lease_owner IS NOT NULL AND lease_expires_at IS NOT NULL) OR (status <> 'Processing' AND lease_owner IS NULL AND lease_expires_at IS NULL) )` |
+| `PWI-001` | `supplier_webhook_events` | `event_id TEXT PRIMARY KEY` |
+| `PWI-001` | `supplier_webhook_events` | `provider_code TEXT NOT NULL DEFAULT 'PACKETUP' CHECK(provider_code = 'PACKETUP')` |
+| `PWI-001` | `supplier_webhook_events` | `event_type TEXT NOT NULL CHECK(event_type IN ( 'order.completed','order.partially_completed','order.failed', 'order.review','balance.credited','ping' ))` |
+| `PWI-001` | `supplier_webhook_events` | `payload_sha256 TEXT NOT NULL CHECK(payload_sha256 ~ '^[a-f0-9]{64}
+
+The verifier's expected-constraint inventory must be derived from every frozen CREATE TABLE and ALTER TABLE statement, including:
+
+- Primary keys and unique constraints (including composite keys and the unique constraints used by `ON CONFLICT`).
+- Foreign keys, referenced relation/columns, and ON DELETE behavior.
+- CHECK expressions, including status allowlists, positive/nonnegative numeric checks, request-key/hash lengths, provider/event allowlists, and outbox lease-state consistency.
+- Named constraints replaced by WAL-005/WAL-006 and WAL-013/WAL-014.
+- The legacy `supplier_orders_order_id_key` removal and the replacement `supplier_orders_order_attempt_unique` uniqueness semantics.
+
+The implementation should normalize PostgreSQL catalog expressions structurally and compare reviewed expected definitions. Do not use fragile raw text equality for `pg_get_constraintdef` without a documented normalization strategy, and do not weaken a check merely to make a pre-existing database pass.
+
+## Required data invariants
+
+Only bounded, read-only checks are permitted. Never select or log customer rows, wallet balances, proof references, or supplier payloads.
+
+1. `store_settings`: both `usd_mmk_rate` and `profit_margin_percent` keys must exist. Their initial values are 6000 and 3.5 only for a fresh database; existing values are intentionally preserved by `ON CONFLICT DO NOTHING`, so do not require those literal values on an existing installation.
+2. `supplier_providers`: `HEXZ`, `PACKETUP`, and `IMOTOP` rows must exist. The migration inserts new rows with `enabled = FALSE` and `base_url = NULL`, but ON CONFLICT preserves existing rows. Readiness must not enable suppliers or require them to be disabled if an operator has separately enabled them; the provider activation state is governed by explicit operational controls, not a migration repair.
+3. `wallet_payment_settings`: both `KBZPay` and `WavePay` rows must exist; their account fields are intentionally preserved if already configured.
+4. `game_topup_settings`: each existing `games.id` must have a corresponding row. Use bounded anti-join existence checks and return only a boolean/count bucket, not game/customer data.
+5. `order_refund_ledger`: migration backfill is idempotent. Readiness should validate schema and ledger integrity; it must not re-run or attempt to repair the legacy refund backfill.
+6. Do not assert wallet balance totals, proof object existence, supplier API connectivity, or refund behavior as part of schema readiness.
+
+## Read-only catalog probe design
+
+A future `verifyDatabaseReadiness({ client, manifest, requiredBaseline, logger })` implementation should use parameterized SELECTs only:
+
+- `pg_class`, `pg_namespace`, `pg_attribute`, `pg_type`, and `pg_attrdef` for relation kind, columns, formatted data types, nullability, and defaults.
+- `pg_constraint` plus `pg_get_constraintdef(oid)` for primary/unique/foreign/check constraints and FK delete actions.
+- `pg_index`, `pg_class`, `pg_am`, `pg_get_indexdef(indexrelid)`, and `pg_get_expr(indpred, indrelid)` for index uniqueness, keys, validity, and partial predicates.
+- `information_schema.columns` may be used for readable cross-checks, but catalog metadata is required for complete index/constraint semantics.
+- Use `to_regclass($1)` or schema-qualified catalog joins; never concatenate untrusted schema/table names into SQL.
+- Every relation lookup must explicitly bind the expected schema (normally `current_schema()` only if the connection's search_path is independently constrained; otherwise require an explicit schema name from immutable configuration).
+
+The verifier must not issue DDL/DML, BEGIN/COMMIT/ROLLBACK, advisory locks, SET/RESET, sequence operations, temporary object creation, row locks, or calls to application functions. Run it with a database role that has only CONNECT and SELECT on required relations.
+
+## Outstanding work before runtime implementation
+
+1. Independently review this derived inventory against all 70 original SQL payloads and the application runtime's baseline relation dependencies.
+2. Resolve migration IDs and a dedicated migration lock key only after the full advisory-lock audit and independent review; do not assume an unused key.
+3. Define immutable expected catalog metadata for all columns, constraints, and indexes. The SQL fixtures are source-parity evidence, not a substitute for this reviewed schema manifest.
+4. Implement migration-runner extraction with client-owned transactions, immutable checksums, rollback/retry tests, and no worker activation.
+5. Implement the read-only verifier and test with a restricted PostgreSQL role plus before/after schema/data/sequence snapshots.
+6. Refactor web and supplier-worker startup only in the same coordinated change that installs and tests the verifier. Until then, do not remove the worker's legacy migration call or any web startup DDL.
+7. Keep PR #56 draft and unmerged. No staging/production database, object storage, supplier API, wallet, refund, or deployment operation is authorized by readiness success.
+
+)` |
+| `PWI-001` | `supplier_webhook_events` | `status TEXT NOT NULL DEFAULT 'Pending' CHECK(status IN ('Pending','Processing','Processed','Failed'))` |
+| `PWI-001` | `supplier_webhook_events` | `attempts INTEGER NOT NULL DEFAULT 0 CHECK(attempts >= 0)` |
+| `WAL-001` | `wallet_payment_settings` | `payment_method TEXT PRIMARY KEY CHECK(payment_method IN ('KBZPay','WavePay'))` |
+| `WAL-003` | `wallets` | `id SERIAL PRIMARY KEY` |
+| `WAL-003` | `wallets` | `customer_id INTEGER NOT NULL UNIQUE REFERENCES customers(id) ON DELETE CASCADE` |
+| `WAL-003` | `wallets` | `balance BIGINT NOT NULL DEFAULT 0 CHECK(balance >= 0)` |
+| `WAL-004` | `wallet_deposits` | `id SERIAL PRIMARY KEY` |
+| `WAL-004` | `wallet_deposits` | `customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE` |
+| `WAL-004` | `wallet_deposits` | `amount BIGINT NOT NULL CHECK(amount BETWEEN 5000 AND 1000000)` |
+| `WAL-004` | `wallet_deposits` | `payment_method TEXT NOT NULL CHECK(payment_method IN ('KBZPay','WavePay'))` |
+| `WAL-004` | `wallet_deposits` | `status TEXT NOT NULL DEFAULT 'Pending' CHECK(status IN ('Pending','Approved','Rejected'))` |
+| `WAL-007` | `wallet_transactions` | `id SERIAL PRIMARY KEY` |
+| `WAL-007` | `wallet_transactions` | `customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE` |
+| `WAL-007` | `wallet_transactions` | `deposit_id INTEGER UNIQUE REFERENCES wallet_deposits(id)` |
+| `WAL-007` | `wallet_transactions` | `transaction_type TEXT NOT NULL CHECK(transaction_type IN ('DEPOSIT','PURCHASE','REFUND','ADJUSTMENT'))` |
+| `WAL-007` | `wallet_transactions` | `amount BIGINT NOT NULL CHECK(amount > 0)` |
+| `WAL-008` | `wallet_withdrawals` | `id SERIAL PRIMARY KEY` |
+| `WAL-008` | `wallet_withdrawals` | `customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE` |
+| `WAL-008` | `wallet_withdrawals` | `payout_amount BIGINT NOT NULL CHECK(payout_amount > 0)` |
+| `WAL-008` | `wallet_withdrawals` | `fee_amount BIGINT NOT NULL CHECK(fee_amount >= 0)` |
+| `WAL-008` | `wallet_withdrawals` | `total_debit BIGINT NOT NULL CHECK(total_debit = payout_amount + fee_amount)` |
+| `WAL-008` | `wallet_withdrawals` | `payment_method TEXT NOT NULL CHECK(payment_method IN ('KBZPay','WavePay'))` |
+| `WAL-008` | `wallet_withdrawals` | `status TEXT NOT NULL DEFAULT 'Pending' CHECK(status IN ('Pending','Completed','Rejected'))` |
+| `PRT-001` | `proof_deletion_outbox` | `id BIGSERIAL PRIMARY KEY` |
+| `PRT-001` | `proof_deletion_outbox` | `source_table TEXT NOT NULL CHECK(source_table IN ('orders','wallet_deposits'))` |
+| `PRT-001` | `proof_deletion_outbox` | `attempts INTEGER NOT NULL DEFAULT 0 CHECK(attempts >= 0)` |
+| `PRT-001` | `proof_deletion_outbox` | `UNIQUE(source_table,source_record_id,storage_ref)` |
+| `PRT-004` | `proof_storage_orphan_outbox` | `id BIGSERIAL PRIMARY KEY` |
+| `PRT-004` | `proof_storage_orphan_outbox` | `storage_ref TEXT NOT NULL UNIQUE` |
+| `PRT-004` | `proof_storage_orphan_outbox` | `attempts INTEGER NOT NULL DEFAULT 0 CHECK(attempts >= 0)` |
+| `ORF-001` | `order_refund_ledger` | `order_id INTEGER PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE` |
+| `ORF-001` | `order_refund_ledger` | `customer_id INTEGER NOT NULL REFERENCES customers(id)` |
+| `ORF-001` | `order_refund_ledger` | `amount BIGINT NOT NULL CHECK(amount > 0)` |
+| `ORF-001` | `order_refund_ledger` | `wallet_transaction_id INTEGER UNIQUE REFERENCES wallet_transactions(id)` |
+
+## Exact ALTER TABLE payloads
+
+The following payloads include all 17 source-detected `ALTER TABLE` occurrences, including the conditional numeric-type normalization in WEB-006. Whitespace is normalized; SQL semantics and statement order are unchanged.
+
+| Fixture | Exact source payload |
+|---|---|
+| `WEB-005` | `ALTER TABLE packages ADD COLUMN IF NOT EXISTS price_usd NUMERIC(18,6)` |
+| `WEB-006` | `DO $ BEGIN IF EXISTS ( SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='packages' AND column_name='price_usd' AND (numeric_precision<>18 OR numeric_scale<>6) ) THEN ALTER TABLE packages ALTER COLUMN price_usd TYPE NUMERIC(18,6) USING price_usd::numeric(18,6); END IF; END $` |
+| `WEB-019` | `ALTER TABLE store_package_price_history ADD COLUMN IF NOT EXISTS change_source TEXT NOT NULL DEFAULT 'supplier_auto', ADD COLUMN IF NOT EXISTS old_package_title TEXT` |
+| `WEB-020` | `ALTER TABLE store_package_price_history ALTER COLUMN old_supplier_cost_usd DROP NOT NULL, ALTER COLUMN new_supplier_cost_usd DROP NOT NULL` |
+| `WEB-023` | `ALTER TABLE supplier_game_mappings ALTER COLUMN supplier_game_code DROP NOT NULL` |
+| `WEB-024` | `ALTER TABLE supplier_game_mappings ADD COLUMN IF NOT EXISTS supplier_catalog_game_id INTEGER REFERENCES supplier_catalog_games(id) ON DELETE SET NULL` |
+| `WEB-026` | `ALTER TABLE supplier_package_mappings ALTER COLUMN supplier_package_code DROP NOT NULL` |
+| `WEB-027` | `ALTER TABLE supplier_package_mappings ADD COLUMN IF NOT EXISTS supplier_catalog_package_id INTEGER REFERENCES supplier_catalog_packages(id) ON DELETE SET NULL` |
+| `WEB-031` | `ALTER TABLE supplier_orders DROP CONSTRAINT IF EXISTS supplier_orders_order_id_key` |
+| `WEB-032` | `ALTER TABLE supplier_orders ADD COLUMN IF NOT EXISTS attempt_number INTEGER NOT NULL DEFAULT 1 CHECK(attempt_number >= 1)` |
+| `WEB-041` | `ALTER TABLE game_topup_settings ADD COLUMN IF NOT EXISTS server_input_type TEXT NOT NULL DEFAULT 'text', ADD COLUMN IF NOT EXISTS server_options JSONB NOT NULL DEFAULT '[]'::jsonb, ADD COLUMN IF NOT EXISTS server_label TEXT NOT NULL DEFAULT 'Server ID'` |
+| `WAL-005` | `ALTER TABLE wallet_deposits DROP CONSTRAINT IF EXISTS wallet_deposits_status_check` |
+| `WAL-006` | `ALTER TABLE wallet_deposits ADD CONSTRAINT wallet_deposits_status_check CHECK(status IN ('Pending','Approved','Completed','Rejected'))` |
+| `WAL-009` | `ALTER TABLE wallet_withdrawals ADD COLUMN IF NOT EXISTS request_key TEXT` |
+| `WAL-013` | `ALTER TABLE wallet_transactions DROP CONSTRAINT IF EXISTS wallet_transactions_transaction_type_check` |
+| `WAL-014` | `ALTER TABLE wallet_transactions ADD CONSTRAINT wallet_transactions_transaction_type_check CHECK(transaction_type IN ('DEPOSIT','PURCHASE','REFUND','ADJUSTMENT','REFERRAL_BONUS','WITHDRAWAL_DEBIT','WITHDRAWAL_PAYOUT','WITHDRAWAL_FEE','WITHDRAWAL_REFUND'))` |
+| `PRT-002` | `ALTER TABLE proof_deletion_outbox ADD COLUMN IF NOT EXISTS next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT NOW()` |
+
 ## Required constraints and relationships
 
 The verifier's expected-constraint inventory must be derived from every frozen CREATE TABLE and ALTER TABLE statement, including:
