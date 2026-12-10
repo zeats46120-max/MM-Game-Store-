@@ -1,0 +1,94 @@
+"use strict";
+
+const { parseProofStorageReference, validateS3ObjectKey } = require("./references");
+
+const TABLES = Object.freeze(["orders", "wallet_deposits"]);
+
+async function reconcileProofStorage({ pool, storage, pageSize = 500 }) {
+  if (!pool || typeof pool.query !== "function") throw new TypeError("A read-only database pool is required");
+  if (!storage || typeof storage.list !== "function") throw new TypeError("S3 storage listing is required");
+  if (!Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > 1000) throw new TypeError("Invalid reconciliation page size");
+
+  const referenced = new Set();
+  const summary = {
+    databaseReferences: 0,
+    localReferences: 0,
+    s3References: 0,
+    invalidReferences: 0,
+    duplicateReferences: 0,
+    listedObjects: 0,
+    unreferencedObjects: 0,
+    missingObjects: 0,
+    unsupportedObjects: 0,
+    pages: 0,
+    mode: "read-only",
+    destructiveActions: 0
+  };
+
+  for (const table of TABLES) {
+    const result = await pool.query(
+      "SELECT id,proof_file FROM " + table +
+      " WHERE proof_file IS NOT NULL AND proof_file<>'' ORDER BY id"
+    );
+    summary.databaseReferences += result.rowCount;
+    for (const row of result.rows) {
+      let parsed;
+      try {
+        parsed = parseProofStorageReference(row.proof_file, table, row.id);
+      } catch (_) {
+        summary.invalidReferences++;
+        continue;
+      }
+      if (parsed.driver !== "s3") {
+        summary.localReferences++;
+        continue;
+      }
+      summary.s3References++;
+      if (referenced.has(parsed.key)) summary.duplicateReferences++;
+      referenced.add(parsed.key);
+    }
+  }
+
+  const found = new Set();
+  let continuationToken;
+  const seenTokens = new Set();
+  do {
+    const page = await storage.list({ continuationToken, maxKeys: pageSize });
+    summary.pages++;
+    for (const item of page.objects || []) {
+      if (typeof item.key !== "string" || !item.key.startsWith("proofs/v1/")) {
+        summary.unsupportedObjects++;
+        continue;
+      }
+      try {
+        validateS3ObjectKey(item.key);
+      } catch (_) {
+        summary.unsupportedObjects++;
+        continue;
+      }
+      summary.listedObjects++;
+      found.add(item.key);
+      if (!referenced.has(item.key)) summary.unreferencedObjects++;
+    }
+    const next = page.nextContinuationToken || null;
+    if (next && seenTokens.has(next)) {
+      const error = new Error("Object listing repeated a continuation token");
+      error.code = "PROOF_STORAGE_LIST_PAGINATION_LOOP";
+      throw error;
+    }
+    if (next) seenTokens.add(next);
+    continuationToken = next;
+    if (page.isTruncated && !continuationToken) {
+      const error = new Error("Truncated object listing omitted its continuation token");
+      error.code = "PROOF_STORAGE_LIST_TOKEN_MISSING";
+      throw error;
+    }
+  } while (continuationToken);
+
+  for (const key of referenced) {
+    if (!found.has(key)) summary.missingObjects++;
+  }
+  return summary;
+}
+
+module.exports = { reconcileProofStorage };
