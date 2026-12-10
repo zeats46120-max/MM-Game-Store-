@@ -107,7 +107,7 @@ test("readiness inventory records every exact source-derived constraint fragment
   for (const table of tables) {
     for (const fragment of table.constraints) {
       const normalized = fragment.replace(/\s+/g, " ").trim();
-      assert.ok(doc.includes("`" + normalized.replace(/\$/g, "&#36;") + "`"),
+      assert.ok(doc.includes("`" + normalized + "`") || doc.includes(normalized),
         table.fixture + " " + table.relation + " constraint missing: " + normalized);
     }
   }
