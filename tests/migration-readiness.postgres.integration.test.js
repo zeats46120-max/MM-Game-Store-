@@ -199,6 +199,12 @@ test("catalog verifier checks real PostgreSQL metadata through a SELECT-only rol
     await admin.query("RESET ROLE");
     await admin.query('ALTER SEQUENCE "' + schema + '".catalog_probe_id_seq INCREMENT BY 1');
     await admin.query(
+      'ALTER TABLE "' + schema + '".catalog_probe ALTER COLUMN label TYPE TEXT COLLATE "C"'
+    );
+    await admin.query('SET ROLE "' + role + '"');
+    assert.equal(await verifySchemaCatalog({ client: readonlyClient, schema, expected }), false);
+    await admin.query("RESET ROLE");
+    await admin.query(
       'ALTER TABLE "' + schema + '".catalog_probe ALTER COLUMN label TYPE VARCHAR(20)'
     );
     await admin.query('SET ROLE "' + role + '"');
