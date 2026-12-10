@@ -36,8 +36,9 @@ async function verifyBaselineRelations({ client, schema }) {
     return false;
   }
 
+  const expectedNames = [...BASELINE_RELATIONS].sort();
   return result.rows.every((row, index) =>
-    row.name === BASELINE_RELATIONS[index] &&
+    row.name === expectedNames[index] &&
     ["r", "p"].includes(row.kind) &&
     ["p", "u"].includes(row.persistence) &&
     row.column_name === "id" &&
