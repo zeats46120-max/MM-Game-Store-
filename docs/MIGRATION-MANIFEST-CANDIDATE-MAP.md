@@ -1,0 +1,78 @@
+# Migration manifest candidate map
+
+Date: 2026-12-10
+Reviewed branch: `feat/explicit-startup-migration-gate`
+Status: candidate grouping only — NOT approved or frozen.
+
+This map was produced by comparing the ordered 42 web SQL fixture records with the 28 helper SQL fixture records and the current startup source order. It maps all 70 captured SQL payload IDs exactly once. It does not claim that grouping is operationally safe for a live database. The candidate versions below intentionally remain provisional until independent source review, schema preflight design, and disposable-PostgreSQL tests pass.
+
+No database was connected and no SQL was executed.
+
+## Fixture coverage
+
+- Web startup SQL: `WEB-001` through `WEB-042` (42 payloads), in `globalOrdinal` order.
+- Helper SQL: `OUT-001`–`OUT-003` (supplier outbox), `PWI-001`–`PWI-002` (PacketUP inbox), `WAL-001`–`WAL-016` (wallet), `PRT-001`–`PRT-005` (proof retention), and `ORF-001`–`ORF-002` (refund ledger).
+- Total: 70 payloads. The existing fixture parity tests remain the authority for exact SQL bytes, byte lengths, SHA-256 digests, source Git blob identity, and interpolation values.
+- The helper fixture records are not interleaved into the web globalOrdinal sequence; their placement follows the explicit helper calls in `server.pg.js`.
+
+## Candidate ordered migration map
+
+| Candidate version | Name | Exact fixture IDs | Boundary / review note |
+|---:|---|---|---|
+| 1 | customer-daily-visits | WEB-001–WEB-002 | Table + date index; FK requires baseline `customers`. |
+| 2 | store-pricing-settings | WEB-003–WEB-004 | Settings table + default seed; preserve `ON CONFLICT DO NOTHING`. |
+| 3 | package-usd-price-normalization | WEB-005–WEB-007 | Add column, conditional numeric type conversion, null-only backfill. High-impact preflight required; do not batch blindly on live data. |
+| 4 | supplier-provider-and-store-mappings | WEB-008–WEB-010 | Provider, game mapping, package mapping base tables. |
+| 5 | supplier-catalog-games | WEB-011–WEB-012 | Catalog games table + partial unique code index. |
+| 6 | supplier-catalog-packages | WEB-013–WEB-014 | Catalog packages table + partial unique code index. |
+| 7 | supplier-price-history | WEB-015–WEB-016 | Cost history table + package history index. |
+| 8 | store-package-price-history | WEB-017–WEB-020 | History table/index plus additive columns and nullability change. |
+| 9 | pricing-settings-history | WEB-021–WEB-022 | Settings history table + index. |
+| 10 | supplier-game-catalog-link | WEB-023–WEB-025 | Nullable supplier code, catalog FK, lookup index. |
+| 11 | supplier-package-catalog-link | WEB-026–WEB-028 | Nullable supplier code, catalog FK, lookup index. |
+| 12 | supplier-orders-attempt-history | WEB-029–WEB-034 | Base table/index, removal of old one-order constraint, attempt number, unique order-attempt index, history index. Requires legacy duplicate/preflight checks. |
+| 13 | supplier-order-outbox | OUT-001–OUT-003 | Existing helper transaction must become runner-owned; resolve `DEFAULT_MAX_ATTEMPTS` to the captured value 5 in canonical payload. |
+| 14 | customer-order-idempotency-and-reconciliation | WEB-035–WEB-037 | Idempotency table, reconciliation table, order index. |
+| 15 | packetup-webhook-inbox | PWI-001–PWI-002 | Schema only; no webhook execution or supplier API call. |
+| 16 | supplier-package-mapping-index | WEB-038 | Standalone index payload; preserve exact index definition. |
+| 17 | supplier-provider-disabled-seed | WEB-039 | HEXZ/PACKETUP/IMOTOP rows only, `enabled=FALSE`, `ON CONFLICT DO NOTHING`. No credentials or external calls. |
+| 18 | wallet-schema-and-payment-method-seed | WAL-001–WAL-016 | Keep `pg_advisory_xact_lock(74125,1)` inside the same runner transaction client. Preserve legacy data and seed semantics. |
+| 19 | proof-retention-outboxes | PRT-001–PRT-005 | Schema only. Must not schedule cleanup, drain outboxes, delete local files, or delete R2 objects. |
+| 20 | order-refund-ledger-backfill | ORF-001–ORF-002 | Table + legacy ledger backfill in one transaction; must not credit wallets or call operational refund logic. |
+| 21 | game-topup-settings | WEB-040–WEB-042 | Table, additive columns, seed existing games with `ON CONFLICT DO NOTHING`. |
+
+## Why this is not frozen
+
+1. The previous runner contract's 17-group outline is coarser than this 21-unit fixture map. This map splits logically distinct operations to make exact payload ownership and failure recovery visible; an independent reviewer must decide whether any adjacent units can safely be combined without changing historical ordering or recovery semantics.
+2. The inline startup statements historically run as separate `pool.query` operations. Candidate grouping changes failure atomicity unless the migration is proven and intentionally approved as one unit. Do not assume grouping is safe just because PostgreSQL supports transactional DDL.
+3. Candidate 3 can rewrite/convert data and needs a read-only staging preflight plan covering row counts, null distribution, current column type, lock duration, and rollback/storage impact.
+4. Candidate 12 drops an old uniqueness constraint and adds a new attempt model. It needs duplicate/order-state checks and explicit legacy compatibility tests.
+5. Candidates 13, 15, 18, 19, and 20 need helper extraction to caller-owned transaction clients. The callback must not create/release connections or issue transaction control.
+6. Proof retention and refund backfill are separate from runtime cleanup and wallet refund operations. No operational side effects may leak into migration callbacks.
+7. The readiness inventory must be cross-checked against each candidate's exact postconditions; an index/table count alone is not sufficient proof.
+8. The advisory-lock audit remains partial. Do not assign the migration runner's session lock key until every direct and indirect lock path is audited and independently reviewed.
+
+## Required next gates
+
+- [ ] Verify each of the 70 fixture IDs appears exactly once in this map and that no unclassified fixture exists.
+- [ ] Independent reviewer confirms source order, dependencies, transaction boundaries, and candidate grouping.
+- [ ] For each candidate, define a deterministic checksum over canonical SQL bytes plus version/name/transaction mode.
+- [ ] Bind read-only readiness probes to exact manifest versions and postconditions.
+- [ ] Implement caller-owned-client helper callbacks without changing SQL payload bytes.
+- [ ] Add disposable-PostgreSQL rollback-at-each-statement, retry, replay, and ledger-atomicity tests.
+- [ ] Add explicit tests that proof cleanup, supplier network calls, wallet credits, and refund execution cannot run in migrations.
+- [ ] Finish full advisory-lock/wrapper audit and independent review before reserving the runner lock key.
+- [ ] Obtain separate explicit approval before any staging apply; no production apply is authorized by this document.
+
+## Source pins used for this candidate map
+
+- `tests/fixtures/startup-inline-sql.json`: blob `fe35bde06d4e1d6e95257ba45eedd292e6ce3510`; 42 fixture records.
+- `tests/fixtures/startup-helper-sql.json`: blob `8be8c469b59eb5c326b60b9245ef3c4688a447a8`; 28 fixture records.
+- `server.pg.js`: blob `d61e2744256e4cc7846bee1f9121828547819ee9`.
+- `supplier-outbox.js`: blob `4c43d551e21a1ef949f44876f2f40ae0d5bdf60d`.
+- `suppliers/packetup-webhook-inbox.js`: blob `3df0318a69ded928ac1afe514aeb350e8a4b183a`.
+- `wallet-migrations.js`: blob `39c53fbe5855ed537b4f4a62c4c2e634d90a47b1`.
+- `wallet-proof-retention.js`: blob `04358d94961da89610c5af426aa01f0262a5ccb1`.
+- `order-refunds.js`: blob `19174c01b560a09fa39f67c19c83c4e3fe644122`.
+
+If any pinned source or fixture blob changes, regenerate and re-review this map; do not silently reuse these IDs against different source content.
