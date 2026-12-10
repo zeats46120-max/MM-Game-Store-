@@ -193,7 +193,7 @@ test("readiness query wrapper rejects mutation, transaction, lock, sequence, and
 test("readiness requires an explicit schema before querying the ledger", async () => {
   const migration = makeMigration(1, "explicit-schema");
   const client = new ReadinessClient({ ledger: [ledgerRow(migration)] });
-  const result = await verifyReadiness({ client, manifest: Object.freeze([migration]) });
+  const result = await verifyReadinessCore({ client, manifest: Object.freeze([migration]) });
   assert.deepEqual(result, { ready: false, code: "READINESS_CHECK_FAILED" });
   assert.equal(client.calls.length, 0);
 });
