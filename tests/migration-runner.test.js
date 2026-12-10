@@ -14,12 +14,11 @@ function makeMigration(version, name, sql, options = {}) {
     version,
     name,
     transactional: options.transactional !== false,
-    payloads: Object.freeze([sql])
+    payloads: Object.freeze(["EXECUTE " + sql])
   };
   return Object.freeze({
     ...fields,
     checksum: computeMigrationChecksum(fields),
-    up: async client => client.query("EXECUTE " + sql),
     ...(options.omitVerify ? {} : { verify: async client => {
       await client.query("VERIFY " + sql);
       return Object.prototype.hasOwnProperty.call(options, "verifyResult")
@@ -233,7 +232,7 @@ test("ledger insert failure rolls back migration work and does not leave an appl
   assert.equal(client.events.some(event => event.sql === "ROLLBACK"), true);
 });
 
-test("runner rejects ledger gaps, unknown versions, and checksum drift before calling up", async () => {
+test("runner rejects ledger gaps, unknown versions, and checksum drift before executing payloads", async () => {
   const migration = makeMigration(1, "first-schema", "FIRST");
   const second = makeMigration(2, "second-schema", "SECOND");
   const cases = [
