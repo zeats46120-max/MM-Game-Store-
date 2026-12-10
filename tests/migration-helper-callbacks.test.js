@@ -104,3 +104,27 @@ test("a callback stops immediately when a supplied-client statement fails", asyn
   );
   assert.equal(calls.length, 2);
 });
+
+
+test("helper migration callbacks import no operational cleanup, supplier, or refund executors", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const source = fs.readFileSync(
+    path.join(__dirname, "../src/db/migrations/legacy-helper-callbacks.js"),
+    "utf8"
+  );
+  const imports = [...source.matchAll(/require\\(["']([^"']+)["']\\)/g)].map(match => match[1]);
+  assert.deepEqual(imports, ["./legacy-sql-payloads"]);
+  for (const forbidden of [
+    "scheduleDepositProofCleanup",
+    "drainProofDeletionOutbox",
+    "storage.delete",
+    "createPacketUpClient",
+    "processNextPacketUpWebhookEvent",
+    "claimNextSupplierJob",
+    "refundOrderOnce",
+    "finalizeFailedSupplierOrder"
+  ]) {
+    assert.equal(source.includes(forbidden), false, "migration callback must not import or call " + forbidden);
+  }
+});
