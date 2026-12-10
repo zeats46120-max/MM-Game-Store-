@@ -17,7 +17,7 @@ Candidate module: `src/db/migrations/readiness.js` (not imported by either appli
 Proposed API:
 
 - `verifyReadiness({ client, manifest, schema })`
-- `schema` is mandatory, must be a lowercase PostgreSQL identifier of at most 63 ASCII characters, and selects the one schema used for the migration ledger.
+- `schema` is mandatory, must be a lowercase PostgreSQL identifier of at most 63 ASCII characters, and selects the one schema used for the migration ledger. PostgreSQL-reserved `pg_*` schemas and `information_schema` are rejected.
 - returns a safe `{ ready, code, ... }` result; it does not expose SQL, parameters, row contents, hostnames, credentials, or raw database errors.
 - Current codes include `READY`, `MIGRATIONS_PENDING`, `MIGRATION_LEDGER_MISSING`, `MIGRATION_LEDGER_CORRUPT`, `MIGRATION_LEDGER_CHECKSUM_MISMATCH`, `READINESS_PROBE_MISSING`, `SCHEMA_PROBE_FAILED`, and `READINESS_CHECK_FAILED`.
 - never returns database URLs, SQL text, parameters, row contents, hostnames, credentials, or raw database error messages.
