@@ -275,3 +275,20 @@ For all five extracted helpers:
 ### Current parity completion status
 
 The inline startup source has an ordered 42-statement grouping map; the wallet helper has an ordered 16-statement semantic map; and the remaining helper DDL/backfill statements now have ordered semantic maps above. None of these semantic maps substitutes for the required byte-exact SQL fixture. Runtime extraction remains blocked pending fixture generation from the frozen source, lock audit/independent review, and disposable PostgreSQL rollback/retry proof.
+
+
+## Independent executable entrypoint checkpoint: supplier worker
+
+Pinned worker source blob: `supplier-worker.pg.js` — `8e57b6c4f926c873b54a06b3163fe3f14c1dbacc`.
+
+Static call-path review confirms the worker's `main()` currently invokes `runOrderRefundLedgerMigration(pool)` before entering its processing loop. This is a second implicit migration path independent of web startup. The migration-gate change is incomplete unless this call is removed and replaced with the same read-only readiness verifier used by the web server.
+
+Required worker invariants after extraction:
+
+- No migration helper import or invocation in the worker entrypoint.
+- No webhook processor or `worker.runOnce()` call before readiness resolves successfully.
+- Readiness failure closes the pool and exits non-zero without supplier calls or cleanup side effects.
+- Preserve existing explicit worker enablement and credential checks; readiness does not enable the worker.
+- Ensure pool shutdown is exactly-once on readiness failure, signals, and unexpected errors.
+
+The acceptance tests are specified in `docs/MIGRATION-RUNNER-CONTRACT.md`. No worker source was edited in this documentation-only phase.
