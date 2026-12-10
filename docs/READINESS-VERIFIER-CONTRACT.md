@@ -59,6 +59,13 @@ That inventory is a review aid, not runtime authority. Before implementing catal
 
 The manifest and probe definitions must be immutable, versioned, and reviewed with the migration SQL fixtures. A migration version is not ready merely because its ledger row exists; its postcondition probes must also pass.
 
+
+### Session-store dependency outside the frozen fixture set
+
+The runtime dependency inventory includes the PostgreSQL session table used by `connect-pg-simple`, even though its DDL is not part of the 70 captured startup SQL fixtures. The verifier must check the reviewed `session` table definition (`sid` primary key, `sess` JSON, `expire` timestamp, and expiry index) as part of readiness. Provision it through an explicitly reviewed migration/provisioning path; do not treat it as optional merely because it is absent from the historical fixture set.
+
+After provisioning, configure `createSessionMiddleware` with `createTableIfMissing: false`. A missing session table must fail readiness rather than being created implicitly on the first session lookup. The session store's automatic expiry pruning is runtime maintenance and must not run before the listener is exposed after readiness succeeds. Avoid copying the package's legacy `WITH (OIDS=FALSE)` table.sql clause into modern PostgreSQL DDL without compatibility review.
+
 ## Application startup integration
 
 ### Web server
