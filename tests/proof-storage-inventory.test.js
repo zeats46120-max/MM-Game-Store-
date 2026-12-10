@@ -25,16 +25,22 @@ test("read-only inventory counts local, S3, missing, invalid, duplicate, and unr
         { id: 6, proof_file: objectRef }
       ]
     };
+    const databaseCalls = [];
     const pool = {
-      async query(sql) {
+      async query(sql, params) {
         const table = sql.includes("FROM orders ") ? "orders" : "wallet_deposits";
-        return { rows: rows[table], rowCount: rows[table].length };
+        const afterId = Number(params[0]);
+        const limit = Number(params[1]);
+        databaseCalls.push({ table, afterId, limit });
+        const page = rows[table].filter(row => row.id > afterId).slice(0, limit);
+        return { rows: page, rowCount: page.length };
       }
     };
-    const summary = await buildProofStorageInventory({ pool, uploadDir: dir });
+    const summary = await buildProofStorageInventory({ pool, uploadDir: dir, pageSize: 2 });
     assert.deepEqual(summary, {
       tables: { orders: 4, wallet_deposits: 2 },
       totalReferences: 6,
+      databasePages: 3,
       localReferences: 3,
       s3References: 2,
       invalidReferences: 1,
@@ -48,6 +54,13 @@ test("read-only inventory counts local, S3, missing, invalid, duplicate, and unr
     });
     assert.equal(JSON.stringify(summary).includes("present.jpg"), false);
     assert.equal(JSON.stringify(summary).includes("unsafe.jpg"), false);
+    assert.deepEqual(databaseCalls, [
+      { table: "orders", afterId: 0, limit: 2 },
+      { table: "orders", afterId: 2, limit: 2 },
+      { table: "orders", afterId: 4, limit: 2 },
+      { table: "wallet_deposits", afterId: 0, limit: 2 },
+      { table: "wallet_deposits", afterId: 6, limit: 2 }
+    ]);
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }
