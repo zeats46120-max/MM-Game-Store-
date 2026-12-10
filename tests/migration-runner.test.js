@@ -135,6 +135,7 @@ test("runner serializes apply, commits each migration with its ledger row, and r
   assert.deepEqual(result.appliedNow.map(row => row.version), [1, 2]);
   assert.deepEqual(client.ledger.map(row => row.version), [1, 2]);
   const statements = client.events.map(event => event.sql);
+  assert.deepEqual(statements.filter(sql => sql.startsWith("EXECUTE ")), ["EXECUTE FIRST", "EXECUTE SECOND"]);
   assert.ok(statements.findIndex(sql => sql.startsWith("SELECT pg_advisory_lock(")) <
     statements.findIndex(sql => sql.startsWith('CREATE TABLE IF NOT EXISTS "public"."mmgs_schema_migrations"')));
   assert.equal(statements.filter(sql => sql === "BEGIN").length, 2);
