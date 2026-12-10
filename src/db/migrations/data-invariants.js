@@ -18,7 +18,11 @@ const DATA_INVARIANT_QUERY_TEMPLATE = [
   "  ) AS game_topup_settings_complete"
 ].join(" ");
 
-function buildDataInvariantQuery(schema) {\n  return DATA_INVARIANT_QUERY_TEMPLATE.replaceAll("__TARGET_SCHEMA__", validateSchema(schema));\n}\n\nconst DATA_INVARIANT_QUERY = buildDataInvariantQuery("public");\n\nconst REQUIRED_INVARIANTS = Object.freeze([
+function buildDataInvariantQuery(schema) {
+  return DATA_INVARIANT_QUERY_TEMPLATE.replaceAll("__TARGET_SCHEMA__", validateSchema(schema));
+}
+
+const DATA_INVARIANT_QUERY = buildDataInvariantQuery("public");\n\nconst REQUIRED_INVARIANTS = Object.freeze([
   "pricing_settings_present",
   "supplier_slots_present",
   "payment_methods_present",
@@ -32,13 +36,16 @@ async function verifyStartupDataInvariants(client, schema) {
       typeof schema !== "string") {
     throw new TypeError("A query client and explicit schema name are required");
   }
-  const query = buildDataInvariantQuery(schema);\n  const result = await client.query(query, [schema]);
+  const query = buildDataInvariantQuery(schema);
+  const result = await client.query(query, [schema]);
   if (!Array.isArray(result?.rows) || result.rows.length !== 1) return false;
   return REQUIRED_INVARIANTS.every(key => result.rows[0][key] === true);
 }
 
 module.exports = Object.freeze({
   DATA_INVARIANT_QUERY,
+  DATA_INVARIANT_QUERY_TEMPLATE,
+  buildDataInvariantQuery,
   REQUIRED_INVARIANTS,
   verifyStartupDataInvariants
 });
