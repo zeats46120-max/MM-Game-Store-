@@ -382,4 +382,4 @@ Counting only the 70 DDL/DML/backfill payloads (excluding the initial `SELECT 1`
 | 66–67 | ORF-001–ORF-002 | Order refund ledger and legacy backfill |
 | 68–70 | WEB-040–WEB-042 | Web inline startup SQL |
 
-Fixture IDs in this global-order table are reserved names for the capture artifact; when the executable fixture manifest is introduced, retain these IDs exactly. The original initial connection probe is call-order zero in the runtime startup function but is not assigned a migration ordinal. This 70-payload count is an audit cross-check, not a substitute for capturing and hashing the exact payloads.
+Fixture IDs in this global-order table are reserved names for the capture artifact; when the executable fixture manifest is introduced, retain these IDs exactly. The original initial connection probe is runtime call 1 (before the 70 migration payloads) and is not assigned a migration ordinal. This 70-payload count is an audit cross-check, not a substitute for capturing and hashing the exact payloads.
