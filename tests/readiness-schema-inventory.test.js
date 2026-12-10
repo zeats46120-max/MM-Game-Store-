@@ -133,7 +133,7 @@ test("readiness inventory records all exact CREATE TABLE column definitions", ()
       .filter(entry => !/^(CONSTRAINT|PRIMARY KEY|UNIQUE|CHECK|FOREIGN KEY)\b/i.test(entry));
     for (const column of columns) {
       const normalized = column.replace(/\s+/g, " ").trim();
-      assert.ok(doc.includes("`" + normalized + "`"),
+      assert.ok(doc.includes("`" + normalized.replace(/\$/g, "&#36;") + "`"),
         fixture.id + " " + match[1] + " column definition missing: " + normalized);
       count += 1;
     }
