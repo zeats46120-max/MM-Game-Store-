@@ -6,23 +6,8 @@ const path = require("node:path");
 const { Pool } = require("pg");
 const { createS3ProofStorageFromEnv } = require("../proof-storage/s3");
 const { migrateLocalProofReferences } = require("../proof-storage/migrate");
+const { sameDatabaseTarget } = require("../proof-storage/database-target");
 
-function sameDatabaseTarget(left, right) {
-  if (!left || !right) return false;
-  try {
-    const a = new URL(left);
-    const b = new URL(right);
-    const protocol = value => value === "postgresql:" ? "postgres:" : value;
-    const port = value => value.port || "5432";
-    const database = value => decodeURIComponent(value.pathname.replace(/^\\/+/, ""));
-    return protocol(a.protocol) === protocol(b.protocol) &&
-      a.hostname.toLowerCase() === b.hostname.toLowerCase() &&
-      port(a) === port(b) &&
-      database(a) === database(b);
-  } catch (_) {
-    return String(left) === String(right);
-  }
-}
 
 function parseArgs(argv) {
   const options = { apply: false, limit: 100 };
