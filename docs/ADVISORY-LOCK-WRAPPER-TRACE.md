@@ -63,6 +63,8 @@ Direct advisory-lock findings in the tracked tree:
 
 No existing `pg_advisory_lock(...)` session-level call was found in the 77 tracked files. No production generic SQL/query wrapper matching the scanned signatures was found; production query execution is through explicit `.query(...)` calls on `pg.Pool`/client objects. The tests include local query helpers, but those are test harnesses rather than production database adapters.
 
+The new `tests/advisory-lock-inventory.test.js` also scans production source on every unit-test run against the reviewed fixed lock inventory. It rejects unreviewed PostgreSQL advisory lock API variants, including try-lock, shared-lock, unlock, and session-level forms; a focused regression test verifies that those spellings are recognized. The test is a source guard, not a parser for arbitrary dynamically assembled SQL.
+
 This updates the file-count observation from the earlier eight-file supplemental pass. It is still a static text scan, not a PostgreSQL runtime trace or independent reviewer sign-off. It cannot prove that arbitrary future/dynamically generated code or dependencies will never acquire locks. Re-run the scan on the exact commit that adds the migration runner and have an independent reviewer reproduce it. The migration session-lock key remains unassigned.
 
 ## Gate before assigning the runner lock key
