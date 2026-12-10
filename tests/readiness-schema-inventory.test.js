@@ -148,3 +148,19 @@ test("readiness inventory records all exact CREATE TABLE column definitions", ()
   }
   assert.equal(count, 180);
 });
+
+
+test("readiness inventory accounts for the package-managed session schema outside frozen fixtures", () => {
+  for (const term of [
+    "connect-pg-simple@10.0.0",
+    "`session`",
+    "`sid` VARCHAR NOT NULL",
+    "`sess` JSON NOT NULL",
+    "`expire` TIMESTAMP(6) NOT NULL",
+    "`IDX_session_expire`",
+    "createTableIfMissing: false",
+    "Missing session schema must fail readiness"
+  ]) {
+    assert.ok(doc.includes(term), "session-store readiness dependency missing: " + term);
+  }
+});
