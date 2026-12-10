@@ -30,7 +30,6 @@ test("readiness verifier succeeds with SELECT-only role and cannot mutate schema
   const migration = Object.freeze({
     ...fields,
     checksum: computeMigrationChecksum(fields),
-    up: async () => {},
     verify: async client => {
       const result = await client.query("SELECT 1 AS ready");
       return result.rows[0].ready === 1;
