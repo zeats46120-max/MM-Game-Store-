@@ -1,0 +1,34 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const crypto = require("node:crypto");
+const inline = require("./fixtures/startup-inline-sql.json");
+const helpers = require("./fixtures/startup-helper-sql.json");
+const payloads = require("../src/db/migrations/legacy-sql-payloads");
+
+const fixtures = [...inline.fixtures, ...helpers.fixtures];
+
+test("immutable runtime SQL payload catalog contains exactly all 70 frozen fixture IDs", () => {
+  assert.equal(inline.fixtureCount, 42);
+  assert.equal(helpers.fixtureCount, 28);
+  assert.equal(fixtures.length, 70);
+  assert.equal(Object.keys(payloads).length, 70);
+  assert.deepEqual(Object.keys(payloads).sort(), fixtures.map(item => item.id).sort());
+  assert.equal(Object.isFrozen(payloads), true);
+});
+
+test("runtime SQL payload catalog preserves every fixture byte length and SHA-256 digest", () => {
+  for (const fixture of fixtures) {
+    const sql = payloads[fixture.id];
+    assert.equal(typeof sql, "string", fixture.id + " payload must exist");
+    assert.equal(Buffer.byteLength(sql, "utf8"), fixture.payload.byteLength,
+      fixture.id + " UTF-8 byte length changed");
+    assert.equal(
+      crypto.createHash("sha256").update(sql, "utf8").digest("hex"),
+      fixture.payload.sha256,
+      fixture.id + " SHA-256 digest changed"
+    );
+    assert.equal(sql, fixture.payload.sql, fixture.id + " SQL text changed");
+  }
+});
