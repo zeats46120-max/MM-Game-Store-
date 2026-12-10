@@ -434,3 +434,8 @@ The current test suite has useful guard tests, but its names should not be mista
 - Migration SQL byte-parity fixtures and disposable-PostgreSQL rollback/retry proof: still outstanding.
 
 This audit is a documentation and test-gap checkpoint. It does not claim that the migration gate is implemented or that any of these target tests have passed.
+
+
+## Strict postcondition result
+
+- When an apply-mode migration includes `verify(client)`, it must return literal `true` before the ledger row can be inserted and committed. False, missing/ambiguous return values, or exceptions abort and roll back the migration transaction. The readiness verifier independently requires a probe for every manifest entry and the same literal-true result.
