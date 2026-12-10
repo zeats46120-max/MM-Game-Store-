@@ -21,31 +21,40 @@ async function reconcileProofStorage({ pool, storage, pageSize = 500 }) {
     missingObjects: 0,
     unsupportedObjects: 0,
     pages: 0,
+    databasePages: 0,
     mode: "read-only",
     destructiveActions: 0
   };
 
   for (const table of TABLES) {
-    const result = await pool.query(
-      "SELECT id,proof_file FROM " + table +
-      " WHERE proof_file IS NOT NULL AND proof_file<>'' ORDER BY id"
-    );
-    summary.databaseReferences += result.rowCount;
-    for (const row of result.rows) {
-      let parsed;
-      try {
-        parsed = parseProofStorageReference(row.proof_file, table, row.id);
-      } catch (_) {
-        summary.invalidReferences++;
-        continue;
+    let afterId = "0";
+    while (true) {
+      const result = await pool.query(
+        "SELECT id,proof_file FROM " + table +
+        " WHERE proof_file IS NOT NULL AND proof_file<>'' AND id>$1 ORDER BY id LIMIT $2",
+        [afterId, pageSize]
+      );
+      if (!result.rows.length) break;
+      summary.databasePages++;
+      summary.databaseReferences += result.rows.length;
+      for (const row of result.rows) {
+        let parsed;
+        try {
+          parsed = parseProofStorageReference(row.proof_file, table, row.id);
+        } catch (_) {
+          summary.invalidReferences++;
+          continue;
+        }
+        if (parsed.driver !== "s3") {
+          summary.localReferences++;
+          continue;
+        }
+        summary.s3References++;
+        if (referenced.has(parsed.key)) summary.duplicateReferences++;
+        referenced.add(parsed.key);
       }
-      if (parsed.driver !== "s3") {
-        summary.localReferences++;
-        continue;
-      }
-      summary.s3References++;
-      if (referenced.has(parsed.key)) summary.duplicateReferences++;
-      referenced.add(parsed.key);
+      afterId = result.rows[result.rows.length - 1].id;
+      if (result.rows.length < pageSize) break;
     }
   }
 
