@@ -24,7 +24,7 @@ async function verifyStartupSchemaCatalogCandidate(client, schema) {
     schema,
     expected: EXPECTED_STARTUP_SCHEMA_CATALOG_CANDIDATE
   })) return false;
-  return verifyStartupDataInvariants(client);
+  return verifyStartupDataInvariants(client, schema);
 }
 
 module.exports = Object.freeze({
