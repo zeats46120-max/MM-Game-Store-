@@ -128,13 +128,12 @@ test("catalog verifier checks real PostgreSQL metadata through a SELECT-only rol
     await admin.query('GRANT SELECT ON ALL TABLES IN SCHEMA ' + schema + ' TO ' + role);
 
     const params = [schema, ["catalog_probe"]];
-    const [relations, columns, sequences, constraints, indexes] = await Promise.all([
-      admin.query(CATALOG_QUERIES.relations, params),
-      admin.query(CATALOG_QUERIES.columns, params),
-      admin.query(CATALOG_QUERIES.sequences, params),
-      admin.query(CATALOG_QUERIES.constraints, params),
-      admin.query(CATALOG_QUERIES.indexes, params)
-    ]);
+    // node-postgres clients serialize queries; keep catalog reads sequential.
+    const relations = await admin.query(CATALOG_QUERIES.relations, params);
+    const columns = await admin.query(CATALOG_QUERIES.columns, params);
+    const sequences = await admin.query(CATALOG_QUERIES.sequences, params);
+    const constraints = await admin.query(CATALOG_QUERIES.constraints, params);
+    const indexes = await admin.query(CATALOG_QUERIES.indexes, params);
     const expected = deepFreeze({
       relations: relations.rows.map(relation => ({
         name: relation.name,
