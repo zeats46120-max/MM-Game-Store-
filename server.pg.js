@@ -3390,7 +3390,15 @@ async function start(){
 
   await runOrderRefundLedgerMigration(pool);
 
-  const stopProofCleanup=scheduleDepositProofCleanup(pool,uploadDir,{storage:proofStorage});
+  // Staging can disable retention deletion while validating private R2 storage.
+  // Default remains enabled to preserve existing production behavior.
+  const proofRetentionCleanupEnabled = process.env.PROOF_RETENTION_CLEANUP_ENABLED !== "false";
+  const stopProofCleanup = proofRetentionCleanupEnabled
+    ? scheduleDepositProofCleanup(pool, uploadDir, { storage: proofStorage })
+    : () => {};
+  if (!proofRetentionCleanupEnabled) {
+    console.log("Proof retention cleanup is disabled by configuration");
+  }
 
   // Per-game player/server ID and account verification preferences.
   await pool.query(`
