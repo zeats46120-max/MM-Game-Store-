@@ -231,3 +231,29 @@ The generic rollback matrix above must be instantiated for each extracted helper
 - For each migration, run: clean apply, immediate second apply (no-op), injected failure from a clean baseline, post-failure catalog/data inspection, and retry. Record which earlier versions remain committed when a later version fails.
 - The runner must insert the migration ledger row using the exact same transaction client as the migration body. Tests must fail if a helper calls pool.connect(), pool.query(), BEGIN, COMMIT, or ROLLBACK instead of using the supplied client.
 - Do not assert that an external object-store deletion can be rolled back by PostgreSQL. Instead assert that migration code performs zero object-store calls; object lifecycle remains a separate approved workflow.
+
+
+## Supplier-worker readiness gate: explicit acceptance tests
+
+The current `supplier-worker.pg.js` source blob reviewed for this plan is `8e57b6c4f926c873b54a06b3163fe3f14c1dbacc`. Its `main()` currently calls `runOrderRefundLedgerMigration(pool)` before the worker loop. This is a separate executable path and must be removed from the migration call graph; changing only `server.pg.js` is insufficient.
+
+The post-extraction worker startup sequence must be:
+
+1. Validate the existing worker enablement and required supplier credential configuration without logging credential values.
+2. Create the worker's application pool.
+3. Run the shared read-only `db:verify` readiness implementation using that pool (or a dedicated read-only verification connection).
+4. If readiness fails, do not call the webhook processor, `worker.runOnce()`, cleanup scheduler, migration runner, or any supplier adapter method; close the pool and exit non-zero.
+5. Only after readiness passes, construct/activate processing and enter the existing loop.
+6. On SIGTERM/SIGINT or an unexpected startup/loop failure, close the pool exactly once; preserve safe error-code logging.
+
+Required tests (stubbed pool and worker collaborators; no live supplier credentials):
+
+- Missing ledger / missing required schema: readiness fails, pool closes, webhook processor call count is zero, `runOnce` call count is zero.
+- Checksum drift / unknown future ledger version: same fail-closed assertions.
+- Readiness query error: same fail-closed assertions; no fallback to migration helper.
+- Readiness success: processor and worker loop may begin only after the readiness promise resolves.
+- Assert the worker module does not import or invoke `runOrderRefundLedgerMigration` after extraction.
+- Assert startup never invokes `db:migrate -- --apply` or any DDL/DML path.
+- Assert shutdown closes the pool once even if a processing cycle throws.
+
+This gate must not weaken the existing `ENABLE_SUPPLIER_WORKER=true`, PacketUP credential, or staging-approval protections. It adds schema readiness; it does not authorize enabling the worker, supplier calls, or a staging deployment.
