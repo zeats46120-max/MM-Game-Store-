@@ -199,7 +199,7 @@ test("migration paginates beyond the first batch without skipping or rescanning 
   }
 });
 
-test("ambiguous database update confirms the reference and preserves the migrated object", async () => {
+test("ambiguous database update preserves the uploaded object without a racy confirmation query", async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "mmgs-proof-migrate-ambiguous-"));
   try {
     await fs.writeFile(path.join(dir, "ambiguous.jpg"), jpegBytes());
@@ -217,10 +217,12 @@ test("ambiguous database update confirms the reference and preserves the migrate
       pool, uploadDir: dir, storage, dryRun: false,
       randomBytes: () => Buffer.alloc(24, 0x12)
     });
-    assert.equal(summary.migrated, 1);
+    assert.equal(summary.uncertain, 1);
+    assert.equal(summary.migrated, 0);
     assert.equal(summary.failed, 0);
     assert.equal(deletes, 0);
-    assert.match(pool.updates[0][0], /^s3:v1:proofs\/v1\//);
+    assert.equal(pool.updates.length, 1);
+    assert.equal(await fs.readFile(path.join(dir, "ambiguous.jpg")).then(b => b.length), jpegBytes().length);
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }
