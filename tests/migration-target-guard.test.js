@@ -1,0 +1,100 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { parseDatabaseIdentity, validateStagingTarget } = require("../src/db/migrations/target-guard");
+
+const staging = Object.freeze([
+  Object.freeze({ host: "staging-db.example.internal", port: 5432, database: "mmgs_staging" })
+]);
+const production = Object.freeze([
+  Object.freeze({ host: "prod-db.example.internal", port: 5432, database: "mmgs_prod" })
+]);
+const confirmation = "I_UNDERSTAND_STAGING_ONLY";
+
+test("target parser returns only non-secret PostgreSQL identity", () => {
+  assert.deepEqual(
+    parseDatabaseIdentity("postgresql://user:secret@STAGING-DB.example.internal:5432/mmgs_staging?sslmode=require"),
+    { host: "staging-db.example.internal", port: 5432, database: "mmgs_staging" }
+  );
+});
+
+test("staging guard accepts only exact allowlisted host, port, and database with both confirmations", () => {
+  const identity = validateStagingTarget({
+    databaseUrl: "postgres://operator:secret@staging-db.example.internal:5432/mmgs_staging",
+    environment: "staging",
+    confirmation,
+    stagingAllowlist: staging,
+    productionTargets: production
+  });
+  assert.deepEqual(identity, {
+    host: "staging-db.example.internal",
+    port: 5432,
+    database: "mmgs_staging"
+  });
+  assert.equal(JSON.stringify(identity).includes("secret"), false);
+});
+
+test("target guard rejects missing configuration, wrong environment, or missing confirmation", () => {
+  assert.throws(() => validateStagingTarget({
+    databaseUrl: "postgres://u:p@staging-db.example.internal/mmgs_staging",
+    environment: "staging",
+    confirmation,
+    stagingAllowlist: [],
+    productionTargets: production
+  }), /MIGRATION_TARGET_POLICY_NOT_CONFIGURED/);
+  assert.throws(() => validateStagingTarget({
+    databaseUrl: "postgres://u:p@staging-db.example.internal/mmgs_staging",
+    environment: "production",
+    confirmation,
+    stagingAllowlist: staging,
+    productionTargets: production
+  }), /MIGRATION_ENVIRONMENT_NOT_STAGING/);
+  assert.throws(() => validateStagingTarget({
+    databaseUrl: "postgres://u:p@staging-db.example.internal/mmgs_staging",
+    environment: "staging",
+    confirmation: "yes",
+    stagingAllowlist: staging,
+    productionTargets: production
+  }), /MIGRATION_STAGING_CONFIRMATION_REQUIRED/);
+});
+
+test("target guard rejects production even if accidentally included in staging allowlist", () => {
+  assert.throws(() => validateStagingTarget({
+    databaseUrl: "postgres://u:p@prod-db.example.internal/mmgs_prod",
+    environment: "staging",
+    confirmation,
+    stagingAllowlist: [
+      ...staging,
+      { host: "prod-db.example.internal", port: 5432, database: "mmgs_prod" }
+    ],
+    productionTargets: production
+  }), /MIGRATION_PRODUCTION_TARGET_REJECTED/);
+});
+
+test("target guard rejects any non-allowlisted database, protocol, and malformed URL", () => {
+  for (const databaseUrl of [
+    "postgres://u:p@staging-db.example.internal:5432/another_db",
+    "postgres://u:p@other.example.internal:5432/mmgs_staging",
+    "https://staging-db.example.internal/mmgs_staging",
+    "not-a-url",
+    "postgres://u:p@staging-db.example.internal/"
+  ]) {
+    assert.throws(() => validateStagingTarget({
+      databaseUrl,
+      environment: "staging",
+      confirmation,
+      stagingAllowlist: staging,
+      productionTargets: production
+    }));
+  }
+});
+
+test("target guard does not accept an implicit DATABASE_URL fallback", () => {
+  assert.throws(() => validateStagingTarget({
+    environment: "staging",
+    confirmation,
+    stagingAllowlist: staging,
+    productionTargets: production
+  }), /MIGRATION_DATABASE_URL_REQUIRED/);
+});
