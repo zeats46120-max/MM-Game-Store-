@@ -150,3 +150,58 @@ test("target guard does not accept an implicit DATABASE_URL fallback", () => {
     productionTargets: production
   }), /MIGRATION_DATABASE_URL_REQUIRED/);
 });
+
+
+test("target parser rejects percent-encoded destination override names", () => {
+  for (const parameter of [
+    "%68ost=prod-db.example.internal",
+    "host%61ddr=192.0.2.10",
+    "%64bname=mmgs_prod",
+    "service%66ile=%2Ftmp%2Fpg_service.conf"
+  ]) {
+    assert.throws(
+      () => parseDatabaseIdentity(
+        "postgres://u:p@staging-db.example.internal/mmgs_staging?" + parameter
+      ),
+      /MIGRATION_DATABASE_URL_TARGET_OVERRIDE_REJECTED/,
+      parameter
+    );
+  }
+});
+
+test("target parser rejects percent-encoded database separators and malformed escapes", () => {
+  for (const pathname of ["/mmgs%2Fprod", "/mmgs%5Cprod", "/mmgs%ZZ"]) {
+    assert.throws(
+      () => parseDatabaseIdentity(
+        "postgres://u:p@staging-db.example.internal" + pathname
+      ),
+      /MIGRATION_DATABASE_URL_INVALID/
+    );
+  }
+});
+
+test("target parser rejects invalid explicit ports before allowlist comparison", () => {
+  for (const port of [":0", ":65536", ":-1", ":abc"]) {
+    assert.throws(
+      () => parseDatabaseIdentity(
+        "postgres://u:p@staging-db.example.internal" + port + "/mmgs_staging"
+      ),
+      /MIGRATION_DATABASE_URL_INVALID/
+    );
+  }
+});
+
+test("target parser accepts known TLS metadata but rejects case-variant duplicate options", () => {
+  assert.deepEqual(
+    parseDatabaseIdentity(
+      "postgres://u:p@staging-db.example.internal/mmgs_staging?sslmode=verify-full&application_name=mmgs-migrate"
+    ),
+    { host: "staging-db.example.internal", port: 5432, database: "mmgs_staging" }
+  );
+  assert.throws(
+    () => parseDatabaseIdentity(
+      "postgres://u:p@staging-db.example.internal/mmgs_staging?sslmode=require&SSLMode=disable"
+    ),
+    /MIGRATION_DATABASE_URL_QUERY_PARAMETER_DUPLICATE/
+  );
+});
