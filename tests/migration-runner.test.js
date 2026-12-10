@@ -16,12 +16,12 @@ function makeMigration(version, name, sql, options = {}) {
     ...fields,
     checksum: computeMigrationChecksum(fields),
     up: async client => client.query("EXECUTE " + sql),
-    ...(options.verify ? { verify: async client => {
+    ...(options.omitVerify ? {} : { verify: async client => {
       await client.query("VERIFY " + sql);
       return Object.prototype.hasOwnProperty.call(options, "verifyResult")
         ? options.verifyResult
         : true;
-    } } : {})
+    } })
   });
 }
 
@@ -249,6 +249,16 @@ test("runner rejects ledger gaps, unknown versions, and checksum drift before ca
     assert.equal(client.events.some(event => event.sql.startsWith("EXECUTE ")), false);
     assert.equal(client.locked, false);
   }
+});
+
+test("runner refuses a migration without a schema postcondition before any SQL is applied", async () => {
+  const migration = makeMigration(1, "unverified-schema", "UNVERIFIED", { omitVerify: true });
+  const client = new FakeClient();
+  await assert.rejects(
+    runMigrations({ pool: makePool(client), manifest: Object.freeze([migration]), mode: "apply", lockKey: LOCK_KEY_FOR_TESTS_ONLY }),
+    /postcondition callback is required/
+  );
+  assert.equal(client.events.length, 0);
 });
 
 test("runner refuses a non-transactional migration and requires an explicit lock key", async () => {
