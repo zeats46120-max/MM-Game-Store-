@@ -191,7 +191,7 @@ test("migration failure rolls back schema and ledger together, then retry succee
     await assert.rejects(
       runMigrations({ pool, manifest, mode: "apply", lockKey: LOCK_KEY_FOR_TESTS_ONLY,
       schema }),
-      /injected failure after DDL/
+      /division by zero/i
     );
 
     const client = await pool.connect();
