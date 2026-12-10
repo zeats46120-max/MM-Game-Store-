@@ -54,9 +54,6 @@ function validateMigrationManifest(manifest) {
     if (!Object.isFrozen(migration) || !Object.isFrozen(migration.payloads)) {
       throw new TypeError("Migration descriptors and payload arrays must be frozen");
     }
-    if (typeof migration.up !== "function") {
-      throw new TypeError("Migration up(client) callback is required");
-    }
     if (typeof migration.verify !== "function") {
       throw new TypeError("Migration verify(client) postcondition callback is required");
     }
