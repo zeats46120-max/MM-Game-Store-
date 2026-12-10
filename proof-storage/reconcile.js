@@ -3,11 +3,27 @@
 const { parseProofStorageReference, validateS3ObjectKey } = require("./references");
 
 const TABLES = Object.freeze(["orders", "wallet_deposits"]);
+const DEFAULT_MAX_REFERENCES = 100000;
+const DEFAULT_MAX_OBJECTS = 100000;
 
-async function reconcileProofStorage({ pool, storage, pageSize = 500 }) {
+function limitError(code, message) {
+  const error = new Error(message);
+  error.code = code;
+  return error;
+}
+
+async function reconcileProofStorage({
+  pool,
+  storage,
+  pageSize = 500,
+  maxReferences = DEFAULT_MAX_REFERENCES,
+  maxObjects = DEFAULT_MAX_OBJECTS
+}) {
   if (!pool || typeof pool.query !== "function") throw new TypeError("A read-only database pool is required");
   if (!storage || typeof storage.list !== "function") throw new TypeError("S3 storage listing is required");
   if (!Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > 1000) throw new TypeError("Invalid reconciliation page size");
+  if (!Number.isSafeInteger(maxReferences) || maxReferences < 1 || maxReferences > 1000000) throw new TypeError("Invalid reconciliation reference limit");
+  if (!Number.isSafeInteger(maxObjects) || maxObjects < 1 || maxObjects > 1000000) throw new TypeError("Invalid reconciliation object limit");
 
   const referenced = new Set();
   const summary = {
@@ -37,6 +53,9 @@ async function reconcileProofStorage({ pool, storage, pageSize = 500 }) {
       if (!result.rows.length) break;
       summary.databasePages++;
       summary.databaseReferences += result.rows.length;
+      if (summary.databaseReferences > maxReferences) {
+        throw limitError("PROOF_RECONCILE_REFERENCE_LIMIT", "Database proof reference limit exceeded; reconciliation stopped without a partial report");
+      }
       for (const row of result.rows) {
         let parsed;
         try {
@@ -81,6 +100,9 @@ async function reconcileProofStorage({ pool, storage, pageSize = 500 }) {
         continue;
       }
       summary.listedObjects++;
+      if (summary.listedObjects > maxObjects) {
+        throw limitError("PROOF_RECONCILE_OBJECT_LIMIT", "Bucket object limit exceeded; reconciliation stopped without a partial report");
+      }
       found.add(item.key);
       if (!referenced.has(item.key)) summary.unreferencedObjects++;
     }
@@ -110,4 +132,8 @@ async function reconcileProofStorage({ pool, storage, pageSize = 500 }) {
   return summary;
 }
 
-module.exports = { reconcileProofStorage };
+module.exports = {
+  reconcileProofStorage,
+  DEFAULT_MAX_REFERENCES,
+  DEFAULT_MAX_OBJECTS
+};
