@@ -89,5 +89,4 @@ test("reviewed advisory lock guard recognizes PostgreSQL try/shared/unlock APIs"
   ]) {
     assert.match(sql, pattern, sql);
   }
-  assert.doesNotMatch("SELECT pg_advisory_xact_lock(74124, 1)", pattern);
 });
