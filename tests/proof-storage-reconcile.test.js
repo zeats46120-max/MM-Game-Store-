@@ -21,10 +21,15 @@ test("read-only reconciliation detects missing, unreferenced, duplicate and malf
       { id: 5, proof_file: "s3:v1:" + present }
     ]
   };
+  const databaseCalls = [];
   const pool = {
-    async query(sql) {
+    async query(sql, params) {
       const table = sql.includes("FROM orders ") ? "orders" : "wallet_deposits";
-      return { rows: rows[table], rowCount: rows[table].length };
+      const afterId = Number(params[0]);
+      const limit = Number(params[1]);
+      databaseCalls.push({ table, afterId, limit });
+      const page = rows[table].filter(row => row.id > afterId).slice(0, limit);
+      return { rows: page, rowCount: page.length };
     }
   };
   const calls = [];
@@ -49,12 +54,18 @@ test("read-only reconciliation detects missing, unreferenced, duplicate and malf
     missingObjects: 1,
     unsupportedObjects: 1,
     pages: 2,
+    databasePages: 3,
     mode: "read-only",
     destructiveActions: 0
   });
   assert.deepEqual(calls, [
     { continuationToken: null, maxKeys: 2 },
     { continuationToken: "page-2", maxKeys: 2 }
+  ]);
+  assert.deepEqual(databaseCalls, [
+    { table: "orders", afterId: 0, limit: 2 },
+    { table: "orders", afterId: 2, limit: 2 },
+    { table: "wallet_deposits", afterId: 0, limit: 2 }
   ]);
 });
 
