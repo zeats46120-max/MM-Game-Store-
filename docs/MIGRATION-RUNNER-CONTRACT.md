@@ -61,7 +61,7 @@ Each migration is a plain immutable descriptor with:
 - stable kebab-case `name`;
 - exact SQL/source payload whose bytes contribute to the checksum;
 - explicit `transactional: true|false`;
-- `up(client)` implementation using only the client supplied by the runner;
+- the runner executes each exact SQL string in `payloads` sequentially on its transaction client;
 - optional read-only `verify(client)` probe;
 - documented preconditions, postconditions, and recovery notes.
 
@@ -102,7 +102,7 @@ The runner currently rejects non-transactional migrations. Its lock key remains 
 
 `["mmgs-migration-checksum-v1", version, name, transactional, payloads]`
 
-The checksum is SHA-256 over those exact bytes. Validation requires a frozen manifest, frozen descriptors and payload arrays, strictly ascending positive versions, unique names/versions, explicit transaction mode, a caller-owned `up(client)` callback, an optional `verify(client)` callback, and a matching lowercase 64-character checksum.
+The checksum is SHA-256 over those exact bytes. Validation requires a frozen manifest, frozen descriptors and payload arrays, strictly ascending positive versions, unique names/versions, explicit transaction mode, the exact SQL payload array, an optional `verify(client)` callback, and a matching lowercase 64-character checksum.
 
 This serialization is implemented and unit-tested, but it is not yet frozen as the released manifest format. Independent review must approve the canonical bytes and descriptor contract before any migration version is assigned or applied.
 
@@ -185,7 +185,7 @@ The readiness route must not disclose SQL, schema internals, hostnames, credenti
 
 ## Legacy migration-helper transaction ownership audit
 
-The current helpers do not share one transaction contract. The migration extraction must normalize them to an explicit `up(client)` contract; do not simply call the existing pool-oriented functions from inside a runner transaction, because some helpers acquire their own connection and issue nested `BEGIN/COMMIT` while others issue independent autocommit statements.
+The current helpers do not share one transaction contract. The migration extraction must normalize them to an explicit checksummed SQL payload execution contract; do not simply call the existing pool-oriented functions from inside a runner transaction, because some helpers acquire their own connection and issue nested `BEGIN/COMMIT` while others issue independent autocommit statements.
 
 | Existing helper | Current behavior | Required extraction |
 |---|---|---|
@@ -197,7 +197,7 @@ The current helpers do not share one transaction contract. The migration extract
 | `server.pg.js` inline startup DDL/seeds | Many independent `pool.query` calls interleaved with the helper calls | Extract exact statements in their existing dependency order into immutable migration descriptors. Do not wrap the entire historical startup sequence in one transaction; preserve one transaction per version. |
 | `supplier-worker.pg.js` | Calls `runOrderRefundLedgerMigration(pool)` before its polling loop | Remove all migration imports/calls; require read-only readiness before any webhook or outbox processing. |
 
-Implementation detail: prefer exporting named client-only functions such as `applySupplierOutboxSchema(client)`, `applyPacketUpWebhookInboxSchema(client)`, `applyWalletSchema(client)`, `applyProofRetentionSchema(client)`, and `applyOrderRefundLedgerSchema(client)`. The runner starts the transaction, calls exactly one migration's `up(client)`, runs that migration's postcondition probes on the same client, inserts its ledger row, then commits. Each function must reject an object without a callable `query`; it must never call `connect`, `release`, `BEGIN`, `COMMIT`, or `ROLLBACK` itself. This keeps transaction ownership unambiguous and testable.
+Implementation detail: prefer exporting named client-only functions such as `applySupplierOutboxSchema(client)`, `applyPacketUpWebhookInboxSchema(client)`, `applyWalletSchema(client)`, `applyProofRetentionSchema(client)`, and `applyOrderRefundLedgerSchema(client)`. The runner starts the transaction, calls exactly one migration's checksummed SQL payload execution, runs that migration's postcondition probes on the same client, inserts its ledger row, then commits. Each function must reject an object without a callable `query`; it must never call `connect`, `release`, `BEGIN`, `COMMIT`, or `ROLLBACK` itself. This keeps transaction ownership unambiguous and testable.
 
 Before extraction, capture the full SQL and statement order from the exact source commit. For the inline `server.pg.js` statements, create source-parity fixtures/tests that compare every extracted SQL payload and seed behavior; the brief helper inventory above is not sufficient to authorize implementation. Add fault-injection tests proving DDL/backfill and ledger row roll back together, and rerun each migration twice on a disposable PostgreSQL schema. The existing wallet integration test is skipped unless `TEST_DATABASE_URL` is set, so CI must explicitly provision and pass a disposable test database or report that integration coverage did not run.
 
@@ -443,4 +443,4 @@ This audit is a documentation and test-gap checkpoint. It does not claim that th
 
 ## Mandatory schema postconditions
 
-Every frozen migration descriptor MUST provide a `verify(client)` callback. Manifest validation rejects a missing callback before the runner opens a database connection. The runner executes the callback inside the migration transaction after `up(client)` and before the ledger insert; only literal boolean `true` permits the ledger row and commit. `false`, `undefined`, `null`, truthy non-boolean values, or exceptions roll back the migration. This prevents a migration from being recorded as applied without an explicit schema postcondition. Readiness independently requires and runs the same callback through its restricted read-only client.
+Every frozen migration descriptor MUST provide a `verify(client)` callback. Manifest validation rejects a missing callback before the runner opens a database connection. The runner executes the callback inside the migration transaction after all checksummed SQL payloads and before the ledger insert; only literal boolean `true` permits the ledger row and commit. `false`, `undefined`, `null`, truthy non-boolean values, or exceptions roll back the migration. This prevents a migration from being recorded as applied without an explicit schema postcondition. Readiness independently requires and runs the same callback through its restricted read-only client.
