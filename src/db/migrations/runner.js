@@ -152,7 +152,8 @@ async function applyOne(client, migration, schema) {
 }
 
 async function runMigrations(options) {
-  const { pool, manifest, mode = "report", lockKey, schema } = options || {};\n  validateSchema(schema);
+  const { pool, manifest, mode = "report", lockKey, schema } = options || {};
+  validateSchema(schema);
   assertPool(pool);
   validateMigrationManifest(manifest);
   if (!["apply", "report", "status"].includes(mode)) {
