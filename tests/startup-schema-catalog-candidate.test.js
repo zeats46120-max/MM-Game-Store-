@@ -116,5 +116,5 @@ test("startup data invariant probe is bounded, SELECT-only, and literal-true", a
     query: async () => ({ rows: [{ ...Object.fromEntries(REQUIRED_INVARIANTS.map(k => [k, 1])) }] })
   }, "public"), false);
   await assert.rejects(verifyStartupDataInvariants({ query: async () => ({ rows: [] }) }, "bad;schema"),
-    /explicit schema name/);
+    /explicit lowercase PostgreSQL schema identifier/);
 });
