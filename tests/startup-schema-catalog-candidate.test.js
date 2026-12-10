@@ -82,7 +82,7 @@ test("startup data invariant probe is bounded, SELECT-only, and literal-true", a
     require("../src/db/migrations/data-invariants");
   const { assertReadOnlyQuery } = require("../src/db/migrations/readiness");
   assertReadOnlyQuery(DATA_INVARIANT_QUERY);
-  assert.equal(REQUIRED_INVARIANTS.length, 5);
+  assert.equal(REQUIRED_INVARIANTS.length, 6);
   assert.equal(await verifyStartupDataInvariants({
     query: async (sql, params) => {
       assert.equal(sql, DATA_INVARIANT_QUERY);
