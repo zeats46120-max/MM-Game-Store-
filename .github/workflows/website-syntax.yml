@@ -57,6 +57,8 @@ jobs:
         run: node --check scripts/proof-storage-migrate.js
       - name: Check proof reconciliation script syntax
         run: node --check scripts/proof-storage-reconcile.js
+      - name: Verify startup SQL fixture byte parity and digests
+        run: node --test tests/startup-inline-sql-fixtures.test.js tests/startup-helper-sql-fixtures.test.js
       - name: Run unit tests
         run: npm test
       - name: Check inline browser JavaScript syntax
