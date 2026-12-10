@@ -35,10 +35,12 @@ function fakePool(orderRows, {
 } = {}) {
   const updates = [];
   const orphanRows = [];
-  return {
+  const pool = {
     updates,
     orphanRows,
     async query(sql, values = []) {
+      if (["BEGIN", "COMMIT", "ROLLBACK"].includes(sql)) return { rowCount: 0, rows: [] };
+      if (sql.includes("pg_advisory_xact_lock")) return { rowCount: 1, rows: [] };
       if (sql.startsWith("SELECT 1 FROM orders WHERE id=$1 AND proof_file=$2")) {
         if (confirmationError) throw new Error("confirmation database unavailable");
         const found = orderRows.some(row => String(row.id) === String(values[0]) &&
@@ -68,6 +70,11 @@ function fakePool(orderRows, {
       throw new Error("Unexpected query in migration test");
     }
   };
+  pool.connect = async () => ({
+    query: (...args) => pool.query(...args),
+    release() {}
+  });
+  return pool;
 }
 
 test("migration dry-run validates candidates without writing objects or database references", async () => {
