@@ -140,6 +140,8 @@ test("runner serializes apply, commits each migration with its ledger row, and r
     statements.findIndex(sql => sql.startsWith('CREATE TABLE IF NOT EXISTS "public"."mmgs_schema_migrations"')));
   assert.equal(statements.filter(sql => sql === "BEGIN").length, 2);
   assert.equal(statements.filter(sql => sql === "COMMIT").length, 2);
+  assert.equal(statements.filter(sql => sql.startsWith("SET LOCAL search_path TO \"public\", pg_catalog")).length, 2);
+  assert.equal(statements.some(sql => sql.startsWith("SET search_path TO ")), false);
   assert.ok(statements.indexOf("SELECT pg_advisory_unlock($1::integer, $2::integer) AS unlocked") >
     statements.lastIndexOf("COMMIT"));
   assert.equal(client.locked, false);
