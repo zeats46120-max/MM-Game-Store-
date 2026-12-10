@@ -20,7 +20,7 @@ function makeMigration(version, name, sql, options = {}) {
     ...fields,
     checksum: computeMigrationChecksum(fields),
     ...(options.omitVerify ? {} : { verify: async client => {
-      await client.query("VERIFY " + sql);
+      await client.query(options.verifySql || "SELECT 1");
       return Object.prototype.hasOwnProperty.call(options, "verifyResult")
         ? options.verifyResult
         : true;
@@ -383,4 +383,23 @@ test("manifest validation happens before the runner opens a database connection"
     /frozen array/
   );
   assert.equal(connects, 0);
+});
+
+test("apply postconditions receive a SELECT-only client and cannot mutate inside the migration transaction", async () => {
+  const migration = makeMigration(1, "readonly-postcondition", "SCHEMA", {
+    verifySql: "INSERT INTO sample(id) VALUES (1)"
+  });
+  const client = new FakeClient();
+  await assert.rejects(
+    runMigrations({
+      pool: makePool(client),
+      manifest: Object.freeze([migration]),
+      mode: "apply",
+      lockKey: LOCK_KEY_FOR_TESTS_ONLY
+    }),
+    /READINESS_QUERY_NOT_READ_ONLY/
+  );
+  assert.deepEqual(client.ledger, []);
+  assert.equal(client.events.some(event => event.sql === "ROLLBACK"), true);
+  assert.equal(client.locked, false);
 });
