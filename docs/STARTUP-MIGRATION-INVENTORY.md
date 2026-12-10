@@ -383,3 +383,10 @@ Counting only the 70 DDL/DML/backfill payloads (excluding the initial `SELECT 1`
 | 68–70 | WEB-040–WEB-042 | Web inline startup SQL |
 
 Fixture IDs in this global-order table are reserved names for the capture artifact; when the executable fixture manifest is introduced, retain these IDs exactly. The original initial connection probe is runtime call 1 (before the 70 migration payloads) and is not assigned a migration ordinal. This 70-payload count is an audit cross-check, not a substitute for capturing and hashing the exact payloads.
+
+
+## Current migration-gate branch source-pin reconciliation
+
+A follow-up fetch against `feat/explicit-startup-migration-gate` on 2026-12-10 found that the current branch's `wallet-proof-retention.js` blob is `04358d94961da89610c5af426aa01f0262a5ccb1`, while the earlier source checkpoint above records `5d12fe5ee27693e7ff66fe1e7c3956871229d4bb`. The earlier pin is retained as historical evidence for the source snapshot originally reviewed; it must not be treated as the current feature-branch source identity.
+
+Before helper extraction, review the exact diff between those two blobs, regenerate the five proof-retention SQL fixtures from the current feature-branch implementation, and confirm that no SQL bytes, statement order, or cleanup side-effect boundaries changed. The candidate manifest map pins the current feature-branch blob. This reconciliation is a documentation/source-identity check only; no runtime migration or database operation was performed.
