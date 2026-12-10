@@ -2,7 +2,7 @@
 
 Date: 2026-12-10
 
-Status: design contract only. This document does not add runtime code, connect to a database, or authorize a migration/deployment.
+Status: design contract plus isolated candidate runtime modules. No CLI, immutable released manifest, application startup wiring, database connection, migration execution, or deployment is authorized.
 
 ## Goals and invariants
 
@@ -71,6 +71,23 @@ Do not checksum a mutable function's incidental transpiled representation. Prefe
 
 
 ### Current payload/callback building blocks
+
+### Isolated runner-core implementation
+
+\`src/db/migrations/runner.js\` now implements the generic transactional execution core:
+
+- validates a frozen manifest before acquiring a connection;
+- requires an explicitly injected two-integer lock key (there is no default or hard-coded numeric key);
+- acquires/releases a session-level advisory lock on the same dedicated client;
+- bootstraps the ledger only in apply mode, under that lock;
+- validates ledger shape/content, rejects unknown versions, checksum drift, duplicates, and non-prefix history;
+- runs each transactional migration in its own BEGIN/COMMIT boundary and inserts its ledger row in the same transaction;
+- rolls back on migration/verification/ledger-insert failure and discards a client if lock acquisition outcome is ambiguous;
+- keeps report/status modes read-only and never creates a missing ledger.
+
+The runner currently rejects non-transactional migrations. Its lock key remains unassigned pending the full exact-commit audit and independent review. There is no CLI, no target allowlist/production fingerprint enforcement, no versioned manifest, and no application entrypoint imports. It is a tested engine component, not an enabled migration command.
+
+\`src/db/migrations/readiness.js\` adds a separate read-only candidate verifier. It checks connectivity, ledger presence/integrity, complete manifest application, and requires each migration to provide a read-only schema probe. It wraps the supplied client and rejects non-SELECT SQL, multi-statement text, comments, transaction/DDL/DML/lock/sequence/session-setting tokens. This is a defensive SQL boundary, not a substitute for reviewing each probe function or running the verifier under a SELECT-only PostgreSQL role. Baseline application-table and exact catalog-definition probes are not yet implemented.
 
 ### Candidate checksum/manifest validator implementation
 
