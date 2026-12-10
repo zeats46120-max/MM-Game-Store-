@@ -24,7 +24,13 @@ test("helper migration SQL fixtures preserve exact source payload bytes and orde
   assert.equal(fixture.fixtures.length, 28);
 
   for (const group of groups) {
-    const source = fs.readFileSync(path.join(root, group.file), "utf8");
+    const sourcePath = path.join(root, group.file);
+    const sourceBytes = fs.readFileSync(sourcePath);
+    const source = sourceBytes.toString("utf8");
+    const gitBlobSha = crypto.createHash("sha1")
+      .update(Buffer.concat([Buffer.from("blob " + sourceBytes.length + "\0"), sourceBytes]))
+      .digest("hex");
+    assert.equal(gitBlobSha, group.blob, group.file + " pinned Git blob SHA");
     const begin = source.indexOf(group.start);
     const finish = source.indexOf(group.end, begin);
     assert.notEqual(begin, -1, group.file + " migration function start");
