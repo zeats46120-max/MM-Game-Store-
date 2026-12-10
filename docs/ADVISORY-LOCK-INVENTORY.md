@@ -62,3 +62,15 @@ Until those steps are complete, the migration lock key remains intentionally **u
 ## Safety boundary
 
 This document records source-level findings only. It does not add runtime migration code, connect to a database, run SQL, deploy, change environment variables, modify R2 objects, or authorize a migration.
+
+
+## New migration-runner lock call — parameterized, key still unassigned
+
+The isolated candidate runner now contains exactly one parameterized session-level acquisition and one matching release:
+
+- `SELECT pg_advisory_lock($1::integer, $2::integer)`
+- `SELECT pg_advisory_unlock($1::integer, $2::integer)`
+
+The key is supplied by the caller and validated as two signed 32-bit integers. The runner defines no default or hard-coded migration key. The source regression test allows only these exact parameterized calls in `src/db/migrations/runner.js` and rejects literal numeric lock arguments or other advisory-lock API variants.
+
+This is a new session-lock call site, not a completed key reservation. The key remains unassigned until the full exact-commit lock/wrapper audit and independent review are complete. The isolated runner is not wired to either application entrypoint or a CLI, and no database was connected.
