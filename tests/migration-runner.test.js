@@ -59,6 +59,7 @@ class FakeClient {
       return { rows: [] };
     }
     if (normalized.startsWith("SELECT to_regclass")) {
+      assert.deepEqual(params, ["public.mmgs_schema_migrations"]);
       return { rows: [{ present: this.ledgerExists }] };
     }
     if (normalized.startsWith("SELECT version::text AS version")) {
