@@ -13,6 +13,12 @@ const { detectProofImage } = require("../proof-storage/validation");
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00]);
 
 async function withUploadServer({ directory, pool, proofRuntime, proofStorage, enqueueOrphan }, run) {
+  if (typeof pool.connect !== "function") {
+    pool.connect = async () => ({
+      query: (...args) => pool.query(...args),
+      release() {}
+    });
+  }
   const app = express();
   const upload = multer({
     storage: multer.diskStorage({
@@ -81,7 +87,10 @@ test("HTTP multipart deposit upload stores a validated S3 proof and inserts only
   try {
     await withUploadServer({
       directory, pool, proofRuntime,
-      proofStorage: { async delete() { assert.fail("successful upload must not delete object"); } },
+      proofStorage: {
+        async head() { return { contentType: "image/jpeg", contentLength: JPEG.length }; },
+        async delete() { assert.fail("successful upload must not delete object"); }
+      },
       enqueueOrphan: async () => assert.fail("successful upload must not queue orphan")
     }, async base => {
       const response = await fetch(base + "/api/customer/wallet/deposits", { method: "POST", body: form() });
@@ -89,10 +98,13 @@ test("HTTP multipart deposit upload stores a validated S3 proof and inserts only
       assert.deepEqual(await response.json(), { ok: true, depositId: 901 });
     });
     assert.deepEqual(stored, ["jpg"]);
-    assert.match(calls[1].sql, /INSERT INTO wallet_deposits/);
-    assert.deepEqual(calls[1].values, [
+    const depositInsert = calls.find(call => call.sql.startsWith("INSERT INTO wallet_deposits"));
+    assert.ok(depositInsert);
+    assert.deepEqual(depositInsert.values, [
       42, 5000, "KBZPay", "s3:v1:proofs/v1/" + "a".repeat(48) + ".jpg"
     ]);
+    assert.ok(calls.some(call => call.sql.includes("pg_advisory_xact_lock")));
+    assert.ok(calls.some(call => call.sql === "COMMIT"));
     assert.deepEqual(await fs.readdir(directory), []);
   } finally {
     await fs.rm(directory, { recursive: true, force: true });
@@ -184,13 +196,17 @@ test("HTTP upload preserves an S3 object when the deposit insert outcome is ambi
           return { reference: "s3:v1:" + objectKey, objectKey };
         }
       },
-      proofStorage: { async delete() { deletes++; } },
+      proofStorage: {
+        async head() { return { contentType: "image/webp", contentLength: JPEG.length }; },
+        async delete() { deletes++; }
+      },
       enqueueOrphan: async () => assert.fail("ambiguous commit must not queue deletion")
     }, async base => {
       const response = await fetch(base + "/api/customer/wallet/deposits", { method: "POST", body: form() });
       assert.equal(response.status, 500);
     });
-    assert.equal(queryCount, 2);
+    assert.ok(queryCount >= 5);
+    assert.ok(queryCount > 2);
     assert.equal(deletes, 0);
     assert.deepEqual(await fs.readdir(directory), []);
   } finally {
