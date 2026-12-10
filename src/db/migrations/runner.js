@@ -59,7 +59,7 @@ async function readLedger(client, schema) {
   const ledgerRegclass = schema + "." + LEDGER_TABLE;
   const exists = await client.query(
     "SELECT to_regclass($1) IS NOT NULL AS present",
-    [LEDGER_TABLE]
+    [ledgerRegclass]
   );
   if (exists.rows?.[0]?.present !== true) {
     throw new Error("MIGRATION_LEDGER_MISSING");
