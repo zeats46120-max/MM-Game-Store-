@@ -113,7 +113,9 @@ async function applyOne(client, migration) {
     await client.query("BEGIN");
     transactionOpen = true;
     await migration.up(client);
-    if (migration.verify) await migration.verify(client);
+    if (migration.verify && await migration.verify(client) !== true) {
+      throw new Error("MIGRATION_SCHEMA_VERIFICATION_FAILED");
+    }
     const executionMs = Math.max(0, Math.floor(performance.now() - started));
     await client.query(
       "INSERT INTO " + LEDGER_TABLE + " (version, name, checksum, execution_ms) " +
