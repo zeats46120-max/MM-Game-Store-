@@ -1,0 +1,161 @@
+# Migration runner contract
+
+Date: 2026-12-10
+
+Status: design contract only. This document does not add runtime code, connect to a database, or authorize a migration/deployment.
+
+## Goals and invariants
+
+The migration runner is a one-shot administrative command. It is never imported by the web server's normal startup path and never starts HTTP listeners, cleanup schedulers, supplier workers, or payment/refund operations.
+
+The runner must satisfy all of these invariants:
+
+1. **Explicit target:** apply mode requires a separately supplied migration database URL and exact staging confirmation. No fallback to `DATABASE_URL`.
+2. **No secrets in output:** redact URL credentials and never include raw SQL parameters or environment values in errors.
+3. **Single writer:** take one dedicated transaction-scoped advisory lock before ledger inspection and hold it through the run.
+4. **Immutable history:** an applied version's name and checksum never change. A correction is a new forward version.
+5. **Atomic record:** a migration's schema/data changes and its ledger row commit together whenever the migration is transactional.
+6. **Fail closed:** unknown newer versions, duplicate versions, malformed ledger rows, checksum drift, failed probes, and SQL errors stop the run.
+7. **No implicit repair:** never edit/delete ledger rows, auto-rewrite checksums, or guess whether a partially applied migration succeeded.
+8. **Read-only readiness:** normal startup performs SELECT/catalog probes only. It does not create the ledger or apply missing migrations.
+9. **Workers after readiness:** cleanup is not started by the migration runner. Application workers start only after readiness passes and only under explicit enablement.
+10. **No production access:** production targets must be rejected before opening a database connection, using a separately maintained denylist/fingerprint plus the explicit staging marker. A marker alone is not proof that a URL is staging.
+
+## Proposed command interface
+
+- `npm run db:migrate`: report mode only; validates required configuration and prints pending migration IDs without applying changes.
+- `npm run db:migrate -- --apply`: apply mode; requires all guards below.
+- `npm run db:migrate -- --status`: read-only ledger and schema report.
+- `npm run db:verify`: read-only schema/readiness verification; safe for CI against a disposable database and application startup.
+
+Required apply guards:
+
+- `PROOF_MIGRATION_ENV=staging`
+- `PROOF_MIGRATION_CONFIRM=I_UNDERSTAND_STAGING_ONLY`
+- `PROOF_MIGRATION_DATABASE_URL` (required; no fallback)
+- PostgreSQL URL protocol only.
+- URL must not match the configured production database fingerprint/host/database identity.
+- An additional explicit allowlisted staging host/database identity must match. Do not accept any arbitrary non-production URL.
+- `--apply` must be present; absence means report-only.
+- The runner prints the target's non-secret identity (host + database name) for operator verification, not credentials.
+
+The final allowlisted staging identity must be derived from the actual Render staging database configuration during a separately approved preparation step. It must not be guessed from a dashboard label or copied from an unverified URL.
+
+## Migration module shape
+
+Each migration is a plain immutable descriptor with:
+
+- monotonically increasing integer `version`;
+- stable kebab-case `name`;
+- exact SQL/source payload whose bytes contribute to the checksum;
+- explicit `transactional: true|false`;
+- `up(client)` implementation using only the client supplied by the runner;
+- optional read-only `verify(client)` probe;
+- documented preconditions, postconditions, and recovery notes.
+
+The manifest is sorted by version and validated for duplicate IDs/names before any database connection is opened. The checksum is SHA-256 over a canonical serialization of version, name, transaction mode, and exact migration payload. Runtime timestamps, environment variables, and secrets are excluded.
+
+Do not checksum a mutable function's incidental transpiled representation. Prefer a checked-in SQL payload plus a small deterministic runner, or a canonical source string whose exact bytes are reviewed. A source change after release must create a new migration version.
+
+## Ledger schema and locking
+
+Proposed ledger fields:
+
+- `version BIGINT PRIMARY KEY`
+- `name TEXT NOT NULL UNIQUE`
+- `checksum CHAR(64) NOT NULL`
+- `applied_at TIMESTAMPTZ NOT NULL DEFAULT now()`
+- `execution_ms BIGINT NOT NULL CHECK (execution_ms >= 0)`
+
+Do not store database URLs, secrets, full SQL, customer identifiers, or payment data in the ledger.
+
+Use a dedicated advisory lock key distinct from existing wallet lock `74125,1` and pricing locks `74124,1` / `74123,id`. Acquire it with `pg_advisory_lock` on a dedicated client, not a pool-level query that may use a different connection. Release it in `finally` and close the client even after errors. If the process/session disappears, PostgreSQL releases the session lock.
+
+Ledger bootstrap itself is a special, minimal operation: create the ledger table only in explicit apply mode, under the migration lock. Read-only readiness must report missing ledger as not ready and must not create it.
+
+## Transaction policy and migration grouping
+
+PostgreSQL supports transactional DDL for the operations observed in the current startup path, provided no future migration introduces commands such as `CREATE INDEX CONCURRENTLY`. The first extraction should therefore favor one transaction per migration, not one transaction for the entire historical startup sequence.
+
+Proposed first-pass grouping (IDs are proposed; freeze only after source-parity review):
+
+| Version | Proposed migration | Existing behavior to preserve | Transaction policy |
+|---:|---|---|---|
+| 1 | customer visit table/index | Existing customer FK and date index | One transaction |
+| 2 | store settings + default settings seed | Preserve `ON CONFLICT DO NOTHING` and current defaults | One transaction |
+| 3 | package USD column/type normalization/backfill | Preserve exact conversion and null-only backfill | One transaction initially; preflight row count/lock plan required |
+| 4 | supplier provider/mapping/catalog/history schema | Preserve exact FK and index definitions | One transaction |
+| 5 | supplier mapping/order attempt schema evolution | Preserve old constraint drop and replacement uniqueness/attempt semantics | One transaction |
+| 6 | supplier outbox schema | Preserve helper DDL and ledger insert in same transaction | One transaction; refactor helper to accept client |
+| 7 | customer order idempotency + supplier attempt reconciliation | Preserve exact unique keys and FKs | One transaction |
+| 8 | PacketUP webhook inbox schema | Schema only; no supplier API calls | One transaction; refactor helper to accept client |
+| 9 | supplier provider seed | New provider slots remain disabled; existing rows/config remain untouched | One transaction |
+| 10 | wallet schema and payment-method seed | Preserve existing `74125,1` lock and legacy wallet compatibility | One transaction; refactor helper to accept client |
+| 11 | proof deletion/orphan outbox schema | No cleanup scheduling or object deletion | One transaction after helper is made client-based |
+| 12 | order refund ledger + legacy backfill | Record existing refunds only; no wallet credit or transaction insert | One transaction after helper is made client-based |
+| 13 | per-game top-up settings + seed | Preserve every existing game's row and user configuration | One transaction |
+
+This grouping is a proposal, not an approved migration manifest. Before implementation, compare every SQL statement and ordering against the source and test with a disposable PostgreSQL database. If package conversion or any other operation exceeds acceptable lock/runtime limits, split it into a separately reviewed expand/backfill/contract sequence with resumable batches and progress reporting; do not silently add batching that changes historical semantics.
+
+Never use non-transactional concurrent index creation in the initial migration set. If a future large-table index requires it, make it a separately declared non-transactional migration with an explicit interrupted-state detector and operator recovery runbook. The runner must not insert the success ledger row until the operation is independently verified.
+
+## Read-only readiness contract
+
+Readiness must verify, without DDL/DML:
+
+- ledger relation exists and is readable;
+- every required manifest version exists exactly once;
+- no unknown newer version exists;
+- every stored name/checksum matches the local immutable manifest;
+- required tables, columns, constraints, and indexes exist with expected definitions;
+- application-critical baseline tables from the pre-migration schema exist;
+- database connection is usable.
+
+Use catalog queries (`pg_catalog` / `information_schema`) and explicit `SELECT` probes only. Readiness does not attempt to repair missing schema. Any failure returns a generic not-ready result and logs only a safe error code.
+
+The readiness route must not disclose SQL, schema internals, hostnames, credentials, or stack traces. Keep liveness and readiness distinct. A readiness failure must close the startup pool and prevent the HTTP listener and all workers from starting.
+
+## Failure and recovery behavior
+
+- A transactional migration failure rolls back both SQL and ledger row. The runner stops immediately.
+- A connection loss during commit is an ambiguous outcome. Reconnect in status-only mode; inspect ledger and postconditions. Never blindly replay or delete the ledger row.
+- A checksum mismatch requires a new forward migration or a reviewed repair procedure; never overwrite history.
+- An unknown newer version means the running code is older than the database; fail closed.
+- A partially completed non-transactional migration must be detected by explicit pre/postcondition probes and handled only by a documented operator procedure.
+- A rerun after successful application is a no-op for already verified versions.
+- Migration logs contain version, name, duration, and outcome only.
+
+## Test matrix required before runtime implementation is considered complete
+
+Use disposable PostgreSQL databases/schemas only:
+
+1. Empty ledger: readiness returns not-ready without creating any relation.
+2. Dry-run: no schema/data/ledger changes; reports exact pending versions.
+3. Staging guard: rejects missing marker, confirmation, dedicated URL, wrong host/database identity, malformed URL, and unsupported protocol before connection.
+4. Production guard: rejects production URL fingerprints and verifies no query reaches that target.
+5. Ordered apply: versions run once in ascending order under one advisory lock.
+6. Concurrent apply: two processes serialize; no duplicate migration or ledger row.
+7. Rollback: injected failure leaves neither partial transactional DDL/DML nor a ledger row.
+8. Ambiguous commit simulation: status-only recovery detects whether commit landed and never blindly repeats.
+9. Checksum/name/version drift: runner and readiness fail closed.
+10. Unknown newer ledger version: readiness and migration command fail closed.
+11. Read-only proof: instrument query calls and assert readiness contains only SELECT/catalog queries.
+12. Startup gate: readiness failure prevents listener binding, cleanup scheduling, supplier worker start, and all operational side effects.
+13. Cleanup policy: disabled or unset retention policy results in zero cleanup calls; enabled cleanup starts only after readiness success.
+14. Legacy parity: wallet balances/transactions/payment methods, refund ledger, supplier disabled flags, game settings, package prices, and proof references remain unchanged except for the exact intended schema/backfill outcomes.
+15. Repeatability: a second apply is a no-op and produces no additional seeds, refunds, wallet transactions, or object operations.
+
+## Implementation stop conditions
+
+Do not proceed to staging apply until all of these are independently satisfied:
+
+- SQL/source parity review is complete.
+- CI passes on the exact implementation head.
+- Disposable PostgreSQL integration tests pass.
+- A read-only staging schema/data preflight report has been reviewed.
+- The actual staging database identity has been independently verified.
+- Cleanup remains disabled during initial staging validation.
+- A backup/rollback and recovery plan is documented.
+- The user separately approves staging deployment and migration.
+
+No production action is included in this contract.

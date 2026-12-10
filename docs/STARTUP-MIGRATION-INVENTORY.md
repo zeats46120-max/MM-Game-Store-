@@ -1,0 +1,101 @@
+# Startup migration inventory and extraction notes
+
+Date: 2026-12-10
+Reviewed source ref: `fix/staging-proof-cleanup-guard`
+Reviewed application entrypoint: `server.pg.js`, `start()` (approximately lines 3062–3426)
+
+Status: static source audit only. No database connection, SQL execution, Render deploy, or environment change was performed.
+
+## Startup sequence and mutation classification
+
+The sequence below preserves the order observed in `start()`. The migration refactor must preserve dependency order unless a separately reviewed migration explicitly changes it.
+
+| Order | Startup operation | Classification | Risk / extraction note |
+|---|---|---|---|
+| 0 | `SELECT 1` | Read-only | Connectivity only; not schema readiness. |
+| 1 | Create `customer_daily_visits` and date index | DDL | FK depends on existing `customers`. |
+| 2 | Create `store_settings`; insert default USD/MMK rate and margin | DDL + seed DML | `ON CONFLICT DO NOTHING` preserves existing settings; seed behavior must remain identical. |
+| 3 | Add/normalize `packages.price_usd`; backfill null values from `packages.price` | DDL + data rewrite | Includes a conditional type conversion and a potentially large UPDATE. Requires row-count/lock/runtime planning. |
+| 4 | Create supplier provider, mapping, catalog, history tables and indexes | DDL | Foreign keys depend on existing store tables. |
+| 5 | Extend `store_package_price_history`; relax supplier-cost nullability | DDL | Existing rows and constraints need preflight checks. |
+| 6 | Create pricing settings history | DDL | No seed rows observed. |
+| 7 | Alter supplier mapping columns, add catalog foreign keys and indexes | DDL | FK validation may fail if legacy rows do not match. |
+| 8 | Create supplier orders; drop legacy one-order constraint; add attempt number and indexes | DDL | Dropping the old unique constraint changes supported behavior; preserve exact ordering and uniqueness guarantees. |
+| 9 | Run supplier outbox migration | DDL in a transaction | Helper creates/extends outbox schema; keep transaction boundary and advisory/locking behavior intact. |
+| 10 | Create customer order idempotency and supplier attempt reconciliation tables/indexes | DDL | Depends on customers, orders, and supplier_orders. |
+| 11 | Run PacketUP webhook inbox migration | DDL in a transaction | Must not activate supplier connectivity; schema setup only. |
+| 12 | Add supplier package mapping index | DDL | Depends on mapping table. |
+| 13 | Insert HEXZ, PACKETUP, IMOTOP provider slots with disabled status | Seed DML | Must remain disabled; no API credentials or supplier calls are part of migration. |
+| 14 | Run wallet migrations | DDL + seed DML, transaction + advisory lock | Creates/extends wallet tables and constraints, seeds payment methods. Existing integration test checks legacy balances/rows and repeatability. |
+| 15 | Run proof retention migration | DDL | Creates/extends deletion and orphan outboxes. Separate from the scheduled cleanup worker. |
+| 16 | Run order refund ledger migration | DDL + backfill DML | Backfills ledger records from existing refund transactions. Must not credit wallets during migration. Existing refund logic is operational code and must not be conflated with this backfill. |
+| 17 | Schedule proof cleanup unless explicitly disabled | External/operational side effect | Worker can clear expired proof references and delete local/R2 objects. Must start only after schema readiness and explicit retention policy. |
+| 18 | Create/extend `game_topup_settings`; seed one row per existing game | DDL + seed DML | Backfill is data-writing and must be represented in migration history. |
+| 19 | Bind HTTP listener | Runtime side effect | Must occur only after read-only readiness verification succeeds. |
+
+## Helper-specific observations
+
+### Wallet migrations
+
+`runWalletMigrations(pool)` starts a transaction and takes advisory transaction lock `74125,1`. It creates wallet payment settings, wallets, deposits, transactions, and withdrawals; seeds KBZPay/WavePay settings; alters existing deposit/transaction constraints; adds indexes. Keep the helper's transactional behavior and verify migration ledger writes are in the same transaction after extraction.
+
+### Supplier outbox and webhook inbox
+
+`runSupplierOutboxMigration(pool)` and `runPacketUpWebhookInboxMigration(pool)` each use a transaction for their schema work. Their runtime enqueue/claim/process functions are not migrations and must remain outside the migration runner. No supplier API call should be reachable from migration execution.
+
+### Proof retention
+
+`runProofRetentionMigration(pool)` creates/extends the proof deletion and orphan outboxes. The scheduled cleanup worker is a separate operational action, not a migration. `PROOF_RETENTION_CLEANUP_ENABLED=false` prevents scheduling the cleanup loop, but does not skip any startup DDL or data migration.
+
+### Order refund ledger
+
+`runOrderRefundLedgerMigration(pool)` creates the refund ledger and records matching legacy refund transactions. This is a data backfill. It must not be confused with the separate refund operation that changes wallet balances and transaction rows. Migration tests should assert that the backfill is idempotent and does not create additional wallet credits.
+
+## Extraction safeguards
+
+1. Capture each SQL statement and its order before moving it; compare normalized SQL payloads in a source-parity test.
+2. Preserve transaction boundaries and advisory lock IDs. Do not wrap all existing statements into one large transaction without proving lock duration, table rewrite impact, and PostgreSQL behavior.
+3. Explicitly document statements that cannot safely be transactional or need operational batching (notably the package price backfill and constraint/index operations).
+4. Before applying to staging, inspect actual schema, constraints, indexes, row counts, duplicate keys, null distributions, and estimated rewrite/lock impact using read-only queries. No such live inspection was performed in this audit.
+5. Verify the actual staging database target independently before any apply. Never infer target safety from a dashboard label alone.
+6. Keep the cleanup worker disabled during initial R2 validation; test retention behavior separately with disposable objects and records only after explicit approval.
+7. Keep migration runner, application startup, background workers, and supplier/payment integrations as separate execution paths.
+
+## Known limits of this audit
+
+- This is a source-level inventory, not a database schema comparison.
+- The staging database was not queried; actual schema drift and data compatibility remain unknown.
+- PostgreSQL lock duration, table sizes, index build strategy, and backfill cost cannot be determined from source alone.
+- No migration has been extracted or applied by this document.
+
+## Additional extraction findings — transaction boundaries and worker timing
+
+A second pass over the startup helpers identified transaction boundaries that must be preserved explicitly:
+
+| Startup component | Transaction behavior observed | Extraction requirement |
+|---|---|---|
+| Inline statements in `server.pg.js` | Each `pool.query(...)` runs as its own statement/implicit transaction; there is no encompassing startup transaction. | Do not accidentally change the existing all-or-partial-apply behavior by wrapping the entire startup sequence in one large transaction. Group only after lock and rollback behavior is designed and tested. |
+| `runSupplierOutboxMigration(pool)` | Acquires a client and wraps its table/index creation in `BEGIN` / `COMMIT`; rollback on failure. | Preserve its transaction and include the migration ledger write in the same transaction after refactoring the helper to accept a transaction client. |
+| `runPacketUpWebhookInboxMigration(pool)` | Acquires a client and wraps schema creation in `BEGIN` / `COMMIT`; rollback on failure. | Same requirement: use a caller-owned transaction client or a migration callback so the ledger row commits atomically with the schema change. |
+| `runWalletMigrations(pool)` | Acquires a client, begins a transaction, takes advisory transaction lock `74125,1`, and commits/rolls back the wallet schema and seed changes together. | Preserve the lock and transaction. Avoid nested transactions; make the migration runner own or explicitly delegate the transaction client. |
+| `runProofRetentionMigration(pool)` | Executes table creation, column alteration, and index creation as separate `pool.query` calls without one enclosing transaction. | Refactor to a client-based migration body and define an explicit transaction/rollback policy before adding its ledger entry. |
+| `runOrderRefundLedgerMigration(pool)` | Executes ledger table creation and legacy-refund backfill as separate pool queries without one enclosing transaction. | Treat table creation and backfill as a single reviewed migration unit where feasible; prove rollback and repeatability with PostgreSQL tests before recording completion. |
+
+### Immediate proof-cleanup execution is a startup side effect
+
+The current `scheduleDepositProofCleanup` implementation does not wait for its interval before the first run. It calls `void run()` immediately, then installs the recurring timer. In the startup sequence, the scheduler is invoked after proof-retention/refund-ledger setup but **before** the `game_topup_settings` table/columns/seeds and before `app.listen()`.
+
+Consequences and required controls:
+
+1. The cleanup worker can begin database writes and local/R2 object deletion during application startup; it is not merely a future six-hour timer.
+2. The staging guard `PROOF_RETENTION_CLEANUP_ENABLED=false` must be verified on the staging service before any future deploy. This guard suppresses worker scheduling only; it does not suppress schema migrations.
+3. The migration architecture must not start cleanup from the migration command. Normal app startup may start it only after every migration and read-only readiness probe succeeds, and only when retention is explicitly enabled.
+4. Add a regression test proving a failed readiness check never invokes the scheduler and proving the staging-disabled setting results in zero cleanup calls.
+5. Test deletion behavior only with disposable staging records and objects after separate explicit approval; do not use live customer proofs as test fixtures.
+
+### Ordering and failure semantics
+
+- Because startup is not globally transactional, a failure at a later statement can leave earlier schema/data changes committed. A migration ledger must represent each independently committed migration accurately; it must never mark a partially completed migration as applied.
+- The `game_topup_settings` seed copies every existing `games.id` using `ON CONFLICT DO NOTHING`. Its row count and existing configuration preservation should be asserted in a disposable PostgreSQL fixture.
+- The refund-ledger backfill selects the earliest matching legacy refund transaction per order and inserts only when the order has no ledger row. Its migration tests must assert that balances and transaction counts do not increase.
+- The supplier provider seed inserts only missing provider slots and sets new slots disabled. Migration tests must assert that existing provider enablement/configuration is not overwritten and newly inserted providers remain disabled.

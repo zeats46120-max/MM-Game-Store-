@@ -1,7 +1,6 @@
 name: PostgreSQL transaction tests
 on:
   pull_request:
-    branches: [main, supplier/packetup-client-current-main]
   push:
     branches: [main]
   workflow_dispatch:
