@@ -44,6 +44,33 @@ test("target parser rejects URI query parameters that can override the allowlist
   }
 });
 
+test("target parser rejects unknown and credential-override query parameters", () => {
+  for (const parameter of [
+    "user=postgres",
+    "password=secret",
+    "passfile=%2Ftmp%2Fpgpass",
+    "options=-csearch_path%3Dpublic",
+    "unknown_option=value"
+  ]) {
+    assert.throws(
+      () => parseDatabaseIdentity(
+        "postgres://u:p@staging-db.example.internal/mmgs_staging?" + parameter
+      ),
+      /MIGRATION_DATABASE_URL_QUERY_PARAMETER_NOT_ALLOWED/,
+      parameter
+    );
+  }
+});
+
+test("target parser rejects duplicate query parameters to avoid parser ambiguity", () => {
+  assert.throws(
+    () => parseDatabaseIdentity(
+      "postgres://u:p@staging-db.example.internal/mmgs_staging?sslmode=require&sslmode=disable"
+    ),
+    /MIGRATION_DATABASE_URL_QUERY_PARAMETER_DUPLICATE/
+  );
+});
+
 test("staging guard accepts only exact allowlisted host, port, and database with both confirmations", () => {
   const identity = validateStagingTarget({
     databaseUrl: "postgres://operator:secret@staging-db.example.internal:5432/mmgs_staging",
