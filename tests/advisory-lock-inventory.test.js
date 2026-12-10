@@ -63,12 +63,12 @@ test("production source advisory locks match the reviewed fixed inventory", () =
     },
     {
       file: "src/db/migrations/runner.js",
-      pattern: /pg_advisory_lock\\s*\\(\\s*\\$1::integer\\s*,\\s*\\$2::integer\\s*\\)/g,
+      pattern: /pg_advisory_lock\s*\(\s*\$1::integer\s*,\s*\$2::integer\s*\)/g,
       count: 1
     },
     {
       file: "src/db/migrations/runner.js",
-      pattern: /pg_advisory_unlock\\s*\\(\\s*\\$1::integer\\s*,\\s*\\$2::integer\\s*\\)/g,
+      pattern: /pg_advisory_unlock\s*\(\s*\$1::integer\s*,\s*\$2::integer\s*\)/g,
       count: 1
     }
   ];
