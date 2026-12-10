@@ -1,0 +1,25 @@
+"use strict";
+
+const CREATE_SESSION_TABLE = `
+CREATE TABLE IF NOT EXISTS "session" (
+  "sid" varchar NOT NULL COLLATE "default",
+  "sess" json NOT NULL,
+  "expire" timestamp(6) NOT NULL,
+  CONSTRAINT "session_pkey" PRIMARY KEY ("sid")
+)
+`;
+
+const CREATE_SESSION_EXPIRY_INDEX = `
+CREATE INDEX IF NOT EXISTS "IDX_session_expire"
+ON "session" ("expire")
+`;
+
+async function applySessionStoreSchema(client) {
+  if (!client || typeof client.query !== "function") {
+    throw new TypeError("A caller-owned PostgreSQL transaction client is required");
+  }
+  await client.query(CREATE_SESSION_TABLE);
+  await client.query(CREATE_SESSION_EXPIRY_INDEX);
+}
+
+module.exports = Object.freeze({ applySessionStoreSchema });
