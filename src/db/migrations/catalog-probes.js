@@ -180,13 +180,13 @@ async function verifySchemaCatalog({ client, schema, expected }) {
 
   const relationNames = assertExpectedCatalog(expected);
   const params = [schema, relationNames];
-  const [relations, columns, sequences, constraints, indexes] = await Promise.all([
-    client.query(CATALOG_QUERIES.relations, params),
-    client.query(CATALOG_QUERIES.columns, params),
-    client.query(CATALOG_QUERIES.sequences, params),
-    client.query(CATALOG_QUERIES.constraints, params),
-    client.query(CATALOG_QUERIES.indexes, params)
-  ]);
+  // Use one query at a time: pg clients serialize queries, and concurrent
+  // query() calls on a single checked-out client are deprecated by node-postgres.
+  const relations = await client.query(CATALOG_QUERIES.relations, params);
+  const columns = await client.query(CATALOG_QUERIES.columns, params);
+  const sequences = await client.query(CATALOG_QUERIES.sequences, params);
+  const constraints = await client.query(CATALOG_QUERIES.constraints, params);
+  const indexes = await client.query(CATALOG_QUERIES.indexes, params);
 
   const expectedRelations = expected.relations.map(item => ({
     name: item.name, kind: item.kind, persistence: item.persistence
