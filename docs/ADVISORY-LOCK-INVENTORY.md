@@ -36,7 +36,7 @@ The following additional tracked application, proof-storage, supplier, script, a
 
 The tests that explicitly mention advisory locks include the customer-order-idempotency PostgreSQL integration test, proof-storage deposit-upload test, proof-storage migration test, and wallet-proof-retention concurrency test. These are test references to already identified lock behavior, not additional lock reservations.
 
-This was a targeted source-text scan, not a formal proof that no indirect wrapper, generated SQL, or uninspected artifact can acquire advisory locks. The inventory therefore remains partial and does not authorize selection of a migration lock key.
+This was a direct source-text scan, not a proof that no indirect wrapper or dynamically assembled SQL can acquire advisory locks. The direct-text inventory is complete for the reviewed 71-file tree, but wrapper tracing and independent review remain required; this does not authorize selection of a migration lock key.
 
 ## Tracked-source coverage and migration readiness cross-check
 
@@ -48,12 +48,12 @@ The migration-gate design was also cross-checked against the current `package.js
 
 ## What remains before selecting a migration lock
 
-This is not a complete repository-wide audit. Before choosing a migration lock key:
+Direct advisory-lock SQL/function text has been scanned across all 71 tracked source/test files on the reviewed tree. Before choosing a migration lock key:
 
-1. Search every tracked source file, SQL file, test fixture, script, and migration artifact on the exact target branch for all advisory-lock SQL/functions and wrapper abstractions.
-2. Inspect dynamic lock-key construction, including hashes, constants, and values passed through helper functions.
-3. Record each lock's key form, namespace, scope, and lifecycle; distinguish transaction locks from session locks.
-4. Reserve a documented key pair only after the complete scan and a second review.
+1. Trace indirect database-query wrappers and dynamically assembled SQL, including imported helper abstractions, on the exact target commit.
+2. Record each lock's key form, namespace, scope, and lifecycle; distinguish transaction locks from session locks.
+3. Obtain an independent second review of the inventory and wrapper trace.
+4. Reserve a documented key pair only after that review.
 5. Add a regression test that asserts the migration lock reservation does not reuse any existing fixed two-key lock pair.
 
 Until those steps are complete, the migration lock key remains intentionally **unassigned**.
