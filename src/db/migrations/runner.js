@@ -89,19 +89,17 @@ async function readLedger(client) {
 }
 
 function compareLedgerToManifest(rows, manifest) {
-  const byVersion = new Map(manifest.map(migration => [migration.version, migration]));
-  const applied = new Set();
-
-  for (const row of rows) {
-    const migration = byVersion.get(row.version);
+  for (let index = 0; index < rows.length; index += 1) {
+    const row = rows[index];
+    const migration = manifest[index];
     if (!migration) throw new Error("MIGRATION_LEDGER_UNKNOWN_VERSION");
+    if (row.version !== migration.version) throw new Error("MIGRATION_LEDGER_GAP");
     if (migration.name !== row.name || migration.checksum !== row.checksum) {
       throw new Error("MIGRATION_LEDGER_CHECKSUM_MISMATCH");
     }
-    applied.add(row.version);
   }
 
-  return manifest.filter(migration => !applied.has(migration.version));
+  return manifest.slice(rows.length);
 }
 
 async function applyOne(client, migration) {
