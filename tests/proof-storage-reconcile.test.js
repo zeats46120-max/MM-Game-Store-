@@ -65,6 +65,7 @@ test("read-only reconciliation detects missing, unreferenced, duplicate and malf
   assert.deepEqual(databaseCalls, [
     { table: "orders", afterId: 0, limit: 2 },
     { table: "orders", afterId: 2, limit: 2 },
+    { table: "orders", afterId: 4, limit: 2 },
     { table: "wallet_deposits", afterId: 0, limit: 2 }
   ]);
 });
