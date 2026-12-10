@@ -90,3 +90,35 @@ test("readiness inventory names baseline relations and prohibits runtime side ef
     assert.ok(doc.includes(term), "safety requirement missing: " + term);
   }
 });
+
+
+test("readiness inventory records every exact source-derived constraint fragment", () => {
+  const tables = fixtures.flatMap(fixture => {
+    const match = fixture.payload.sql.match(/CREATE TABLE IF NOT EXISTS\s+([a-z_][a-z0-9_]*)\s*\(([\s\S]*)\)\s*$/i);
+    return match ? [{
+      fixture: fixture.id,
+      relation: match[1],
+      constraints: splitTopLevelComma(match[2])
+        .filter(entry => /\b(?:PRIMARY KEY|UNIQUE|REFERENCES|CHECK)\b/i.test(entry))
+    }] : [];
+  });
+  const expectedCount = tables.reduce((sum, table) => sum + table.constraints.length, 0);
+  assert.equal(expectedCount, 91);
+  for (const table of tables) {
+    for (const fragment of table.constraints) {
+      const normalized = fragment.replace(/\s+/g, " ").trim();
+      assert.ok(doc.includes("`" + normalized + "`"),
+        table.fixture + " " + table.relation + " constraint missing: " + normalized);
+    }
+  }
+});
+
+test("readiness inventory preserves all 17 exact ALTER TABLE source payloads", () => {
+  const alters = fixtures.filter(fixture => /\bALTER TABLE\b/i.test(fixture.payload.sql));
+  assert.equal(alters.length, 17);
+  for (const fixture of alters) {
+    const normalized = fixture.payload.sql.replace(/\s+/g, " ").trim();
+    assert.ok(doc.includes("`" + normalized + "`"),
+      fixture.id + " exact ALTER TABLE payload missing");
+  }
+});
