@@ -132,6 +132,19 @@ Use catalog queries (`pg_catalog` / `information_schema`) and explicit `SELECT` 
 
 The readiness route must not disclose SQL, schema internals, hostnames, credentials, or stack traces. Keep liveness and readiness distinct. A readiness failure must close the startup pool and prevent the HTTP listener and all workers from starting.
 
+## Startup extraction regression tests (required)
+
+The current startup test coverage is not sufficient to guard a migration-gate extraction: the supplier-worker entrypoint test currently verifies only its enable flag/credentials and separate-process script, while the web health test verifies only a database `SELECT 1`. Add focused tests before changing either entrypoint:
+
+1. **Web startup is read-only:** statically and behaviorally verify that `start()` invokes the read-only readiness verifier and contains no calls to the legacy migration helpers or raw startup DDL/DML. A failed verifier must prevent `app.listen()`, must not schedule proof cleanup, and must close the pool and storage runtime.
+2. **Worker startup is read-only:** verify that `supplier-worker.pg.js` no longer imports/calls `runOrderRefundLedgerMigration` (or any migration helper), awaits readiness before the first webhook poll / `worker.runOnce()`, and closes the pool on readiness failure without entering the loop.
+3. **Readiness is genuinely read-only:** use a PostgreSQL test role/schema with DDL/DML denied (or a transaction configured read-only) and prove the verifier succeeds on a valid migrated schema while performing only catalog reads and `SELECT` probes. Missing ledger/schema, checksum drift, missing columns/constraints/indexes, and unknown future versions must return not-ready without creating or modifying objects.
+4. **No early side effects:** inject a readiness failure and assert zero calls to cleanup scheduling, supplier polling, webhook processing, HTTP listen, and migration helpers.
+5. **Pool lifecycle:** on all startup failure paths, assert pool closure exactly once; if proof storage runtime was initialized, assert it is closed. Preserve graceful shutdown registration only after the listener is successfully created.
+6. **Separate migration command:** assert only the one-shot migration CLI imports migration descriptors and that neither application entrypoint imports the migration runner's apply path.
+
+Do not rely solely on regex tests. Prefer dependency-injected startup functions and fake pool/server/worker collaborators so ordering and side effects can be asserted deterministically; retain a small source-wiring test as a guard against accidental reintroduction of DDL calls.
+
 ## Failure and recovery behavior
 
 - A transactional migration failure rolls back both SQL and ledger row. The runner stops immediately.
