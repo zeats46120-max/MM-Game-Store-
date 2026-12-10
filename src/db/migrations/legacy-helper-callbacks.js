@@ -3,7 +3,7 @@
 // Immutable caller-owned transaction callbacks derived from the frozen helper SQL fixtures.
 // These functions issue statements only. The migration runner owns BEGIN/COMMIT/ROLLBACK,
 // connection acquisition/release, ledger writes, and the session-level migration lock.
-const SQL = Object.freeze({
+const SQL_DATA = {
   supplierOutbox: [
     "\n      CREATE TABLE IF NOT EXISTS supplier_order_outbox (\n        id BIGSERIAL PRIMARY KEY,\n        order_id INTEGER NOT NULL UNIQUE REFERENCES orders(id) ON DELETE CASCADE,\n        event_type TEXT NOT NULL DEFAULT 'supplier.order.submit'\n          CHECK(event_type = 'supplier.order.submit'),\n        payload JSONB NOT NULL,\n        idempotency_key TEXT NOT NULL UNIQUE,\n        supplier_order_id TEXT,\n        status TEXT NOT NULL DEFAULT 'Pending'\n          CHECK(status IN ('Pending','Processing','Completed','Failed','Unknown')),\n        attempts INTEGER NOT NULL DEFAULT 0 CHECK(attempts >= 0),\n        max_attempts INTEGER NOT NULL DEFAULT 5\n          CHECK(max_attempts BETWEEN 1 AND 20),\n        available_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),\n        lease_owner TEXT,\n        lease_expires_at TIMESTAMPTZ,\n        last_error TEXT,\n        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),\n        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),\n        completed_at TIMESTAMPTZ,\n        CHECK (\n          (status = 'Processing' AND lease_owner IS NOT NULL AND lease_expires_at IS NOT NULL)\n          OR\n          (status <> 'Processing' AND lease_owner IS NULL AND lease_expires_at IS NULL)\n        )\n      )\n    ",
     "\n      CREATE INDEX IF NOT EXISTS supplier_order_outbox_pending_idx\n      ON supplier_order_outbox(available_at, id)\n      WHERE status = 'Pending'\n    ",
@@ -42,7 +42,9 @@ const SQL = Object.freeze({
     "\n    CREATE TABLE IF NOT EXISTS order_refund_ledger (\n      order_id INTEGER PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE,\n      customer_id INTEGER NOT NULL REFERENCES customers(id),\n      amount BIGINT NOT NULL CHECK(amount > 0),\n      wallet_transaction_id INTEGER UNIQUE REFERENCES wallet_transactions(id),\n      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()\n    )\n  ",
     "\n    WITH legacy_refunds AS (\n      SELECT\n        id,\n        customer_id,\n        amount,\n        CASE\n          WHEN reference_id LIKE 'ORDER_REFUND:%'\n            AND split_part(reference_id,':',1)='ORDER_REFUND'\n            AND char_length(split_part(reference_id,':',2)) BETWEEN 1 AND 10\n            AND translate(split_part(reference_id,':',2),'0123456789','')=''\n          THEN\n            CASE\n              WHEN split_part(reference_id,':',2)::NUMERIC BETWEEN 1 AND 2147483647\n              THEN split_part(reference_id,':',2)::INTEGER\n            END\n        END AS order_id\n      FROM wallet_transactions\n      WHERE transaction_type='REFUND'\n    )\n    INSERT INTO order_refund_ledger(order_id,customer_id,amount,wallet_transaction_id)\n    SELECT DISTINCT ON (legacy_refunds.order_id)\n      legacy_refunds.order_id,\n      legacy_refunds.customer_id,\n      legacy_refunds.amount,\n      legacy_refunds.id\n    FROM legacy_refunds\n    JOIN orders ON orders.id=legacy_refunds.order_id\n    WHERE legacy_refunds.order_id IS NOT NULL\n    ORDER BY legacy_refunds.order_id,legacy_refunds.id ASC\n    ON CONFLICT(order_id) DO NOTHING\n  "
   ]
-});
+};
+for (const statements of Object.values(SQL_DATA)) Object.freeze(statements);
+const SQL = Object.freeze(SQL_DATA);
 
 function assertTransactionClient(client) {
   if (!client || typeof client.query !== "function") {
