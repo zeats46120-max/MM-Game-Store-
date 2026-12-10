@@ -104,6 +104,7 @@ For helper records, preserve the original global invocation position and helper-
 - Inline web payloads: 42 source templates captured in `tests/fixtures/startup-inline-sql.json`.
 - Helper payloads: 28 source templates captured in `tests/fixtures/startup-helper-sql.json`.
 - Executable byte-parity tests: added for both fixture sets; tests compare exact UTF-8 bytes against the pinned source files and independently recompute each source file's Git blob SHA-1.
+- CI wiring: `.github/workflows/website-syntax.yml` runs both fixture tests explicitly with `node --test` before the full `npm test` suite; this ensures the parity checks are visible as a dedicated workflow step as well as part of the general test suite.
 - Dynamic helper interpolation: supplier outbox default is explicitly resolved to `DEFAULT_MAX_ATTEMPTS=5` and recorded in fixture metadata.
 - SHA-256 fields: populated for all 70 payloads; both Node.js parity tests now require a 64-character digest and verify it against the exact UTF-8 source bytes.
 - Independent second review: outstanding.
