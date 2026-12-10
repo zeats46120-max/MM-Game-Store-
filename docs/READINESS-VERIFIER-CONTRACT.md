@@ -1,0 +1,109 @@
+# Read-only database readiness verifier contract
+
+Date: 2026-12-10
+
+Status: implementation contract only. No runtime code, database, staging service, production service, supplier API, wallet, refund, or object storage was changed or invoked.
+
+## Purpose
+
+Normal web and supplier-worker startup must prove that the database already has the exact schema/data baseline required by the application. Startup must never create, alter, seed, repair, or backfill schema. The standalone explicit migration runner is the only migration writer.
+
+This verifier is separate from the migration runner. It is safe to call from application startup and from a read-only database role.
+
+## Public API
+
+Proposed module: `src/db/readiness.js`.
+
+Proposed API:
+
+- `verifyDatabaseReadiness({ client, manifest, requiredBaseline, logger })`
+- returns `{ ready: true, checkedVersions: [...], checkedProbes: [...] }` only after every check passes.
+- throws a typed error with a stable non-secret `code` such as `READINESS_LEDGER_MISSING`, `READINESS_VERSION_MISSING`, `READINESS_CHECKSUM_MISMATCH`, `READINESS_SCHEMA_PROBE_FAILED`, or `READINESS_DATABASE_UNAVAILABLE`.
+- never returns database URLs, SQL text, parameters, row contents, hostnames, credentials, or raw database error messages.
+
+The verifier receives an already-connected client. It must not create a pool, acquire another connection, start a transaction, or change connection/session settings. This keeps connection ownership and startup cleanup in the entrypoint.
+
+## Read-only guarantee
+
+Allowed operations are SELECT statements against:
+
+- `pg_catalog` and `information_schema`;
+- the migration ledger;
+- explicitly required application tables, using zero-row or bounded existence probes.
+
+Forbidden operations include all DDL, DML, transaction control, advisory locks, temporary tables, sequence advancement, session configuration, `SELECT ... FOR UPDATE`, and any function with side effects.
+
+The implementation must be tested with a PostgreSQL role that has CONNECT and SELECT access to the required relations but no CREATE, INSERT, UPDATE, DELETE, TRUNCATE, sequence USAGE/UPDATE, or schema ownership privileges. The verifier must pass when the schema is correct and must not be able to repair a missing object.
+
+## Required checks and order
+
+1. Database connectivity: a minimal `SELECT 1`.
+2. Ledger relation: confirm the migration ledger exists in the expected schema and its required columns/types/constraints are readable. Missing ledger is not-ready; never bootstrap it.
+3. Ledger integrity:
+   - reject duplicate versions or names;
+   - reject malformed versions, names, or checksum encodings;
+   - reject unknown versions newer than the local manifest;
+   - require every version in the required manifest exactly once;
+   - require exact immutable name and checksum equality for each version;
+   - do not rewrite, delete, or repair any ledger row.
+4. Baseline relations: confirm required pre-existing application tables (including customers, orders, packages, games, and other dependencies identified by the frozen inventory) exist before probing migration-owned objects.
+5. Migration-owned schema probes: validate every required table, column, data type, nullability, default, primary/unique/foreign/check constraint, and index against reviewed expectations. Do not treat a relation's name alone as proof of correctness.
+6. Data invariants: use bounded, read-only checks only for required seeded rows/configuration invariants. Do not assume optional supplier providers are enabled; provider seed rows must remain disabled as specified by the migration contract. Existing customer, wallet, price, game, package, and proof data must not be dumped or logged.
+7. Completion: return ready only when all required checks pass. Any mismatch fails closed.
+
+The manifest and probe definitions must be immutable, versioned, and reviewed with the migration SQL fixtures. A migration version is not ready merely because its ledger row exists; its postcondition probes must also pass.
+
+## Application startup integration
+
+### Web server
+
+- Establish the pool.
+- Connect a client and run the read-only verifier.
+- Release the verifier client.
+- Only after readiness succeeds may the server schedule proof cleanup, start background workers, install/activate operational listeners, or bind the HTTP listener.
+- On any readiness error, stop any task that was already created (preferably none), close the pool, and exit non-zero.
+- Move all current startup DDL/seed operations, including the final `game_topup_settings` statements, out of `server.pg.js` into the explicit migration manifest before removing them from startup.
+
+### Supplier worker
+
+- Preserve the explicit `ENABLE_SUPPLIER_WORKER === "true"` guard and required environment checks.
+- Establish the pool and verify readiness before constructing or starting any processor loop that can claim webhook/outbox work.
+- Remove `runOrderRefundLedgerMigration(pool)` only in the same change that installs this verifier and tests its fail-closed behavior.
+- If readiness fails or throws, close the pool exactly once and do not call webhook processing, outbox claiming, supplier adapters, refund logic, or any worker cycle.
+- If readiness succeeds, enter the existing loop; shutdown must prevent another cycle after the current one settles and close the pool exactly once.
+
+## Test contract
+
+Unit tests with a recording fake client must assert:
+
+- all verifier statements are SELECT-only and contain no forbidden SQL verbs or side-effecting constructs;
+- call order is deterministic;
+- no pool acquisition or client release is performed by the verifier;
+- missing ledger, missing version, unknown version, duplicate version, checksum drift, malformed ledger, missing relation/column/index/constraint, and failed data invariant each produce a safe typed error;
+- database errors are converted to safe error codes without leaking connection strings, parameters, SQL, or raw server messages;
+- correct schema and ledger return ready.
+
+PostgreSQL integration tests must use a disposable database and include:
+
+- read-only role success on a fully prepared schema;
+- the same role fails to mutate if the verifier implementation is accidentally changed to issue DDL/DML;
+- dropping one required relation or changing one required definition makes readiness fail;
+- checksum drift and missing ledger fail without creating or altering anything;
+- before/after snapshots prove the verifier leaves schema, rows, sequences, and ledger byte-for-byte unchanged.
+
+Entrypoint tests must prove:
+
+- web listener and cleanup scheduler do not start before readiness resolves;
+- worker processors and outbox claims do not start before readiness resolves;
+- readiness false/rejection closes the pool and no operational side effect occurs;
+- readiness true permits startup in the specified order;
+- neither entrypoint imports or calls any migration helper.
+
+## Security and operational boundaries
+
+- A readiness success is not authorization to run migrations, deploy, enable suppliers, or access production.
+- Readiness must not use a superuser connection in integration tests.
+- Do not query or print live staging/prod schema as part of implementing this contract.
+- Do not assign migration IDs, a migration lock key, or a staging database fingerprint from this document.
+- Independent review of the frozen SQL fixtures and disposable PostgreSQL rollback/retry proof remain mandatory before runtime extraction.
+- Keep the PR draft and unmerged until the complete migration runner, readiness verifier, worker/web startup refactor, and all required tests are implemented and reviewed.
