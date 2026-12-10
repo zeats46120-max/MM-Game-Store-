@@ -125,7 +125,9 @@ async function applyOne(client, migration, schema) {
     await client.query("BEGIN");
     transactionOpen = true;
     await client.query("SET LOCAL search_path TO " + validateSchema(schema) + ", pg_catalog, pg_temp");
-    await migration.up(client);
+    for (const payload of migration.payloads) {
+      await client.query(payload);
+    }
     if (typeof migration.verify !== "function") {
       throw new Error("MIGRATION_SCHEMA_VERIFICATION_REQUIRED");
     }
