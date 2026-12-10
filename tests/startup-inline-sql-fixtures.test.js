@@ -43,8 +43,7 @@ test("inline startup SQL fixtures preserve exact source payload bytes and order"
     assert.equal(record.payload.byteLength, sourceBytes.length, `${record.id} byte length`);
 
     const digest = crypto.createHash("sha256").update(sourceBytes).digest("hex");
-    if (record.payload.sha256 !== null) {
-      assert.equal(record.payload.sha256, digest, `${record.id} SHA-256`);
-    }
+    assert.match(record.payload.sha256, /^[a-f0-9]{64}$/, `${record.id} SHA-256 must be populated`);
+    assert.equal(record.payload.sha256, digest, `${record.id} SHA-256`);
   }
 });
