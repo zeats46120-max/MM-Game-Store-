@@ -64,7 +64,13 @@ test("machine-readable schema candidate covers every frozen fixture exactly once
   assert.ok(position("WAL-016") < position("PRT-001"));
   assert.ok(position("PRT-005") < position("ORF-001"));
   assert.ok(position("ORF-002") < position("WEB-040"));
-  assert.match(candidate.executionOrderStatus, /provisional/);
+  assert.match(candidate.executionOrderStatus, /verified against server\\.pg\\.js/);
+  assert.deepEqual(candidate.baselineRelations.map(item => item.name),
+    ["customers", "games", "packages", "orders"]);
+  assert.ok(candidate.baselineRelations.every(item =>
+    item.requiredColumns.length > 0 && item.requiredColumns.includes("id")
+  ));
+  assert.match(candidate.baselineRelationStatus, /complete baseline table definitions.*not established/);
 });
 
 test("candidate relation columns and constraint fragments match exact CREATE TABLE fixtures", () => {
@@ -133,4 +139,21 @@ test("serial sequence candidates cover every SERIAL declaration with exact owner
   assert.deepEqual(candidate.sequenceCandidates, expected);
   assert.equal(candidate.sequenceCandidates.length, 18);
   assert.ok(candidate.sequenceCandidates.every(item => item.expectedSequenceName.length <= 63));
+});
+
+test("candidate execution order is frozen to reviewed startup and helper order", () => {
+  assert.deepEqual(candidate.executionOrder, [
+    ...Array.from({ length: 34 }, (_, i) => "WEB-" + String(i + 1).padStart(3, "0")),
+    "OUT-001", "OUT-002", "OUT-003",
+    "WEB-035", "WEB-036", "WEB-037", "WEB-038",
+    "PWI-001", "PWI-002",
+    "WEB-039",
+    ...Array.from({ length: 16 }, (_, i) => "WAL-" + String(i + 1).padStart(3, "0")),
+    ...Array.from({ length: 5 }, (_, i) => "PRT-" + String(i + 1).padStart(3, "0")),
+    "ORF-001", "ORF-002", "WEB-040", "WEB-041", "WEB-042"
+  ]);
+  assert.equal(candidate.executionOrderSource.applicationEntrypoint, "server.pg.js");
+  assert.equal(candidate.executionOrderSource.reviewedRef, "fix/staging-proof-cleanup-guard");
+  assert.equal(candidate.executionOrderSource.transactionLockPreserved,
+    "wallet helper acquires pg_advisory_xact_lock(74125,1) before WAL-001..WAL-016");
 });
