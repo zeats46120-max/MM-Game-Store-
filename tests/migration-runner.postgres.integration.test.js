@@ -120,6 +120,7 @@ test("runner ignores a shadow ledger earlier in search_path and applies only to 
       await setup.query('CREATE TABLE "' + shadow + '".mmgs_schema_migrations (version BIGINT PRIMARY KEY, name TEXT UNIQUE, checksum CHAR(64), execution_ms BIGINT)');
       await setup.query('INSERT INTO "' + shadow + '".mmgs_schema_migrations VALUES (77, $1, $2, 0)', ["decoy-ledger", "d".repeat(64)]);
       await setup.query('SET search_path TO "' + shadow + '", "' + target + '"');
+      await setup.query("CREATE TEMP TABLE isolated_target(id INTEGER PRIMARY KEY)");
     } finally {
       setup.release();
     }
@@ -130,7 +131,7 @@ test("runner ignores a shadow ledger earlier in search_path and applies only to 
       "CREATE TABLE isolated_target(id INTEGER PRIMARY KEY)",
       async client => { await client.query("CREATE TABLE isolated_target(id INTEGER PRIMARY KEY)"); },
       async client => {
-        const result = await client.query("SELECT to_regclass('isolated_target') IS NOT NULL AS present");
+        const result = await client.query("SELECT to_regclass('isolated_target') = to_regclass('" + target + ".isolated_target') AS present");
         return result.rows[0].present === true;
       }
     );
