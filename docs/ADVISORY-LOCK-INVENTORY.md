@@ -44,7 +44,7 @@ The branch tree at the reviewed base contained 71 tracked JavaScript/TypeScript/
 
 This does **not** prove absence of indirect lock acquisition through dynamically assembled SQL, imported third-party code, generated code, or helper abstractions whose implementation does not contain the searched terms. A final implementation review must trace database query wrappers and dynamic SQL construction, and re-run the scan against the exact final implementation commit before reserving a key.
 
-The migration-gate design was also cross-checked against the current `package.json`: there is no `db:migrate` or `db:verify` script yet. The wallet migration integration test is skipped unless `TEST_DATABASE_URL` is configured, so a green default CI run alone does not establish that wallet migration integration behavior ran against PostgreSQL. No migration runner or runtime migration code has been implemented by this audit.
+The migration-gate design was also cross-checked against the current `package.json`: there is no `db:migrate` or `db:verify` script yet. The wallet migration integration test is skipped when `TEST_DATABASE_URL` is absent; however, the dedicated `.github/workflows/postgres-integration.yml` job explicitly provisions PostgreSQL 16 and sets `TEST_DATABASE_URL`, then runs `tests/wallet-migrations.integration.test.js`. Therefore a successful run of that named PostgreSQL workflow does execute the wallet migration compatibility test against its disposable CI database. A green syntax/unit workflow by itself does not prove that integration behavior ran. No migration runner or runtime migration code has been implemented by this audit.
 
 ## What remains before selecting a migration lock
 
