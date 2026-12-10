@@ -136,7 +136,7 @@ API: `verifySchemaCatalog({ client, schema, expected }) -> boolean`.
 The isolated catalog comparison primitive now issues four static, parameterized SELECTs against `pg_catalog` and requires an explicit schema identifier plus a deeply frozen expected descriptor. It compares:
 
 - Relation kind and persistence.
-- Every non-dropped column's formatted type, nullability, identity/generated markers, and default expression.
+- Every non-dropped column's formatted type, nullability, identity/generated markers, default expression, and collation name/schema/provider/determinism (or explicit absence for non-collatable types).
 - Every table constraint's name, type, normalized definition, validation state, deferrability, initial-deferred state, and inheritance flag.
 - Every index's normalized definition, validity/readiness/liveness, uniqueness, primary/exclusion status, and NULLS NOT DISTINCT flag.
 - Every owned serial/identity sequence's name, owning relation/column, integer type, start/increment/min/max/cache values, cycle flag, and ownership dependency type.
