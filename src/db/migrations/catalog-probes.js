@@ -2,7 +2,7 @@
 
 const CATALOG_QUERIES = Object.freeze({
   relations: `
-    SELECT c.relname AS name, c.relkind AS kind
+    SELECT c.relname AS name, c.relkind AS kind, c.relpersistence AS persistence
     FROM pg_catalog.pg_class AS c
     JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
     WHERE n.nspname = $1 AND c.relname = ANY($2::text[])
@@ -25,7 +25,7 @@ const CATALOG_QUERIES = Object.freeze({
     SELECT c.relname AS relation, con.conname AS name,
            con.contype AS type,
            pg_catalog.pg_get_constraintdef(con.oid, true) AS definition,
-           con.convalidated AS validated
+           con.convalidated AS validated, con.condeferrable AS deferrable,\n           con.condeferred AS initially_deferred, con.connoinherit AS no_inherit
     FROM pg_catalog.pg_constraint AS con
     JOIN pg_catalog.pg_class AS c ON c.oid = con.conrelid
     JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
@@ -35,7 +35,7 @@ const CATALOG_QUERIES = Object.freeze({
   indexes: `
     SELECT t.relname AS relation, i.relname AS name,
            pg_catalog.pg_get_indexdef(ix.indexrelid, 0, true) AS definition,
-           ix.indisvalid AS valid, ix.indisready AS ready
+           ix.indisvalid AS valid, ix.indisready AS ready,\n           ix.indislive AS live, ix.indisunique AS unique_index,\n           ix.indisprimary AS primary_index, ix.indisexclusion AS exclusion_index,\n           ix.indnullsnotdistinct AS nulls_not_distinct
     FROM pg_catalog.pg_index AS ix
     JOIN pg_catalog.pg_class AS t ON t.oid = ix.indrelid
     JOIN pg_catalog.pg_class AS i ON i.oid = ix.indexrelid
@@ -119,7 +119,7 @@ async function verifySchemaCatalog({ client, schema, expected }) {
     client.query(CATALOG_QUERIES.indexes, params)
   ]);
   const expectedRelations = expected.relations.map(item => ({
-    name: item.name, kind: item.kind
+    name: item.name, kind: item.kind, persistence: item.persistence
   }));
   const expectedColumns = expected.relations.flatMap(relation => relation.columns.map(column => ({
     relation: relation.name,
@@ -142,14 +142,14 @@ async function verifySchemaCatalog({ client, schema, expected }) {
     valid: item.valid,
     ready: item.ready
   })));
-  return sameRows(relations.rows, expectedRelations, ["name", "kind"]) &&
+  return sameRows(relations.rows, expectedRelations, ["name", "kind", "persistence"]) &&
     sameRows(columns.rows, expectedColumns,
-      ["relation", "name", "data_type", "not_null", "default_expression"],
+      ["relation", "name", "data_type", "not_null", "identity_kind", "generated_kind", "default_expression"],
       ["default_expression"]) &&
     sameRows(constraints.rows, expectedConstraints,
-      ["relation", "name", "type", "definition", "validated"], ["definition"]) &&
+      ["relation", "name", "type", "definition", "validated", "deferrable", "initially_deferred", "no_inherit"], ["definition"]) &&
     sameRows(indexes.rows, expectedIndexes,
-      ["relation", "name", "definition", "valid", "ready"], ["definition"]);
+      ["relation", "name", "definition", "valid", "ready", "live", "unique_index", "primary_index", "exclusion_index", "nulls_not_distinct"], ["definition"]);
 }
 
 module.exports = Object.freeze({
