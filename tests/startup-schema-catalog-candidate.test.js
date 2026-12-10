@@ -76,3 +76,35 @@ test("baseline probe requires all four external id columns to be non-null unique
     schema: "public"
   }), false);
 });
+
+test("startup data invariant probe is bounded, SELECT-only, and literal-true", async () => {
+  const { DATA_INVARIANT_QUERY, REQUIRED_INVARIANTS, verifyStartupDataInvariants } =
+    require("../src/db/migrations/data-invariants");
+  const { assertReadOnlyQuery } = require("../src/db/migrations/readiness");
+  assertReadOnlyQuery(DATA_INVARIANT_QUERY);
+  assert.equal(REQUIRED_INVARIANTS.length, 5);
+  assert.equal(await verifyStartupDataInvariants({
+    query: async sql => {
+      assert.equal(sql, DATA_INVARIANT_QUERY);
+      return { rows: [{
+        pricing_settings_present: true,
+        supplier_slots_present: true,
+        payment_methods_present: true,
+        package_usd_prices_complete: true,
+        game_topup_settings_complete: true
+      }] };
+    }
+  }), true);
+  assert.equal(await verifyStartupDataInvariants({
+    query: async () => ({ rows: [{
+      pricing_settings_present: true,
+      supplier_slots_present: true,
+      payment_methods_present: true,
+      package_usd_prices_complete: false,
+      game_topup_settings_complete: true
+    }] })
+  }), false);
+  assert.equal(await verifyStartupDataInvariants({
+    query: async () => ({ rows: [{ ...Object.fromEntries(REQUIRED_INVARIANTS.map(k => [k, 1])) }] })
+  }), false);
+});
