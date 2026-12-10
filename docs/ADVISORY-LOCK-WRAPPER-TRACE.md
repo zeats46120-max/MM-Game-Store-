@@ -46,6 +46,25 @@ Search both SQL function spellings and call sites, then manually trace every can
 3. `proof-storage/reference-lock.js` uses the one-bigint `hashtextextended($1, 0)` transaction-lock form. PostgreSQL treats the one-bigint and two-integer key forms as distinct lock-tag forms.
 4. The migration runner needs a session-level lock held across multiple migration transactions on one dedicated connection. Its key is still deliberately unassigned. The runner must not reuse `(74125, 1)`, `(74124, 1)`, or a package-scoped key.
 
+## Exact-commit tracked-source scan
+
+A supplemental automated text scan was run against commit `8d554606e61acd5bc37018c13f4fc9f7d859d419`. The recursive Git tree was not truncated and contained **77 tracked JavaScript/TypeScript/SQL/shell source and test files** (not 75). All 77 files were fetched and scanned for direct advisory-lock spellings and database query call sites. Production source files were also scanned for common generic SQL-wrapper signatures (functions/arrow functions accepting SQL/query text, query method call/apply indirection, and query destructuring).
+
+Direct advisory-lock findings in the tracked tree:
+
+| File | Direct expression | Occurrences / context |
+|---|---|---|
+| `server.pg.js` | `pg_advisory_xact_lock(74124,1)` | 11 occurrences; pricing/supplier mapping transaction coordination. |
+| `server.pg.js` | `pg_advisory_xact_lock(74123,$1::int)` | 1 occurrence; package-scoped coordination. |
+| `server.pg.js` | `pg_advisory_xact_lock(74125,hashtext($1))` | 1 occurrence; customer order idempotency coordination. |
+| `wallet-migrations.js` | `pg_advisory_xact_lock(74125,1)` | 1 occurrence; wallet schema migration. |
+| `proof-storage/reference-lock.js` | `pg_advisory_xact_lock(hashtextextended($1,0))` | 1 occurrence; one-bigint proof-reference transaction lock. |
+| `tests/customer-order-idempotency.integration.test.js` | `pg_advisory_xact_lock(74125,hashtext($1))` | Test fixture exercising the order-idempotency lock. |
+
+No existing `pg_advisory_lock(...)` session-level call was found in the 77 tracked files. No production generic SQL/query wrapper matching the scanned signatures was found; production query execution is through explicit `.query(...)` calls on `pg.Pool`/client objects. The tests include local query helpers, but those are test harnesses rather than production database adapters.
+
+This updates the file-count observation from the earlier eight-file supplemental pass. It is still a static text scan, not a PostgreSQL runtime trace or independent reviewer sign-off. It cannot prove that arbitrary future/dynamically generated code or dependencies will never acquire locks. Re-run the scan on the exact commit that adds the migration runner and have an independent reviewer reproduce it. The migration session-lock key remains unassigned.
+
 ## Gate before assigning the runner lock key
 
 - Complete a fresh, exact-commit scan across every tracked source/test file.
