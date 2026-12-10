@@ -14,6 +14,7 @@ No database connection or SQL execution was performed.
 | `server.pg.js` | `pg_advisory_xact_lock(74123, $1::int)` | Two-integer transaction lock scoped to a package ID. |
 | `server.pg.js` | `pg_advisory_xact_lock(74125, hashtext($1))` | Two-integer transaction lock scoped to the customer order idempotency key (`customerId:idempotencyKey`). |
 | `wallet-migrations.js` | `pg_advisory_xact_lock(74125, 1)` | Two-integer transaction lock protecting wallet schema migration. |
+| `src/db/migrations/legacy-helper-callbacks.js` | `pg_advisory_xact_lock(74125,1)` | Extracted caller-owned wallet schema callback; preserves the same transaction lock on the supplied migration client. |
 | `proof-storage/reference-lock.js` | `pg_advisory_xact_lock(hashtextextended($1, 0))` | Single-bigint transaction lock derived from an opaque proof-storage reference; shared by proof-reference writers and orphan deletion. |
 
 The pricing/package locks are also acquired in multiple route handlers in `server.pg.js`; those are repeated uses of the same lock keys, not separate key reservations.
