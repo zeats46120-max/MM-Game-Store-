@@ -16,7 +16,10 @@ function makeMigration(version, name, sql, options = {}) {
     ...fields,
     checksum: computeMigrationChecksum(fields),
     up: async client => client.query("EXECUTE " + sql),
-    ...(options.verify ? { verify: async client => client.query("VERIFY " + sql) } : {})
+    ...(options.verify ? { verify: async client => {
+      await client.query("VERIFY " + sql);
+      return options.verifyResult === undefined ? true : options.verifyResult;
+    } } : {})
   });
 }
 
@@ -182,6 +185,28 @@ test("failed migration rolls back and retry applies exactly once", async () => {
   const result = await runMigrations({ pool, manifest, mode: "apply", lockKey: LOCK_KEY_FOR_TESTS_ONLY });
   assert.equal(result.applied, 2);
   assert.deepEqual(client.ledger.map(row => row.version), [1, 2]);
+});
+
+test("migration postcondition must return literal true or the transaction rolls back", async () => {
+  for (const verifyResult of [false, undefined, null, 1, "true", {}]) {
+    const migration = makeMigration(1, "verified-schema", "SCHEMA", {
+      verify: true,
+      verifyResult
+    });
+    const client = new FakeClient();
+    await assert.rejects(
+      runMigrations({
+        pool: makePool(client),
+        manifest: Object.freeze([migration]),
+        mode: "apply",
+        lockKey: LOCK_KEY_FOR_TESTS_ONLY
+      }),
+      /MIGRATION_SCHEMA_VERIFICATION_FAILED/
+    );
+    assert.deepEqual(client.ledger, []);
+    assert.equal(client.events.some(event => event.sql === "ROLLBACK"), true);
+    assert.equal(client.locked, false);
+  }
 });
 
 test("ledger insert failure rolls back migration work and does not leave an applied row", async () => {
