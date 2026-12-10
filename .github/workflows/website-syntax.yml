@@ -3,7 +3,7 @@ name: Website syntax checks
 on:
   workflow_dispatch:
   pull_request:
-    branches: [main]
+    branches: [main, feat/r2-proof-storage-implementation]
   push:
     branches: [main]
 
