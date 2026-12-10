@@ -13,7 +13,7 @@ This is not an independent review, a SQL parser, or a runtime database trace. Te
 
 ## Advisory-lock and query-boundary findings
 
-Direct production advisory-lock expressions are confined to these three source files:
+Direct production advisory-lock expressions are confined to these four source files after adding the caller-owned wallet migration callback:
 
 | File | Lock expression | Purpose / required preservation |
 |---|---|---|
@@ -21,6 +21,7 @@ Direct production advisory-lock expressions are confined to these three source f
 | `server.pg.js` | `pg_advisory_xact_lock(74123,$1::int)` | Package-scoped coordination; keep unchanged. |
 | `server.pg.js` | `pg_advisory_xact_lock(74125,hashtext($1))` | Customer order idempotency coordination; keep unchanged. |
 | `wallet-migrations.js` | `pg_advisory_xact_lock(74125,1)` | Wallet schema migration lock; preserve transaction scope and execute on the runner-owned transaction client after extraction. |
+| `src/db/migrations/legacy-helper-callbacks.js` | `pg_advisory_xact_lock(74125,1)` | Same existing wallet transaction lock preserved by the extracted callback; this is not a new lock-key reservation. |
 | `proof-storage/reference-lock.js` | `pg_advisory_xact_lock(hashtextextended($1, 0))` | S3 proof-reference transaction lock; unrelated to startup migration locking. |
 
 No production generic SQL adapter/wrapper that accepts arbitrary SQL and hides query execution was identified in the reviewed source. Production database access is through explicit `.query(...)` calls on pool/client objects. This is a bounded source finding, not proof about future dynamic code or dependency internals.
