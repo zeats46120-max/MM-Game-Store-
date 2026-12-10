@@ -80,9 +80,10 @@ The current module constructs its PacketUP client and worker object before `main
 
 ## Caller-owned helper callback building blocks
 
-After the source review, `src/db/migrations/legacy-sql-payloads.js` and `src/db/migrations/legacy-helper-callbacks.js` were added as isolated, not-yet-wired implementation building blocks. The payload catalog contains all 70 frozen startup SQL strings without assigning versions or transaction groups. The callback module exports five client-only callbacks for supplier outbox, PacketUP webhook inbox, wallet schema, proof-retention schema, and refund-ledger schema.
+After the source review, `src/db/migrations/legacy-sql-payloads.js`, `src/db/migrations/legacy-inline-callbacks.js`, and `src/db/migrations/legacy-helper-callbacks.js` were added as isolated, not-yet-wired implementation building blocks. The payload catalog contains all 70 frozen startup SQL strings without assigning versions or transaction groups. The inline callback executes one WEB statement at a time; the helper callback module exports five client-only migration callbacks for supplier outbox, PacketUP webhook inbox, wallet schema, proof-retention schema, and refund-ledger schema.
 
 - The 70 runtime SQL strings are checked against fixture IDs, exact text, UTF-8 byte lengths, and SHA-256 digests.
+- The 42 inline statements are executed individually by a caller-owned-client function; tests prove helper fixture IDs cannot be passed to that WEB-only function.
 - The 28 helper statements emitted by the callbacks are compared byte-for-byte with their frozen fixture payloads.
 - The wallet callback first takes the existing transaction-scoped `(74125,1)` lock on the supplied client.
 - The callbacks do not acquire/release connections or issue BEGIN/COMMIT/ROLLBACK. Transaction and ledger ownership remain reserved for the future runner.
