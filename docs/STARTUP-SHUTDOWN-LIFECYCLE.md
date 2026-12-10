@@ -42,6 +42,13 @@ Focused tests cover:
 
 The supplier worker has two legitimate failure/shutdown paths: the polling loop's `finally` block and the top-level startup failure handler. Both now use `createPoolCloseOnce(pool)`, which memoizes the first close promise. Concurrent or subsequent calls share the same promise, including a rejected close result, so the failure handler cannot accidentally invoke `pool.end()` a second time if the first close itself rejects. Focused tests cover concurrent callers, rejection memoization, and invalid pool input.
 
+
+### Session-store schema and maintenance boundary
+
+The session middleware currently enables `connect-pg-simple`'s `createTableIfMissing` option. This creates a hidden schema-bootstrap path outside the 70 captured startup SQL fixtures. The explicit migration/readiness scope must include the session table and expiry index, and the middleware must use `createTableIfMissing: false` once provisioned. A missing session table must fail readiness before HTTP listen rather than being silently created by the first session lookup.
+
+The adapter also schedules expired-session pruning from its session lookup path. Treat that DELETE as runtime maintenance: it may only become active after the readiness gate and listener activation. It is not a migration callback and must never run during migration apply or readiness verification.
+
 ## Remaining limitation
 
 The general stop-task await currently has no separate per-task deadline. A future implementation must choose a bounded shutdown policy carefully: timing out a cleanup task and closing its dependencies while that task is still running can create new races. Do not add a blind timeout that closes the pool underneath active work. The process-level shutdown deadline and forced-exit policy must be designed with explicit handling of unfinished tasks.
