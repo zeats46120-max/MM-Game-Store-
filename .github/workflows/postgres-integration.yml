@@ -60,5 +60,7 @@ jobs:
         run: node --test tests/migration-helper-callbacks.postgres.integration.test.js
       - name: Run migration readiness read-only role integration test
         run: node --test tests/migration-readiness.postgres.integration.test.js
+      - name: Replay all historical startup SQL fixtures on disposable PostgreSQL
+        run: node --test tests/startup-fixture-replay.postgres.integration.test.js
       - name: Run migration runner PostgreSQL integration tests
         run: node --test tests/migration-runner.postgres.integration.test.js
