@@ -17,11 +17,12 @@ function freezeExpected() {
     columns: Object.freeze([
       Object.freeze({
         name: "id", dataType: "integer", notNull: true,
-        identityKind: "", generatedKind: "", defaultExpression: null
+        identityKind: "", generatedKind: "", defaultExpression: null, collation: null
       }),
       Object.freeze({
         name: "label", dataType: "text", notNull: false,
-        identityKind: "", generatedKind: "", defaultExpression: "'ok'::text"
+        identityKind: "", generatedKind: "", defaultExpression: "'ok'::text",
+        collation: Object.freeze({ name: "default", schema: "pg_catalog", provider: "d", deterministic: true })
       })
     ]),
     constraints: Object.freeze([
@@ -53,9 +54,11 @@ function createClient(overrides = {}) {
     sequences: [],
     columns: [
       { relation: "catalog_probe", name: "id", data_type: "integer", not_null: true,
-        identity_kind: "", generated_kind: "", default_expression: null },
+        identity_kind: "", generated_kind: "", default_expression: null, collation_name: null,
+        collation_schema: null, collation_provider: null, collation_deterministic: null },
       { relation: "catalog_probe", name: "label", data_type: "text", not_null: false,
-        identity_kind: "", generated_kind: "", default_expression: "'ok'::text" }
+        identity_kind: "", generated_kind: "", default_expression: "'ok'::text", collation_name: "default",
+        collation_schema: "pg_catalog", collation_provider: "d", collation_deterministic: true }
     ],
     constraints: [
       { relation: "catalog_probe", name: "catalog_probe_pkey", type: "p",
@@ -102,7 +105,8 @@ test("catalog verifier fails closed when any catalog property drifts", async () 
   const cases = [
     { relations: [] },
     { columns: [{ relation: "catalog_probe", name: "id", data_type: "bigint", not_null: true,
-      identity_kind: "", generated_kind: "", default_expression: null }] },
+      identity_kind: "", generated_kind: "", default_expression: null, collation_name: null,
+      collation_schema: null, collation_provider: null, collation_deterministic: null }] },
     { sequences: [{ name: "catalog_probe_id_seq", relation: "catalog_probe", column_name: "id",
       data_type: "integer", start_value: "1", increment_by: "2", min_value: "1", max_value: "2147483647",
       cache_size: "1", cycle: false, ownership_kind: "a" }] },
