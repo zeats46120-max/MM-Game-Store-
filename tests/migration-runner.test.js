@@ -254,3 +254,25 @@ test("lock release failure is reported and the dedicated client is still closed"
   );
   assert.ok(client.releaseError instanceof Error);
 });
+
+
+test("ambiguous session-lock acquisition failure discards the dedicated client", async () => {
+  const client = new FakeClient();
+  client.query = async function(sql, params = []) {
+    this.events.push({ sql: String(sql).trim(), params });
+    if (String(sql).includes("pg_advisory_lock")) {
+      throw new Error("connection lost during lock acquisition");
+    }
+    return { rows: [] };
+  };
+  await assert.rejects(
+    runMigrations({
+      pool: makePool(client),
+      manifest: Object.freeze([makeMigration(1, "first-schema", "FIRST")]),
+      mode: "apply",
+      lockKey: LOCK_KEY_FOR_TESTS_ONLY
+    }),
+    /connection lost during lock acquisition/
+  );
+  assert.ok(client.releaseError instanceof Error);
+});
