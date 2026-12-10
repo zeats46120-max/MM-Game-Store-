@@ -53,6 +53,18 @@ test("machine-readable schema candidate covers every frozen fixture exactly once
   assert.equal(allIds.length, 70);
   assert.equal(new Set(allIds).size, 70);
   assert.deepEqual([...allIds].sort(), fixtures.map(item => item.id).sort());
+  assert.equal(candidate.executionOrder.length, 70);
+  assert.equal(new Set(candidate.executionOrder).size, 70);
+  assert.deepEqual([...candidate.executionOrder].sort(), fixtures.map(item => item.id).sort());
+  const position = id => candidate.executionOrder.indexOf(id);
+  assert.ok(position("OUT-001") < position("WEB-035"));
+  assert.ok(position("WEB-038") < position("PWI-001"));
+  assert.ok(position("PWI-002") < position("WEB-039"));
+  assert.ok(position("WEB-039") < position("WAL-001"));
+  assert.ok(position("WAL-016") < position("PRT-001"));
+  assert.ok(position("PRT-005") < position("ORF-001"));
+  assert.ok(position("ORF-002") < position("WEB-040"));
+  assert.match(candidate.executionOrderStatus, /provisional/);
 });
 
 test("candidate relation columns and constraint fragments match exact CREATE TABLE fixtures", () => {
