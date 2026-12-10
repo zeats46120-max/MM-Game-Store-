@@ -149,14 +149,30 @@ function createS3ProofStorage({ client, bucket, commands = {} }) {
         MaxKeys: maxKeys,
         ...(continuationToken ? { ContinuationToken: continuationToken } : {})
       }));
+      if (!result || typeof result.IsTruncated !== "boolean" ||
+          (result.Contents != null && !Array.isArray(result.Contents))) {
+        throw proofStorageError(
+          "PROOF_STORAGE_LIST_RESPONSE_INVALID",
+          "Proof storage returned an invalid object listing page"
+        );
+      }
+      const nextContinuationToken = result.NextContinuationToken || null;
+      if ((result.IsTruncated && (typeof nextContinuationToken !== "string" ||
+            nextContinuationToken.length < 1 || nextContinuationToken.length > 4096)) ||
+          (!result.IsTruncated && nextContinuationToken !== null)) {
+        throw proofStorageError(
+          "PROOF_STORAGE_LIST_TOKEN_INVALID",
+          "Proof storage returned inconsistent listing pagination metadata"
+        );
+      }
       return {
         objects: (result.Contents || []).map(item => ({
           key: item.Key,
           size: Number.isSafeInteger(Number(item.Size)) ? Number(item.Size) : null,
           lastModified: item.LastModified || null
         })),
-        isTruncated: result.IsTruncated === true,
-        nextContinuationToken: result.NextContinuationToken || null
+        isTruncated: result.IsTruncated,
+        nextContinuationToken
       };
     },
 
