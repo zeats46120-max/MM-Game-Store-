@@ -179,3 +179,37 @@ The lock inventory already notes that application code also uses the two-integer
 ### Remaining parity work
 
 This list is an ordered semantic fixture, not yet a byte-for-byte SQL fixture. Exact SQL payload capture, the full 42-statement inline startup mapping, and an independent reviewer comparison remain mandatory before extraction or runtime changes.
+
+
+## Inline startup SQL ordered map (frozen source checkpoint)
+
+Source: `server.pg.js`, blob `d61e2744256e4cc7846bee1f9121828547819ee9`, `start()` body beginning at line 3063. A mechanical extraction found 43 direct `await pool.query(...)` calls: connectivity probe #1 plus migration statements #2–#43. The following is the ordered grouping map; the source blob remains the authority for exact SQL text.
+
+| Proposed logical group | Query ordinals | Source lines | Scope / parity-sensitive behavior |
+|---|---:|---:|---|
+| Customer visit tracking | #2–#3 | 3066, 3076 | Table, uniqueness and date/customer index. |
+| Store pricing settings and package USD normalization | #4–#8 | 3082–3113 | Defaults inserted with conflict-no-op; additive `price_usd`; conditional precision conversion; null-only backfill using the existing 6000 rate. |
+| Supplier provider, mappings, catalogs and supplier price history | #9–#17 | 3120–3213 | Preserve all FKs, uniqueness, nullable supplier codes, partial unique catalog-code predicates and index ordering. |
+| Store package price history and pricing settings history | #18–#23 | 3219–3262 | Preserve history columns, additive source/title columns, nullable supplier-cost alterations and descending history indexes. |
+| Catalog-backed mapping evolution | #24–#29 | 3268–3291 | Preserve nullability changes, additive catalog FKs with `ON DELETE SET NULL`, and both catalog indexes. |
+| Supplier order attempts | #30–#35 | 3296–3331 | Preserve initial order table shape, provider/status index, removal of old one-order constraint, attempt default/check, unique order-attempt index and history index. |
+| Customer idempotency and supplier attempt reconciliation | #36–#39 | 3338–3363, 3370 | Preserve request-key length check, request hash, reconciliation uniqueness/FKs, order index, and package mapping package index. |
+| Disabled supplier provider seeds | #40 | 3377 | HEXZ, PACKETUP and IMOTOP inserted disabled with `ON CONFLICT(code) DO NOTHING`; never overwrite existing enabled/configuration values. |
+| Game top-up settings | #41–#43 | 3405–3421 | Create table, additive server-input columns, then insert missing game rows only; preserve existing per-game configuration. |
+
+Query #1 at line 3064 is `SELECT 1` and must remain a connectivity check, not be copied into a migration version.
+
+### Extraction and verification requirements
+
+- Keep this ordinal map as a review aid only. The final parity fixture must store the complete original SQL payload for each ordinal, including dollar-quoted `DO $$` body, literals, checks, defaults, casts, FK actions, partial-index predicates and exact ordering.
+- The current grouping is a candidate extraction boundary, not a claim that each row is already an approved migration version. Validate dependencies against the full 17-group plan before assigning immutable version IDs.
+- Each logical group must be applied in its own transaction with its ledger row; do not combine all startup statements into one transaction because the legacy startup used separate implicit transactions and partial earlier commits are observable behavior.
+- Preserve all conflict behavior and avoid overwriting customer/admin settings. Seed rows are insert-if-missing only.
+- For the conditional precision `DO $$` block, test both branches: already-correct numeric precision and legacy precision requiring conversion. Verify existing non-null package values are not overwritten by the subsequent null-only backfill.
+- For supplier order constraint evolution, test a database containing the old unique constraint and a database where it is already absent; test duplicate order attempts with distinct attempt numbers and rejection of duplicate (order_id, attempt_number).
+- For game top-up settings, test both pre-existing customized rows and missing game rows; the seed must not reset customized values.
+- A full fixture generator should emit ordinal, source line, raw SQL, SHA-256 of raw SQL, and owning migration ID. Recompute against the exact final frozen source commit and require independent reviewer sign-off.
+
+### Status
+
+The nine logical groups above account for all 42 inline startup DDL/DML calls (#2–#43). This is an ordered source map based on the pinned blob, not yet the required raw-SQL fixture or a database-executed parity proof. No runtime source was edited and no SQL was executed.
