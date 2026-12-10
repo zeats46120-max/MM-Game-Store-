@@ -12,10 +12,11 @@ test("session store migration callback creates the exact schema on disposable Po
   skip: !connectionString && "TEST_DATABASE_URL is required"
 }, async () => {
   const pool = new Pool({ connectionString, max: 1 });
-  const client = await pool.connect();
+  let client;
   const schema = "session_store_test_" + crypto.randomBytes(6).toString("hex");
   let transactionOpen = false;
   try {
+    client = await pool.connect();
     await client.query("BEGIN");
     transactionOpen = true;
     await client.query('CREATE SCHEMA "' + schema + '"');
@@ -50,8 +51,8 @@ test("session store migration callback creates the exact schema on disposable Po
       /USING btree \(expire\)/i);
     assert.equal(await client.query("SELECT COUNT(*)::int AS count FROM session").then(r => r.rows[0].count), 0);
   } finally {
-    if (transactionOpen) await client.query("ROLLBACK").catch(() => {});
-    client.release();
+    if (transactionOpen && client) await client.query("ROLLBACK").catch(() => {});
+    client?.release();
     await pool.end();
   }
 });
