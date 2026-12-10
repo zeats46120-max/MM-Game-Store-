@@ -59,7 +59,7 @@ const SESSION_STORE_CATALOG = freeze({
       validated: true,
       deferrable: false,
       initiallyDeferred: false,
-      noInherit: false
+      noInherit: true
     }],
     indexes: [
       {
