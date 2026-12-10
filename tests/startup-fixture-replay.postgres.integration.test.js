@@ -6,9 +6,19 @@ const crypto = require("node:crypto");
 const { Pool } = require("pg");
 const PAYLOADS = require("../src/db/migrations/legacy-sql-payloads");
 const { applySessionStoreSchema } = require("../src/db/migrations/session-store-callback");
+const { CATALOG_QUERIES, verifySchemaCatalog } = require("../src/db/migrations/catalog-probes");
+const { createReadOnlyClient } = require("../src/db/migrations/readiness");
 const candidate = require("./fixtures/readiness-schema-catalog-candidate.json");
 
 const connectionString = process.env.TEST_DATABASE_URL;
+
+function deepFreeze(value) {
+  if (value && typeof value === "object" && !Object.isFrozen(value)) {
+    for (const child of Object.values(value)) deepFreeze(child);
+    Object.freeze(value);
+  }
+  return value;
+}
 
 test("all 70 captured startup SQL payloads replay in the audited interleaving on disposable PostgreSQL", {
   skip: !connectionString && "TEST_DATABASE_URL is required"
@@ -123,6 +133,79 @@ test("all 70 captured startup SQL payloads replay in the audited interleaving on
     assert.deepEqual(actualRelations, expectedRelations);
 
     await applySessionStoreSchema(client);
+
+    // Materialize the exact post-replay catalog from disposable PostgreSQL.
+    // This snapshot is a review artifact, not an automatically trusted runtime manifest.
+    const relationNames = candidate.relations.map(relation => relation.name);
+    const params = [schema, relationNames];
+    const relationRows = await client.query(CATALOG_QUERIES.relations, params);
+    const columnRows = await client.query(CATALOG_QUERIES.columns, params);
+    const sequenceRows = await client.query(CATALOG_QUERIES.sequences, params);
+    const constraintRows = await client.query(CATALOG_QUERIES.constraints, params);
+    const indexRows = await client.query(CATALOG_QUERIES.indexes, params);
+    const snapshot = {
+      relations: relationRows.rows.map(relation => ({
+        name: relation.name,
+        kind: relation.kind,
+        persistence: relation.persistence,
+        sequences: sequenceRows.rows.filter(row => row.relation === relation.name).map(row => ({
+          name: row.name,
+          column: row.column_name,
+          dataType: row.data_type,
+          startValue: row.start_value,
+          incrementBy: row.increment_by,
+          minValue: row.min_value,
+          maxValue: row.max_value,
+          cacheSize: row.cache_size,
+          cycle: row.cycle,
+          ownershipKind: row.ownership_kind
+        })),
+        columns: columnRows.rows.filter(row => row.relation === relation.name).map(row => ({
+          name: row.name,
+          dataType: row.data_type,
+          notNull: row.not_null,
+          identityKind: row.identity_kind,
+          generatedKind: row.generated_kind,
+          defaultExpression: row.default_expression,
+          collation: row.collation_name === null ? null : {
+            name: row.collation_name,
+            schema: row.collation_schema,
+            provider: row.collation_provider,
+            deterministic: row.collation_deterministic
+          }
+        })),
+        constraints: constraintRows.rows.filter(row => row.relation === relation.name).map(row => ({
+          name: row.name,
+          type: row.type,
+          definition: row.definition,
+          validated: row.validated,
+          deferrable: row.deferrable,
+          initiallyDeferred: row.initially_deferred,
+          noInherit: row.no_inherit
+        })),
+        indexes: indexRows.rows.filter(row => row.relation === relation.name).map(row => ({
+          name: row.name,
+          definition: row.definition,
+          valid: row.valid,
+          ready: row.ready,
+          live: row.live,
+          uniqueIndex: row.unique_index,
+          primaryIndex: row.primary_index,
+          exclusionIndex: row.exclusion_index,
+          nullsNotDistinct: row.nulls_not_distinct
+        }))
+      }))
+    };
+    assert.equal(snapshot.relations.length, 24);
+    assert.equal(await verifySchemaCatalog({
+      client: createReadOnlyClient(client),
+      schema,
+      expected: deepFreeze(snapshot)
+    }), true);
+    console.log("STARTUP_SCHEMA_CATALOG_SNAPSHOT_BEGIN");
+    console.log(JSON.stringify(snapshot));
+    console.log("STARTUP_SCHEMA_CATALOG_SNAPSHOT_END");
+
     const session = await client.query(
       "SELECT COUNT(*)::int AS count FROM pg_catalog.pg_tables WHERE schemaname=$1 AND tablename='session'",
       [schema]
