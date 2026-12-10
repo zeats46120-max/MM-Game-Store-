@@ -57,7 +57,7 @@ test("readiness verifier succeeds with SELECT-only role and cannot mutate schema
     await admin.query('SET search_path TO "' + schema + '"');
     await admin.query('SET ROLE ' + role);
 
-    const result = await verifyReadiness({ client: admin, manifest });
+    const result = await verifyReadiness({ client: admin, manifest, schema });
     assert.deepEqual(result, { ready: true, code: "READY", appliedCount: 1 });
 
     await assert.rejects(
