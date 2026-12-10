@@ -236,7 +236,7 @@ The following 180 column definitions are copied from the 24 frozen `CREATE TABLE
 | `PWI-001` | `supplier_webhook_events` | `provider_code TEXT NOT NULL DEFAULT 'PACKETUP' CHECK(provider_code = 'PACKETUP')` |
 | `PWI-001` | `supplier_webhook_events` | `event_type TEXT NOT NULL CHECK(event_type IN ( 'order.completed','order.partially_completed','order.failed', 'order.review','balance.credited','ping' ))` |
 | `PWI-001` | `supplier_webhook_events` | `payload JSONB NOT NULL` |
-| `PWI-001` | `supplier_webhook_events` | `payload_sha256 TEXT NOT NULL CHECK(payload_sha256 ~ '^[a-f0-9]{64}
+| `PWI-001` | `supplier_webhook_events` | `payload_sha256 TEXT NOT NULL CHECK(payload_sha256 ~ '^[a-f0-9]{64}&#36;')` |
 
 The following 91 definitions are copied from the 24 frozen `CREATE TABLE` fixture payloads, with whitespace normalized only. They are source-review evidence, not yet the final normalized `pg_catalog` expectations. Preserve each definition's key columns, check expression, FK target, and `ON DELETE` action when writing the immutable readiness manifest.
 
@@ -387,7 +387,7 @@ The following payloads include all 17 source-detected `ALTER TABLE` occurrences,
 | Fixture | Exact source payload |
 |---|---|
 | `WEB-005` | `ALTER TABLE packages ADD COLUMN IF NOT EXISTS price_usd NUMERIC(18,6)` |
-| `WEB-006` | `DO $ BEGIN IF EXISTS ( SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='packages' AND column_name='price_usd' AND (numeric_precision<>18 OR numeric_scale<>6) ) THEN ALTER TABLE packages ALTER COLUMN price_usd TYPE NUMERIC(18,6) USING price_usd::numeric(18,6); END IF; END $` |
+| `WEB-006` | `DO &#36;&#36; BEGIN IF EXISTS ( SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='packages' AND column_name='price_usd' AND (numeric_precision<>18 OR numeric_scale<>6) ) THEN ALTER TABLE packages ALTER COLUMN price_usd TYPE NUMERIC(18,6) USING price_usd::numeric(18,6); END IF; END &#36;&#36;` |
 | `WEB-019` | `ALTER TABLE store_package_price_history ADD COLUMN IF NOT EXISTS change_source TEXT NOT NULL DEFAULT 'supplier_auto', ADD COLUMN IF NOT EXISTS old_package_title TEXT` |
 | `WEB-020` | `ALTER TABLE store_package_price_history ALTER COLUMN old_supplier_cost_usd DROP NOT NULL, ALTER COLUMN new_supplier_cost_usd DROP NOT NULL` |
 | `WEB-023` | `ALTER TABLE supplier_game_mappings ALTER COLUMN supplier_game_code DROP NOT NULL` |
