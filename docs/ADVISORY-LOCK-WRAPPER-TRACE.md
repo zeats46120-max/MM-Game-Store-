@@ -10,7 +10,7 @@ No database connection or SQL execution was performed.
 
 The existing `ADVISORY-LOCK-INVENTORY.md` records a direct source-text scan of the then-reviewed 71-file source/test tree and explicitly says it does not prove the absence of indirect or dynamically assembled lock acquisition.
 
-The current branch tree contains 116 tracked files, including 75 JavaScript/TypeScript/SQL/shell source and test files. This supplemental pass fetched and inspected the following startup, worker, and proof-storage boundary modules:
+At the earlier supplemental snapshot, the branch tree contained 116 tracked files. The exact-commit scan below later corrected its source/test count to 77 at commit `8d554606e61acd5bc37018c13f4fc9f7d859d419`. The current branch now contains 140 tracked files, including 80 JavaScript/TypeScript/SQL/shell source and test files (35 production files). This supplemental pass fetched and inspected the following startup, worker, and proof-storage boundary modules:
 
 | File | Finding |
 |---|---|
@@ -46,7 +46,7 @@ Search both SQL function spellings and call sites, then manually trace every can
 3. `proof-storage/reference-lock.js` uses the one-bigint `hashtextextended($1, 0)` transaction-lock form. PostgreSQL treats the one-bigint and two-integer key forms as distinct lock-tag forms.
 4. The migration runner needs a session-level lock held across multiple migration transactions on one dedicated connection. Its key is still deliberately unassigned. The runner must not reuse `(74125, 1)`, `(74124, 1)`, or a package-scoped key.
 
-## Exact-commit tracked-source scan
+## Historical exact-commit tracked-source scan
 
 A supplemental automated text scan was run against commit `8d554606e61acd5bc37018c13f4fc9f7d859d419`. The recursive Git tree was not truncated and contained **77 tracked JavaScript/TypeScript/SQL/shell source and test files** (not 75). All 77 files were fetched and scanned for direct advisory-lock spellings and database query call sites. Production source files were also scanned for common generic SQL-wrapper signatures (functions/arrow functions accepting SQL/query text, query method call/apply indirection, and query destructuring).
 
@@ -66,6 +66,15 @@ No existing `pg_advisory_lock(...)` session-level call was found in the 77 track
 The new `tests/advisory-lock-inventory.test.js` also scans production source on every unit-test run against the reviewed fixed lock inventory. It rejects unreviewed PostgreSQL advisory lock API variants, including try-lock, shared-lock, unlock, and session-level forms; a focused regression test verifies that those spellings are recognized. The test is a source guard, not a parser for arbitrary dynamically assembled SQL.
 
 This updates the file-count observation from the earlier eight-file supplemental pass. It is still a static text scan, not a PostgreSQL runtime trace or independent reviewer sign-off. It cannot prove that arbitrary future/dynamically generated code or dependencies will never acquire locks. Re-run the scan on the exact commit that adds the migration runner and have an independent reviewer reproduce it. The migration session-lock key remains unassigned.
+
+
+## Current helper-callback lock addition
+
+The new `src/db/migrations/legacy-helper-callbacks.js` contains one occurrence of the already-reviewed wallet transaction lock `pg_advisory_xact_lock(74125,1)`. It executes before the 16 wallet fixture statements, on the caller-supplied transaction client. This is a preserved use of the existing wallet key, not a new reservation or a session-level lock.
+
+The production lock inventory test now explicitly allows exactly one occurrence in this new file and continues to reject every unreviewed advisory-lock API variant elsewhere. The current branch has 35 production source files; the earlier 34-file source audit was supplemented by direct inspection of the new callback module. The new helper callback tests compare all 28 SQL statements against the frozen fixture bytes and assert that the callbacks do not issue transaction-control statements.
+
+The complete migration-runner lock-key audit is still open. The runner key remains unassigned until the exact implementation commit is scanned and an independent reviewer reproduces the lock and wrapper trace.
 
 ## Gate before assigning the runner lock key
 
