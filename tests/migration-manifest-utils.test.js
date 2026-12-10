@@ -110,3 +110,12 @@ test("manifest validator rejects checksum drift, missing callbacks, and malforme
     payloads: ["   "]
   }), /non-empty array of SQL strings/);
 });
+
+test("manifest validator rejects unchecksummed apply callbacks and unknown descriptor fields", () => {
+  const valid = makeMigration(1, "sample-schema");
+  const unchecksummedUp = Object.freeze({ ...valid, up: async () => {} });
+  assert.throws(
+    () => validateMigrationManifest(Object.freeze([unchecksummedUp])),
+    /unsupported field/
+  );
+});
