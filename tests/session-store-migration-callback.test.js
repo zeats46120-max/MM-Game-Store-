@@ -16,12 +16,12 @@ test("session store schema callback provisions the adapter-compatible table and 
   assert.match(calls[0], /CREATE TABLE IF NOT EXISTS "session"/);
   assert.match(calls[0], /"sid" varchar NOT NULL COLLATE "default"/);
   assert.match(calls[0], /"sess" json NOT NULL/);
-  assert.match(calls[0], /"expire" timestamp\\(6\\) NOT NULL/);
-  assert.match(calls[0], /CONSTRAINT "session_pkey" PRIMARY KEY \\("sid"\\)/);
+  assert.match(calls[0], /"expire" timestamp\(6\) NOT NULL/);
+  assert.match(calls[0], /CONSTRAINT "session_pkey" PRIMARY KEY \("sid"\)/);
   assert.match(calls[1], /CREATE INDEX IF NOT EXISTS "IDX_session_expire"/);
-  assert.match(calls[1], /ON "session" \\("expire"\\)/);
-  assert.doesNotMatch(calls.join("\\n"), /WITH \\(OIDS=FALSE\\)/i);
-  assert.equal(calls.some(sql => /^\\s*(?:BEGIN|COMMIT|ROLLBACK)\\b/i.test(sql)), false);
+  assert.match(calls[1], /ON "session" \("expire"\)/);
+  assert.doesNotMatch(calls.join("\n"), /WITH \(OIDS=FALSE\)/i);
+  assert.equal(calls.some(sql => /^\s*(?:BEGIN|COMMIT|ROLLBACK)\b/i.test(sql)), false);
 });
 
 test("session store callback stops on a failed schema statement", async () => {
