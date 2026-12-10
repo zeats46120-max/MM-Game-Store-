@@ -9,6 +9,7 @@ const { applySessionStoreSchema } = require("../src/db/migrations/session-store-
 const { CATALOG_QUERIES, verifySchemaCatalog } = require("../src/db/migrations/catalog-probes");
 const { createReadOnlyClient } = require("../src/db/migrations/readiness");
 const candidate = require("./fixtures/readiness-schema-catalog-candidate.json");
+const replayedCatalog = require("./fixtures/readiness-schema-catalog-replayed.json");
 
 const connectionString = process.env.TEST_DATABASE_URL;
 
@@ -196,11 +197,21 @@ test("all 70 captured startup SQL payloads replay in the audited interleaving on
         }))
       }))
     };
-    assert.equal(snapshot.relations.length, 24);
+    assert.equal(snapshot.relations.length, candidate.finalReplayCatalog.postReplayRelations);
+    assert.equal(snapshot.relations.reduce((count, relation) => count + relation.columns.length, 0),
+      candidate.finalReplayCatalog.postReplayColumns);
+    assert.equal(snapshot.relations.reduce((count, relation) => count + relation.sequences.length, 0),
+      candidate.finalReplayCatalog.postReplayOwnedSequences);
+    assert.equal(snapshot.relations.reduce((count, relation) => count + relation.constraints.length, 0),
+      candidate.finalReplayCatalog.postReplayConstraints);
+    assert.equal(snapshot.relations.reduce((count, relation) => count + relation.indexes.length, 0),
+      candidate.finalReplayCatalog.postReplayIndexes);
+    assert.deepEqual(snapshot, replayedCatalog,
+      "PostgreSQL 16 replayed schema must match the reviewed static catalog snapshot");
     assert.equal(await verifySchemaCatalog({
       client: createReadOnlyClient(client),
       schema,
-      expected: deepFreeze(snapshot)
+      expected: deepFreeze(replayedCatalog)
     }), true);
     console.log("STARTUP_SCHEMA_CATALOG_SNAPSHOT_BEGIN");
     console.log(JSON.stringify(snapshot));
