@@ -6,7 +6,8 @@ const {
   PutObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
-  DeleteObjectCommand
+  DeleteObjectCommand,
+  ListObjectsV2Command
 } = require("@aws-sdk/client-s3");
 const {
   MAX_PROOF_BYTES,
@@ -163,4 +164,31 @@ test("environment factory requires HTTPS endpoint and complete credentials", () 
   assert.throws(() => createS3ProofStorageFromEnv({
     ...base, PROOF_S3_ENDPOINT: "https://user:pass@account-id.r2.cloudflarestorage.com"
   }), /HTTPS origin/);
+});
+
+
+test("list returns bounded proof-prefix pages without exposing bucket URLs", async () => {
+  const client = fakeClient(command => {
+    assert.ok(command instanceof ListObjectsV2Command);
+    assert.equal(command.input.Bucket, "mm-game-store-private-proofs");
+    assert.equal(command.input.Prefix, "proofs/v1/");
+    assert.equal(command.input.MaxKeys, 2);
+    assert.equal(command.input.ContinuationToken, "cursor-1");
+    return {
+      Contents: [
+        { Key: key, Size: 25, LastModified: new Date("2026-12-10T00:00:00Z") }
+      ],
+      IsTruncated: true,
+      NextContinuationToken: "cursor-2"
+    };
+  });
+  const storage = createS3ProofStorage({ client, bucket: "mm-game-store-private-proofs" });
+  const result = await storage.list({ continuationToken: "cursor-1", maxKeys: 2 });
+  assert.deepEqual(result, {
+    objects: [{ key, size: 25, lastModified: new Date("2026-12-10T00:00:00Z") }],
+    isTruncated: true,
+    nextContinuationToken: "cursor-2"
+  });
+  assert.equal("url" in result.objects[0], false);
+  await assert.rejects(storage.list({ maxKeys: 1001 }), /page size/);
 });
