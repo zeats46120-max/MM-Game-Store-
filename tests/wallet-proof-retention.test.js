@@ -396,7 +396,7 @@ if (!databaseUrl) {
       },
       logger: { error() {} }
     });
-    assert.deepEqual(first, { deleted: 0, failed: 1, processed: 1 });
+    assert.deepEqual(first, { deleted: 0, failed: 1, protected: 0, processed: 1 });
     const pending = await appPool.query(
       "SELECT storage_ref,attempts,last_error_code FROM proof_storage_orphan_outbox"
     );
