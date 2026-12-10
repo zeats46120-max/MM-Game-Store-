@@ -38,6 +38,10 @@ Focused tests cover:
 - stop callback rejection still closes HTTP and pool and produces a failure exit code;
 - existing idempotent signal, HTTP timeout, and pool error behavior.
 
+### Supplier-worker pool close ownership
+
+The supplier worker has two legitimate failure/shutdown paths: the polling loop's `finally` block and the top-level startup failure handler. Both now use `createPoolCloseOnce(pool)`, which memoizes the first close promise. Concurrent or subsequent calls share the same promise, including a rejected close result, so the failure handler cannot accidentally invoke `pool.end()` a second time if the first close itself rejects. Focused tests cover concurrent callers, rejection memoization, and invalid pool input.
+
 ## Remaining limitation
 
 The general stop-task await currently has no separate per-task deadline. A future implementation must choose a bounded shutdown policy carefully: timing out a cleanup task and closing its dependencies while that task is still running can create new races. Do not add a blind timeout that closes the pool underneath active work. The process-level shutdown deadline and forced-exit policy must be designed with explicit handling of unfinished tasks.
