@@ -73,7 +73,8 @@ test("transactional migration runner applies once, verifies, and records atomica
       pool,
       manifest,
       mode: "apply",
-      lockKey: LOCK_KEY_FOR_TESTS_ONLY
+      lockKey: LOCK_KEY_FOR_TESTS_ONLY,
+      schema
     });
 
     assert.equal(first.appliedNow.length, 1);
@@ -127,7 +128,8 @@ test("migration failure rolls back schema and ledger together, then retry succee
     );
     const manifest = Object.freeze([failing]);
     await assert.rejects(
-      runMigrations({ pool, manifest, mode: "apply", lockKey: LOCK_KEY_FOR_TESTS_ONLY, schema }),
+      runMigrations({ pool, manifest, mode: "apply", lockKey: LOCK_KEY_FOR_TESTS_ONLY,
+      schema, schema }),
       /injected failure after DDL/
     );
 
@@ -157,7 +159,8 @@ test("migration failure rolls back schema and ledger together, then retry succee
       pool,
       manifest: Object.freeze([retry]),
       mode: "apply",
-      lockKey: LOCK_KEY_FOR_TESTS_ONLY
+      lockKey: LOCK_KEY_FOR_TESTS_ONLY,
+      schema
     });
     assert.equal(result.appliedNow.length, 1);
   } finally {
@@ -215,14 +218,16 @@ test("two independent runner pools serialize on the same session lock", {
       pool: poolA,
       manifest,
       mode: "apply",
-      lockKey: LOCK_KEY_FOR_TESTS_ONLY
+      lockKey: LOCK_KEY_FOR_TESTS_ONLY,
+      schema
     });
     await entered;
     const secondPromise = runMigrations({
       pool: poolB,
       manifest,
       mode: "apply",
-      lockKey: LOCK_KEY_FOR_TESTS_ONLY
+      lockKey: LOCK_KEY_FOR_TESTS_ONLY,
+      schema
     });
     releaseFirst();
     const [first, second] = await Promise.all([firstPromise, secondPromise]);
