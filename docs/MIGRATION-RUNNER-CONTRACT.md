@@ -12,7 +12,7 @@ The runner must satisfy all of these invariants:
 
 1. **Explicit target:** apply mode requires a separately supplied migration database URL and exact staging confirmation. No fallback to `DATABASE_URL`.
 2. **No secrets in output:** redact URL credentials and never include raw SQL parameters or environment values in errors.
-3. **Single writer:** take one dedicated transaction-scoped advisory lock before ledger inspection and hold it through the run.
+3. **Single writer:** take one dedicated session-level advisory lock on a dedicated connection before ledger inspection and hold it through the run, including across per-migration transactions.
 4. **Immutable history:** an applied version's name and checksum never change. A correction is a new forward version.
 5. **Atomic record:** a migration's schema/data changes and its ledger row commit together whenever the migration is transactional.
 6. **Fail closed:** unknown newer versions, duplicate versions, malformed ledger rows, checksum drift, failed probes, and SQL errors stop the run.
