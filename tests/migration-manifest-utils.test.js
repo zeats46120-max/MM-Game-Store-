@@ -169,3 +169,24 @@ test("manifest validation rejects sparse frozen manifest arrays", () => {
   Object.freeze(sparseManifest);
   assert.throws(() => validateMigrationManifest(sparseManifest), /holes or extra properties/);
 });
+
+
+test("manifest validation rejects a non-enumerable postcondition callback", () => {
+  const valid = makeMigration(1, "non-enumerable-verifier");
+  const descriptor = {
+    version: valid.version,
+    name: valid.name,
+    transactional: valid.transactional,
+    payloads: valid.payloads,
+    checksum: valid.checksum
+  };
+  Object.defineProperty(descriptor, "verify", {
+    value: valid.verify,
+    enumerable: false
+  });
+  Object.freeze(descriptor);
+  assert.throws(
+    () => validateMigrationManifest(Object.freeze([descriptor])),
+    /postcondition callback is required/
+  );
+});
