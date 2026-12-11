@@ -96,7 +96,7 @@ async function verifyReadinessWithContract(options, validateManifest, executePro
     });
   } catch (error) {
     const code = typeof error?.message === "string" &&
-      /^(?:MIGRATION|READINESS)_[A-Z_]+$/.test(error.message)
+      /^(?:MIGRATION|READINESS|POSTCONDITION)_[A-Z_]+$/.test(error.message)
       ? error.message
       : "READINESS_CHECK_FAILED";
     return Object.freeze({ ready: false, code });
