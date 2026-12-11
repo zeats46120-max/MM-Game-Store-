@@ -218,6 +218,10 @@ test("registered runner validates v3 manifest before connect and executes only f
   assert.equal(client.locked, false);
   assert.equal(client.releaseError, undefined);
   assert.equal(client.probeRoleActive, false);
+  const roleSwitchIndex = client.events.findIndex(event => event.sql === 'SET LOCAL ROLE "mmgs_probe"');
+  const switchedSearchPathIndex = client.events.findIndex((event, index) =>
+    index > roleSwitchIndex && event.sql.startsWith("SET LOCAL search_path TO")
+  );
   const resetIndex = client.events.findIndex(event => event.sql === "RESET ROLE");
   const resetSearchPathIndex = client.events.findIndex((event, index) =>
     index > resetIndex && event.sql.startsWith("SET LOCAL search_path TO")
@@ -225,7 +229,9 @@ test("registered runner validates v3 manifest before connect and executes only f
   const ledgerInsertIndex = client.events.findIndex(event =>
     event.sql.startsWith('INSERT INTO "public"."mmgs_schema_migrations"')
   );
-  assert.ok(resetIndex >= 0 && resetSearchPathIndex > resetIndex && resetSearchPathIndex < ledgerInsertIndex,
+  assert.ok(roleSwitchIndex >= 0 && switchedSearchPathIndex > roleSwitchIndex &&
+    switchedSearchPathIndex < resetIndex && resetIndex >= 0 &&
+    resetSearchPathIndex > resetIndex && resetSearchPathIndex < ledgerInsertIndex,
     "probe role must be reset before ledger insertion");
 });
 
