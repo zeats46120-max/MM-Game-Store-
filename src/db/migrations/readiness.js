@@ -22,6 +22,16 @@ async function verifyReadiness(options) {
     validateMigrationManifest(manifest);
     validateSchema(schema);
     readonlyClient = createReadOnlyClient(client);
+    const transactionMode = await readonlyClient.query(
+      "SELECT current_setting('transaction_read_only')::boolean AS read_only"
+    );
+    if (transactionMode.rows?.length !== 1 ||
+        transactionMode.rows[0].read_only !== true) {
+      return Object.freeze({
+        ready: false,
+        code: "READINESS_TRANSACTION_NOT_READ_ONLY"
+      });
+    }
     await readonlyClient.query("SELECT 1");
 
     const rows = await readLedger(readonlyClient, schema);
