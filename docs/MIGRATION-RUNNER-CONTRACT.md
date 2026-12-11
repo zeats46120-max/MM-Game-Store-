@@ -103,7 +103,7 @@ This is a design requirement only. No TLS connection, DNS lookup, staging/produc
 
 ### Explicit database target guard
 
-\`src/db/migrations/target-guard.js\` provides a pure guard that accepts only an explicit PostgreSQL URL, the exact staging environment marker, the exact operator confirmation string, a non-empty staging identity allowlist, and a non-empty production identity denylist. It compares host, port, and database name, rejects production matches before any connection is opened, and returns only non-secret target identity. It does not read \`DATABASE_URL\` or any environment variable itself.
+\`src/db/migrations/target-guard.js\` provides a pure guard that accepts only an explicit PostgreSQL URL, the exact staging environment marker, the exact operator confirmation string, a non-empty staging identity allowlist, and a non-empty production identity denylist. It requires an explicit `sslmode=verify-full` URL parameter, compares host, port, and database name, rejects production matches before any connection is opened, and returns only non-secret target identity. The TLS mode check is a URL-policy check only: it does not prove the actual pool/socket used that URL unchanged, validate the negotiated peer, or identify the provider cluster. It does not read \`DATABASE_URL\` or any environment variable itself.
 
 No Render staging database identity or production fingerprint has been copied into a runtime policy. Until those identities are independently confirmed and a policy file is populated, the target guard intentionally rejects every apply request as not configured. No migration CLI exists yet.
 
