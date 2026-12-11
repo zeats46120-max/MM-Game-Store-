@@ -1270,3 +1270,39 @@ test("all 21 candidate boundaries have complete frozen projected catalog snapsho
   assert.deepEqual(terminal, replayedCatalog,
     "the final projected boundary must equal the checked-in PostgreSQL 16 replay catalog exactly");
 });
+
+
+test("captured startup payload DML inventory remains explicit and bounded", () => {
+  const dmlPayloads = [];
+  const forbiddenMutationPayloads = [];
+
+  for (const [fixtureId, payload] of Object.entries(PAYLOADS)) {
+    assert.equal(typeof payload, "string", fixtureId + " payload must remain a string");
+    const statements = splitSqlStatements(payload);
+    const verbs = statements.map(statement => {
+      const normalized = statement.replace(/^(?:\\s|\\/\\*[\\s\\S]*?\\*\\/|--[^\\n]*(?:\\n|$))*/g, "").trim();
+      const match = /^(INSERT\\s+INTO|UPDATE|DELETE\\s+FROM|MERGE\\s+INTO|TRUNCATE)\\b/i.exec(normalized);
+      return match ? match[1].toUpperCase().replace(/\\s+/g, " ") : null;
+    }).filter(Boolean);
+
+    if (verbs.some(verb => verb === "INSERT INTO" || verb === "UPDATE")) {
+      dmlPayloads.push(fixtureId);
+    }
+    if (verbs.some(verb => verb === "DELETE FROM" || verb === "MERGE INTO" || verb === "TRUNCATE")) {
+      forbiddenMutationPayloads.push({ fixtureId, verbs });
+    }
+  }
+
+  assert.deepEqual(dmlPayloads.sort(), [
+    "ORF-002",
+    "WAL-002",
+    "WEB-004",
+    "WEB-007",
+    "WEB-039",
+    "WEB-042"
+  ], "every row-changing startup payload must remain explicitly reviewed");
+  assert.deepEqual(forbiddenMutationPayloads, [],
+    "captured startup payloads must not introduce DELETE, MERGE, or TRUNCATE unnoticed");
+  assert.equal(Object.keys(PAYLOADS).length, 70,
+    "the audited startup payload inventory must remain exactly 70 fixtures");
+});
