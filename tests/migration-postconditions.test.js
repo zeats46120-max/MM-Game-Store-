@@ -104,6 +104,7 @@ test("postcondition validation rejects malformed, mutable, duplicate, and access
   }))), /non-canonical keys/);
   assert.throws(() => validatePostconditions(probes(probe("bad-query", "DELETE FROM t"))), /READINESS_QUERY_NOT_READ_ONLY/);
   assert.throws(() => validatePostconditions(probes(probe("multi", "SELECT 1; SELECT 2"))), /READINESS_QUERY_NOT_READ_ONLY/);
+  assert.throws(() => validatePostconditions(probes(probe("unicode-escaped-function", 'SELECT U&"\\\\0070g_sleep"(1) AS ok'))), /READINESS_QUERY_NOT_READ_ONLY/);
   assert.throws(() => validatePostconditions(probes(probe("unbound", "SELECT $1::int AS ok"))), /placeholders must match/);
   assert.throws(() => validatePostconditions(probes(probe("extra", "SELECT true AS ok", [1]))), /placeholders must match/);
   assert.throws(() => validatePostconditions(probes(probe("bad-param", "SELECT $1::int AS ok", [1.5]))), /safe integers/);
