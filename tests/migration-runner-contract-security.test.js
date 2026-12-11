@@ -6,29 +6,34 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const root = path.join(__dirname, "..");
-const contract = fs.readFileSync(path.join(root, "docs", "MIGRATION-RUNNER-CONTRACT.md"), "utf8");
-const review = fs.readFileSync(path.join(root, "docs", "MIGRATION-INDEPENDENT-REVIEW-CHECKLIST.md"), "utf8");
-const targetGuardTests = fs.readFileSync(path.join(root, "tests", "migration-target-guard.test.js"), "utf8");
-const postconditionsSource = fs.readFileSync(path.join(root, "src", "db", "migrations", "postconditions.js"), "utf8");
-const postconditionsTests = fs.readFileSync(path.join(root, "tests", "migration-postconditions.test.js"), "utf8");
+const read = relative => fs.readFileSync(path.join(root, relative), "utf8");
+const contract = read("docs/MIGRATION-RUNNER-CONTRACT.md");
+const review = read("docs/MIGRATION-INDEPENDENT-REVIEW-CHECKLIST.md");
+const targetGuardTests = read("tests/migration-target-guard.test.js");
+const postconditionsSource = read("src/db/migrations/postconditions.js");
+const manifestSource = read("src/db/migrations/manifest-utils.js");
+const runnerSource = read("src/db/migrations/runner.js");
+const readinessSource = read("src/db/migrations/readiness.js");
+const postconditionsTests = read("tests/migration-postconditions.test.js");
 
-test("manifest freeze is blocked until verifier implementation identity is covered", () => {
-  assert.ok(contract.includes("does **not** cover the executable `verify(client)` callback"));
-  assert.ok(contract.includes("`Object.freeze(function)` does not make the function's behavior or its imported dependencies immutable"));
-  assert.ok(contract.includes("**Preferred resolution: remove executable per-migration verifier callbacks from the released manifest.**"));
-  assert.ok(contract.includes("exact static SELECT query text"));
-  assert.ok(contract.includes("executed from the same already-verified byte buffer"));
-  assert.ok(contract.includes('"query": "SELECT EXISTS (...) AS ok"'));
-  assert.ok(contract.includes("exactly one result column named `ok`"));
-  assert.ok(contract.includes("postconditions.map(p => [p.id, p.query, p.params])"));
-  assert.ok(contract.includes("postcondition-engine-v1"));
-  assert.ok(contract.includes("Prefer loading the released manifest from checked-in JSON bytes"));
-  assert.ok(contract.includes("Current candidate module shape (not approved release format)"));
-  assert.ok(contract.includes("This is temporary candidate behavior only"));
-  assert.ok(contract.includes("explicitly excluded from the proposed released descriptor contract"));
-  assert.ok(review.includes("data-only, checksummed static SELECT postconditions"));
+test("migration verifier identity is data-only, checksummed, and shared by apply/readiness", () => {
+  assert.ok(contract.includes("Verifier identity — candidate implementation updated; release freeze still blocked"));
+  assert.ok(contract.includes("mmgs-migration-checksum-v2"));
+  assert.ok(contract.includes("mmgs-postcondition-engine-v1"));
+  assert.ok(contract.includes("There is still no approved, checked-in released manifest JSON or loader"));
+  assert.ok(contract.includes("semantic/version identifier, not a cryptographic hash of the engine source bytes"));
   assert.ok(review.includes("Verify-code identity"));
   assert.ok(review.includes("Test that every verifier-behavior change changes the released identity"));
+  assert.ok(postconditionsSource.includes("function freezePostconditions(input)"));
+  assert.ok(postconditionsSource.includes("createReadOnlyClient(client)"));
+  assert.ok(manifestSource.includes("validatePostconditions(migration.postconditions)"));
+  assert.ok(manifestSource.includes("mmgs-migration-checksum-v2"));
+  assert.ok(runnerSource.includes("executePostconditions(client, migration.postconditions)"));
+  assert.ok(readinessSource.includes("executePostconditions(readonlyClient, migration.postconditions)"));
+  assert.equal(runnerSource.includes("migration.verify"), false);
+  assert.equal(readinessSource.includes("migration.verify"), false);
+  assert.ok(postconditionsTests.includes("exactly one PostgreSQL boolean true result"));
+  assert.ok(postconditionsTests.includes("JSON-parsed postconditions are copied into immutable data"));
 });
 
 test("target allowlisting is not treated as connected-server authentication", () => {
@@ -45,10 +50,4 @@ test("target allowlisting is not treated as connected-server authentication", ()
   assert.ok(contract.includes("rejects URL-level TLS/GSS overrides"));
   assert.ok(targetGuardTests.includes('"sslrootcert=%2Ftmp%2Funtrusted-ca.pem"'));
   assert.ok(targetGuardTests.includes('"gssencmode=prefer"'));
-  assert.ok(contract.includes("Isolated prototype status (not runner-integrated)"));
-  assert.ok(contract.includes("It provides `freezePostconditions()` to copy parsed JSON into a newly frozen data-only structure"));
-  assert.ok(contract.includes("The current runner still requires executable `verify(client)` callbacks"));
-  assert.ok(postconditionsSource.includes("mmgs-postcondition-engine-v1"));
-  assert.ok(postconditionsSource.includes("createReadOnlyClient(client)"));
-  assert.ok(postconditionsTests.includes("exactly one PostgreSQL boolean true result"));
 });
