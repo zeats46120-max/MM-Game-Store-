@@ -138,6 +138,8 @@ test("candidate rollback integration injects failure after every SQL statement b
   );
   assert.ok(integration.includes("function splitSqlStatements(sql)"),
     "fixture payloads must be split without breaking quoted or dollar-quoted bodies");
+  assert.ok(integration.includes('test("SQL fixture splitter preserves semicolons inside strings, comments and dollar bodies"'),
+    "the statement lexer must have regression coverage for quoted strings, nested comments and dollar bodies");
   assert.ok(integration.includes("for (let statementIndex = 0; statementIndex < statements.length; statementIndex += 1)"),
     "every SQL statement in every fixture payload must be a failure-injection boundary");
   assert.ok(integration.includes("await applyGroup(fixtureIndex, statementIndex)"),
