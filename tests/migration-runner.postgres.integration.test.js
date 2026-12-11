@@ -234,6 +234,167 @@ test("migration failure rolls back schema and ledger together, then retry succee
   }
 });
 
+test("PostgreSQL ledger insert failure rolls back migration DDL and retry succeeds", {
+  skip: !connectionString && "TEST_DATABASE_URL is required"
+}, async () => {
+  const pool = new Pool({ connectionString, max: 1 });
+  const schema = "migration_ledger_atomicity_" + crypto.randomBytes(6).toString("hex");
+  const admin = await pool.connect();
+  try {
+    await admin.query('CREATE SCHEMA "' + schema + '"');
+    await admin.query('SET search_path TO "' + schema + '"');
+    await admin.query(
+      "CREATE TABLE mmgs_schema_migrations (" +
+      "version BIGINT PRIMARY KEY, name TEXT NOT NULL UNIQUE, " +
+      "checksum CHAR(64) NOT NULL CHECK (checksum ~ '^[a-f0-9]{64}, {
+  skip: !connectionString && "TEST_DATABASE_URL is required"
+}, async () => {
+  const poolA = new Pool({ connectionString, max: 1 });
+  const poolB = new Pool({ connectionString, max: 1 });
+  const schema = "migration_lock_test_" + crypto.randomBytes(6).toString("hex");
+  const admin = await poolA.connect();
+  try {
+    await admin.query('CREATE SCHEMA "' + schema + '"');
+  } finally {
+    admin.release();
+  }
+
+  const item = migration(
+    1,
+    "serialized-sample",
+    [
+      "CREATE TABLE serialized_sample(id INTEGER PRIMARY KEY)",
+      "INSERT INTO serialized_sample(id) VALUES (1)"
+    ],
+    async client => {
+      const result = await client.query("SELECT to_regclass('serialized_sample') IS NOT NULL AS present");
+      if (!result.rows[0].present) throw new Error("serialized migration postcondition failed");
+      return true;
+    }
+  );
+  const manifest = Object.freeze([item]);
+
+  try {
+    await setSearchPath(poolA, schema);
+    await setSearchPath(poolB, schema);
+    const firstPromise = runMigrations({
+      pool: poolA,
+      manifest,
+      mode: "apply",
+      lockKey: LOCK_KEY_FOR_TESTS_ONLY,
+      schema
+    });
+    const secondPromise = runMigrations({
+      pool: poolB,
+      manifest,
+      mode: "apply",
+      lockKey: LOCK_KEY_FOR_TESTS_ONLY,
+      schema
+    });
+    const [first, second] = await Promise.all([firstPromise, secondPromise]);
+    assert.deepEqual([first.appliedNow.length, second.appliedNow.length].sort(), [0, 1]);
+    const verify = await poolA.connect();
+    try {
+      const rows = await verify.query("SELECT id FROM serialized_sample ORDER BY id");
+      assert.deepEqual(rows.rows, [{ id: 1 }]);
+    } finally {
+      verify.release();
+    }
+  } finally {
+    const client = await poolA.connect();
+    try {
+      await client.query('DROP SCHEMA IF EXISTS "' + schema + '" CASCADE');
+    } finally {
+      client.release();
+      await Promise.all([poolA.end(), poolB.end()]);
+    }
+  }
+});
+), " +
+      "applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), " +
+      "execution_ms BIGINT NOT NULL CHECK (execution_ms >= 0))"
+    );
+    await admin.query(
+      "CREATE FUNCTION reject_migration_ledger_insert() RETURNS trigger " +
+      "LANGUAGE plpgsql AS $ BEGIN RAISE EXCEPTION 'injected ledger write failure'; END $"
+    );
+    await admin.query(
+      "CREATE TRIGGER reject_migration_ledger_insert BEFORE INSERT " +
+      "ON mmgs_schema_migrations FOR EACH ROW EXECUTE FUNCTION reject_migration_ledger_insert()"
+    );
+  } finally {
+    admin.release();
+  }
+
+  try {
+    await setSearchPath(pool, schema);
+    const item = migration(
+      1,
+      "ledger-atomicity-sample",
+      "CREATE TABLE ledger_atomicity_sample(id INTEGER PRIMARY KEY)",
+      async client => {
+        const result = await client.query(
+          "SELECT to_regclass('ledger_atomicity_sample') IS NOT NULL AS present"
+        );
+        return result.rows[0].present === true;
+      }
+    );
+    const manifest = Object.freeze([item]);
+
+    await assert.rejects(
+      runMigrations({
+        pool,
+        manifest,
+        mode: "apply",
+        lockKey: LOCK_KEY_FOR_TESTS_ONLY,
+        schema
+      }),
+      /injected ledger write failure/
+    );
+
+    const check = await pool.connect();
+    try {
+      const state = await check.query(
+        "SELECT to_regclass('ledger_atomicity_sample') IS NOT NULL AS table_present, " +
+        "(SELECT COUNT(*)::int FROM mmgs_schema_migrations) AS ledger_count"
+      );
+      assert.deepEqual(state.rows[0], { table_present: false, ledger_count: 0 });
+      await check.query("DROP TRIGGER reject_migration_ledger_insert ON mmgs_schema_migrations");
+      await check.query("DROP FUNCTION reject_migration_ledger_insert()");
+    } finally {
+      check.release();
+    }
+
+    const retry = await runMigrations({
+      pool,
+      manifest,
+      mode: "apply",
+      lockKey: LOCK_KEY_FOR_TESTS_ONLY,
+      schema
+    });
+    assert.equal(retry.appliedNow.length, 1);
+
+    const verify = await pool.connect();
+    try {
+      const state = await verify.query(
+        "SELECT to_regclass('ledger_atomicity_sample') IS NOT NULL AS table_present, " +
+        "(SELECT COUNT(*)::int FROM mmgs_schema_migrations) AS ledger_count"
+      );
+      assert.deepEqual(state.rows[0], { table_present: true, ledger_count: 1 });
+    } finally {
+      verify.release();
+    }
+  } finally {
+    const cleanup = await pool.connect();
+    try {
+      await cleanup.query('DROP SCHEMA IF EXISTS "' + schema + '" CASCADE');
+    } finally {
+      cleanup.release();
+      await pool.end();
+    }
+  }
+});
+
 test("two independent runner pools serialize on the same session lock", {
   skip: !connectionString && "TEST_DATABASE_URL is required"
 }, async () => {
