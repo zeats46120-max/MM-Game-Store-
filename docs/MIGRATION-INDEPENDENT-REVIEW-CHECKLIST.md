@@ -72,6 +72,11 @@ Never describe a skipped disposable-PostgreSQL test as passed.
 - Verify shutdown waits for active work and releases resources on startup failure.
 - Test rollback/retry, concurrent startup, stale lock, process interruption, and database restart behavior.
 
+## Additional security review blockers
+
+- Verify-code identity: current canonical migration checksum excludes `verify(client)` callback code and imported helper dependencies. Approve a deterministic immutable verifier-artifact identity and test that changing verifier behavior changes the released migration identity.
+- Connected target identity: URL fingerprint comparison is pre-connect hostname/port/database text only; it does not pin DNS resolution or authenticate the server/database reached. Define and test a post-TLS connected-server identity check before any lock or DDL.
+
 ## Mandatory no-go conditions
 
 Any unresolved FAIL, NOT REVIEWED, skipped required integration test, unexplained catalog difference, incomplete affected-row inventory, unreviewed advisory-lock key, or unproven startup ordering keeps the candidate in Draft and unwired.
