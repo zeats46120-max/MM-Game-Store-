@@ -43,7 +43,7 @@ const CANDIDATE_UNIT_BOUNDARIES = Object.freeze([
   { after: "WEB-012", tables: ["supplier_catalog_games"], indexes: ["supplier_catalog_games_code_unique"] },
   { after: "WEB-014", tables: ["supplier_catalog_packages"], indexes: ["supplier_catalog_packages_code_unique"] },
   { after: "WEB-016", tables: ["supplier_price_history"], indexes: ["supplier_price_history_package_idx"] },
-  { after: "WEB-020", tables: ["store_package_price_history"], indexes: ["store_package_price_history_changed_idx"], columns: [["store_package_price_history", "change_source"], ["store_package_price_history", "old_package_title"], ["store_package_price_history", "old_supplier_cost_usd"], ["store_package_price_history", "new_supplier_cost_usd"]], nullable: [["store_package_price_history", "old_supplier_cost_usd"], ["store_package_price_history", "new_supplier_cost_usd"]] },
+  { after: "WEB-020", tables: ["store_package_price_history"], indexes: ["store_package_price_history_changed_idx"], columns: [["store_package_price_history", "change_source"], ["store_package_price_history", "old_package_title"], ["store_package_price_history", "old_supplier_cost_usd"], ["store_package_price_history", "new_supplier_cost_usd"]], nullable: [["store_package_price_history", "old_supplier_cost_usd"], ["store_package_price_history", "new_supplier_cost_usd"]], data: "history-preservation" },
   { after: "WEB-022", tables: ["pricing_settings_history"], indexes: ["pricing_settings_history_changed_idx"] },
   { after: "WEB-025", indexes: ["supplier_game_mappings_catalog_idx"], columns: [["supplier_game_mappings", "supplier_catalog_game_id"]] },
   { after: "WEB-028", indexes: ["supplier_package_mappings_catalog_idx"], columns: [["supplier_package_mappings", "supplier_catalog_package_id"]] },
@@ -291,6 +291,27 @@ async function assertCandidateUnitBoundary(client, schema, boundary, unitIndex) 
     assert.equal(result.rows[0].total, 1);
     assert.equal(result.rows[0].populated, 1);
     assert.equal(result.rows[0].sample, "1.000000");
+  } else if (boundary.data === "history-preservation") {
+    const result = await client.query(
+      "SELECT package_id,package_title,game_name,old_price_usd::numeric(18,6)::text AS old_price_usd," +
+      "new_price_usd::numeric(18,6)::text AS new_price_usd,old_price_mmk::numeric(18,2)::text AS old_price_mmk," +
+      "new_price_mmk::numeric(18,2)::text AS new_price_mmk,old_supplier_cost_usd::numeric(18,6)::text AS old_supplier_cost_usd," +
+      "new_supplier_cost_usd::numeric(18,6)::text AS new_supplier_cost_usd,change_source,old_package_title " +
+      "FROM store_package_price_history ORDER BY id"
+    );
+    assert.deepEqual(result.rows, [{
+      package_id: 1,
+      package_title: "Legacy package title",
+      game_name: "Legacy game",
+      old_price_usd: "1.250000",
+      new_price_usd: "1.500000",
+      old_price_mmk: "7500.00",
+      new_price_mmk: "9000.00",
+      old_supplier_cost_usd: "1.100000",
+      new_supplier_cost_usd: "1.200000",
+      change_source: "supplier_auto",
+      old_package_title: null
+    }], "later history-column additions and nullability relaxation must preserve the existing history row");
   } else if (boundary.data === "providers") {
     const result = await client.query(
       "SELECT code,name,base_url,enabled FROM supplier_providers ORDER BY code"
@@ -524,7 +545,15 @@ test("each of the 21 provisional candidate units rolls back atomically and retri
             await client.query(statements[statementIndex]);
           }
           if (fixtureIndex === throughFixture && lastStatement < statements.length - 1) break;
-          if (fixtureId === "WAL-003") {
+          if (fixtureId === "WEB-017") {
+        await client.query(
+          "INSERT INTO store_package_price_history(" +
+          "package_id,package_title,game_name,old_price_usd,new_price_usd,old_price_mmk,new_price_mmk," +
+          "old_supplier_cost_usd,new_supplier_cost_usd) " +
+          "VALUES (1,'Legacy package title','Legacy game',1.25,1.50,7500,9000,1.10,1.20)"
+        );
+      }
+      if (fixtureId === "WAL-003") {
             await client.query("INSERT INTO wallets(customer_id,balance) VALUES (1,777777)");
           }
           if (fixtureId === "WAL-007") {
