@@ -52,6 +52,22 @@ test("manifest probes cannot smuggle SQL alongside a query ID", () => {
   );
 });
 
+test("registered postcondition arrays reject holes and extra properties", () => {
+  const extended = [probe("table-present-v1")];
+  Object.defineProperty(extended, "unreviewed", { value: true, enumerable: true });
+  Object.freeze(extended);
+  assert.throws(
+    () => resolveRegisteredPostconditions(extended, REGISTRY),
+    /no extra array properties/
+  );
+  const sparse = new Array(1);
+  Object.freeze(sparse);
+  assert.throws(
+    () => resolveRegisteredPostconditions(sparse, REGISTRY),
+    /no extra array properties/
+  );
+});
+
 test("registry construction rejects non-read-only SQL and mutable/accessor definitions", () => {
   assert.throws(
     () => createPostconditionQueryRegistry({
