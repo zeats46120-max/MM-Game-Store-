@@ -6,7 +6,7 @@ const {
   validateRegisteredMigrationManifest
 } = require("./manifest-utils");
 const { executePostconditions } = require("./postconditions");
-const { executeRegisteredPostconditions } = require("./registered-postconditions");
+const { executeRegisteredPostconditionsAsRole, validateProbeRoleOptions } = require("./probe-role-guard");
 
 const LEDGER_TABLE = "mmgs_schema_migrations";
 
@@ -259,10 +259,12 @@ function runMigrations(options) {
 }
 
 function runRegisteredMigrations(options) {
+  const { mode = "report", schema, probeRole } = options || {};
+  if (mode === "apply") validateProbeRoleOptions({ schema, probeRole });
   return runMigrationsWithContract(
     options,
     validateRegisteredMigrationManifest,
-    executeRegisteredPostconditions
+    (client, probes) => executeRegisteredPostconditionsAsRole(client, probes, { schema, probeRole })
   );
 }
 
