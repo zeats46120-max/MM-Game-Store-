@@ -363,6 +363,17 @@ async function assertCandidateUnitBoundary(client, schema, boundary, unitIndex) 
       reviewed_at: null,
       rejection_reason: null
     }], "wallet deposit row and review state must survive the status-check replacement");
+    const transactions = await client.query(
+      "SELECT customer_id,transaction_type,amount::text AS amount,reference_id,description " +
+      "FROM wallet_transactions ORDER BY id"
+    );
+    assert.deepEqual(transactions.rows, [{
+      customer_id: 1,
+      transaction_type: "REFUND",
+      amount: "12345",
+      reference_id: "ORDER_REFUND:1",
+      description: "candidate rollback fixture"
+    }], "existing wallet transaction values must survive the transaction-type check replacement");
   } else if (boundary.data === "refund-ledger") {
     const result = await client.query(
       "SELECT order_id,customer_id,amount,wallet_transaction_id FROM order_refund_ledger"
@@ -764,6 +775,17 @@ test("all 70 captured startup SQL payloads replay in the audited interleaving on
       "SELECT payment_method FROM wallet_payment_settings ORDER BY payment_method"
     );
     assert.deepEqual(walletSettings.rows.map(row => row.payment_method), ["KBZPay", "WavePay"]);
+    const preservedTransactions = await client.query(
+      "SELECT customer_id,transaction_type,amount::text AS amount,reference_id,description " +
+      "FROM wallet_transactions ORDER BY id"
+    );
+    assert.deepEqual(preservedTransactions.rows, [{
+      customer_id: 1,
+      transaction_type: "REFUND",
+      amount: "12345",
+      reference_id: "ORDER_REFUND:1",
+      description: "fixture backfill proof"
+    }], "the original wallet transaction must remain unchanged through all 70 startup fixtures");
 
     const topup = await client.query(
       "SELECT game_id,player_id_required,server_id_required,account_verification_enabled,server_input_type,server_options,server_label " +
