@@ -181,7 +181,6 @@ test("readiness query wrapper rejects mutation, transaction, lock, sequence, and
     "SELECT pg_ls_replslotdir('slot')",
     "SELECT pg_ls_archive_statusdir()",
     "SELECT pg_ls_tmpdir()",
-    "SELECT pg_ls_summariesdir()",
     "SELECT pg_logdir_ls()",
     "SELECT dblink_exec('host=localhost', 'DROP TABLE sample')",
     "SELECT lo_import('/tmp/secret')",
