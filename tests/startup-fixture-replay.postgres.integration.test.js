@@ -508,7 +508,8 @@ test("each of the 21 provisional candidate units rolls back atomically and retri
     for (let index = 0; index < CANDIDATE_UNIT_FIXTURE_GROUPS.length; index += 1) {
       const ids = CANDIDATE_UNIT_FIXTURE_GROUPS[index];
       const boundary = CANDIDATE_UNIT_BOUNDARIES[index];
-      const probe = CANDIDATE_UNIT_ROLLBACK_PROBES[index][0];
+      const probe = CANDIDATE_UNIT_ROLLBACK_PROBES[index];
+      assert.equal(typeof probe, "string", "candidate rollback probe must be a complete SQL statement");
       assert.equal(ids[ids.length - 1], boundary.after,
         "candidate unit fixture group must end at its declared boundary");
 
