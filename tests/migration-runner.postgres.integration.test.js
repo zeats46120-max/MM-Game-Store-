@@ -791,8 +791,8 @@ test("registered postcondition resolver rejects manifest SQL that would invoke S
       query: 'SELECT "' + schema + '".dangerous() AS ok',
       params: Object.freeze([schema, "guarded"])
     });
-    await assert.rejects(
-      resolveRegisteredPostconditions(Object.freeze([maliciousProbe])),
+    assert.throws(
+      () => resolveRegisteredPostconditions(Object.freeze([maliciousProbe])),
       /only id, queryId and params/
     );
 
