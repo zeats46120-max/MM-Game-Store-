@@ -207,7 +207,7 @@ test("every row-changing fixture has an exact target-table map and preservation 
   const fixtures = [...inline.fixtures, ...helper.fixtures];
   const dml = fixtures.flatMap(item => {
     const matches = [...item.payload.sql.matchAll(
-      /\\b(INSERT\\s+INTO|UPDATE)\\s+([a-z_][a-z0-9_]*)/gi
+      /\b(INSERT\s+INTO|UPDATE)\s+([a-z_][a-z0-9_]*)/gi
     )];
     return matches.map(match => [item.id, match[2]]);
   });
@@ -228,8 +228,8 @@ test("every row-changing fixture has an exact target-table map and preservation 
     assert.ok(integration.includes(marker),
       "row-changing fixture must retain an explicit preservation test: " + marker);
   }
-  assert.match(integration, /wallet_transactions[\\s\\S]{0,1200}ORF-002/);
-  assert.match(integration, /wallet balances[\\s\\S]{0,1200}unchanged|unchanged[\\s\\S]{0,1200}wallet/i);
+  assert.match(integration, /wallet_transactions[\s\S]{0,1200}ORF-002/);
+  assert.match(integration, /wallet balances[\s\S]{0,1200}unchanged|unchanged[\s\S]{0,1200}wallet/i);
 });
 
 test("every existing-table ALTER fixture maps to explicit synthetic row-preservation evidence", () => {
