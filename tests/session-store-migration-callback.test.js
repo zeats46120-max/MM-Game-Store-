@@ -56,3 +56,16 @@ test("session store callback rejects a pool object instead of a checked-out clie
   });
   assert.equal(calls, 0);
 });
+
+test("session store callback stops when the second schema statement fails", async () => {
+  const calls = [];
+  await assert.rejects(applySessionStoreSchema({
+    release() { throw new Error("callback must not release the caller-owned connection"); },
+    async query(sql) {
+      calls.push(sql);
+      if (calls.length === 2) throw new Error("session index DDL rejected");
+      return { rowCount: 0, rows: [] };
+    }
+  }), /session index DDL rejected/);
+  assert.equal(calls.length, 2);
+});
