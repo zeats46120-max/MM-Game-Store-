@@ -672,6 +672,65 @@ test("fixed startup probe registry executes all seven reviewed queries against a
 });
 
 
+test("registered postcondition catalog and data probes execute on PostgreSQL 16 against an isolated schema", {
+  skip: !connectionString && "TEST_DATABASE_URL is required"
+}, async () => {
+  const pool = new Pool({ connectionString, max: 1 });
+  const schema = "registered_catalog_" + crypto.randomBytes(6).toString("hex");
+  const client = await pool.connect();
+  try {
+    const { executeRegisteredPostconditions } =
+      require("../src/db/migrations/registered-postconditions");
+    await client.query('CREATE SCHEMA "' + schema + '"');
+    await client.query('SET search_path TO "' + schema + '", pg_temp');
+    await client.query('CREATE TABLE catalog_probe (id INTEGER NOT NULL)');
+    await client.query('ALTER TABLE catalog_probe ADD CONSTRAINT catalog_probe_id_positive CHECK (id > 0)');
+    await client.query('CREATE UNIQUE INDEX catalog_probe_id_unique ON catalog_probe USING btree (id)');
+    await client.query('CREATE SEQUENCE catalog_probe_id_seq AS BIGINT START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 CACHE 1');
+    await client.query('ALTER SEQUENCE catalog_probe_id_seq OWNED BY catalog_probe.id');
+
+    await client.query('CREATE TABLE store_settings (key TEXT NOT NULL)');
+    await client.query("INSERT INTO store_settings(key) VALUES ('usd_mmk_rate'), ('profit_margin_percent')");
+    await client.query('CREATE TABLE supplier_providers (code TEXT NOT NULL)');
+    await client.query("INSERT INTO supplier_providers(code) VALUES ('HEXZ'), ('PACKETUP'), ('IMOTOP')");
+    await client.query('CREATE TABLE wallet_payment_settings (payment_method TEXT NOT NULL)');
+    await client.query("INSERT INTO wallet_payment_settings(payment_method) VALUES ('KBZPay'), ('WavePay')");
+    await client.query('CREATE TABLE packages (id INTEGER PRIMARY KEY, price_usd NUMERIC)');
+    await client.query('CREATE TABLE games (id INTEGER PRIMARY KEY)');
+    await client.query('CREATE TABLE game_topup_settings (game_id INTEGER PRIMARY KEY)');
+    await client.query('INSERT INTO packages(id, price_usd) VALUES (1, 1.25)');
+    await client.query('INSERT INTO games(id) VALUES (1)');
+    await client.query('INSERT INTO game_topup_settings(game_id) VALUES (1)');
+
+    const indexResult = await client.query(
+      "SELECT pg_catalog.pg_get_indexdef(i.indexrelid, 0, true) AS definition " +
+      "FROM pg_catalog.pg_index AS i " +
+      "JOIN pg_catalog.pg_class AS idx ON idx.oid = i.indexrelid " +
+      "JOIN pg_catalog.pg_namespace AS ns ON ns.oid = idx.relnamespace " +
+      "WHERE ns.nspname = $1 AND idx.relname = 'catalog_probe_id_unique'",
+      [schema]
+    );
+    const probes = Object.freeze([
+      Object.freeze({ id: "relation-exists", queryId: "relation-present-v1", params: Object.freeze([schema, "catalog_probe"]) }),
+      Object.freeze({ id: "relation-shape", queryId: "relation-shape-v1", params: Object.freeze([schema, "catalog_probe", "r", "p"]) }),
+      Object.freeze({ id: "column-definition", queryId: "column-definition-v1", params: Object.freeze([schema, "catalog_probe", "id", "integer", true, "", "", null, null, null, null, null]) }),
+      Object.freeze({ id: "constraint-definition", queryId: "constraint-definition-v1", params: Object.freeze([schema, "catalog_probe", "catalog_probe_id_positive", "c", "CHECK (id > 0)", true, false, false, false]) }),
+      Object.freeze({ id: "index-definition", queryId: "index-definition-v1", params: Object.freeze([schema, "catalog_probe", "catalog_probe_id_unique", indexResult.rows[0].definition, true, true, true, true, false, false, false]) }),
+      Object.freeze({ id: "owned-sequence-definition", queryId: "owned-sequence-definition-v1", params: Object.freeze([schema, "catalog_probe", "id", "catalog_probe_id_seq", "bigint", "1", "1", "1", "9223372036854775807", "1", false, "a"]) }),
+      Object.freeze({ id: "startup-data-invariants", queryId: "startup-data-invariants-v1", params: Object.freeze([schema]) })
+    ]);
+    assert.equal(await executeRegisteredPostconditions(client, probes), true);
+  } finally {
+    try {
+      await client.query("RESET search_path");
+      await client.query('DROP SCHEMA IF EXISTS "' + schema + '" CASCADE');
+    } finally {
+      client.release();
+      await pool.end();
+    }
+  }
+});
+
 test("registered postcondition resolver rejects manifest SQL that would invoke SECURITY DEFINER before PostgreSQL execution", {
   skip: !connectionString && "TEST_DATABASE_URL is required"
 }, async () => {
