@@ -112,13 +112,28 @@ function verifyReadiness(options) {
 }
 
 function verifyRegisteredReadiness(options) {
+  const { schema } = validateProbeRoleOptions(options);
+  let searchPathPrepared = false;
   return verifyReadinessWithContract(
     options,
     manifest => {
       validateRegisteredMigrationManifest(manifest);
       validateProbeRoleOptions(options);
     },
-    (client, _readonlyClient, probes) => executeRegisteredPostconditionsAsRole(client, probes, options)
+    async (client, _readonlyClient, probes) => {
+      if (!searchPathPrepared) {
+        await client.query('SET LOCAL search_path TO "' + schema + '", pg_temp');
+        const identity = await client.query(
+          "SELECT pg_catalog.current_schema()::text AS schema, pg_catalog.pg_backend_pid() AS backend_pid"
+        );
+        if (identity.rows?.length !== 1 || identity.rows[0].schema !== schema ||
+            !Number.isInteger(identity.rows[0].backend_pid)) {
+          throw new Error("POSTCONDITION_READINESS_SEARCH_PATH_FAILED");
+        }
+        searchPathPrepared = true;
+      }
+      return executeRegisteredPostconditionsAsRole(client, probes, options);
+    }
   );
 }
 
