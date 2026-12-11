@@ -54,7 +54,7 @@ No database was connected and no SQL was executed.
 
 ## Required next gates
 
-- [ ] Verify each of the 70 fixture IDs appears exactly once in this map and that no unclassified fixture exists.
+- [x] Verify each of the 70 fixture IDs appears exactly once in this map and that no unclassified fixture exists; `tests/migration-candidate-map.test.js` compares the expanded 21-unit map against the replay candidate order and both captured fixture catalogs.
 - [x] Add a regression test for WEB-039: only the three named provider placeholders are inserted with `NULL` base URLs and `enabled=FALSE`; conflicts do nothing and do not overwrite existing provider configuration.
 - [ ] Independent reviewer confirms source order, dependencies, transaction boundaries, and candidate grouping.
 - [ ] For each candidate, define a deterministic checksum over canonical SQL bytes plus version/name/transaction mode.
