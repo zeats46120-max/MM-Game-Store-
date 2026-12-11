@@ -13,6 +13,8 @@ const privilegeBoundary = read("docs/MIGRATION-POSTCONDITION-PRIVILEGE-BOUNDARY.
 const connectedTargetIdentity = read("docs/MIGRATION-CONNECTED-TARGET-IDENTITY.md");
 const targetGuardTests = read("tests/migration-target-guard.test.js");
 const postconditionsSource = read("src/db/migrations/postconditions.js");
+const startupProbeRegistry = read("src/db/migrations/startup-probe-registry.js");
+const startupProbeRegistryTests = read("tests/migration-startup-probe-registry.test.js");
 const manifestSource = read("src/db/migrations/manifest-utils.js");
 const runnerSource = read("src/db/migrations/runner.js");
 const readinessSource = read("src/db/migrations/readiness.js");
@@ -53,6 +55,19 @@ test("migration verifier identity is data-only, checksummed, and shared by apply
   assert.ok(privilegeBoundary.includes("RLS state and policies"));
   assert.ok(privilegeBoundary.includes("Current status:** NOT IMPLEMENTED"));
   assert.ok(privilegeBoundary.includes("Additional PostgreSQL 16 evidence: SET LOCAL ROLE is not a sufficient sandbox"));
+  assert.ok(privilegeBoundary.includes("Partial fixed-query registry implementation"));
+  assert.ok(privilegeBoundary.includes("Scope limitation — the apply-time manifest path is still NOT IMPLEMENTED"));
+  assert.ok(startupProbeRegistry.includes("const STARTUP_PROBE_QUERY_REGISTRY = Object.freeze"));
+  for (const id of [
+    "baseline-relations-v1", "catalog-relations-v1", "catalog-columns-v1",
+    "catalog-sequences-v1", "catalog-constraints-v1", "catalog-indexes-v1",
+    "startup-data-invariants-v1"
+  ]) assert.ok(startupProbeRegistry.includes(id));
+  assert.ok(startupProbeRegistryTests.includes("startup query registry exposes only the reviewed fixed query IDs"));
+  assert.ok(read("src/db/migrations/baseline-probes.js").includes('getStartupProbeDefinition("baseline-relations-v1")'));
+  assert.ok(read("src/db/migrations/catalog-probes.js").includes('getStartupProbeDefinition("catalog-indexes-v1")'));
+  assert.ok(read("src/db/migrations/data-invariants.js").includes('getStartupProbeDefinition("startup-data-invariants-v1")'));
+  assert.ok(postconditionsSource.includes("probe.query"));
   assert.ok(privilegeBoundaryIntegration.includes('await runner.query("SET LOCAL ROLE " + probeId)'));
   assert.ok(privilegeBoundaryIntegration.includes("ROLLBACK TO SAVEPOINT direct_write_denied"));
   assert.ok(privilegeBoundaryIntegration.includes("security_definer_touch() AS ok"));
