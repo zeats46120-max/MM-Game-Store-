@@ -2,24 +2,13 @@
 
 const { validateSchema } = require("./runner");
 
-const DATA_INVARIANT_QUERY_TEMPLATE = [
-  "SELECT pg_catalog.to_regnamespace($1) IS NOT NULL AND pg_catalog.current_schema()::text = $1 AS expected_schema,",
-  "  (SELECT COUNT(*) = 2 FROM __TARGET_SCHEMA__.store_settings",
-  "   WHERE key IN ('usd_mmk_rate', 'profit_margin_percent')) AS pricing_settings_present,",
-  "  (SELECT COUNT(*) = 3 FROM __TARGET_SCHEMA__.supplier_providers",
-  "   WHERE code IN ('HEXZ', 'PACKETUP', 'IMOTOP')) AS supplier_slots_present,",
-  "  (SELECT COUNT(*) = 2 FROM __TARGET_SCHEMA__.wallet_payment_settings",
-  "   WHERE payment_method IN ('KBZPay', 'WavePay')) AS payment_methods_present,",
-  "  NOT EXISTS (SELECT 1 FROM __TARGET_SCHEMA__.packages WHERE price_usd IS NULL) AS package_usd_prices_complete,",
-  "  NOT EXISTS (",
-  "    SELECT 1 FROM __TARGET_SCHEMA__.games AS g",
-  "    LEFT JOIN __TARGET_SCHEMA__.game_topup_settings AS s ON s.game_id = g.id",
-  "    WHERE s.game_id IS NULL",
-  "  ) AS game_topup_settings_complete"
-].join(" ");
+const {
+  DATA_INVARIANT_QUERY_TEMPLATE,
+  getStartupProbeDefinition
+} = require("./startup-probe-registry");
 
 function buildDataInvariantQuery(schema) {
-  return DATA_INVARIANT_QUERY_TEMPLATE.replaceAll("__TARGET_SCHEMA__", validateSchema(schema));
+  return getStartupProbeDefinition("startup-data-invariants-v1").buildQuery(schema);
 }
 
 const DATA_INVARIANT_QUERY = buildDataInvariantQuery("public");
