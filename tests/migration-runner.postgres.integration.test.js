@@ -680,7 +680,8 @@ test("fixed startup probe registry executes all seven reviewed queries against a
 
 
 test("registered postcondition catalog and data probes execute on PostgreSQL 16 against an isolated schema", {
-  skip: !connectionString && "TEST_DATABASE_URL is required"
+  skip: !connectionString && "TEST_DATABASE_URL is required",
+  timeout: 60000
 }, async t => {
   const pool = new Pool({ connectionString, max: 1 });
   const suffix = crypto.randomBytes(6).toString("hex");
