@@ -181,3 +181,19 @@ A separate candidate module, `src/db/migrations/registered-postconditions.js`, n
 - Unit tests cover registry immutability, unknown-ID rejection, SQL smuggling rejection, sparse/extended probe rejection, accessor rejection without getter invocation, system-schema/identifier parameter rejection, Pool-shaped client rejection, and execution of only the module-owned registry SQL.
 
 **This is a resolver prototype, not yet the migration runner's active execution path.** The current `postconditions.js`, `manifest-utils.js`, and `runner.js` still validate and execute manifest-supplied `query` strings. No migration descriptors/checksums have been converted to `queryId`; no complete per-unit query inventory has been frozen. The resolver API must be independently reviewed and then wired into a new manifest/checksum format before it can be considered an enforcement boundary. The existing SECURITY DEFINER privilege escape remains a release blocker.
+
+
+## Expanded apply-time query-registry candidate — 2026-12-11
+
+The isolated resolver module now has seven fixed boolean query IDs of its own (separate from the seven row-returning startup-helper registry IDs):
+
+- `relation-present-v1` and `relation-shape-v1` — relation existence, kind, and persistence.
+- `column-definition-v1` — exact type, nullability, identity/generated markers, default expression, and collation metadata.
+- `constraint-definition-v1` — exact PostgreSQL constraint definition and validation/deferrability flags.
+- `index-definition-v1` — exact index definition and validity/readiness/live/unique/primary/exclusion/nulls-not-distinct flags.
+- `owned-sequence-definition-v1` — owned sequence type, bounds, increment/cache/cycle, and ownership dependency.
+- `startup-data-invariants-v1` — fixed application seed/completeness invariants, scoped to the active target schema via the transaction search path.
+
+Each query is a module-owned static SELECT; the manifest can provide only `{ id, queryId, params }`. Per-query parameter validation rejects malformed/system schemas, unsafe relation identifiers, invalid catalog flags, and incorrect arity. Parameter arrays are snapshotted through own data-property descriptors so accessor-backed values are rejected without invoking getters. The PostgreSQL 16 integration test now builds an isolated schema and executes all seven query IDs.
+
+**Still not integrated:** `manifest-utils.js` continues to checksum and validate `{ id, query, params }`; `runner.js` and `readiness.js` still execute the old query-string engine. The registry currently covers broad catalog/data invariants but does not yet represent a frozen, reviewed per-migration expected-state manifest. No apply-time arbitrary SQL removal or privilege boundary is claimed.
