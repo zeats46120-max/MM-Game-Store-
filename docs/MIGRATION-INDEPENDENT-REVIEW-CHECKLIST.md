@@ -6,7 +6,7 @@ Status: review protocol only. This document does not approve a manifest freeze, 
 
 ## Postcondition privilege boundary
 
-The candidate SQL wrapper is a conservative text filter only. The apply runner currently executes probes on the migration DDL role, and readiness does not inspect role grants. Do not mark this item complete until the apply path establishes a separately reviewed read-only privilege boundary and readiness verifies the expected non-superuser/non-owner role, with no write grants, no BYPASSRLS, and no unreviewed SECURITY DEFINER function path. Exercise the privilege boundary against disposable PostgreSQL, including attempted side-effect functions and object privilege changes.
+The candidate SQL wrapper is a conservative text filter only. The apply runner currently executes probes on the migration DDL role, and readiness does not inspect role grants. Do not mark this item complete until the apply path establishes a separately reviewed read-only privilege boundary and readiness verifies the expected non-superuser/non-owner role, with no write grants, no BYPASSRLS, and no unreviewed SECURITY DEFINER function path. Exercise the privilege boundary against disposable PostgreSQL, including attempted side-effect functions and object privilege changes. Detailed same-transaction design and acceptance tests: [MIGRATION-POSTCONDITION-PRIVILEGE-BOUNDARY.md](./MIGRATION-POSTCONDITION-PRIVILEGE-BOUNDARY.md). This is a design gate, not an implemented control or permission to connect to staging/production.
 
 ## Review objective
 
