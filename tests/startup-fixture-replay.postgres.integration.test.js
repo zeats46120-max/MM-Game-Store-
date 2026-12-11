@@ -134,16 +134,16 @@ function splitSqlStatements(sql) {
 test("SQL fixture splitter preserves semicolons inside strings, comments and dollar bodies", () => {
   const sql = [
     "SELECT ';' AS quoted;",
-    "SELECT \"a;b\" AS identifier;",
+    'SELECT "a;b" AS identifier;',
     "/* outer ; /* nested ; */ still comment ; */ SELECT 2;",
-    "DO $ BEGIN PERFORM 1; PERFORM 2; END $;",
+    "DO $body$ BEGIN PERFORM 1; PERFORM 2; END $body$;",
     "DO $tag$ BEGIN PERFORM ';'; END $tag$;"
-  ].join("\\n");
+  ].join("\n");
   assert.deepEqual(splitSqlStatements(sql), [
     "SELECT ';' AS quoted",
     'SELECT "a;b" AS identifier',
     "/* outer ; /* nested ; */ still comment ; */ SELECT 2",
-    "DO $ BEGIN PERFORM 1; PERFORM 2; END $",
+    "DO $body$ BEGIN PERFORM 1; PERFORM 2; END $body$",
     "DO $tag$ BEGIN PERFORM ';'; END $tag$"
   ]);
 });
