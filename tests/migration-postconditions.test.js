@@ -7,6 +7,7 @@ const {
   canonicalPostconditionBytes,
   computePostconditionChecksum,
   executePostconditions,
+  freezePostconditions,
   validatePostconditions
 } = require("../src/db/migrations/postconditions");
 
@@ -36,6 +37,32 @@ test("data-only postcondition descriptors are frozen, deterministic, and checksu
     canonicalPostconditionBytes(first).toString("utf8").includes(POSTCONDITION_FORMAT),
     true
   );
+});
+
+test("JSON-parsed postconditions are copied into immutable data before use", () => {
+  const parsed = JSON.parse(JSON.stringify([
+    { id: "table-exists", query: "SELECT $1::boolean AS ok", params: [true] }
+  ]));
+  const frozen = freezePostconditions(parsed);
+  parsed[0].params[0] = false;
+  parsed[0].query = "DELETE FROM protected_table";
+  assert.equal(Object.isFrozen(frozen), true);
+  assert.equal(Object.isFrozen(frozen[0]), true);
+  assert.equal(Object.isFrozen(frozen[0].params), true);
+  assert.equal(frozen[0].params[0], true);
+  assert.equal(frozen[0].query, "SELECT $1::boolean AS ok");
+  assert.equal(validatePostconditions(frozen), true);
+});
+
+test("JSON freezer rejects accessors, sparse arrays, and unknown descriptor keys without invoking getters", () => {
+  const accessor = {};
+  Object.defineProperty(accessor, "id", { enumerable: true, get() { throw new Error("getter invoked"); } });
+  Object.defineProperty(accessor, "query", { enumerable: true, value: "SELECT true AS ok" });
+  Object.defineProperty(accessor, "params", { enumerable: true, value: [] });
+  assert.throws(() => freezePostconditions([accessor]), /own enumerable data properties/);
+  const sparse = new Array(1);
+  assert.throws(() => freezePostconditions(sparse), /dense/);
+  assert.throws(() => freezePostconditions([{ id: "ok", query: "SELECT true AS ok", params: [], extra: true }]), /unsupported keys/);
 });
 
 test("checksum changes for probe ID, SQL bytes, parameter values, and probe order", () => {
