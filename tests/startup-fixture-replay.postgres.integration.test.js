@@ -275,10 +275,13 @@ async function assertCandidateUnitBoundary(client, schema, boundary, unitIndex) 
   }
   if (boundary.data === "pricing") {
     const result = await client.query(
-      "SELECT COUNT(*)::int AS count FROM store_settings " +
-      "WHERE key IN ('usd_mmk_rate','profit_margin_percent')"
+      "SELECT key,value::text AS value FROM store_settings " +
+      "WHERE key IN ('usd_mmk_rate','profit_margin_percent') ORDER BY key"
     );
-    assert.equal(result.rows[0].count, 2);
+    assert.deepEqual(result.rows, [
+      { key: "profit_margin_percent", value: "3.5000" },
+      { key: "usd_mmk_rate", value: "6000.0000" }
+    ], "pricing seed must preserve the exact captured defaults on a clean replay");
   } else if (boundary.data === "package-price") {
     const result = await client.query(
       "SELECT COUNT(*)::int AS total, COUNT(price_usd)::int AS populated, " +
@@ -289,12 +292,12 @@ async function assertCandidateUnitBoundary(client, schema, boundary, unitIndex) 
     assert.equal(result.rows[0].sample, "1.000000");
   } else if (boundary.data === "providers") {
     const result = await client.query(
-      "SELECT code,base_url,enabled FROM supplier_providers ORDER BY code"
+      "SELECT code,name,base_url,enabled FROM supplier_providers ORDER BY code"
     );
     assert.deepEqual(result.rows, [
-      { code: "HEXZ", base_url: null, enabled: false },
-      { code: "IMOTOP", base_url: null, enabled: false },
-      { code: "PACKETUP", base_url: null, enabled: false }
+      { code: "HEXZ", name: "Hexz Distribution", base_url: null, enabled: false },
+      { code: "IMOTOP", name: "iMo Top", base_url: null, enabled: false },
+      { code: "PACKETUP", name: "PacketUP", base_url: null, enabled: false }
     ]);
   } else if (boundary.data === "wallet-methods") {
     const result = await client.query(
@@ -314,9 +317,13 @@ async function assertCandidateUnitBoundary(client, schema, boundary, unitIndex) 
     assert.equal(wallet.rows[0].balance, "777777", "refund backfill must not credit the wallet");
   } else if (boundary.data === "topup") {
     const result = await client.query(
-      "SELECT server_input_type,server_options,server_label FROM game_topup_settings WHERE game_id=1"
+      "SELECT player_id_required,server_id_required,account_verification_enabled," +
+      "server_input_type,server_options,server_label FROM game_topup_settings WHERE game_id=1"
     );
     assert.equal(result.rows.length, 1);
+    assert.equal(result.rows[0].player_id_required, true);
+    assert.equal(result.rows[0].server_id_required, false);
+    assert.equal(result.rows[0].account_verification_enabled, false);
     assert.equal(result.rows[0].server_input_type, "text");
     assert.deepEqual(result.rows[0].server_options, []);
     assert.equal(result.rows[0].server_label, "Server ID");
