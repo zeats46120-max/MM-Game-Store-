@@ -7,7 +7,7 @@ const { applySessionStoreSchema } = require("../src/db/migrations/session-store-
 test("session store schema callback provisions the adapter-compatible table and expiry index", async () => {
   const calls = [];
   await applySessionStoreSchema({
-    release() {},
+    release() { throw new Error("callback must not release the caller-owned connection"); },
     async query(sql) {
       calls.push(sql);
       return { rowCount: 0, rows: [] };
@@ -28,7 +28,7 @@ test("session store schema callback provisions the adapter-compatible table and 
 test("session store callback stops on a failed schema statement", async () => {
   let calls = 0;
   await assert.rejects(applySessionStoreSchema({
-    release() {},
+    release() { throw new Error("callback must not release the caller-owned connection"); },
     async query() {
       calls += 1;
       throw new Error("session DDL rejected");
