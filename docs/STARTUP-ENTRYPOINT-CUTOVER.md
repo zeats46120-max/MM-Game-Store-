@@ -30,6 +30,10 @@ The migration callback is currently a schema barrier. Removing it before a compl
 
 The shared readiness verifier now checks PostgreSQL's `current_setting('transaction_read_only')` before touching the migration ledger. It returns `READINESS_TRANSACTION_NOT_READ_ONLY` unless the active transaction mode is explicitly read-only. The check is covered by a unit regression test and a PostgreSQL integration test that exercises both writable and read-only session defaults using a disposable schema and SELECT-only role. This is an additional defense-in-depth check; it does not replace the mandatory least-privilege database role, nor does it prove live-database readiness.
 
+## PostgreSQL server-file inspection denylist
+
+The read-only SQL guard now explicitly rejects PostgreSQL server-file metadata and directory-listing functions, including `pg_stat_file`, `pg_ls_logdir`, `pg_ls_waldir`, `pg_ls_logicalmapdir`, `pg_ls_logicalsnapdir`, `pg_ls_replslotdir`, `pg_ls_archive_statusdir`, `pg_ls_tmpdir`, and `pg_ls_summariesdir`, plus the legacy `pg_logdir_ls` name. Regression cases include schema-qualified and quoted function identifiers. This is a conservative SQL-text guard, not a SQL parser or a substitute for a tightly scoped non-superuser SELECT-only role. The function list is defense in depth and must be reviewed against the exact PostgreSQL major version and installed extensions before cutover.
+
 ## Why readiness wiring is blocked
 
 The repository currently contains reusable migration primitives:
