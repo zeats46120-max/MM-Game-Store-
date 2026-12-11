@@ -585,7 +585,7 @@ test("package USD price type-conversion failure rolls back and can be retried sa
     await client.query('SET search_path TO "' + schema + '"');
     await client.query(
       "CREATE TABLE packages (" +
-      "id INTEGER PRIMARY KEY, price NUMERIC(18,2) NOT NULL, price_usd NUMERIC(20,8))"
+      "id INTEGER PRIMARY KEY, price NUMERIC(18,2) NOT NULL, price_usd NUMERIC(30,8))"
     );
     await client.query(
       "INSERT INTO packages(id,price,price_usd) VALUES (1,12000,123.45678901)," +
@@ -608,7 +608,7 @@ test("package USD price type-conversion failure rolls back and can be retried sa
     );
     assert.deepEqual(state.rows, [{
       data_type: "numeric",
-      numeric_precision: 20,
+      numeric_precision: 30,
       numeric_scale: 8
     }], "failed conversion must roll back the column type change");
     let rows = await client.query(
