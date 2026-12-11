@@ -34,6 +34,9 @@ class ReadinessClient {
 
   async query(sql, params = []) {
     this.calls.push({ sql, params });
+    if (sql === "SELECT current_setting('transaction_read_only')::boolean AS read_only") {
+      return { rows: [{ read_only: this.options.readOnly !== false }] };
+    }
     if (sql === "SELECT 1") return { rows: [{ "?column?": 1 }] };
     if (sql.startsWith("SELECT to_regclass")) {
       assert.deepEqual(params, ["public.mmgs_schema_migrations"]);
@@ -65,6 +68,24 @@ test("readiness succeeds only when ledger and every read-only schema probe pass"
   const result = await verifyReadiness({ client, manifest: Object.freeze([migration]) });
   assert.deepEqual(result, { ready: true, code: "READY", appliedCount: 1 });
   assert.ok(client.calls.every(call => /^\s*SELECT\b/i.test(call.sql)));
+});
+
+test("readiness fails closed before reading the ledger unless PostgreSQL transaction_read_only is true", async () => {
+  const migration = makeMigration(1, "read-only-required");
+  const client = new ReadinessClient({
+    readOnly: false,
+    ledger: [ledgerRow(migration)]
+  });
+  const result = await verifyReadiness({
+    client,
+    manifest: Object.freeze([migration])
+  });
+  assert.deepEqual(result, {
+    ready: false,
+    code: "READINESS_TRANSACTION_NOT_READ_ONLY"
+  });
+  assert.equal(client.calls.length, 1);
+  assert.equal(client.calls.some(call => call.sql.startsWith("SELECT to_regclass")), false);
 });
 
 test("readiness reports pending migrations without attempting to apply them", async () => {
