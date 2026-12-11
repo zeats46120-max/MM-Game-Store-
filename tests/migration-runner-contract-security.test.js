@@ -10,6 +10,7 @@ const read = relative => fs.readFileSync(path.join(root, relative), "utf8");
 const contract = read("docs/MIGRATION-RUNNER-CONTRACT.md");
 const review = read("docs/MIGRATION-INDEPENDENT-REVIEW-CHECKLIST.md");
 const privilegeBoundary = read("docs/MIGRATION-POSTCONDITION-PRIVILEGE-BOUNDARY.md");
+const connectedTargetIdentity = read("docs/MIGRATION-CONNECTED-TARGET-IDENTITY.md");
 const targetGuardTests = read("tests/migration-target-guard.test.js");
 const postconditionsSource = read("src/db/migrations/postconditions.js");
 const manifestSource = read("src/db/migrations/manifest-utils.js");
@@ -78,6 +79,14 @@ test("migration verifier identity is data-only, checksummed, and shared by apply
 });
 
 test("target allowlisting is not treated as connected-server authentication", () => {
+  assert.ok(contract.includes("MIGRATION-CONNECTED-TARGET-IDENTITY.md"));
+  assert.ok(review.includes("MIGRATION-CONNECTED-TARGET-IDENTITY.md"));
+  assert.ok(connectedTargetIdentity.includes("NOT IMPLEMENTED — release blocker"));
+  assert.ok(connectedTargetIdentity.includes("actual TLS session reports authorized=true"));
+  assert.ok(connectedTargetIdentity.includes("provider-specific project/branch identity"));
+  assert.ok(connectedTargetIdentity.includes("before advisory-lock acquisition"));
+  assert.ok(connectedTargetIdentity.includes("zero advisory-lock calls"));
+  assert.ok(connectedTargetIdentity.includes("sslmode=verify-full with a conflicting Pool ssl override"));
   assert.ok(contract.includes("does not resolve DNS, pin the resulting address, or authenticate the connected server's database identity"));
   assert.ok(contract.includes("connected database identity must be checked before acquiring the migration lock or issuing DDL"));
   assert.ok(contract.includes("require the exact `sslmode=verify-full` query value"));
