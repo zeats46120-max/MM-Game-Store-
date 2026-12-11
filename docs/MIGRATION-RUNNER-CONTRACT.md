@@ -53,7 +53,7 @@ Required apply guards:
 
 The final allowlisted staging identity must be derived from the actual Render staging database configuration during a separately approved preparation step. It must not be guessed from a dashboard label or copied from an unverified URL.
 
-## Migration module shape
+## Current candidate module shape (not approved release format)
 
 Each migration is a plain immutable descriptor with:
 
@@ -62,10 +62,10 @@ Each migration is a plain immutable descriptor with:
 - exact SQL/source payload whose bytes contribute to the checksum;
 - explicit `transactional: true|false`;
 - the runner executes each exact SQL string in `payloads` sequentially on its transaction client;
-- mandatory read-only `verify(client)` postcondition callback;
+- the current candidate runner requires a read-only `verify(client)` callback; this is a known checksum-identity defect and must be replaced by the declarative `postconditions` release design above;
 - documented preconditions, postconditions, and recovery notes.
 
-The manifest is sorted by version and validated for duplicate IDs/names before any database connection is opened. The checksum is SHA-256 over a canonical serialization of version, name, transaction mode, and exact migration payload. Runtime timestamps, environment variables, and secrets are excluded.
+The current candidate manifest is sorted by version and validated for duplicate IDs/names before any database connection is opened. Its SHA-256 checksum covers version, name, transaction mode, and exact migration payload only; it does not cover verifier behavior. Runtime timestamps, environment variables, and secrets are excluded. This callback-based shape is not approved for a frozen/released manifest.
 
 Do not checksum a mutable function's incidental transpiled representation. Prefer a checked-in SQL payload plus a small deterministic runner, or a canonical source string whose exact bytes are reviewed. A source change after release must create a new migration version.
 
@@ -138,11 +138,11 @@ The runner currently rejects non-transactional migrations. Its lock key remains 
 
 ### Candidate checksum/manifest validator implementation
 
-`src/db/migrations/manifest-utils.js` now provides a pure checksum and validation utility. Its current candidate canonical bytes are UTF-8 JSON for the array:
+`src/db/migrations/manifest-utils.js` now provides a pure checksum and validation utility. The current implementation (not the proposed release format) computes candidate canonical bytes as UTF-8 JSON for the array:
 
 `["mmgs-migration-checksum-v1", version, name, transactional, payloads]`
 
-The checksum is SHA-256 over those exact bytes. Validation requires ordinary dense arrays with no holes or extra properties, plain descriptors with own data properties (no accessors), a frozen manifest, frozen descriptors and payload arrays, strictly ascending positive versions, unique names/versions, explicit transaction mode, the exact SQL payload array, a mandatory `verify(client)` postcondition callback, and a matching lowercase 64-character checksum.
+The checksum is SHA-256 over those exact bytes. The current validator requires ordinary dense arrays with no holes or extra properties, plain descriptors with own data properties (no accessors), a frozen manifest, frozen descriptors and payload arrays, strictly ascending positive versions, unique names/versions, explicit transaction mode, the exact SQL payload array, a mandatory `verify(client)` callback, and a matching lowercase 64-character checksum. The callback requirement is only a property of the current candidate implementation; it is explicitly excluded from the proposed released descriptor contract and is not checksum-bound.
 
 This serialization is implemented and unit-tested, but it is not yet frozen as the released manifest format. Independent review must approve the canonical bytes and descriptor contract before any migration version is assigned or applied.
 
@@ -476,11 +476,13 @@ The current test suite has useful guard tests, but its names should not be mista
 This audit is a documentation and test-gap checkpoint. It does not claim that the migration gate is implemented or that any of these target tests have passed.
 
 
-## Strict postcondition result
+## Current candidate callback execution behavior (not released contract)
 
 - Every apply-mode migration's mandatory `verify(client)` callback must return literal `true` before the ledger row can be inserted and committed. False, missing/ambiguous return values, or exceptions abort and roll back the migration transaction. The readiness verifier independently requires a probe for every manifest entry and the same literal-true result.
 
 
-## Mandatory schema postconditions
+### Candidate callback restrictions (temporary implementation)
 
-Every frozen migration descriptor MUST provide a `verify(client)` callback. Manifest validation rejects a missing callback before the runner opens a database connection. The runner executes the callback inside the migration transaction after all checksummed SQL payloads and before the ledger insert, but passes it a shared SELECT-only client wrapper. Any attempted DDL, DML, transaction control, lock, sequence advancement, multi-statement query, comment, or reviewed side-effecting function is rejected. Only literal boolean `true` permits the ledger row and commit. `false`, `undefined`, `null`, truthy non-boolean values, or exceptions roll back the migration. This prevents a migration from being recorded as applied without an explicit schema postcondition. Readiness independently requires and runs the same callback through its restricted read-only client.
+The current candidate runner requires a `verify(client)` callback before it can apply or report readiness. Manifest validation rejects a missing callback before the runner opens a database connection. During apply, the callback runs inside the migration transaction after the checksummed SQL payloads and before the ledger insert, through a shared SELECT-only client wrapper. Attempts at DDL, DML, transaction control, locks, sequence advancement, multi-statement queries, comments, or reviewed side-effecting functions are rejected. Only literal boolean `true` permits the ledger row and commit; false, undefined, null, truthy non-boolean values, or exceptions cause rollback. Readiness independently requires and runs the same callback through its restricted read-only client.
+
+This is temporary candidate behavior only. It does not satisfy the verifier-code identity requirement, must not be treated as an approved release format, and must be replaced by the data-only checksummed `postconditions` contract specified in the manifest-freeze blocker section before any manifest can be frozen or applied.
