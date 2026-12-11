@@ -62,6 +62,7 @@ test("caller-owned helper migrations preserve fixture behavior, retry safely, an
     await client.query("SAVEPOINT proof_retention_failure");
     let proofCalls = 0;
     const failingProofClient = {
+      release() {},
       async query(sql, params) {
         const result = await client.query(sql, params);
         proofCalls += 1;
@@ -85,6 +86,7 @@ test("caller-owned helper migrations preserve fixture behavior, retry safely, an
     await client.query("SAVEPOINT refund_ledger_failure");
     let refundCalls = 0;
     const failingRefundClient = {
+      release() {},
       async query(sql, params) {
         const result = await client.query(sql, params);
         refundCalls += 1;
