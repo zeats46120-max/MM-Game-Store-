@@ -15,9 +15,9 @@ test("data invariant query requires the requested schema to be the active schema
     query,
     /pg_catalog\.to_regnamespace\(\$1\) IS NOT NULL AND pg_catalog\.current_schema\(\)::text = \$1 AS expected_schema/
   );
-  assert.match(query, /FROM "tenant_data"\\.store_settings/);
-  assert.match(query, /FROM "tenant_data"\\.supplier_providers/);
-  assert.match(query, /FROM "tenant_data"\\.wallet_payment_settings/);
+  assert.match(query, /FROM "tenant_data"\.store_settings/);
+  assert.match(query, /FROM "tenant_data"\.supplier_providers/);
+  assert.match(query, /FROM "tenant_data"\.wallet_payment_settings/);
 });
 
 test("data invariant verifier fails when the requested schema is not active", async () => {
