@@ -4,7 +4,7 @@ Date: 2026-12-11
 
 Status: source-derived review artifact only. This is NOT a frozen manifest, executable probe set, or authorization to apply migrations.
 
-This matrix translates the provisional 21-unit map into explicit object/data expectations to be reviewed before writing any `verify(client)` callbacks. Fixture IDs and SQL meanings are grounded in the captured 42 inline and 28 helper payloads plus the PostgreSQL 16 final replay catalog. It deliberately does not infer intermediate catalog snapshots from the final snapshot. Each row still needs a disposable-PostgreSQL boundary test and an independently reviewed exact postcondition.
+This matrix translates the provisional 21-unit map into explicit object/data expectations to be reviewed before writing any `verify(client)` callbacks. Fixture IDs and SQL meanings are grounded in the captured 42 inline and 28 helper payloads plus the PostgreSQL 16 final replay catalog. It deliberately does not infer intermediate catalog snapshots from the final snapshot. Each row now has a disposable-PostgreSQL boundary smoke assertion for selected objects/data; exact per-unit catalog postconditions and independent review remain pending.
 
 ## Candidate per-unit postconditions
 
