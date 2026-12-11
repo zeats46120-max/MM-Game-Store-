@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const {
   canonicalMigrationBytes,
   computeMigrationChecksum,
+  parseMigrationManifestJson,
   validateMigrationManifest
 } = require("../src/db/migrations/manifest-utils");
 
@@ -52,6 +53,31 @@ test("migration checksum is deterministic and covers version, name, transaction 
     ])
   }));
   assert.equal(canonicalMigrationBytes(base).toString("utf8").includes("mmgs-migration-checksum-v2"), true);
+});
+
+test("canonical manifest JSON bytes parse into a deeply frozen validated manifest", () => {
+  const item = makeMigration(1, "json-loaded-schema");
+  const bytes = Buffer.from(JSON.stringify([item]), "utf8");
+  const manifest = parseMigrationManifestJson(bytes);
+  assert.equal(validateMigrationManifest(manifest), true);
+  assert.equal(Object.isFrozen(manifest), true);
+  assert.equal(Object.isFrozen(manifest[0]), true);
+  assert.equal(Object.isFrozen(manifest[0].payloads), true);
+  assert.equal(Object.isFrozen(manifest[0].postconditions), true);
+  assert.equal(Object.isFrozen(manifest[0].postconditions[0]), true);
+  assert.equal(Object.isFrozen(manifest[0].postconditions[0].params), true);
+});
+
+test("manifest JSON loader rejects non-canonical bytes, duplicate keys, invalid UTF-8, and oversized input", () => {
+  const item = makeMigration(1, "json-strict-schema");
+  const pretty = Buffer.from(JSON.stringify([item], null, 2), "utf8");
+  assert.throws(() => parseMigrationManifestJson(pretty), /MIGRATION_MANIFEST_JSON_NOT_CANONICAL/);
+  assert.throws(
+    () => parseMigrationManifestJson(Buffer.from('[{"version":1,"version":2}]', "utf8")),
+    /MIGRATION_MANIFEST_JSON_NOT_CANONICAL/
+  );
+  assert.throws(() => parseMigrationManifestJson(Buffer.from([0xff, 0xfe])), /INVALID_UTF8/);
+  assert.throws(() => parseMigrationManifestJson(Buffer.alloc(4 * 1024 * 1024 + 1)), /bounded UTF-8 Buffer/);
 });
 
 test("manifest validator accepts frozen, ordered descriptors with matching checksums", () => {
