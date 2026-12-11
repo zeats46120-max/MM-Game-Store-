@@ -84,7 +84,7 @@ No Render staging database identity or production fingerprint has been copied in
 \`src/db/migrations/runner.js\` now implements the generic transactional execution core:
 
 - validates a frozen manifest before acquiring a connection;
-- requires an explicitly injected two-integer lock key (there is no default or hard-coded numeric key);
+- requires an explicitly injected, frozen, dense ordinary two-integer lock-key array with own data elements and no extra properties; validates and copies it before opening a connection (there is no default or hard-coded numeric key);
 - acquires/releases a session-level advisory lock on the same dedicated client;
 - bootstraps the ledger only in apply mode, under that lock;
 - validates ledger shape/content, rejects unknown versions, checksum drift, duplicates, and non-prefix history;
