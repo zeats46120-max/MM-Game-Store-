@@ -117,3 +117,6 @@ Do not:
 The separate registered resolver now has fixed query IDs for relation kind/persistence, full column metadata, constraint definition/flags, index definition/flags, owned sequence metadata, and startup data invariants. Unit tests cover ID inventory, static SQL resolution, parameter arity/types/identifier restrictions, and accessor rejection. A disposable PostgreSQL 16 test executes all seven IDs against a synthetic schema.
 
 This is still not the runner's active path: the manifest/checksum schema remains query-string based, and runner/readiness do not call the resolver. The per-migration expected-state matrix must be translated into a reviewed checked-in artifact, then checksum semantics and apply/readiness integration must be separately reviewed. Role privilege and connected-target identity gates remain mandatory blockers.
+
+
+- Registered manifest checksum v3 is now prototyped alongside the legacy v2 API. Review that its checksum binds the registry format, migration metadata, SQL payload bytes, and ordered query IDs/typed params; review canonical JSON parsing and malformed-input rejection. The v3 API is not wired into runner/readiness and has no approved checked-in manifest artifact, so the legacy query-string execution path remains active and unsafe for cutover.
