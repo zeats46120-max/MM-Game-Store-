@@ -25,15 +25,14 @@ test("readiness verifier succeeds with SELECT-only role and cannot mutate schema
     version: 1,
     name: "readiness-probe",
     transactional: true,
-    payloads: Object.freeze(["CREATE TABLE readiness_probe (id INTEGER)"])
+    payloads: Object.freeze(["CREATE TABLE readiness_probe (id INTEGER)"]),
+    postconditions: Object.freeze([
+      Object.freeze({ id: "readiness-probe", query: "SELECT true AS ok", params: Object.freeze([]) })
+    ])
   };
   const migration = Object.freeze({
     ...fields,
-    checksum: computeMigrationChecksum(fields),
-    verify: async client => {
-      const result = await client.query("SELECT 1 AS ready");
-      return result.rows[0].ready === 1;
-    }
+    checksum: computeMigrationChecksum(fields)
   });
   const manifest = Object.freeze([migration]);
 
