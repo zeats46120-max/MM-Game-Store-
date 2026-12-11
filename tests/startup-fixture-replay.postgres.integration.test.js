@@ -857,6 +857,15 @@ test("all 70 captured startup SQL payloads replay in the audited interleaving on
           "VALUES (1,'REFUND',12345,'ORDER_REFUND:1','fixture backfill proof')"
         );
       }
+      if (fixtureId === "WAL-008") {
+        await client.query(
+          "INSERT INTO wallet_withdrawals(" +
+          "customer_id,payout_amount,fee_amount,total_debit,payment_method,account_name,account_number,status" +
+          ") VALUES " +
+          "(1,10000,500,10500,'KBZPay','Legacy payout one','09-111111111','Pending')," +
+          "(1,20000,750,20750,'WavePay','Legacy payout two','09-222222222','Completed')"
+        );
+      }
       const boundaryIndex = CANDIDATE_UNIT_BOUNDARIES.findIndex(item => item.after === fixtureId);
       if (boundaryIndex >= 0) {
         await assertCandidateUnitBoundary(client, schema, CANDIDATE_UNIT_BOUNDARIES[boundaryIndex], boundaryIndex);
