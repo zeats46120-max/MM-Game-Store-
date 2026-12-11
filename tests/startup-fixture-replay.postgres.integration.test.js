@@ -947,6 +947,7 @@ test("all 70 captured startup SQL payloads replay in the audited interleaving on
     );
 
     const baselineSnapshot = await captureBaselineData(client);
+    const preservationSnapshots = Object.create(null);
 
     assert.equal(candidate.executionOrder.length, 70);
     assert.equal(new Set(candidate.executionOrder).size, 70);
@@ -970,6 +971,8 @@ test("all 70 captured startup SQL payloads replay in the audited interleaving on
           "INSERT INTO supplier_package_mappings(provider_id,package_id,supplier_package_code,active) " +
           "VALUES (1,1,'LEGACY-PACKAGE-CODE',false)"
         );
+        preservationSnapshots.supplier_game_mappings = await captureExistingRows(client, "supplier_game_mappings", ["supplier_catalog_game_id"]);
+        preservationSnapshots.supplier_package_mappings = await captureExistingRows(client, "supplier_package_mappings", ["supplier_catalog_package_id"]);
       }
       if (fixtureId === "WEB-017") {
         await client.query(
@@ -978,6 +981,7 @@ test("all 70 captured startup SQL payloads replay in the audited interleaving on
           "old_supplier_cost_usd,new_supplier_cost_usd) " +
           "VALUES (1,'Legacy package title','Legacy game',1.25,1.50,7500,9000,1.10,1.20)"
         );
+        preservationSnapshots.store_package_price_history = await captureExistingRows(client, "store_package_price_history", ["change_source", "old_package_title"]);
       }
       if (fixtureId === "WAL-003") {
         await client.query("INSERT INTO wallets(customer_id,balance) VALUES (1,777777)");
@@ -987,12 +991,14 @@ test("all 70 captured startup SQL payloads replay in the audited interleaving on
           "INSERT INTO wallet_deposits(customer_id,amount,payment_method,proof_file,status) " +
           "VALUES (1,25000,'KBZPay','legacy-proof/ref-1','Approved')"
         );
+        preservationSnapshots.wallet_deposits = await captureExistingRows(client, "wallet_deposits");
       }
       if (fixtureId === "WAL-007") {
         await client.query(
           "INSERT INTO wallet_transactions(customer_id,transaction_type,amount,reference_id,description) " +
           "VALUES (1,'REFUND',12345,'ORDER_REFUND:1','fixture backfill proof')"
         );
+        preservationSnapshots.wallet_transactions = await captureExistingRows(client, "wallet_transactions");
       }
       if (fixtureId === "WAL-008") {
         await client.query(
@@ -1002,10 +1008,11 @@ test("all 70 captured startup SQL payloads replay in the audited interleaving on
           "(1,10000,500,10500,'KBZPay','Legacy payout one','09-111111111','Pending')," +
           "(1,20000,750,20750,'WavePay','Legacy payout two','09-222222222','Completed')"
         );
+        preservationSnapshots.wallet_withdrawals = await captureExistingRows(client, "wallet_withdrawals", ["request_key"]);
       }
       const boundaryIndex = CANDIDATE_UNIT_BOUNDARIES.findIndex(item => item.after === fixtureId);
       if (boundaryIndex >= 0) {
-        await assertCandidateUnitBoundary(client, schema, CANDIDATE_UNIT_BOUNDARIES[boundaryIndex], boundaryIndex, baselineSnapshot);
+        await assertCandidateUnitBoundary(client, schema, CANDIDATE_UNIT_BOUNDARIES[boundaryIndex], boundaryIndex, baselineSnapshot, preservationSnapshots);
       }
     }
     assert.equal(applied, 70);
