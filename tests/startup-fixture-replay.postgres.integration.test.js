@@ -45,8 +45,8 @@ const CANDIDATE_UNIT_BOUNDARIES = Object.freeze([
   { after: "WEB-016", tables: ["supplier_price_history"], indexes: ["supplier_price_history_package_idx"] },
   { after: "WEB-020", tables: ["store_package_price_history"], indexes: ["store_package_price_history_changed_idx"], columns: [["store_package_price_history", "change_source"], ["store_package_price_history", "old_package_title"], ["store_package_price_history", "old_supplier_cost_usd"], ["store_package_price_history", "new_supplier_cost_usd"]], nullable: [["store_package_price_history", "old_supplier_cost_usd"], ["store_package_price_history", "new_supplier_cost_usd"]], data: "history-preservation" },
   { after: "WEB-022", tables: ["pricing_settings_history"], indexes: ["pricing_settings_history_changed_idx"] },
-  { after: "WEB-025", indexes: ["supplier_game_mappings_catalog_idx"], columns: [["supplier_game_mappings", "supplier_catalog_game_id"]] },
-  { after: "WEB-028", indexes: ["supplier_package_mappings_catalog_idx"], columns: [["supplier_package_mappings", "supplier_catalog_package_id"]] },
+  { after: "WEB-025", indexes: ["supplier_game_mappings_catalog_idx"], columns: [["supplier_game_mappings", "supplier_catalog_game_id"]], data: "game-mapping-preservation" },
+  { after: "WEB-028", indexes: ["supplier_package_mappings_catalog_idx"], columns: [["supplier_package_mappings", "supplier_catalog_package_id"]], data: "package-mapping-preservation" },
   { after: "WEB-034", tables: ["supplier_orders"], indexes: ["supplier_orders_provider_status_idx", "supplier_orders_order_attempt_unique", "supplier_orders_order_history_idx"], columns: [["supplier_orders", "attempt_number"]] },
   { after: "OUT-003", tables: ["supplier_order_outbox"], indexes: ["supplier_order_outbox_pending_idx", "supplier_order_outbox_order_idx"] },
   { after: "WEB-037", tables: ["customer_order_idempotency", "supplier_attempt_reconciliations"], indexes: ["supplier_attempt_reconciliations_order_idx"] },
@@ -291,6 +291,30 @@ async function assertCandidateUnitBoundary(client, schema, boundary, unitIndex) 
     assert.equal(result.rows[0].total, 1);
     assert.equal(result.rows[0].populated, 1);
     assert.equal(result.rows[0].sample, "1.000000");
+  } else if (boundary.data === "game-mapping-preservation") {
+    const result = await client.query(
+      "SELECT provider_id,game_id,supplier_game_code,active,supplier_catalog_game_id " +
+      "FROM supplier_game_mappings ORDER BY id"
+    );
+    assert.deepEqual(result.rows, [{
+      provider_id: 1,
+      game_id: 1,
+      supplier_game_code: "LEGACY-GAME-CODE",
+      active: false,
+      supplier_catalog_game_id: null
+    }], "nullable code and new catalog reference must preserve the legacy supplier game mapping");
+  } else if (boundary.data === "package-mapping-preservation") {
+    const result = await client.query(
+      "SELECT provider_id,package_id,supplier_package_code,active,supplier_catalog_package_id " +
+      "FROM supplier_package_mappings ORDER BY id"
+    );
+    assert.deepEqual(result.rows, [{
+      provider_id: 1,
+      package_id: 1,
+      supplier_package_code: "LEGACY-PACKAGE-CODE",
+      active: false,
+      supplier_catalog_package_id: null
+    }], "nullable code and new catalog reference must preserve the legacy supplier package mapping");
   } else if (boundary.data === "history-preservation") {
     const result = await client.query(
       "SELECT package_id,package_title,game_name,old_price_usd::numeric(18,6)::text AS old_price_usd," +
@@ -319,7 +343,7 @@ async function assertCandidateUnitBoundary(client, schema, boundary, unitIndex) 
     assert.deepEqual(result.rows, [
       { code: "HEXZ", name: "Hexz Distribution", base_url: null, enabled: false },
       { code: "IMOTOP", name: "iMo Top", base_url: null, enabled: false },
-      { code: "PACKETUP", name: "PacketUP", base_url: null, enabled: false }
+      { code: "PACKETUP", name: "Legacy PacketUP", base_url: "https://legacy.example.invalid", enabled: false }
     ]);
   } else if (boundary.data === "wallet-methods") {
     const result = await client.query(
@@ -545,7 +569,35 @@ test("each of the 21 provisional candidate units rolls back atomically and retri
             await client.query(statements[statementIndex]);
           }
           if (fixtureIndex === throughFixture && lastStatement < statements.length - 1) break;
-          if (fixtureId === "WEB-017") {
+          if (fixtureId === "WEB-010") {
+            await client.query(
+              "INSERT INTO supplier_providers(code,name,base_url,enabled) " +
+              "VALUES ('PACKETUP','Legacy PacketUP','https://legacy.example.invalid',false)"
+            );
+            await client.query(
+              "INSERT INTO supplier_game_mappings(provider_id,game_id,supplier_game_code,active) " +
+              "VALUES (1,1,'LEGACY-GAME-CODE',false)"
+            );
+            await client.query(
+              "INSERT INTO supplier_package_mappings(provider_id,package_id,supplier_package_code,active) " +
+              "VALUES (1,1,'LEGACY-PACKAGE-CODE',false)"
+            );
+          }
+          if (fixtureId === "WEB-010") {
+        await client.query(
+          "INSERT INTO supplier_providers(code,name,base_url,enabled) " +
+          "VALUES ('PACKETUP','Legacy PacketUP','https://legacy.example.invalid',false)"
+        );
+        await client.query(
+          "INSERT INTO supplier_game_mappings(provider_id,game_id,supplier_game_code,active) " +
+          "VALUES (1,1,'LEGACY-GAME-CODE',false)"
+        );
+        await client.query(
+          "INSERT INTO supplier_package_mappings(provider_id,package_id,supplier_package_code,active) " +
+          "VALUES (1,1,'LEGACY-PACKAGE-CODE',false)"
+        );
+      }
+      if (fixtureId === "WEB-017") {
             await client.query(
               "INSERT INTO store_package_price_history(" +
               "package_id,package_title,game_name,old_price_usd,new_price_usd,old_price_mmk,new_price_mmk," +
