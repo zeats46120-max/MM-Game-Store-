@@ -343,6 +343,7 @@ test("registered postcondition probes switch to a restricted role and reject PUB
     );
     await admin.query("ROLLBACK TO SAVEPOINT probe_role_write_denial");
     await admin.query("RESET ROLE");
+    await admin.query('SET LOCAL search_path TO "' + schema + '", pg_temp');
 
     await admin.query(
       "CREATE FUNCTION " + schemaId + ".public_secdef() RETURNS BOOLEAN " +
