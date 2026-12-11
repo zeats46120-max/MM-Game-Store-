@@ -498,3 +498,8 @@ This audit is a documentation and test-gap checkpoint. It does not claim that th
 ## Connected target identity — release blocker
 
 The URL parser validates an expected host/port/database fingerprint and requires sslmode=verify-full, but it does not authenticate the negotiated TLS peer or the connected PostgreSQL database, role, major version, or provider project/branch. The actual pg.Pool configuration and TLS socket must be verified on the checked-out connection before advisory-lock acquisition or DDL. See [MIGRATION-CONNECTED-TARGET-IDENTITY.md](./MIGRATION-CONNECTED-TARGET-IDENTITY.md) for the two-stage pre-connect/connected-peer contract, node-postgres SSL precedence cautions, provider identity requirements, and disposable-only negative tests. This remains NOT IMPLEMENTED; the URL parser is not connected-server authentication.
+
+
+## Registered query runner candidate
+
+A separate `runRegisteredMigrations(options)` API now accepts only the v3 registered-query manifest, validates it before acquiring a connection, and executes fixed registry SQL during each migration transaction. The existing `runMigrations(options)` remains the v2 compatibility/candidate path and still accepts query-string postconditions. The registered path is not wired to web/worker startup or a production manifest loader. Readiness remains v2 and must be migrated before the two paths can share one reviewed release artifact.
