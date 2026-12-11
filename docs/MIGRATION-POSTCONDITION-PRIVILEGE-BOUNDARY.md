@@ -196,7 +196,7 @@ The isolated resolver module now has seven fixed boolean query IDs of its own (s
 
 Each query is a module-owned static SELECT; the manifest can provide only `{ id, queryId, params }`. Per-query parameter validation rejects malformed/system schemas, unsafe relation identifiers, invalid catalog flags, and incorrect arity. Parameter arrays are snapshotted through own data-property descriptors so accessor-backed values are rejected without invoking getters. The PostgreSQL 16 integration test now builds an isolated schema and executes all seven query IDs.
 
-**Still not integrated:** `manifest-utils.js` continues to checksum and validate `{ id, query, params }`; `runner.js` and `readiness.js` still execute the old query-string engine. The registry currently covers broad catalog/data invariants but does not yet represent a frozen, reviewed per-migration expected-state manifest. No apply-time arbitrary SQL removal or privilege boundary is claimed.
+**Runner integration status:** `runner.js` now exposes a separate `runRegisteredMigrations` candidate path that validates the v3 manifest before connecting and executes only registered query IDs. The original `runMigrations` API remains v2/query-string based for existing tests/compatibility, and `readiness.js` remains v2/query-string based. No application startup or CLI callsite invokes the new API. The registry covers generic catalog/data checks but does not yet provide a frozen, reviewed per-migration expected-state manifest. This is not yet a complete arbitrary-SQL removal or a database privilege boundary.
 
 
 ## Registered manifest checksum v3 candidate — 2026-12-11
@@ -209,3 +209,10 @@ Added a parallel, non-production manifest API in `manifest-utils.js`:
 - Unit tests cover query-ID/parameter checksum drift, unknown IDs, SQL smuggling, descriptor extras, payload drift, canonical byte enforcement, invalid UTF-8, and deep-freezing.
 
 **Still a separate candidate API:** the existing `validateMigrationManifest`, `parseMigrationManifestJson`, and production candidate `runMigrations` remain v2/query-string based. No runner/readiness callsite consumes v3 yet; no checked-in approved v3 manifest exists. This is a format prototype and test coverage, not a completed migration cutover or privilege boundary.
+
+
+## Registered runner API — isolated candidate path
+
+`runner.js` now exports `runRegisteredMigrations(options)` alongside the legacy v2 `runMigrations(options)`. The registered path validates the v3 manifest before opening a connection and injects the fixed-query executor into the same lock/ledger/transaction engine. It executes no manifest SQL text for postconditions. Tests cover successful fixed-query execution, rejection of legacy SQL-string manifests before connecting, and rollback/no-ledger on a false registered probe.
+
+The legacy v2 runner remains available and still executes arbitrary manifest query strings through the lexical read-only wrapper. Readiness has not yet been converted to v3. Neither path is wired to application startup; the registered path is an isolated candidate API only.
