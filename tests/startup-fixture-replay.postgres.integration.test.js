@@ -199,6 +199,31 @@ function expectedCatalogAtBoundary(unitIndex) {
   return deepFreeze({ relations });
 }
 
+const BASELINE_DATA_TABLES = Object.freeze(["customers", "orders", "games"]);
+
+async function captureBaselineData(client) {
+  const snapshot = {};
+  for (const table of BASELINE_DATA_TABLES) {
+    const result = await client.query(
+      "SELECT COALESCE(jsonb_agg(to_jsonb(snapshot_row) ORDER BY snapshot_row.id), '[]'::jsonb) AS rows " +
+      "FROM " + table + " AS snapshot_row"
+    );
+    snapshot[table] = result.rows[0].rows;
+  }
+  return snapshot;
+}
+
+async function assertBaselineDataUnchanged(client, snapshot, label) {
+  for (const table of BASELINE_DATA_TABLES) {
+    const result = await client.query(
+      "SELECT COALESCE(jsonb_agg(to_jsonb(snapshot_row) ORDER BY snapshot_row.id), '[]'::jsonb) AS rows " +
+      "FROM " + table + " AS snapshot_row"
+    );
+    assert.deepEqual(result.rows[0].rows, snapshot[table],
+      label + " must preserve every original column and row in baseline " + table);
+  }
+}
+
 async function readCatalogSnapshot(client, schema, relationNames) {
   const params = [schema, relationNames];
   const relationRows = await client.query(CATALOG_QUERIES.relations, params);
@@ -291,7 +316,7 @@ test("projected intermediate catalog snapshots preserve later fixture boundaries
     .indexes.some(item => item.name === "supplier_package_mappings_package_idx"));
 });
 
-async function assertCandidateUnitBoundary(client, schema, boundary, unitIndex) {
+async function assertCandidateUnitBoundary(client, schema, boundary, unitIndex, baselineSnapshot) {
   const projectedCatalog = expectedCatalogAtBoundary(unitIndex);
   const projectedRelationNames = projectedCatalog.relations.map(relation => relation.name);
   const actualBoundaryCatalog = await readCatalogSnapshot(client, schema, projectedRelationNames);
@@ -511,12 +536,13 @@ async function assertCandidateUnitBoundary(client, schema, boundary, unitIndex) 
   assert.deepEqual(actualRelations.rows.map(row => row.tablename), expectedRelations,
     "candidate boundary " + boundary.after + " must have exactly the cumulative migration-owned relation inventory");
 
-  // All historical fixtures must leave the four pre-existing baseline records intact.
-  for (const table of ["customers", "orders", "games"]) {
-    const baseline = await client.query("SELECT id FROM " + table + " ORDER BY id");
-    assert.deepEqual(baseline.rows, [{ id: 1 }],
-      "candidate boundary " + boundary.after + " must preserve baseline " + table + " rows");
-  }
+  // Compare complete JSONB rows, not only primary keys, at every candidate boundary.
+  assert.ok(baselineSnapshot, "candidate boundary checks require a pre-migration baseline snapshot");
+  await assertBaselineDataUnchanged(
+    client,
+    baselineSnapshot,
+    "candidate boundary " + boundary.after
+  );
   if (unitIndex < 2) {
     const priceColumn = await client.query(
       "SELECT COUNT(*)::int AS count FROM information_schema.columns " +
@@ -661,14 +687,46 @@ test("each of the 21 provisional candidate units rolls back atomically and retri
   try {
     await client.query('CREATE SCHEMA "' + schema + '"');
     await client.query('SET search_path TO "' + schema + '"');
-    await client.query("CREATE TABLE customers (id INTEGER PRIMARY KEY)");
-    await client.query("CREATE TABLE orders (id INTEGER PRIMARY KEY)");
-    await client.query("CREATE TABLE games (id INTEGER PRIMARY KEY)");
-    await client.query("CREATE TABLE packages (id INTEGER PRIMARY KEY, price NUMERIC(18,2) NOT NULL)");
-    await client.query("INSERT INTO customers(id) VALUES (1)");
-    await client.query("INSERT INTO orders(id) VALUES (1)");
-    await client.query("INSERT INTO games(id) VALUES (1)");
-    await client.query("INSERT INTO packages(id,price) VALUES (1,6000)");
+    await client.query(
+      "CREATE TABLE customers (" +
+      "id INTEGER PRIMARY KEY, username TEXT NOT NULL, email TEXT NOT NULL UNIQUE, " +
+      "created_at TIMESTAMPTZ NOT NULL)"
+    );
+    await client.query(
+      "CREATE TABLE orders (" +
+      "id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL, status TEXT NOT NULL, " +
+      "total_amount NUMERIC(18,2) NOT NULL, created_at TIMESTAMPTZ NOT NULL)"
+    );
+    await client.query(
+      "CREATE TABLE games (" +
+      "id INTEGER PRIMARY KEY, name TEXT NOT NULL, slug TEXT NOT NULL UNIQUE, is_active BOOLEAN NOT NULL)"
+    );
+    await client.query(
+      "CREATE TABLE packages (" +
+      "id INTEGER PRIMARY KEY, title TEXT NOT NULL, game_id INTEGER NOT NULL, " +
+      "price NUMERIC(18,2) NOT NULL, is_active BOOLEAN NOT NULL)"
+    );
+    await client.query(
+      "INSERT INTO customers(id,username,email,created_at) VALUES " +
+      "(1,'legacy-customer-one','one@example.invalid','2024-01-01T00:00:00Z')," +
+      "(2,'legacy-customer-two','two@example.invalid','2024-02-01T00:00:00Z')"
+    );
+    await client.query(
+      "INSERT INTO orders(id,customer_id,status,total_amount,created_at) VALUES " +
+      "(1,1,'Completed',12500,'2024-03-01T00:00:00Z')," +
+      "(2,2,'Pending',25000,'2024-04-01T00:00:00Z')"
+    );
+    await client.query(
+      "INSERT INTO games(id,name,slug,is_active) VALUES " +
+      "(1,'Legacy Game One','legacy-game-one',true)," +
+      "(2,'Legacy Game Two','legacy-game-two',false)"
+    );
+    await client.query(
+      "INSERT INTO packages(id,title,game_id,price,is_active) " +
+      "VALUES (1,'Legacy Package One',1,6000,true)"
+    );
+
+    const baselineSnapshot = await captureBaselineData(client);
 
     let injectedStatementFailures = 0;
     for (let index = 0; index < CANDIDATE_UNIT_FIXTURE_GROUPS.length; index += 1) {
@@ -772,7 +830,7 @@ test("each of the 21 provisional candidate units rolls back atomically and retri
       await applyGroup();
       await client.query("COMMIT");
 
-      await assertCandidateUnitBoundary(client, schema, boundary, index);
+      await assertCandidateUnitBoundary(client, schema, boundary, index, baselineSnapshot);
     }
     const expectedStatementFailures = CANDIDATE_UNIT_FIXTURE_GROUPS.flat()
       .reduce((count, fixtureId) => count + splitSqlStatements(PAYLOADS[fixtureId]).length, 0);
@@ -802,14 +860,46 @@ test("all 70 captured startup SQL payloads replay in the audited interleaving on
     await client.query('CREATE SCHEMA "' + schema + '"');
     await client.query('SET LOCAL search_path TO "' + schema + '"');
 
-    await client.query("CREATE TABLE customers (id INTEGER PRIMARY KEY)");
-    await client.query("CREATE TABLE orders (id INTEGER PRIMARY KEY)");
-    await client.query("CREATE TABLE games (id INTEGER PRIMARY KEY)");
-    await client.query("CREATE TABLE packages (id INTEGER PRIMARY KEY, price NUMERIC(18,2) NOT NULL)");
-    await client.query("INSERT INTO customers(id) VALUES (1)");
-    await client.query("INSERT INTO orders(id) VALUES (1)");
-    await client.query("INSERT INTO games(id) VALUES (1)");
-    await client.query("INSERT INTO packages(id,price) VALUES (1,6000)");
+    await client.query(
+      "CREATE TABLE customers (" +
+      "id INTEGER PRIMARY KEY, username TEXT NOT NULL, email TEXT NOT NULL UNIQUE, " +
+      "created_at TIMESTAMPTZ NOT NULL)"
+    );
+    await client.query(
+      "CREATE TABLE orders (" +
+      "id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL, status TEXT NOT NULL, " +
+      "total_amount NUMERIC(18,2) NOT NULL, created_at TIMESTAMPTZ NOT NULL)"
+    );
+    await client.query(
+      "CREATE TABLE games (" +
+      "id INTEGER PRIMARY KEY, name TEXT NOT NULL, slug TEXT NOT NULL UNIQUE, is_active BOOLEAN NOT NULL)"
+    );
+    await client.query(
+      "CREATE TABLE packages (" +
+      "id INTEGER PRIMARY KEY, title TEXT NOT NULL, game_id INTEGER NOT NULL, " +
+      "price NUMERIC(18,2) NOT NULL, is_active BOOLEAN NOT NULL)"
+    );
+    await client.query(
+      "INSERT INTO customers(id,username,email,created_at) VALUES " +
+      "(1,'legacy-customer-one','one@example.invalid','2024-01-01T00:00:00Z')," +
+      "(2,'legacy-customer-two','two@example.invalid','2024-02-01T00:00:00Z')"
+    );
+    await client.query(
+      "INSERT INTO orders(id,customer_id,status,total_amount,created_at) VALUES " +
+      "(1,1,'Completed',12500,'2024-03-01T00:00:00Z')," +
+      "(2,2,'Pending',25000,'2024-04-01T00:00:00Z')"
+    );
+    await client.query(
+      "INSERT INTO games(id,name,slug,is_active) VALUES " +
+      "(1,'Legacy Game One','legacy-game-one',true)," +
+      "(2,'Legacy Game Two','legacy-game-two',false)"
+    );
+    await client.query(
+      "INSERT INTO packages(id,title,game_id,price,is_active) " +
+      "VALUES (1,'Legacy Package One',1,6000,true)"
+    );
+
+    const baselineSnapshot = await captureBaselineData(client);
 
     assert.equal(candidate.executionOrder.length, 70);
     assert.equal(new Set(candidate.executionOrder).size, 70);
@@ -868,7 +958,7 @@ test("all 70 captured startup SQL payloads replay in the audited interleaving on
       }
       const boundaryIndex = CANDIDATE_UNIT_BOUNDARIES.findIndex(item => item.after === fixtureId);
       if (boundaryIndex >= 0) {
-        await assertCandidateUnitBoundary(client, schema, CANDIDATE_UNIT_BOUNDARIES[boundaryIndex], boundaryIndex);
+        await assertCandidateUnitBoundary(client, schema, CANDIDATE_UNIT_BOUNDARIES[boundaryIndex], boundaryIndex, baselineSnapshot);
       }
     }
     assert.equal(applied, 70);
