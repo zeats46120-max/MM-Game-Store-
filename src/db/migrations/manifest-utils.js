@@ -91,8 +91,9 @@ function parseMigrationManifestJson(bytes) {
       bytes.length > MAX_MANIFEST_JSON_BYTES) {
     throw new TypeError("Migration manifest must be a bounded UTF-8 Buffer");
   }
-  const text = bytes.toString("utf8");
-  if (!Buffer.from(text, "utf8").equals(bytes)) {
+  const sourceBytes = Buffer.from(bytes);
+  const text = sourceBytes.toString("utf8");
+  if (!Buffer.from(text, "utf8").equals(sourceBytes)) {
     throw new TypeError("MIGRATION_MANIFEST_JSON_INVALID_UTF8");
   }
 
@@ -103,7 +104,7 @@ function parseMigrationManifestJson(bytes) {
     throw new TypeError("MIGRATION_MANIFEST_JSON_INVALID");
   }
   const canonicalBytes = Buffer.from(JSON.stringify(parsed), "utf8");
-  if (!canonicalBytes.equals(bytes)) {
+  if (!canonicalBytes.equals(sourceBytes)) {
     throw new TypeError("MIGRATION_MANIFEST_JSON_NOT_CANONICAL");
   }
 
