@@ -14,25 +14,25 @@ function quoteIdentifier(value) {
 test("PostgreSQL 16 proves PUBLIC TEMP and SECURITY DEFINER execution can exceed table SELECT grants", {
   skip: !connectionString && "TEST_DATABASE_URL is required"
 }, async t => {
-  const pool = new Pool({ connectionString, max: 1 });
-  const client = await pool.connect();
+  const adminPool = new Pool({ connectionString, max: 1 });
+  const admin = await adminPool.connect();
   const suffix = crypto.randomBytes(6).toString("hex");
   const executor = "mmgs_probe_executor_" + suffix;
   const probeRole = "mmgs_probe_reader_" + suffix;
   const schema = "mmgs_probe_boundary_" + suffix;
+  const executorPassword = crypto.randomBytes(24).toString("base64url");
   const executorId = quoteIdentifier(executor);
   const probeId = quoteIdentifier(probeRole);
   const schemaId = quoteIdentifier(schema);
-  const sessionRole = (await client.query("SELECT session_user AS name")).rows[0].name;
-  const sessionRoleId = quoteIdentifier(sessionRole);
   let executorCreated = false;
   let probeCreated = false;
   let schemaCreated = false;
-  let sessionAuthorizationChanged = false;
+  let runnerPool;
+  let runner;
   let transactionOpen = false;
 
   try {
-    const superuser = await client.query(
+    const superuser = await admin.query(
       "SELECT rolsuper FROM pg_catalog.pg_roles WHERE rolname = session_user"
     );
     if (superuser.rows[0]?.rolsuper !== true) {
@@ -40,47 +40,43 @@ test("PostgreSQL 16 proves PUBLIC TEMP and SECURITY DEFINER execution can exceed
       return;
     }
 
-    await client.query(
-      "CREATE ROLE " + executorId +
-      " NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT"
+    await admin.query(
+      "CREATE ROLE " + executorId + " LOGIN PASSWORD '" + executorPassword + "' " +
+      "NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT"
     );
     executorCreated = true;
-    await client.query(
+    await admin.query(
       "CREATE ROLE " + probeId +
       " NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT"
     );
     probeCreated = true;
-    await client.query(
-      "GRANT " + executorId + " TO " + sessionRoleId +
-      " WITH INHERIT FALSE, SET TRUE"
-    );
-    await client.query(
+    await admin.query(
       "GRANT " + probeId + " TO " + executorId +
       " WITH INHERIT FALSE, SET TRUE"
     );
 
-    await client.query("CREATE SCHEMA " + schemaId);
+    await admin.query("CREATE SCHEMA " + schemaId);
     schemaCreated = true;
-    await client.query(
+    await admin.query(
       "CREATE TABLE " + schemaId + ".protected_rows " +
       "(id INTEGER PRIMARY KEY, touched BOOLEAN NOT NULL DEFAULT FALSE)"
     );
-    await client.query(
+    await admin.query(
       "INSERT INTO " + schemaId + ".protected_rows(id) VALUES (1)"
     );
-    await client.query(
+    await admin.query(
       "CREATE FUNCTION " + schemaId + ".security_definer_touch() " +
       "RETURNS BOOLEAN LANGUAGE plpgsql SECURITY DEFINER " +
       "SET search_path = pg_catalog AS $body$ " +
       "BEGIN UPDATE " + schemaId + ".protected_rows SET touched = TRUE WHERE id = 1; " +
       "RETURN TRUE; END $body$"
     );
-    await client.query("GRANT USAGE ON SCHEMA " + schemaId + " TO " + probeId);
-    await client.query(
+    await admin.query("GRANT USAGE ON SCHEMA " + schemaId + " TO " + probeId);
+    await admin.query(
       "GRANT SELECT ON " + schemaId + ".protected_rows TO " + probeId
     );
 
-    const roleState = await client.query(
+    const roleState = await admin.query(
       "SELECT rolcanlogin, rolsuper, rolcreatedb, rolcreaterole, rolreplication, " +
       "rolbypassrls, rolinherit FROM pg_catalog.pg_roles WHERE rolname = $1",
       [probeRole]
@@ -95,7 +91,7 @@ test("PostgreSQL 16 proves PUBLIC TEMP and SECURITY DEFINER execution can exceed
       rolinherit: false
     }]);
 
-    const membership = await client.query(
+    const membership = await admin.query(
       "SELECT set_option, inherit_option, admin_option " +
       "FROM pg_catalog.pg_auth_members " +
       "WHERE roleid = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = $1) " +
@@ -109,7 +105,7 @@ test("PostgreSQL 16 proves PUBLIC TEMP and SECURITY DEFINER execution can exceed
     }]);
 
     const functionName = schema + ".security_definer_touch()";
-    const publicCapabilities = await client.query(
+    const publicCapabilities = await admin.query(
       "SELECT " +
       "has_database_privilege($1, current_database(), 'TEMP') AS temp_via_public, " +
       "has_function_privilege($1, $2::regprocedure, 'EXECUTE') AS function_execute_via_public, " +
@@ -122,25 +118,30 @@ test("PostgreSQL 16 proves PUBLIC TEMP and SECURITY DEFINER execution can exceed
       pg_catalog_execute: true
     }]);
 
-    await client.query(
+    await admin.query(
       "REVOKE TEMP ON DATABASE " +
-      quoteIdentifier((await client.query("SELECT current_database() AS name")).rows[0].name) +
+      quoteIdentifier((await admin.query("SELECT current_database() AS name")).rows[0].name) +
       " FROM " + probeId
     );
-    const inheritedTemp = await client.query(
+    const inheritedTemp = await admin.query(
       "SELECT has_database_privilege($1, current_database(), 'TEMP') AS temp_via_public",
       [probeRole]
     );
     assert.equal(inheritedTemp.rows[0].temp_via_public, true,
       "revoking TEMP directly from the role must not hide the inherited PUBLIC grant");
 
-    await client.query("SET SESSION AUTHORIZATION " + executorId);
-    sessionAuthorizationChanged = true;
-    await client.query("BEGIN");
+    runnerPool = new Pool({
+      connectionString,
+      user: executor,
+      password: executorPassword,
+      max: 1
+    });
+    runner = await runnerPool.connect();
+    await runner.query("BEGIN");
     transactionOpen = true;
-    await client.query("SET LOCAL ROLE " + probeId);
+    await runner.query("SET LOCAL ROLE " + probeId);
 
-    const identity = await client.query(
+    const identity = await runner.query(
       "SELECT current_user AS effective_role, session_user AS login_role, " +
       "pg_backend_pid() AS backend_pid, txid_current() AS transaction_id"
     );
@@ -148,60 +149,61 @@ test("PostgreSQL 16 proves PUBLIC TEMP and SECURITY DEFINER execution can exceed
     assert.equal(identity.rows[0].login_role, executor);
     assert.ok(Number.isInteger(identity.rows[0].backend_pid));
 
-    await client.query("SAVEPOINT direct_write_denied");
+    await runner.query("SAVEPOINT direct_write_denied");
     await assert.rejects(
-      client.query("UPDATE " + schemaId + ".protected_rows SET touched = TRUE WHERE id = 1"),
+      runner.query("UPDATE " + schemaId + ".protected_rows SET touched = TRUE WHERE id = 1"),
       /permission denied/i
     );
-    await client.query("ROLLBACK TO SAVEPOINT direct_write_denied");
+    await runner.query("ROLLBACK TO SAVEPOINT direct_write_denied");
 
-    const invoked = await client.query(
+    const invoked = await runner.query(
       "SELECT " + schemaId + ".security_definer_touch() AS ok"
     );
     assert.equal(invoked.rows[0].ok, true);
 
-    await client.query("RESET ROLE");
-    const restored = await client.query(
+    await runner.query("RESET ROLE");
+    const restored = await runner.query(
       "SELECT current_user AS effective_role, session_user AS login_role"
     );
     assert.deepEqual(restored.rows[0], {
       effective_role: executor,
       login_role: executor
     });
-    await client.query("COMMIT");
+    await runner.query("COMMIT");
     transactionOpen = false;
+    runner.release();
+    runner = null;
+    await runnerPool.end();
+    runnerPool = null;
 
-    await client.query("RESET SESSION AUTHORIZATION");
-    sessionAuthorizationChanged = false;
-
-    const changed = await client.query(
+    const changed = await admin.query(
       "SELECT touched FROM " + schemaId + ".protected_rows WHERE id = 1"
     );
     assert.equal(changed.rows[0].touched, true,
       "a PUBLIC-executable SECURITY DEFINER function changed a table despite the probe role having only SELECT");
   } finally {
-    if (transactionOpen) {
-      try { await client.query("ROLLBACK"); } catch {}
+    if (runner && transactionOpen) {
+      try { await runner.query("ROLLBACK"); } catch {}
     }
-    if (sessionAuthorizationChanged) {
-      try { await client.query("RESET SESSION AUTHORIZATION"); } catch {}
+    if (runner) {
+      try { runner.release(); } catch {}
+    }
+    if (runnerPool) {
+      try { await runnerPool.end(); } catch {}
     }
     if (schemaCreated) {
-      try { await client.query("DROP SCHEMA IF EXISTS " + schemaId + " CASCADE"); } catch {}
+      try { await admin.query("DROP SCHEMA IF EXISTS " + schemaId + " CASCADE"); } catch {}
     }
     if (probeCreated && executorCreated) {
-      try { await client.query("REVOKE " + probeId + " FROM " + executorId); } catch {}
-    }
-    if (executorCreated) {
-      try { await client.query("REVOKE " + executorId + " FROM " + sessionRoleId); } catch {}
+      try { await admin.query("REVOKE " + probeId + " FROM " + executorId); } catch {}
     }
     if (probeCreated) {
-      try { await client.query("DROP ROLE IF EXISTS " + probeId); } catch {}
+      try { await admin.query("DROP ROLE IF EXISTS " + probeId); } catch {}
     }
     if (executorCreated) {
-      try { await client.query("DROP ROLE IF EXISTS " + executorId); } catch {}
+      try { await admin.query("DROP ROLE IF EXISTS " + executorId); } catch {}
     }
-    client.release();
-    await pool.end();
+    admin.release();
+    await adminPool.end();
   }
 });
