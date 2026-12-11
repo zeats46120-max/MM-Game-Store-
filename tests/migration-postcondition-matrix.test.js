@@ -136,19 +136,19 @@ test("candidate rollback integration injects failure after every SQL statement b
     path.join(ROOT, "tests/startup-fixture-replay.postgres.integration.test.js"),
     "utf8"
   );
-  assert.match(integration, /function splitSqlStatements\\(sql\\)/,
+  assert.match(integration, /function splitSqlStatements\(sql\)/,
     "fixture payloads must be split without breaking quoted or dollar-quoted bodies");
   assert.match(integration,
-    /for \\(let statementIndex = 0; statementIndex < statements\\.length; statementIndex \\+= 1\\)/,
+    /for \(let statementIndex = 0; statementIndex < statements\.length; statementIndex \+= 1\)/,
     "every SQL statement in every fixture payload must be a failure-injection boundary");
-  assert.match(integration, /await applyGroup\\(fixtureIndex, statementIndex\\)/,
+  assert.match(integration, /await applyGroup\(fixtureIndex, statementIndex\)/,
     "the test must execute each candidate-unit statement prefix before injecting failure");
-  assert.match(integration, /SQL statement " \\+ \\(statementIndex \\+ 1\\)/,
+  assert.match(integration, /SQL statement " \+ \(statementIndex \+ 1\)/,
     "failure diagnostics must identify the exact statement position");
-  assert.match(integration, /await applyGroup\\(\\);\\s*await client\\.query\\("COMMIT"\\)/,
+  assert.match(integration, /await applyGroup\(\);\s*await client\.query\("COMMIT"\)/,
     "the complete candidate unit must be replayed and committed after all injected rollbacks");
-  assert.match(integration, /injectedStatementFailures \\+= 1/);
-  assert.match(integration, /assert\\.equal\\(injectedStatementFailures, expectedStatementFailures/,
+  assert.match(integration, /injectedStatementFailures \+= 1/);
+  assert.match(integration, /assert\.equal\(injectedStatementFailures, expectedStatementFailures/,
     "the PostgreSQL test must prove every individual SQL statement was injected");
 });e strict";
 
