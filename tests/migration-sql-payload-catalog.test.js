@@ -37,12 +37,12 @@ test("captured startup SQL contains no unreviewed server-side execution or exter
   const forbidden = [
     /\bEXECUTE\b/i,
     /\bCALL\b/i,
-    /\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:FUNCTION|PROCEDURE|EXTENSION)\b/i,
+    /\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:FUNCTION|PROCEDURE|EXTENSION|TRIGGER|EVENT\s+TRIGGER|RULE)\b/i,
     /\bdblink(?:_exec|_connect|_send_query)?\b/i,
     /\bpg_read_(?:file|binary_file)\b/i,
     /\bpg_ls_dir\b/i,
-    /\blo_(?:import|export)\b/i,
-    /\bpg_(?:cancel_backend|terminate_backend|create_logical_replication_slot|drop_replication_slot|switch_wal|reload_conf|stat_reset)\b/i,
+    /\blo_(?:import|export|create|unlink|truncate|put|write|open|close|lseek|tell|get|read)\b/i,
+    /\bpg_(?:cancel_backend|terminate_backend|create_logical_replication_slot|drop_replication_slot|switch_wal|reload_conf|stat_reset|notify|logical_emit_message|replication_origin_[a-z_]+|backup_(?:start|stop)|promote|wal_replay_(?:pause|resume))\b/i,
     /\bpg_sleep\b/i,
     /\b(?:nextval|setval)\s*\(/i
   ];
