@@ -698,7 +698,7 @@ test("registered postcondition resolver rejects manifest SQL that would invoke S
       params: Object.freeze([schema, "guarded"])
     });
     await assert.rejects(
-      executeRegisteredPostconditions(client, Object.freeze([maliciousProbe]), registry),
+      executeRegisteredPostconditions(client, Object.freeze([maliciousProbe])),
       /only id, queryId and params/
     );
 
@@ -710,7 +710,7 @@ test("registered postcondition resolver rejects manifest SQL that would invoke S
 
     const allowedProbe = Object.freeze({
       id: "guarded-table-present",
-      queryId: "guarded-table-present-v1",
+      queryId: "relation-present-v1",
       params: Object.freeze([schema, "guarded"])
     });
     assert.equal(
