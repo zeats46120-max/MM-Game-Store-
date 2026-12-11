@@ -1,7 +1,7 @@
 "use strict";
 
 const { assertReadOnlyQuery } = require("./read-only-client");
-const { freezePostconditions, executePostconditions } = require("./postconditions");
+const { freezePostconditions } = require("./postconditions");
 
 const REGISTRY_FORMAT = "mmgs-code-owned-postcondition-registry-v2";
 const IDENTIFIER = /^[a-z_][a-z0-9_]{0,62}$/;
@@ -263,17 +263,8 @@ function resolveRegisteredPostconditions(probes) {
   return freezePostconditions(resolved);
 }
 
-async function executeRegisteredPostconditions(client, probes) {
-  if (!client || typeof client.query !== "function" || typeof client.release !== "function") {
-    throw new TypeError("A checked-out PostgreSQL client with query() and release() is required");
-  }
-  const resolved = resolveRegisteredPostconditions(probes);
-  return executePostconditions(client, resolved);
-}
-
 module.exports = Object.freeze({
   REGISTRY_FORMAT,
   POSTCONDITION_QUERY_REGISTRY,
-  resolveRegisteredPostconditions,
-  executeRegisteredPostconditions
+  resolveRegisteredPostconditions
 });
