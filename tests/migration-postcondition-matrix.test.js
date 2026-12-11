@@ -114,10 +114,10 @@ test("all 21 candidate rollback probes are unique, single-statement read-only ab
     "generated probes must be checked for uniqueness and read-only single-statement form");
   assert.ok(integration.includes("CANDIDATE_UNIT_ROLLBACK_COLUMNS[boundary.after]"),
     "newly introduced columns must be included in rollback absence checks");
-  assert.ok(integration.includes('boundary.data === "pricing"') &&
-    integration.includes('boundary.data === "providers"') &&
-    integration.includes('boundary.data === "wallet-methods"'),
-    "seed-data effects must be included in rollback absence checks");
+  assert.ok(integration.includes('boundary.data === "providers"'),
+    "provider placeholder rows must be checked because their table predates the seed boundary");
+  assert.ok(integration.includes('to_regclass('),
+    "rollback probes must verify table and index absence without querying not-yet-created relations");
 
   assert.match(integration, /assert\.rejects\(client\.query\("SELECT 1 \/ 0"\)/,
     "each candidate transaction must encounter an injected failure");
