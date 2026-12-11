@@ -725,6 +725,8 @@ test("registered postcondition catalog and data probes execute on PostgreSQL 16 
     await client.query("GRANT SELECT ON ALL TABLES IN SCHEMA \"" + schema + "\" TO " + probeId);
     await client.query("BEGIN");
     transactionOpen = true;
+    await client.query("SET LOCAL statement_timeout = '15000ms'");
+    await client.query("SET LOCAL lock_timeout = '5000ms'");
 
     const indexResult = await client.query(
       "SELECT pg_catalog.pg_get_indexdef(i.indexrelid, 0, true) AS definition " +
