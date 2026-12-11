@@ -30,6 +30,12 @@ The migration callback is currently a schema barrier. Removing it before a compl
 
 The shared readiness verifier now checks PostgreSQL's `current_setting('transaction_read_only')` before touching the migration ledger. It returns `READINESS_TRANSACTION_NOT_READ_ONLY` unless the active transaction mode is explicitly read-only. The check is covered by a unit regression test and a PostgreSQL integration test that exercises both writable and read-only session defaults using a disposable schema and SELECT-only role. This is an additional defense-in-depth check; it does not replace the mandatory least-privilege database role, nor does it prove live-database readiness.
 
+## Migration search-path built-in precedence
+
+The isolated runner now sets each migration transaction's local search path in this order: `pg_catalog`, the explicitly validated target schema, then `pg_temp`. PostgreSQL built-in functions and operators therefore take precedence over same-named objects in the migration schema; this avoids allowing a shadow object in that schema to silently replace a built-in used by a migration payload. A disposable-PostgreSQL integration test creates a target-schema `lower(text)` shadow function and verifies the migration still resolves PostgreSQL's built-in `lower()`.
+
+This is defense in depth, not a substitute for exclusive control of the target schema, reviewed migration SQL, or a least-privilege migration role. The runner remains isolated and is not wired into either application entrypoint.
+
 ## PostgreSQL server-file inspection denylist
 
 The read-only SQL guard now explicitly rejects PostgreSQL server-file metadata and directory-listing functions, including `pg_stat_file`, `pg_ls_logdir`, `pg_ls_waldir`, `pg_ls_logicalmapdir`, `pg_ls_logicalsnapdir`, `pg_ls_replslotdir`, `pg_ls_archive_statusdir`, `pg_ls_tmpdir`, plus the legacy `pg_logdir_ls` name. Regression cases include schema-qualified and quoted function identifiers. This is a conservative SQL-text guard, not a SQL parser or a substitute for a tightly scoped non-superuser SELECT-only role. The function list is defense in depth and must be reviewed against the exact PostgreSQL major version and installed extensions before cutover.
