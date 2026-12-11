@@ -167,6 +167,7 @@ async function executeRegisteredPostconditionsAsRole(client, probes, options) {
   try {
     await client.query("SET LOCAL ROLE " + quotedRole);
     switched = true;
+    await client.query('SET LOCAL search_path TO "' + schema + '", pg_temp');
     const switchedIdentity = await client.query(
       "SELECT pg_catalog.pg_backend_pid() AS backend_pid, pg_catalog.current_schema()::text AS current_schema, session_user::text AS session_user, current_user::text AS current_user"
     );
