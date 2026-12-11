@@ -10,6 +10,44 @@ const { runMigrations } = require("../src/db/migrations/runner");
 const connectionString = process.env.TEST_DATABASE_URL;
 const LOCK_KEY_FOR_TESTS_ONLY = Object.freeze([2147483000, 2147483001]);
 
+test("PostgreSQL keeps bigint and two-integer advisory key spaces distinct", {
+  skip: !connectionString && "TEST_DATABASE_URL is required"
+}, async () => {
+  const pool = new Pool({ connectionString, max: 1 });
+  const client = await pool.connect();
+  let pairHeld = false;
+  let bigintHeld = false;
+  try {
+    await client.query("SELECT pg_advisory_lock(74126, 1)");
+    pairHeld = true;
+    await client.query("SELECT pg_advisory_lock(((74126::bigint << 32) | 1::bigint))");
+    bigintHeld = true;
+
+    const locks = await client.query(
+      "SELECT objsubid::int AS key_form FROM pg_locks " +
+      "WHERE pid = pg_backend_pid() AND locktype = 'advisory' " +
+      "AND classid::bigint = 74126 AND objid::bigint = 1 " +
+      "AND objsubid IN (1, 2) ORDER BY objsubid"
+    );
+    assert.deepEqual(locks.rows, [{ key_form: 1 }, { key_form: 2 }]);
+  } finally {
+    if (bigintHeld) {
+      const unlocked = await client.query(
+        "SELECT pg_advisory_unlock(((74126::bigint << 32) | 1::bigint)) AS unlocked"
+      );
+      assert.equal(unlocked.rows[0].unlocked, true);
+    }
+    if (pairHeld) {
+      const unlocked = await client.query(
+        "SELECT pg_advisory_unlock(74126, 1) AS unlocked"
+      );
+      assert.equal(unlocked.rows[0].unlocked, true);
+    }
+    client.release();
+    await pool.end();
+  }
+});
+
 function migration(version, name, sql, verify) {
   const fields = {
     version,
