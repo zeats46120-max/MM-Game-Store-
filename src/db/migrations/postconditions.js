@@ -1,7 +1,7 @@
 "use strict";
 
 const crypto = require("node:crypto");
-const { assertReadOnlyQuery } = require("./read-only-client");
+const { assertReadOnlyQuery, createReadOnlyClient } = require("./read-only-client");
 
 const POSTCONDITION_FORMAT = "mmgs-postcondition-engine-v1";
 const BOOLEAN_OID = 16;
@@ -121,8 +121,9 @@ async function executePostconditions(client, postconditions) {
     throw new TypeError("A read-only PostgreSQL query client is required");
   }
   validatePostconditions(postconditions);
+  const readonlyClient = createReadOnlyClient(client);
   for (const probe of postconditions) {
-    const result = await client.query(probe.query, probe.params);
+    const result = await readonlyClient.query(probe.query, probe.params);
     if (!Array.isArray(result?.fields) || result.fields.length !== 1 ||
         result.fields[0]?.name !== "ok" || result.fields[0]?.dataTypeID !== BOOLEAN_OID ||
         !Array.isArray(result.rows) || result.rows.length !== 1 ||
