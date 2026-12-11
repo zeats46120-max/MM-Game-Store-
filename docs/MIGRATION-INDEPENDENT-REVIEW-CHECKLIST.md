@@ -132,3 +132,6 @@ This is still not the runner's active path: the manifest/checksum schema remains
 
 
 - Verify the role preflight recursively audits every `pg_inherits` descendant, including foreign partitions, cross-schema partitions, RLS, ownership and effective privileges; a root-table-only audit is insufficient.
+
+
+- Verify registered readiness requires an explicit read-only transaction, sets `SET LOCAL search_path` to the requested schema, checks `current_schema()` and backend PID, then performs role switching/probes on the same session.
