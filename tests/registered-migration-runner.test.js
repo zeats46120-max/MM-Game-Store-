@@ -65,6 +65,7 @@ class RegisteredRunnerClient {
     }
     if (normalized.includes("FROM pg_catalog.pg_roles AS r")) {
       return { rows: [{
+        backend_pid: 42,
         session_user: "mmgs_executor",
         current_user: "mmgs_executor",
         rolname: params[1],
@@ -115,8 +116,9 @@ class RegisteredRunnerClient {
       this.probeRoleActive = false;
       return { rows: [] };
     }
-    if (normalized === "SELECT session_user::text AS session_user, current_user::text AS current_user") {
+    if (normalized.startsWith("SELECT pg_catalog.pg_backend_pid() AS backend_pid, session_user::text AS session_user")) {
       return { rows: [{
+        backend_pid: 42,
         session_user: "mmgs_executor",
         current_user: this.probeRoleActive ? "mmgs_probe" : "mmgs_executor"
       }] };
