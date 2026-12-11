@@ -221,6 +221,46 @@ test("target parser requires PostgreSQL verify-full TLS and rejects weaker or mi
   );
 });
 
+test("TLS mode must use the exact canonical lowercase query key and value", () => {
+  for (const query of [
+    "SSLMODE=verify-full",
+    "%73slmode=verify-full",
+    "sslmode=VERIFY-FULL",
+    "sslmode=verify-full%20",
+    "sslmode=verify-full%00"
+  ]) {
+    assert.throws(
+      () => parseDatabaseIdentity(
+        "postgres://u:p@staging-db.example.internal/mmgs_staging?" + query
+      ),
+      /MIGRATION_DATABASE_TLS_VERIFY_FULL_REQUIRED/,
+      query
+    );
+  }
+  assert.deepEqual(
+    parseDatabaseIdentity(
+      "postgres://u:p@staging-db.example.internal/mmgs_staging?sslmode=verify-full"
+    ),
+    { host: "staging-db.example.internal", port: 5432, database: "mmgs_staging" }
+  );
+});
+
+test("encoded aliases cannot create duplicate or ambiguous TLS mode parameters", () => {
+  for (const query of [
+    "sslmode=verify-full&%73slmode=verify-full",
+    "sslmode=verify-full&SSLMODE=verify-full",
+    "%73slmode=verify-full&SSLMODE=verify-full"
+  ]) {
+    assert.throws(
+      () => parseDatabaseIdentity(
+        "postgres://u:p@staging-db.example.internal/mmgs_staging?" + query
+      ),
+      /MIGRATION_DATABASE_URL_QUERY_PARAMETER_DUPLICATE/,
+      query
+    );
+  }
+});
+
 test("target parser accepts known TLS metadata but rejects case-variant duplicate options", () => {
   assert.deepEqual(
     parseDatabaseIdentity(
