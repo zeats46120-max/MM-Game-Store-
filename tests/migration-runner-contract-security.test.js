@@ -21,6 +21,9 @@ test("manifest freeze is blocked until verifier implementation identity is cover
   assert.ok(contract.includes("postconditions.map(p => [p.id, p.query, p.params])"));
   assert.ok(contract.includes("postcondition-engine-v1"));
   assert.ok(contract.includes("Prefer loading the released manifest from checked-in JSON bytes"));
+  assert.ok(contract.includes("Current candidate module shape (not approved release format)"));
+  assert.ok(contract.includes("This is temporary candidate behavior only"));
+  assert.ok(contract.includes("explicitly excluded from the proposed released descriptor contract"));
   assert.ok(review.includes("data-only, checksummed static SELECT postconditions"));
   assert.ok(review.includes("Verify-code identity"));
   assert.ok(review.includes("Test that every verifier-behavior change changes the released identity"));
