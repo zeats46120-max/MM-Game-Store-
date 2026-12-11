@@ -46,6 +46,7 @@ for (const item of cases) {
   test(item.name + " callback executes the exact frozen SQL payloads on the supplied client", async () => {
     const calls = [];
     const client = {
+      release() {},
       async query(sql) {
         calls.push(sql);
         return { rowCount: 0, rows: [] };
@@ -61,6 +62,7 @@ for (const item of cases) {
 test("wallet schema callback preserves the existing transaction-scoped lock before wallet SQL", async () => {
   const calls = [];
   await callbacks.applyWalletMigration({
+    release() {},
     async query(sql) {
       calls.push(sql);
       return { rowCount: 0, rows: [] };
@@ -72,9 +74,19 @@ test("wallet schema callback preserves the existing transaction-scoped lock befo
 
 test("callbacks require a caller-owned query client and never acquire or release a pool", async () => {
   for (const item of cases) {
+    await assert.rejects(item.run({
+      async query() { throw new Error("a pool must not be accepted as a transaction client"); },
+      connect() {},
+      end() {}
+    }), {
+      name: "TypeError",
+      message: "A checked-out PostgreSQL client with query() and release() is required"
+    });
+  }
+  for (const item of cases) {
     await assert.rejects(item.run(null), {
       name: "TypeError",
-      message: "A caller-owned PostgreSQL transaction client is required"
+      message: "A checked-out PostgreSQL client with query() and release() is required"
     });
   }
   const calls = [];
@@ -94,6 +106,7 @@ test("a callback stops immediately when a supplied-client statement fails", asyn
   const calls = [];
   await assert.rejects(
     callbacks.applyProofRetentionMigration({
+      release() {},
       async query(sql) {
         calls.push(sql);
         if (calls.length === 2) throw new Error("injected statement failure");
@@ -146,14 +159,15 @@ test("all helper callbacks use only the supplied query capability and cannot rea
   for (const item of cases) {
     const accessed = [];
     const statements = [];
+    let releaseCalls = 0;
     const query = async sql => {
       statements.push(sql);
       return { rowCount: 0, rows: [] };
     };
-    const client = new Proxy({ query }, {
+    const client = new Proxy({ query, release() { releaseCalls += 1; } }, {
       get(target, property, receiver) {
         accessed.push(String(property));
-        if (property !== "query") {
+        if (property !== "query" && property !== "release") {
           throw new Error("prohibited client capability accessed: " + String(property));
         }
         return Reflect.get(target, property, receiver);
@@ -171,8 +185,9 @@ test("all helper callbacks use only the supplied query capability and cannot rea
 
     await item.run(client);
     assert.ok(accessed.length > 0, item.name + " must use the supplied query capability");
-    assert.equal(accessed.every(property => property === "query"), true,
+    assert.equal(accessed.every(property => property === "query" || property === "release"), true,
       item.name + " must not inspect or invoke connection, pool, network, filesystem, timer, or storage APIs");
     assert.equal(statements.length, (item.prefix || []).length + item.ids.length);
+    assert.equal(releaseCalls, 0, item.name + " must not release the caller-owned connection");
   }
 });
