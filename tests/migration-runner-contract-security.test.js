@@ -14,7 +14,7 @@ const connectedTargetIdentity = read("docs/MIGRATION-CONNECTED-TARGET-IDENTITY.m
 const targetGuardTests = read("tests/migration-target-guard.test.js");
 const postconditionsSource = read("src/db/migrations/postconditions.js");
 const startupProbeRegistry = read("src/db/migrations/startup-probe-registry.js");
-const startupProbeRegistryTests = read("tests/migration-startup-probe-registry.test.js");
+const startupProbeRegistryTests = read("tests/migration-startup-probe-registry.test.js");\nconst registeredPostconditions = read("src/db/migrations/registered-postconditions.js");\nconst registeredPostconditionsTests = read("tests/registered-postconditions.test.js");
 const manifestSource = read("src/db/migrations/manifest-utils.js");
 const runnerSource = read("src/db/migrations/runner.js");
 const readinessSource = read("src/db/migrations/readiness.js");
@@ -58,6 +58,12 @@ test("migration verifier identity is data-only, checksummed, and shared by apply
   assert.ok(privilegeBoundary.includes("Partial fixed-query registry implementation"));
   assert.ok(review.includes("Fixed query registry — partial implementation only"));
   assert.ok(review.includes("apply-time registry/DSL remains NOT IMPLEMENTED"));
+  assert.ok(registeredPostconditions.includes("POSTCONDITION_QUERY_ID_UNKNOWN"));
+  assert.ok(registeredPostconditions.includes("probe.queryId"));
+  assert.ok(registeredPostconditionsTests.includes("manifest probes cannot smuggle SQL alongside a query ID"));
+  assert.ok(registeredPostconditionsTests.includes("execute only the code-owned SQL"));
+  assert.ok(review.includes("Registered postcondition resolver prototype — review required"));
+
   assert.ok(privilegeBoundary.includes("Scope limitation — the apply-time manifest path is still NOT IMPLEMENTED"));
   assert.ok(startupProbeRegistry.includes("const STARTUP_PROBE_QUERY_REGISTRY = Object.freeze"));
   for (const id of [
