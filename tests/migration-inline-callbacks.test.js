@@ -10,7 +10,7 @@ test("inline executor runs each of the 42 WEB fixture statements exactly on the 
   for (const fixture of fixtures.fixtures) {
     const calls = [];
     const client = {
-      release() {},
+      release() { throw new Error("callback must not release the caller-owned connection"); },
       async query(sql) {
         calls.push(sql);
         return { rowCount: 0, rows: [] };
@@ -23,7 +23,7 @@ test("inline executor runs each of the 42 WEB fixture statements exactly on the 
 
 test("inline executor rejects helper and unknown fixture IDs without querying", async () => {
   let calls = 0;
-  const client = { release() {}, async query() { calls += 1; } };
+  const client = { release() { throw new Error("callback must not release the caller-owned connection"); }, async query() { calls += 1; } };
   for (const id of ["OUT-001", "WAL-001", "WEB-000", "WEB-999", "__proto__", "toString"]) {
     await assert.rejects(applyInlineStartupStatement(client, id), {
       name: "TypeError",
