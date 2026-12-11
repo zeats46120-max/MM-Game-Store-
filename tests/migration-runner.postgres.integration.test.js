@@ -8,7 +8,7 @@ const { computeMigrationChecksum } = require("../src/db/migrations/manifest-util
 const { runMigrations } = require("../src/db/migrations/runner");
 
 const connectionString = process.env.TEST_DATABASE_URL;
-const LOCK_KEY_FOR_TESTS_ONLY = [2147483000, 2147483001];
+const LOCK_KEY_FOR_TESTS_ONLY = Object.freeze([2147483000, 2147483001]);
 
 function migration(version, name, sql, verify) {
   const fields = {
