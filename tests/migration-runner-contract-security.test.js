@@ -9,6 +9,8 @@ const root = path.join(__dirname, "..");
 const contract = fs.readFileSync(path.join(root, "docs", "MIGRATION-RUNNER-CONTRACT.md"), "utf8");
 const review = fs.readFileSync(path.join(root, "docs", "MIGRATION-INDEPENDENT-REVIEW-CHECKLIST.md"), "utf8");
 const targetGuardTests = fs.readFileSync(path.join(root, "tests", "migration-target-guard.test.js"), "utf8");
+const postconditionsSource = fs.readFileSync(path.join(root, "src", "db", "migrations", "postconditions.js"), "utf8");
+const postconditionsTests = fs.readFileSync(path.join(root, "tests", "migration-postconditions.test.js"), "utf8");
 
 test("manifest freeze is blocked until verifier implementation identity is covered", () => {
   assert.ok(contract.includes("does **not** cover the executable `verify(client)` callback"));
@@ -43,4 +45,9 @@ test("target allowlisting is not treated as connected-server authentication", ()
   assert.ok(contract.includes("rejects URL-level TLS/GSS overrides"));
   assert.ok(targetGuardTests.includes('"sslrootcert=%2Ftmp%2Funtrusted-ca.pem"'));
   assert.ok(targetGuardTests.includes('"gssencmode=prefer"'));
+  assert.ok(contract.includes("Isolated prototype status (not runner-integrated)"));
+  assert.ok(contract.includes("The current runner still requires executable `verify(client)` callbacks"));
+  assert.ok(postconditionsSource.includes("mmgs-postcondition-engine-v1"));
+  assert.ok(postconditionsSource.includes("createReadOnlyClient(client)"));
+  assert.ok(postconditionsTests.includes("exactly one PostgreSQL boolean true result"));
 });
