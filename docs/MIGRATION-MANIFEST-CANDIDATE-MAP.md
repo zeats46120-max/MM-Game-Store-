@@ -62,9 +62,11 @@ No database was connected and no SQL was executed.
 - [ ] Bind read-only readiness probes to exact manifest versions and postconditions.
 - [x] Implement isolated caller-owned-client helper callbacks for all five helper groups without changing SQL payload bytes; exact fixture parity is tested. They are not yet wired into the migration runner or application startup.
 - [x] Add disposable-PostgreSQL boundary smoke assertions after each of the 21 candidate units for expected tables, indexes, selected columns, and critical seed/backfill invariants. This does not yet prove exact intermediate catalog snapshots or per-unit rollback.
-- [ ] Add disposable-PostgreSQL rollback-at-each-statement, retry, replay, and ledger-atomicity tests.
+- [x] Add generic runner PostgreSQL tests for migration-statement failure rollback/retry, verifier-failure rollback/retry, and ledger-insert failure rollback/retry; helper callback PostgreSQL tests also cover injected mid-callback failure/rollback and repeat application. These prove the generic runner and helper transaction behavior, not injected failure at every statement of every one of the 21 candidate units.
+- [ ] Add per-candidate-unit PostgreSQL failure injection and retry/replay proof for all 21 candidate boundaries.
 - [x] Add a fixture-level regression guard rejecting concurrent-index/database/system DDL, advisory-lock calls, wallet balance/transaction mutations, row deletion, truncation, and explicit sequence mutation in the captured 70 SQL payloads. This guards the SQL payloads only; callback-level operational isolation still requires implementation tests.
-- [ ] Add explicit callback-level tests that proof cleanup, supplier network calls, wallet credits, and refund execution cannot run in migrations.
+- [x] Add callback import-boundary tests proving the five helper callbacks import only immutable SQL payloads and do not import operational cleanup, supplier, or refund executors; disposable-PostgreSQL tests prove proof/refund schema callback rollback and idempotent replay without wallet credits or transaction inserts. This is a source/dependency boundary plus exercised SQL behavior, not a sandbox proof against every possible transitive runtime side effect.
+- [ ] Add independent callback-boundary review and explicit negative tests for every prohibited operational capability before wiring callbacks into startup.
 - [ ] Finish full advisory-lock/wrapper audit and independent review before reserving the runner lock key.
 - [ ] Obtain separate explicit approval before any staging apply; no production apply is authorized by this document.
 
