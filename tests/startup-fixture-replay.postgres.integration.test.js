@@ -46,7 +46,7 @@ const CANDIDATE_UNIT_BOUNDARIES = Object.freeze([
   { after: "WEB-022", tables: ["pricing_settings_history"], indexes: ["pricing_settings_history_changed_idx"] },
   { after: "WEB-025", indexes: ["supplier_game_mappings_catalog_idx"], columns: [["supplier_game_mappings", "supplier_catalog_game_id"]] },
   { after: "WEB-028", indexes: ["supplier_package_mappings_catalog_idx"], columns: [["supplier_package_mappings", "supplier_catalog_package_id"]] },
-  { after: "WEB-034", indexes: ["supplier_orders_provider_status_idx", "supplier_orders_order_attempt_unique", "supplier_orders_order_history_idx"], columns: [["supplier_orders", "attempt_number"]] },
+  { after: "WEB-034", tables: ["supplier_orders"], indexes: ["supplier_orders_provider_status_idx", "supplier_orders_order_attempt_unique", "supplier_orders_order_history_idx"], columns: [["supplier_orders", "attempt_number"]] },
   { after: "OUT-003", tables: ["supplier_order_outbox"], indexes: ["supplier_order_outbox_pending_idx", "supplier_order_outbox_order_idx"] },
   { after: "WEB-037", tables: ["customer_order_idempotency", "supplier_attempt_reconciliations"], indexes: ["supplier_attempt_reconciliations_order_idx"] },
   { after: "PWI-002", tables: ["supplier_webhook_events"], indexes: ["supplier_webhook_events_pending_idx"] },
@@ -456,8 +456,10 @@ test("all 70 captured startup SQL payloads replay in the audited interleaving on
           "VALUES (1,'REFUND',12345,'ORDER_REFUND:1','fixture backfill proof')"
         );
       }
-      const boundary = CANDIDATE_UNIT_BOUNDARIES.find(item => item.after === fixtureId);
-      if (boundary) await assertCandidateUnitBoundary(client, schema, boundary);
+      const boundaryIndex = CANDIDATE_UNIT_BOUNDARIES.findIndex(item => item.after === fixtureId);
+      if (boundaryIndex >= 0) {
+        await assertCandidateUnitBoundary(client, schema, CANDIDATE_UNIT_BOUNDARIES[boundaryIndex], boundaryIndex);
+      }
     }
     assert.equal(applied, 70);
     assert.equal(CANDIDATE_UNIT_BOUNDARIES.length, 21,
