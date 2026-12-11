@@ -129,16 +129,8 @@ function assertRelationPrivileges(rows, relationNames, schema) {
     throw new Error("POSTCONDITION_PROBE_RELATION_PRIVILEGES_INCOMPLETE");
   }
   const byName = new Map(rows.map(row => [row.relname, row]));
-  for (const name of relationNames) {
-    const row = byName.get(name);
-    if (!row || row.relation_schema !== schema || !["r", "p"].includes(row.relkind) ||
-        !["p", "u"].includes(row.relpersistence) ||
-        row.is_owner !== false || row.rls_enabled !== false || row.rls_forced !== false ||
-        row.can_select !== true ||
-        row.can_insert !== false || row.can_update !== false || row.can_delete !== false ||
-        row.can_truncate !== false || row.can_reference !== false || row.can_trigger !== false) {
-      throw new Error("POSTCONDITION_PROBE_RELATION_PRIVILEGE_BOUNDARY_FAILED");
-    }
+  if (byName.size !== rows.length || relationNames.some(name => !byName.has(name))) {
+    throw new Error("POSTCONDITION_PROBE_RELATION_PRIVILEGES_INCOMPLETE");
   }
   for (const row of rows) {
     if (row.relation_schema !== schema || !["r", "p"].includes(row.relkind) ||
