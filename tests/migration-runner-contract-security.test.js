@@ -64,7 +64,7 @@ test("migration verifier identity is data-only, checksummed, and shared by apply
   assert.ok(registeredPostconditions.includes("POSTCONDITION_PARAMS_INVALID"));
   assert.ok(registeredPostconditionsTests.includes("module exports no registry-construction or registry-replacement API"));
   assert.ok(registeredPostconditions.includes("const POSTCONDITION_QUERY_REGISTRY = createPostconditionQueryRegistry"));
-  assert.ok(registeredPostconditions.includes("probe.queryId"));
+  assert.ok(registeredPostconditions.includes('Object.getOwnPropertyDescriptor(probe, "queryId").value'));
   for (const id of [
     "relation-shape-v1",
     "column-definition-v1",
