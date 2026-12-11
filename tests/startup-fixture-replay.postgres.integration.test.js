@@ -700,7 +700,7 @@ test("each of the 21 provisional candidate units rolls back atomically and retri
           if (fixtureId === "WAL-007") {
             await client.query(
               "INSERT INTO wallet_transactions(customer_id,transaction_type,amount,reference_id,description) " +
-              "VALUES (1,'REFUND',12345,'ORDER_REFUND:1','candidate rollback fixture')"
+              "VALUES (1,'REFUND',12345,'ORDER_REFUND:1','fixture backfill proof')"
             );
           }
         }
