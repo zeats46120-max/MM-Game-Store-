@@ -52,7 +52,7 @@ The replay integration suite now includes focused pre-existing-data and retry ca
 - Candidate 20 (ORF-001–ORF-002): preserves an existing refund-ledger row, imports the earliest matching refund for an unrecorded order, ignores unrelated/invalid references, is idempotent, and leaves wallet balances and source wallet transactions unchanged.
 - Candidate 21 (WEB-040–WEB-042): preserves existing per-game top-up requirements and server-input configuration on initial seed and replay.
 
-These focused tests strengthen data-sensitive boundary evidence; they do not replace exact intermediate catalog snapshots, per-statement failure injection, or independent review.
+These focused tests strengthen data-sensitive boundary evidence; they do not replace exact intermediate catalog snapshots, failure injection after each individual SQL statement inside multi-statement payloads, or independent review. The replay integration now injects after each of the 70 captured fixture payload positions across the 21 candidate units, then rolls back and retries each complete unit.
 
 ## Evidence and boundaries
 
