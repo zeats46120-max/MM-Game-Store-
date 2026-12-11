@@ -319,7 +319,35 @@ test("projected intermediate catalog snapshots preserve later fixture boundaries
     .indexes.some(item => item.name === "supplier_package_mappings_package_idx"));
 });
 
-async function assertCandidateUnitBoundary(client, schema, boundary, unitIndex, baselineSnapshot) {
+async function captureExistingRows(client, table, excludedColumns = []) {
+  const allowedTables = new Set([
+    "store_package_price_history", "supplier_game_mappings", "supplier_package_mappings",
+    "wallet_deposits", "wallet_transactions", "wallet_withdrawals"
+  ]);
+  if (!allowedTables.has(table)) throw new Error("Unreviewed row snapshot table: " + table);
+  const result = await client.query(
+    "SELECT COALESCE(jsonb_agg(to_jsonb(row_data) - $1::text[] ORDER BY row_data.id), '[]'::jsonb) AS rows " +
+    "FROM " + table + " AS row_data",
+    [excludedColumns]
+  );
+  return result.rows[0].rows;
+}
+
+async function assertExistingRowsUnchanged(client, snapshots, context) {
+  for (const [table, snapshot] of Object.entries(snapshots || {})) {
+    const excludedColumns = table === "store_package_price_history"
+      ? ["change_source", "old_package_title"]
+      : table === "supplier_game_mappings"
+        ? ["supplier_catalog_game_id"]
+        : table === "supplier_package_mappings"
+          ? ["supplier_catalog_package_id"]
+          : table === "wallet_withdrawals" ? ["request_key"] : [];
+    const actual = await captureExistingRows(client, table, excludedColumns);
+    assert.deepEqual(actual, snapshot, context + " must preserve every original column and row in " + table);
+  }
+}
+
+async function assertCandidateUnitBoundary(client, schema, boundary, unitIndex, baselineSnapshot, preservationSnapshots) {
   const projectedCatalog = expectedCatalogAtBoundary(unitIndex);
   const projectedRelationNames = projectedCatalog.relations.map(relation => relation.name);
   const actualBoundaryCatalog = await readCatalogSnapshot(client, schema, projectedRelationNames);
