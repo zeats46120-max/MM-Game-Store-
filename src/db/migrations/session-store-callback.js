@@ -15,8 +15,8 @@ ON "session" ("expire")
 `;
 
 async function applySessionStoreSchema(client) {
-  if (!client || typeof client.query !== "function") {
-    throw new TypeError("A caller-owned PostgreSQL transaction client is required");
+  if (!client || typeof client.query !== "function" || typeof client.release !== "function") {
+    throw new TypeError("A checked-out PostgreSQL client with query() and release() is required");
   }
   await client.query(CREATE_SESSION_TABLE);
   await client.query(CREATE_SESSION_EXPIRY_INDEX);
