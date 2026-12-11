@@ -642,3 +642,78 @@ test("package USD price type-conversion failure rolls back and can be retried sa
     await pool.end();
   }
 });
+
+
+test("legacy refund-ledger backfill is idempotent and never credits or rewrites wallet transactions", {
+  skip: !connectionString && "TEST_DATABASE_URL is required"
+}, async () => {
+  const pool = new Pool({ connectionString, max: 1 });
+  const client = await pool.connect();
+  const schema = "startup_refund_backfill_" + crypto.randomBytes(6).toString("hex");
+  try {
+    await client.query("BEGIN");
+    await client.query('CREATE SCHEMA "' + schema + '"');
+    await client.query('SET LOCAL search_path TO "' + schema + '"');
+    await client.query("CREATE TABLE customers (id INTEGER PRIMARY KEY)");
+    await client.query("CREATE TABLE orders (id INTEGER PRIMARY KEY)");
+    await client.query(
+      "CREATE TABLE wallet_transactions (" +
+      "id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL, " +
+      "transaction_type TEXT NOT NULL, amount BIGINT NOT NULL, reference_id TEXT)"
+    );
+    await client.query("CREATE TABLE wallets (customer_id INTEGER PRIMARY KEY, balance BIGINT NOT NULL)");
+    await client.query("INSERT INTO customers(id) VALUES (1),(2)");
+    await client.query("INSERT INTO orders(id) VALUES (100),(200)");
+    await client.query("INSERT INTO wallets(customer_id,balance) VALUES (1,5000),(2,7000)");
+    await client.query(
+      "INSERT INTO wallet_transactions(id,customer_id,transaction_type,amount,reference_id) VALUES " +
+      "(10,1,'REFUND',300,'ORDER_REFUND:100')," +
+      "(11,1,'REFUND',300,'ORDER_REFUND:100')," +
+      "(12,2,'REFUND',450,'ORDER_REFUND:200')," +
+      "(13,2,'REFUND',999,'ORDER_REFUND:999')," +
+      "(14,2,'PURCHASE',200,'ORDER_REFUND:200')," +
+      "(15,2,'REFUND',100,'ORDER_REFUND:not-a-number')"
+    );
+
+    await client.query(PAYLOADS["ORF-001"]);
+    await client.query(
+      "INSERT INTO order_refund_ledger(order_id,customer_id,amount,wallet_transaction_id) " +
+      "VALUES (100,1,250,10)"
+    );
+    const walletBefore = await client.query(
+      "SELECT customer_id,balance FROM wallets ORDER BY customer_id"
+    );
+    const transactionsBefore = await client.query(
+      "SELECT id,customer_id,transaction_type,amount,reference_id " +
+      "FROM wallet_transactions ORDER BY id"
+    );
+
+    await client.query(PAYLOADS["ORF-002"]);
+    await client.query(PAYLOADS["ORF-002"]);
+
+    const ledger = await client.query(
+      "SELECT order_id,customer_id,amount,wallet_transaction_id " +
+      "FROM order_refund_ledger ORDER BY order_id"
+    );
+    assert.deepEqual(ledger.rows, [
+      { order_id: 100, customer_id: 1, amount: "250", wallet_transaction_id: 10 },
+      { order_id: 200, customer_id: 2, amount: "450", wallet_transaction_id: 12 }
+    ], "pre-existing ledger rows remain untouched and only earliest valid refund is imported");
+
+    const walletAfter = await client.query(
+      "SELECT customer_id,balance FROM wallets ORDER BY customer_id"
+    );
+    const transactionsAfter = await client.query(
+      "SELECT id,customer_id,transaction_type,amount,reference_id " +
+      "FROM wallet_transactions ORDER BY id"
+    );
+    assert.deepEqual(walletAfter.rows, walletBefore.rows,
+      "backfill must not credit or otherwise change wallet balances");
+    assert.deepEqual(transactionsAfter.rows, transactionsBefore.rows,
+      "backfill must not insert, update or delete wallet transactions");
+  } finally {
+    await client.query("ROLLBACK").catch(() => {});
+    client.release();
+    await pool.end();
+  }
+});
