@@ -1,8 +1,12 @@
 "use strict";
 
 const { performance } = require("node:perf_hooks");
-const { validateMigrationManifest } = require("./manifest-utils");
+const {
+  validateMigrationManifest,
+  validateRegisteredMigrationManifest
+} = require("./manifest-utils");
 const { executePostconditions } = require("./postconditions");
+const { executeRegisteredPostconditions } = require("./registered-postconditions");
 
 const LEDGER_TABLE = "mmgs_schema_migrations";
 
@@ -132,7 +136,7 @@ function compareLedgerToManifest(rows, manifest) {
   return manifest.slice(rows.length);
 }
 
-async function applyOne(client, migration, schema) {
+async function applyOne(client, migration, schema, executeProbes = executePostconditions) {
   const qualifiedLedger = validateSchema(schema) + '."'+ LEDGER_TABLE + '"';
   if (migration.transactional !== true) {
     throw new Error("NON_TRANSACTIONAL_MIGRATIONS_NOT_SUPPORTED");
@@ -150,7 +154,7 @@ async function applyOne(client, migration, schema) {
     for (const payload of migration.payloads) {
       await client.query(payload);
     }
-    if (await executePostconditions(client, migration.postconditions) !== true) {
+    if (await executeProbes(client, migration.postconditions) !== true) {
       throw new Error("MIGRATION_SCHEMA_VERIFICATION_FAILED");
     }
     const executionMs = Math.max(0, Math.floor(performance.now() - started));
@@ -174,11 +178,11 @@ async function applyOne(client, migration, schema) {
   }
 }
 
-async function runMigrations(options) {
+async function runMigrationsWithContract(options, validateManifest, executeProbes) {
   const { pool, manifest, mode = "report", lockKey, schema } = options || {};
   validateSchema(schema);
   assertPool(pool);
-  validateMigrationManifest(manifest);
+  validateManifest(manifest);
   if (!["apply", "report", "status"].includes(mode)) {
     throw new TypeError("Migration mode must be apply, report, or status");
   }
@@ -211,7 +215,7 @@ async function runMigrations(options) {
 
     const appliedNow = [];
     for (const migration of pending) {
-      appliedNow.push(await applyOne(client, migration, schema));
+      appliedNow.push(await applyOne(client, migration, schema, executeProbes));
     }
     return Object.freeze({
       mode,
@@ -250,6 +254,18 @@ async function runMigrations(options) {
   }
 }
 
+function runMigrations(options) {
+  return runMigrationsWithContract(options, validateMigrationManifest, executePostconditions);
+}
+
+function runRegisteredMigrations(options) {
+  return runMigrationsWithContract(
+    options,
+    validateRegisteredMigrationManifest,
+    executeRegisteredPostconditions
+  );
+}
+
 module.exports = Object.freeze({
   LEDGER_TABLE,
   validateSchema,
@@ -258,5 +274,6 @@ module.exports = Object.freeze({
   ensureLedger,
   readLedger,
   compareLedgerToManifest,
-  runMigrations
+  runMigrations,
+  runRegisteredMigrations
 });
