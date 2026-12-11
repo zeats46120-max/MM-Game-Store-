@@ -37,6 +37,13 @@ test("migration checksum is deterministic and covers version, name, transaction 
   };
   const checksum = computeMigrationChecksum(base);
   assert.throws(() => computeMigrationChecksum({ ...base, verify: async () => true }), /unsupported field/);
+  assert.throws(() => computeMigrationChecksum({
+    name: base.name,
+    version: base.version,
+    transactional: base.transactional,
+    payloads: base.payloads,
+    postconditions: base.postconditions
+  }), /canonical order/);
   assert.equal(checksum, computeMigrationChecksum(base));
   assert.match(checksum, /^[a-f0-9]{64}$/);
   assert.notEqual(checksum, computeMigrationChecksum({ ...base, version: 2 }));
@@ -72,6 +79,18 @@ test("manifest JSON loader rejects non-canonical bytes, duplicate keys, invalid 
   const item = makeMigration(1, "json-strict-schema");
   const pretty = Buffer.from(JSON.stringify([item], null, 2), "utf8");
   assert.throws(() => parseMigrationManifestJson(pretty), /MIGRATION_MANIFEST_JSON_NOT_CANONICAL/);
+  const reordered = {
+    name: item.name,
+    version: item.version,
+    transactional: item.transactional,
+    payloads: item.payloads,
+    postconditions: item.postconditions,
+    checksum: item.checksum
+  };
+  assert.throws(
+    () => parseMigrationManifestJson(Buffer.from(JSON.stringify([reordered]), "utf8")),
+    /canonical order/
+  );
   assert.throws(
     () => parseMigrationManifestJson(Buffer.from('[{"version":1,"version":2}]', "utf8")),
     /MIGRATION_MANIFEST_JSON_NOT_CANONICAL/
