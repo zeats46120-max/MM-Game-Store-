@@ -72,6 +72,46 @@ function validatePayloadFields(migration) {
   }
 }
 
+const MAX_MANIFEST_JSON_BYTES = 4 * 1024 * 1024;
+
+function deepFreezeJson(value) {
+  if (Array.isArray(value)) {
+    for (const item of value) deepFreezeJson(item);
+    return Object.freeze(value);
+  }
+  if (value && typeof value === "object") {
+    for (const key of Object.keys(value)) deepFreezeJson(value[key]);
+    return Object.freeze(value);
+  }
+  return value;
+}
+
+function parseMigrationManifestJson(bytes) {
+  if (!Buffer.isBuffer(bytes) || bytes.length < 2 ||
+      bytes.length > MAX_MANIFEST_JSON_BYTES) {
+    throw new TypeError("Migration manifest must be a bounded UTF-8 Buffer");
+  }
+  const text = bytes.toString("utf8");
+  if (!Buffer.from(text, "utf8").equals(bytes)) {
+    throw new TypeError("MIGRATION_MANIFEST_JSON_INVALID_UTF8");
+  }
+
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new TypeError("MIGRATION_MANIFEST_JSON_INVALID");
+  }
+  const canonicalBytes = Buffer.from(JSON.stringify(parsed), "utf8");
+  if (!canonicalBytes.equals(bytes)) {
+    throw new TypeError("MIGRATION_MANIFEST_JSON_NOT_CANONICAL");
+  }
+
+  const manifest = deepFreezeJson(parsed);
+  validateMigrationManifest(manifest);
+  return manifest;
+}
+
 function canonicalMigrationBytes(migration) {
   validatePayloadFields(migration);
   assertPlainDataProperties(
@@ -159,6 +199,7 @@ function validateMigrationManifest(manifest) {
 
 module.exports = Object.freeze({
   canonicalMigrationBytes,
+  parseMigrationManifestJson,
   computeMigrationChecksum,
   validateMigrationManifest
 });
