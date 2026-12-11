@@ -48,6 +48,9 @@ async function verifyReadiness(options) {
     }
     validateMigrationManifest(manifest);
     validateSchema(schema);
+    if (!client || typeof client.query !== "function" || typeof client.release !== "function") {
+      throw new TypeError("READINESS_DEDICATED_CLIENT_REQUIRED");
+    }
     readonlyClient = createReadOnlyClient(client);
     const transactionMode = await readonlyClient.query(
       "SELECT current_setting('transaction_read_only')::boolean AS read_only"
@@ -89,11 +92,9 @@ async function verifyReadiness(options) {
     });
   } catch (error) {
     const code = typeof error?.message === "string" &&
-      /^MIGRATION_[A-Z_]+$/.test(error.message)
+      /^(?:MIGRATION|READINESS)_[A-Z_]+$/.test(error.message)
       ? error.message
-      : error?.message === "READINESS_QUERY_NOT_READ_ONLY"
-        ? "READINESS_QUERY_NOT_READ_ONLY"
-        : "READINESS_CHECK_FAILED";
+      : "READINESS_CHECK_FAILED";
     return Object.freeze({ ready: false, code });
   }
 }
