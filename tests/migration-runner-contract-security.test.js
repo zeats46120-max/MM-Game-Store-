@@ -56,4 +56,6 @@ test("target allowlisting is not treated as connected-server authentication", ()
   assert.ok(contract.includes("rejects URL-level TLS/GSS overrides"));
   assert.ok(targetGuardTests.includes('"sslrootcert=%2Ftmp%2Funtrusted-ca.pem"'));
   assert.ok(targetGuardTests.includes('"gssencmode=prefer"'));
+  assert.ok(targetGuardTests.includes("encoded aliases cannot create duplicate or ambiguous TLS mode parameters"));
+  assert.ok(targetGuardTests.includes("TLS mode rejects case-variant keys and non-exact values"));
 });
