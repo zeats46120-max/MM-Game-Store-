@@ -153,3 +153,19 @@ Follow-up coverage for two previously underrepresented additive-column paths:
 
 These are still synthetic compatibility cases. They do not establish that a live database has the expected historical table shape or that every live row satisfies all future constraints.
 The source regression suite now derives the target relation for every one of the 17 captured `ALTER TABLE` fixtures and asserts the complete fixture-to-table map. It also requires explicit row-preservation evidence for each affected relation, including the package baseline snapshot, supplier-order JSONB comparison, and dedicated legacy proof-outbox case. This makes a newly added or retargeted ALTER fixture fail the review suite until its preservation evidence is deliberately updated.
+## Source-derived direct row-changing fixture inventory — 2026-12-11
+
+A fresh scan of all 70 captured SQL payloads finds exactly six direct row-changing fixtures and no captured `DELETE`, `MERGE`, or `TRUNCATE` statements:
+
+| Fixture | Target relation | Existing-row risk | Synthetic preservation evidence |
+|---|---|---|---|
+| WEB-004 | `store_settings` | `ON CONFLICT DO NOTHING` must not overwrite operator pricing settings. | Complete JSONB snapshot before/after, plus repeat replay comparison. |
+| WEB-007 | `packages` | Backfill must affect only `price_usd IS NULL`; operator-entered USD values and all original package columns remain unchanged. | Two-row package baseline plus separate operator-value and NULL-only backfill test. |
+| WEB-039 | `supplier_providers` | Existing provider credentials, name, and enabled state must not be overwritten. | Complete PACKETUP JSONB row snapshot before/after and repeat replay comparison. |
+| WEB-042 | `game_topup_settings` | `ON CONFLICT DO NOTHING` must preserve existing per-game operator configuration. | Complete row snapshots before/after and repeat replay comparison; additive-column defaults checked separately at WEB-041. |
+| WAL-002 | `wallet_payment_settings` | Existing payment account details must not be overwritten when payment methods are seeded. | Complete KBZPay JSONB row snapshot before/after and repeat replay comparison. |
+| ORF-002 | `order_refund_ledger` | Import only the earliest valid legacy refund per order; never credit wallets or rewrite/delete source wallet transactions. | Existing ledger row retained; multiple, malformed, missing-order and duplicate legacy refunds covered; wallet balances and complete source transaction values compared before/after; repeat replay checked. |
+
+The regression suite now derives the target relation from each captured payload and pins the exact six-fixture map. Any new direct INSERT/UPDATE fixture changes the expected map and forces explicit review. This inventory describes direct DML only; schema changes and implicit effects (defaults, constraints, triggers, sequences, and foreign-key actions) require separate catalog and behavior checks.
+
+Limit: these fixtures are disposable synthetic cases. They do not prove all possible production row distributions, trigger behavior, unknown historical schemas, or live-data compatibility.
