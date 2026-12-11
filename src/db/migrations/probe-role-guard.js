@@ -82,6 +82,7 @@ function requiredRelations(probes, schema) {
 
 function assertRoleAudit(row, schema, probeRole) {
   const expected = row &&
+    Number.isInteger(row.backend_pid) &&
     row.session_user === row.current_user &&
     row.rolname === probeRole &&
     row.rolcanlogin === false &&
