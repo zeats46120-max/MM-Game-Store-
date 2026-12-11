@@ -32,7 +32,7 @@ The shared readiness verifier now checks PostgreSQL's `current_setting('transact
 
 ## PostgreSQL server-file inspection denylist
 
-The read-only SQL guard now explicitly rejects PostgreSQL server-file metadata and directory-listing functions, including `pg_stat_file`, `pg_ls_logdir`, `pg_ls_waldir`, `pg_ls_logicalmapdir`, `pg_ls_logicalsnapdir`, `pg_ls_replslotdir`, `pg_ls_archive_statusdir`, `pg_ls_tmpdir`, and `pg_ls_summariesdir`, plus the legacy `pg_logdir_ls` name. Regression cases include schema-qualified and quoted function identifiers. This is a conservative SQL-text guard, not a SQL parser or a substitute for a tightly scoped non-superuser SELECT-only role. The function list is defense in depth and must be reviewed against the exact PostgreSQL major version and installed extensions before cutover.
+The read-only SQL guard now explicitly rejects PostgreSQL server-file metadata and directory-listing functions, including `pg_stat_file`, `pg_ls_logdir`, `pg_ls_waldir`, `pg_ls_logicalmapdir`, `pg_ls_logicalsnapdir`, `pg_ls_replslotdir`, `pg_ls_archive_statusdir`, `pg_ls_tmpdir`, plus the legacy `pg_logdir_ls` name. Regression cases include schema-qualified and quoted function identifiers. This is a conservative SQL-text guard, not a SQL parser or a substitute for a tightly scoped non-superuser SELECT-only role. The function list is defense in depth and must be reviewed against the exact PostgreSQL major version and installed extensions before cutover.
 
 ## Why readiness wiring is blocked
 
