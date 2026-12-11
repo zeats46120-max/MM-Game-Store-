@@ -5,20 +5,46 @@ const { readLedger, compareLedgerToManifest, validateSchema } = require("./runne
 const { assertReadOnlyQuery, createReadOnlyClient } = require("./read-only-client");
 const { executePostconditions } = require("./postconditions");
 
+function findMissingPostcondition(manifest) {
+  if (!Array.isArray(manifest)) return null;
+  for (let index = 0; index < manifest.length; index += 1) {
+    const itemDescriptor = Object.getOwnPropertyDescriptor(manifest, String(index));
+    if (!itemDescriptor || !Object.prototype.hasOwnProperty.call(itemDescriptor, "value")) {
+      return { migrationVersion: null };
+    }
+    const migration = itemDescriptor.value;
+    if (!migration || typeof migration !== "object") {
+      return { migrationVersion: null };
+    }
+    const probesDescriptor = Object.getOwnPropertyDescriptor(migration, "postconditions");
+    if (!probesDescriptor ||
+        !Object.prototype.hasOwnProperty.call(probesDescriptor, "value") ||
+        !Array.isArray(probesDescriptor.value) || probesDescriptor.value.length < 1) {
+      const versionDescriptor = Object.getOwnPropertyDescriptor(migration, "version");
+      return {
+        migrationVersion: versionDescriptor &&
+          Object.prototype.hasOwnProperty.call(versionDescriptor, "value") &&
+          Number.isSafeInteger(versionDescriptor.value)
+          ? versionDescriptor.value
+          : null
+      };
+    }
+  }
+  return null;
+}
+
 async function verifyReadiness(options) {
   const { client, manifest, schema } = options || {};
   let readonlyClient;
 
   try {
-    if (Array.isArray(manifest)) {
-      const missingProbe = manifest.find(migration => !migration || !Array.isArray(migration.postconditions) || migration.postconditions.length < 1);
-      if (missingProbe) {
-        return Object.freeze({
-          ready: false,
-          code: "READINESS_PROBE_MISSING",
-          migrationVersion: Number.isSafeInteger(missingProbe.version) ? missingProbe.version : null
-        });
-      }
+    const missingProbe = findMissingPostcondition(manifest);
+    if (missingProbe) {
+      return Object.freeze({
+        ready: false,
+        code: "READINESS_PROBE_MISSING",
+        migrationVersion: missingProbe.migrationVersion
+      });
     }
     validateMigrationManifest(manifest);
     validateSchema(schema);
