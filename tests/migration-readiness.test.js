@@ -29,9 +29,12 @@ class ReadinessClient {
   constructor(options = {}) {
     this.options = options;
     this.calls = [];
+    this.releaseCalls = 0;
   }
 
-  release() {}
+  release() {
+    this.releaseCalls += 1;
+  }
 
   async query(sql, params = []) {
     this.calls.push({ sql, params });
@@ -91,6 +94,7 @@ test("readiness succeeds only when ledger and every read-only schema probe pass"
   const result = await verifyReadiness({ client, manifest: Object.freeze([migration]) });
   assert.deepEqual(result, { ready: true, code: "READY", appliedCount: 1 });
   assert.ok(client.calls.every(call => /^\s*SELECT\b/i.test(call.sql)));
+  assert.equal(client.releaseCalls, 0, "readiness leaves checked-out client ownership to its caller");
 });
 
 test("readiness fails closed before reading the ledger unless PostgreSQL transaction_read_only is true", async () => {
