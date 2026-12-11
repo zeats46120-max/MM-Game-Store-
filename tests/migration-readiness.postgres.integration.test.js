@@ -56,9 +56,18 @@ test("readiness verifier succeeds with SELECT-only role and cannot mutate schema
     await admin.query('SET search_path TO "' + schema + '"');
     await admin.query('SET ROLE ' + role);
 
+    await admin.query("SET default_transaction_read_only TO off");
+    const writableResult = await verifyReadiness({ client: admin, manifest, schema });
+    assert.deepEqual(writableResult, {
+      ready: false,
+      code: "READINESS_TRANSACTION_NOT_READ_ONLY"
+    });
+
+    await admin.query("SET default_transaction_read_only TO on");
     const result = await verifyReadiness({ client: admin, manifest, schema });
     assert.deepEqual(result, { ready: true, code: "READY", appliedCount: 1 });
 
+    await admin.query("SET default_transaction_read_only TO off");
     await assert.rejects(
       admin.query("CREATE TABLE should_not_exist(id INTEGER)"),
       /permission denied/
