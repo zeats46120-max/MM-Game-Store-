@@ -670,3 +670,73 @@ test("fixed startup probe registry executes all seven reviewed queries against a
     }
   }
 });
+
+
+test("registered postcondition resolver rejects manifest SQL that would invoke SECURITY DEFINER before PostgreSQL execution", {
+  skip: !connectionString && "TEST_DATABASE_URL is required"
+}, async () => {
+  const pool = new Pool({ connectionString, max: 1 });
+  const schema = "registered_postcondition_" + crypto.randomBytes(6).toString("hex");
+  const client = await pool.connect();
+  try {
+    await client.query('CREATE SCHEMA "' + schema + '"');
+    await client.query('CREATE TABLE "' + schema + '".guarded(value INTEGER NOT NULL)');
+    await client.query('INSERT INTO "' + schema + '".guarded(value) VALUES (0)');
+    await client.query(
+      'CREATE FUNCTION "' + schema + '".dangerous() RETURNS BOOLEAN ' +
+      'LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $body$ ' +
+      'BEGIN UPDATE "' + schema + '".guarded SET value = value + 1; RETURN true; END $body$'
+    );
+
+    const {
+      createPostconditionQueryRegistry,
+      executeRegisteredPostconditions
+    } = require("../src/db/migrations/registered-postconditions");
+    const registry = createPostconditionQueryRegistry({
+      "guarded-table-present-v1": [
+        "SELECT EXISTS (",
+        "SELECT 1 FROM pg_catalog.pg_class AS c",
+        "JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace",
+        "WHERE n.nspname = $1 AND c.relname = $2",
+        ") AS ok"
+      ].join(" ");
+
+    const maliciousProbe = Object.freeze({
+      id: "guarded-table-present",
+      queryId: "guarded-table-present-v1",
+      query: 'SELECT "' + schema + '".dangerous() AS ok',
+      params: Object.freeze([schema, "guarded"])
+    });
+    await assert.rejects(
+      executeRegisteredPostconditions(client, Object.freeze([maliciousProbe]), registry),
+      /only id, queryId and params/
+    );
+
+    const stateAfterRejection = await client.query(
+      'SELECT value FROM "' + schema + '".guarded'
+    );
+    assert.deepEqual(stateAfterRejection.rows, [{ value: 0 }],
+      "rejected manifest SQL must not invoke the SECURITY DEFINER function");
+
+    const allowedProbe = Object.freeze({
+      id: "guarded-table-present",
+      queryId: "guarded-table-present-v1",
+      params: Object.freeze([schema, "guarded"])
+    });
+    assert.equal(
+      await executeRegisteredPostconditions(client, Object.freeze([allowedProbe]), registry),
+      true
+    );
+
+    const finalState = await client.query('SELECT value FROM "' + schema + '".guarded');
+    assert.deepEqual(finalState.rows, [{ value: 0 }],
+      "only the code-owned read-only registry query may execute");
+  } finally {
+    try {
+      await client.query('DROP SCHEMA IF EXISTS "' + schema + '" CASCADE');
+    } finally {
+      client.release();
+      await pool.end();
+    }
+  }
+});
