@@ -15,7 +15,7 @@ const STARTUP_DATA_RELATIONS = Object.freeze([
 ]);
 
 const PROBE_ROLE_AUDIT_SQL = [
-  "SELECT session_user::text AS session_user, current_user::text AS current_user,",
+  "SELECT pg_catalog.pg_backend_pid() AS backend_pid, session_user::text AS session_user, current_user::text AS current_user,",
   "r.rolname, r.rolcanlogin, r.rolsuper, r.rolcreatedb, r.rolcreaterole,",
   "r.rolreplication, r.rolbypassrls, r.rolinherit, r.rolconfig IS NULL AS config_clean,",
   "pg_catalog.pg_has_role(session_user, r.oid, 'SET') AS executor_can_set,",
@@ -107,7 +107,7 @@ function assertRoleAudit(row, schema, probeRole) {
   if (!expected) {
     throw new Error("POSTCONDITION_PROBE_ROLE_PRIVILEGE_BOUNDARY_FAILED");
   }
-  return row.session_user;
+  return Object.freeze({ sessionUser: row.session_user, backendPid: row.backend_pid });
 }
 
 function assertRelationPrivileges(rows, relationNames) {
@@ -152,11 +152,12 @@ async function executeRegisteredPostconditionsAsRole(client, probes, options) {
     await client.query("SET LOCAL ROLE " + quotedRole);
     switched = true;
     const switchedIdentity = await client.query(
-      "SELECT session_user::text AS session_user, current_user::text AS current_user"
+      "SELECT pg_catalog.pg_backend_pid() AS backend_pid, session_user::text AS session_user, current_user::text AS current_user"
     );
     if (switchedIdentity.rows?.length !== 1 ||
-        switchedIdentity.rows[0].session_user !== executor ||
-        switchedIdentity.rows[0].current_user !== probeRole) {
+        switchedIdentity.rows[0].session_user !== executor.sessionUser ||
+        switchedIdentity.rows[0].current_user !== probeRole ||
+        switchedIdentity.rows[0].backend_pid !== executor.backendPid) {
       throw new Error("POSTCONDITION_PROBE_ROLE_SWITCH_IDENTITY_FAILED");
     }
     return await executePostconditions(client, resolveRegisteredPostconditions(probes));
@@ -171,8 +172,9 @@ async function executeRegisteredPostconditionsAsRole(client, probes, options) {
           "SELECT session_user::text AS session_user, current_user::text AS current_user"
         );
         if (restoredIdentity.rows?.length !== 1 ||
-            restoredIdentity.rows[0].session_user !== executor ||
-            restoredIdentity.rows[0].current_user !== executor) {
+            restoredIdentity.rows[0].session_user !== executor.sessionUser ||
+            restoredIdentity.rows[0].current_user !== executor.sessionUser ||
+            restoredIdentity.rows[0].backend_pid !== executor.backendPid) {
           throw new Error("POSTCONDITION_PROBE_ROLE_RESET_IDENTITY_FAILED");
         }
       } catch (resetError) {
