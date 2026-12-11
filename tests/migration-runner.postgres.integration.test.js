@@ -316,7 +316,7 @@ test("PostgreSQL ledger insert failure rolls back migration DDL and retry succee
     );
     await admin.query(
       "CREATE FUNCTION reject_migration_ledger_insert() RETURNS trigger " +
-      "LANGUAGE plpgsql AS $ BEGIN RAISE EXCEPTION 'injected ledger write failure'; END $"
+      "LANGUAGE plpgsql AS $body$ BEGIN RAISE EXCEPTION 'injected ledger write failure'; END; $body$"
     );
     await admin.query(
       "CREATE TRIGGER reject_migration_ledger_insert BEFORE INSERT " +
