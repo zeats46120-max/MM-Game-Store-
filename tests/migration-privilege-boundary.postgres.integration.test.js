@@ -321,6 +321,7 @@ test("registered postcondition probes switch to a restricted role and reject PUB
 
     await admin.query("BEGIN");
     transactionOpen = true;
+    await admin.query('SET LOCAL search_path TO "' + schema + '", pg_temp');
     const verified = await executeRegisteredPostconditionsAsRole(
       admin,
       probes,
