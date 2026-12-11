@@ -35,6 +35,7 @@ test("migration checksum is deterministic and covers version, name, transaction 
     ])
   };
   const checksum = computeMigrationChecksum(base);
+  assert.throws(() => computeMigrationChecksum({ ...base, verify: async () => true }), /unsupported field/);
   assert.equal(checksum, computeMigrationChecksum(base));
   assert.match(checksum, /^[a-f0-9]{64}$/);
   assert.notEqual(checksum, computeMigrationChecksum({ ...base, version: 2 }));
