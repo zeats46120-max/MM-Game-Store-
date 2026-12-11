@@ -545,16 +545,21 @@ async function assertCandidateUnitBoundary(client, schema, boundary, unitIndex, 
     assert.equal(wallet.rows[0].balance, "777777", "refund backfill must not credit the wallet");
   } else if (boundary.data === "topup") {
     const result = await client.query(
-      "SELECT player_id_required,server_id_required,account_verification_enabled," +
-      "server_input_type,server_options,server_label FROM game_topup_settings WHERE game_id=1"
+      "SELECT game_id,player_id_required,server_id_required,account_verification_enabled," +
+      "server_input_type,server_options,server_label FROM game_topup_settings ORDER BY game_id"
     );
-    assert.equal(result.rows.length, 1);
-    assert.equal(result.rows[0].player_id_required, true);
-    assert.equal(result.rows[0].server_id_required, false);
-    assert.equal(result.rows[0].account_verification_enabled, false);
-    assert.equal(result.rows[0].server_input_type, "text");
-    assert.deepEqual(result.rows[0].server_options, []);
-    assert.equal(result.rows[0].server_label, "Server ID");
+    assert.deepEqual(result.rows, [
+      {
+        game_id: 1, player_id_required: false, server_id_required: true,
+        account_verification_enabled: true, server_input_type: "text",
+        server_options: [], server_label: "Server ID"
+      },
+      {
+        game_id: 2, player_id_required: true, server_id_required: false,
+        account_verification_enabled: false, server_input_type: "text",
+        server_options: [], server_label: "Server ID"
+      }
+    ], "WEB-041 must preserve every legacy setting and apply defaults only to the new columns");
   }
   const expectedRelations = CANDIDATE_UNIT_BOUNDARIES
     .slice(0, unitIndex + 1)
@@ -819,6 +824,14 @@ test("each of the 21 provisional candidate units rolls back atomically and retri
             );
             preservationSnapshots.store_package_price_history = await captureExistingRows(client, "store_package_price_history", ["change_source", "old_package_title"]);
           }
+          if (fixtureId === "WEB-040") {
+            await client.query(
+              "INSERT INTO game_topup_settings(game_id,player_id_required,server_id_required,account_verification_enabled) " +
+              "VALUES (1,FALSE,TRUE,TRUE),(2,TRUE,FALSE,FALSE)"
+            );
+            preservationSnapshots.game_topup_settings =
+              await captureExistingRows(client, "game_topup_settings", ["server_input_type", "server_options", "server_label"]);
+          }
           if (fixtureId === "WAL-003") {
             await client.query("INSERT INTO wallets(customer_id,balance) VALUES (1,777777)");
           }
@@ -984,6 +997,14 @@ test("all 70 captured startup SQL payloads replay in the audited interleaving on
         );
         preservationSnapshots.store_package_price_history = await captureExistingRows(client, "store_package_price_history", ["change_source", "old_package_title"]);
       }
+      if (fixtureId === "WEB-040") {
+        await client.query(
+          "INSERT INTO game_topup_settings(game_id,player_id_required,server_id_required,account_verification_enabled) " +
+          "VALUES (1,FALSE,TRUE,TRUE),(2,TRUE,FALSE,FALSE)"
+        );
+        preservationSnapshots.game_topup_settings =
+          await captureExistingRows(client, "game_topup_settings", ["server_input_type", "server_options", "server_label"]);
+      }
       if (fixtureId === "WAL-003") {
         await client.query("INSERT INTO wallets(customer_id,balance) VALUES (1,777777)");
       }
@@ -1052,13 +1073,20 @@ test("all 70 captured startup SQL payloads replay in the audited interleaving on
 
     const topup = await client.query(
       "SELECT game_id,player_id_required,server_id_required,account_verification_enabled,server_input_type,server_options,server_label " +
-      "FROM game_topup_settings WHERE game_id=1"
+      "FROM game_topup_settings ORDER BY game_id"
     );
-    assert.equal(topup.rows.length, 1);
-    assert.equal(topup.rows[0].player_id_required, true);
-    assert.equal(topup.rows[0].server_input_type, "text");
-    assert.deepEqual(topup.rows[0].server_options, []);
-    assert.equal(topup.rows[0].server_label, "Server ID");
+    assert.deepEqual(topup.rows, [
+      {
+        game_id: 1, player_id_required: false, server_id_required: true,
+        account_verification_enabled: true, server_input_type: "text",
+        server_options: [], server_label: "Server ID"
+      },
+      {
+        game_id: 2, player_id_required: true, server_id_required: false,
+        account_verification_enabled: false, server_input_type: "text",
+        server_options: [], server_label: "Server ID"
+      }
+    ], "legacy per-game requirements must survive WEB-041 and WEB-042 for every existing game");
 
     const refundLedger = await client.query(
       "SELECT order_id,customer_id,amount,wallet_transaction_id FROM order_refund_ledger"
