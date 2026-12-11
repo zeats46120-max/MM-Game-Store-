@@ -112,7 +112,7 @@ async function assertCandidateUnitBoundary(client, schema, boundary) {
   } else if (boundary.data === "package-price") {
     const result = await client.query(
       "SELECT COUNT(*)::int AS total, COUNT(price_usd)::int AS populated, " +
-      "price_usd::numeric(18,6)::text AS sample FROM packages GROUP BY price_usd"
+      "MIN(price_usd)::numeric(18,6)::text AS sample FROM packages"
     );
     assert.equal(result.rows[0].total, 1);
     assert.equal(result.rows[0].populated, 1);
