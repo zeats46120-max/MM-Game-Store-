@@ -93,7 +93,7 @@ test("migration verifier identity is data-only, checksummed, and shared by apply
   assert.ok(probeRoleGuardSource.includes("pg_catalog.pg_backend_pid() AS backend_pid"));
   assert.ok(probeRoleGuardSource.includes("row.current_schema === schema"));
   assert.ok(readinessSource.includes("SET LOCAL search_path TO"));
-  assert.ok(registeredRunnerTests.includes("target search path"));
+  assert.ok(registeredRunnerTests.includes("SELECT pg_catalog.current_schema()::text AS schema"));
   assert.ok(probeRoleGuardSource.includes("restoredIdentity.rows[0].backend_pid !== executor.backendPid"));
   assert.ok(registeredRunnerTests.includes("POSTCONDITION_PROBE_ROLE_PRIVILEGE_BOUNDARY_FAILED"));
   assert.ok(registeredRunnerTests.includes("registered runner rolls back before probing when the probe role can reach a SECURITY DEFINER function"));
