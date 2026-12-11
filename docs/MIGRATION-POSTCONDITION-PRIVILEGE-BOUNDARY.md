@@ -98,3 +98,47 @@ Do not implement a partial `SET ROLE` patch and label it secure. Do not proceed 
 - An independent reviewer approves the SQL, role provisioning procedure, and test evidence.
 
 Until then, the candidate runner remains isolated and the existing explicit release blockers remain in force.
+
+
+## Additional prerequisite: code-owned postcondition query registry
+
+The role-switch design above is not sufficient while the manifest can supply arbitrary SQL text. The next implementation must remove manifest-controlled SQL from the probe execution path before attempting to rely on a restricted database role. A SELECT-only lexical filter is not an authorization boundary, and a restricted role does not make arbitrary expressions safe: SECURITY DEFINER functions, PUBLIC EXECUTE, user-defined operators/casts, views, RLS policies, extension code, and temporary-object capabilities can all create indirect behavior.
+
+### Source-derived registry inventory
+
+The current checked-in probe implementations provide a bounded starting inventory of code-owned query templates:
+
+| Stable query ID | Source | Purpose | Inputs |
+|---|---|---|---|
+| baseline-relations-v1 | src/db/migrations/baseline-probes.js | Confirm the four external baseline relations and their non-null unique id key. | Validated schema name; fixed relation-name set owned by code. |
+| catalog-relations-v1 | src/db/migrations/catalog-probes.js | Read relation kind and persistence for the expected candidate relation set. | Validated schema name; relation names from a frozen code-owned catalog descriptor. |
+| catalog-columns-v1 | Same | Read column type, nullability, identity/generated/default and collation metadata. | Same. |
+| catalog-sequences-v1 | Same | Read owned sequence definitions and ownership metadata. | Same. |
+| catalog-constraints-v1 | Same | Read constraint definitions and validation/deferrability flags. | Same. |
+| catalog-indexes-v1 | Same | Read index definitions and validity/uniqueness flags. | Same. |
+| startup-data-invariants-v1 | src/db/migrations/data-invariants.js | Check the fixed pricing, supplier-slot, payment-method, package-price and game-top-up invariants. | Validated schema name only. |
+
+This is an inventory of existing source templates, not approval to use them as a complete 21-unit migration manifest. The candidate matrix still describes per-boundary expectations, while the startup catalog candidate represents the terminal replay shape. A released manifest must map each migration boundary to reviewed registry IDs and immutable, typed parameters; it must not embed SQL text or choose arbitrary relation names, function names, operators, casts, sort expressions, or SQL fragments.
+
+### Required registry API and validation
+
+- Replace each manifest probe's query field with a stable queryId and a bounded params array. The registry owns the complete SQL text and the exact parameter schema for each ID.
+- Reject unknown IDs, unknown fields, duplicate IDs where prohibited, unsupported parameter types, sparse arrays, accessors, mutable descriptors, extra properties, and out-of-range values before acquiring a database connection.
+- Parameters may represent data only. They must never be interpolated as SQL fragments or used as identifiers. Schema identifiers must come from trusted configuration, pass the existing strict identifier validator, and be quoted by code. Relation lists must come from a frozen code-owned descriptor, not caller/manifest-controlled names.
+- Keep the checksum format/version explicit and include the query ID plus canonical typed parameters in the checksum tuple. Changing from SQL-text probes to registry IDs is a manifest-format change; do not silently reinterpret existing checksums or reuse the old format label.
+- Keep query templates immutable and reviewed in source. Each template must return exactly one row and one boolean ok column, and the engine must continue to require exactly one PostgreSQL boolean true result.
+- Make every built-in function, cast, type, collation and operator resolution explicit and trusted. Prefer schema-qualified pg_catalog functions and operators, explicit built-in casts, and fully qualified application relations. Do not depend on the migration target's first-in-search-path operator/function resolution.
+- The registry must not execute dynamic SQL, invoke arbitrary functions, read arbitrary views/foreign tables, access extension/procedural/dblink helpers, create temporary objects, or accept caller-provided SQL fragments.
+- For any registry query that reads application tables, verify the exact relation kind, owner, RLS state and policies before relying on it. A SELECT against a table can execute policy expressions; policies containing user-defined functions are part of the executable surface. Prefer catalog-only checks where possible and make data checks limited to explicitly reviewed ordinary base tables with reviewed RLS behavior.
+- Review all code-owned query templates as executable SQL, including operators, casts and catalog helper functions. A finite registry narrows the surface; it is not a substitute for the role ACL/ownership checks or target identity checks in this document.
+
+### Implementation sequence and acceptance evidence
+
+1. Inventory every existing and proposed postcondition and map it to a fixed registry template. If a required assertion cannot be expressed safely by an existing template, add a new narrowly scoped code-owned template and its negative tests; do not fall back to arbitrary SQL.
+2. Introduce a new manifest/checksum format for queryId probes, with canonical JSON parsing and strict typed-parameter validation. Keep the current SQL-text format isolated and explicitly non-releasable until the transition is complete; do not accept both formats ambiguously in one manifest.
+3. Add unit tests proving unknown IDs, extra keys, SQL fragments in parameters, arbitrary query text, invalid relation names, and mutable/sparse parameter objects are rejected before any database call.
+4. Add disposable PostgreSQL 16 tests that plant SECURITY DEFINER functions, PUBLIC-executable functions, user-defined operators/casts, views, foreign tables, RLS policies with side-effect functions, temporary-object paths, and extension-like functions. Prove that no registry template can invoke any planted object or mutate protected state.
+5. Only after the registry tests pass, implement the same-client/same-transaction role switch and reset, with effective role graph, ownership, ACL, PUBLIC grants, relation kind, RLS, function execution and target identity checks. Test failure and rollback at every transition.
+6. Obtain independent review of the registry SQL, manifest format, role provisioning and test evidence before freezing the manifest or considering any startup wiring.
+
+**Current status:** NOT IMPLEMENTED. The existing postconditions.js still accepts a manifest-supplied query string and executes it after lexical validation. The existing candidate runner still runs apply-time probes as the migration DDL executor. The adversarial PostgreSQL test intentionally demonstrates that the current runner can invoke a PUBLIC-executable SECURITY DEFINER function and commit its side effect. This registry section is a design requirement only; it does not change that result or authorize cutover.
