@@ -20,7 +20,7 @@ test("migration verifier identity is data-only, checksummed, and shared by apply
   assert.ok(contract.includes("Verifier identity — candidate implementation updated; release freeze still blocked"));
   assert.ok(contract.includes("mmgs-migration-checksum-v2"));
   assert.ok(contract.includes("mmgs-postcondition-engine-v1"));
-  assert.ok(contract.includes("There is still no approved, checked-in released manifest JSON or loader"));
+  assert.ok(contract.includes("no approved checked-in released manifest JSON artifact"));
   assert.ok(contract.includes("semantic/version identifier, not a cryptographic hash of the engine source bytes"));
   assert.ok(review.includes("Verify-code identity"));
   assert.ok(review.includes("engine identifier is a semantic version label, not a hash of engine source bytes"));
