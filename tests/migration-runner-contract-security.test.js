@@ -148,7 +148,7 @@ test("migration verifier identity is data-only, checksummed, and shared by apply
   assert.ok(registeredRunnerTests.includes("registered runner validates v3 manifest before connect and executes only fixed registry SQL"));
   assert.ok(registeredRunnerTests.includes("registered runner rolls back and withholds the ledger row when a fixed probe is false"));
   assert.ok(readinessSource.includes("executeProbes(client, readonlyClient, migration.postconditions)"));
-  assert.ok(readinessSource.includes("executeRegisteredPostconditions(client, probes)"));
+  assert.ok(readinessSource.includes("executeRegisteredPostconditionsAsRole(client, probes, options)"));
   assert.ok(readinessSource.includes("READINESS_DEDICATED_CLIENT_REQUIRED"));
   assert.ok(read("tests/migration-readiness.test.js").includes("readiness rejects a Pool-shaped query object before its first query"));
   assert.equal(runnerSource.includes("migration.verify"), false);
