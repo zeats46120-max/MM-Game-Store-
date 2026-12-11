@@ -35,6 +35,8 @@ test("migration verifier identity is data-only, checksummed, and shared by apply
   assert.ok(contract.includes("no production startup/CLI callsite uses this parser"));
   assert.ok(runnerSource.includes("executePostconditions(client, migration.postconditions)"));
   assert.ok(readinessSource.includes("executePostconditions(readonlyClient, migration.postconditions)"));
+  assert.ok(readinessSource.includes("READINESS_DEDICATED_CLIENT_REQUIRED"));
+  assert.ok(read("tests/migration-readiness.test.js").includes("readiness rejects a Pool-shaped query object before its first query"));
   assert.equal(runnerSource.includes("migration.verify"), false);
   assert.equal(readinessSource.includes("migration.verify"), false);
   assert.ok(postconditionsTests.includes("exactly one PostgreSQL boolean true result"));
