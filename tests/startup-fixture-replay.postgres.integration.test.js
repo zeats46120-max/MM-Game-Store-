@@ -153,6 +153,129 @@ async function assertCandidateUnitBoundary(client, schema, boundary) {
   }
 }
 
+
+const CANDIDATE_UNIT_FIXTURE_GROUPS = Object.freeze([
+  ["WEB-001", "WEB-002"],
+  ["WEB-003", "WEB-004"],
+  ["WEB-005", "WEB-006", "WEB-007"],
+  ["WEB-008", "WEB-009", "WEB-010"],
+  ["WEB-011", "WEB-012"],
+  ["WEB-013", "WEB-014"],
+  ["WEB-015", "WEB-016"],
+  ["WEB-017", "WEB-018", "WEB-019", "WEB-020"],
+  ["WEB-021", "WEB-022"],
+  ["WEB-023", "WEB-024", "WEB-025"],
+  ["WEB-026", "WEB-027", "WEB-028"],
+  ["WEB-029", "WEB-030", "WEB-031", "WEB-032", "WEB-033", "WEB-034"],
+  ["OUT-001", "OUT-002", "OUT-003"],
+  ["WEB-035", "WEB-036", "WEB-037"],
+  ["PWI-001", "PWI-002"],
+  ["WEB-038"],
+  ["WEB-039"],
+  Array.from({ length: 16 }, (_, index) => "WAL-" + String(index + 1).padStart(3, "0")),
+  ["PRT-001", "PRT-002", "PRT-003", "PRT-004", "PRT-005"],
+  ["ORF-001", "ORF-002"],
+  ["WEB-040", "WEB-041", "WEB-042"]
+].map(ids => Object.freeze(ids)));
+
+const CANDIDATE_UNIT_ROLLBACK_PROBES = Object.freeze([
+  ["SELECT to_regclass('customer_daily_visits') IS NULL AS absent"],
+  ["SELECT to_regclass('store_settings') IS NULL AS absent"],
+  ["SELECT NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='packages' AND column_name='price_usd') AS absent"],
+  ["SELECT to_regclass('supplier_providers') IS NULL AS absent"],
+  ["SELECT to_regclass('supplier_catalog_games') IS NULL AS absent"],
+  ["SELECT to_regclass('supplier_catalog_packages') IS NULL AS absent"],
+  ["SELECT to_regclass('supplier_price_history') IS NULL AS absent"],
+  ["SELECT to_regclass('store_package_price_history') IS NULL AS absent"],
+  ["SELECT to_regclass('pricing_settings_history') IS NULL AS absent"],
+  ["SELECT NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='supplier_game_mappings' AND column_name='supplier_catalog_game_id') AS absent"],
+  ["SELECT NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='supplier_package_mappings' AND column_name='supplier_catalog_package_id') AS absent"],
+  ["SELECT NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='supplier_orders' AND column_name='attempt_number') AS absent"],
+  ["SELECT to_regclass('supplier_order_outbox') IS NULL AS absent"],
+  ["SELECT to_regclass('customer_order_idempotency') IS NULL AS absent"],
+  ["SELECT to_regclass('supplier_webhook_events') IS NULL AS absent"],
+  ["SELECT to_regclass('supplier_package_mappings_package_idx') IS NULL AS absent"],
+  ["SELECT NOT EXISTS (SELECT 1 FROM supplier_providers) AS absent"],
+  ["SELECT to_regclass('wallet_payment_settings') IS NULL AS absent"],
+  ["SELECT to_regclass('proof_deletion_outbox') IS NULL AS absent"],
+  ["SELECT to_regclass('order_refund_ledger') IS NULL AS absent"],
+  ["SELECT to_regclass('game_topup_settings') IS NULL AS absent"]
+].map(probes => Object.freeze(probes)));
+
+test("each of the 21 provisional candidate units rolls back atomically and retries on disposable PostgreSQL", {
+  skip: !connectionString && "TEST_DATABASE_URL is required"
+}, async () => {
+  assert.equal(CANDIDATE_UNIT_FIXTURE_GROUPS.length, 21);
+  assert.equal(CANDIDATE_UNIT_ROLLBACK_PROBES.length, 21);
+  const flattened = CANDIDATE_UNIT_FIXTURE_GROUPS.flat();
+  assert.equal(flattened.length, 70);
+  assert.equal(new Set(flattened).size, 70);
+
+  const pool = new Pool({ connectionString, max: 1 });
+  const schema = "candidate_unit_retry_" + crypto.randomBytes(6).toString("hex");
+  const client = await pool.connect();
+  try {
+    await client.query('CREATE SCHEMA "' + schema + '"');
+    await client.query('SET search_path TO "' + schema + '"');
+    await client.query("CREATE TABLE customers (id INTEGER PRIMARY KEY)");
+    await client.query("CREATE TABLE orders (id INTEGER PRIMARY KEY)");
+    await client.query("CREATE TABLE games (id INTEGER PRIMARY KEY)");
+    await client.query("CREATE TABLE packages (id INTEGER PRIMARY KEY, price NUMERIC(18,2) NOT NULL)");
+    await client.query("INSERT INTO customers(id) VALUES (1)");
+    await client.query("INSERT INTO orders(id) VALUES (1)");
+    await client.query("INSERT INTO games(id) VALUES (1)");
+    await client.query("INSERT INTO packages(id,price) VALUES (1,6000)");
+
+    for (let index = 0; index < CANDIDATE_UNIT_FIXTURE_GROUPS.length; index += 1) {
+      const ids = CANDIDATE_UNIT_FIXTURE_GROUPS[index];
+      const boundary = CANDIDATE_UNIT_BOUNDARIES[index];
+      const probe = CANDIDATE_UNIT_ROLLBACK_PROBES[index][0];
+
+      const applyGroup = async () => {
+        if (ids[0] === "WAL-001") {
+          await client.query("SELECT pg_advisory_xact_lock(74125,1)");
+        }
+        for (const fixtureId of ids) {
+          const sql = PAYLOADS[fixtureId];
+          assert.equal(typeof sql, "string", "missing candidate payload " + fixtureId);
+          await client.query(sql);
+          if (fixtureId === "WAL-003") {
+            await client.query("INSERT INTO wallets(customer_id,balance) VALUES (1,777777)");
+          }
+          if (fixtureId === "WAL-007") {
+            await client.query(
+              "INSERT INTO wallet_transactions(customer_id,transaction_type,amount,reference_id,description) " +
+              "VALUES (1,'REFUND',12345,'ORDER_REFUND:1','candidate rollback fixture')"
+            );
+          }
+        }
+      };
+
+      await client.query("BEGIN");
+      await client.query('SET LOCAL search_path TO "' + schema + '"');
+      await applyGroup();
+      await assert.rejects(client.query("SELECT 1 / 0"), /division by zero/i);
+      await client.query("ROLLBACK");
+
+      const afterRollback = await client.query(probe);
+      assert.equal(afterRollback.rows[0].absent, true,
+        "candidate unit ending " + boundary.after + " must leave no partial effects after rollback");
+
+      await client.query("BEGIN");
+      await client.query('SET LOCAL search_path TO "' + schema + '"');
+      await applyGroup();
+      await client.query("COMMIT");
+
+      await assertCandidateUnitBoundary(client, schema, boundary);
+    }
+  } finally {
+    await client.query('DROP SCHEMA IF EXISTS "' + schema + '" CASCADE').catch(() => {});
+    client.release();
+    await pool.end();
+  }
+});
+
+
 test("all 70 captured startup SQL payloads replay in the audited interleaving on disposable PostgreSQL", {
   skip: !connectionString && "TEST_DATABASE_URL is required"
 }, async () => {
