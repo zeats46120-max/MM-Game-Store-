@@ -223,3 +223,21 @@ The legacy v2 runner remains available and still executes arbitrary manifest que
 `readiness.js` now also exports `verifyRegisteredReadiness(options)`. It validates the v3 manifest, requires a dedicated checked-out client, verifies `transaction_read_only=true` before ledger/schema probes, reads the ledger on that same session, and runs the registered fixed-query executor on the same checked-out client. The executor itself wraps SQL in the conservative read-only query client. Tests cover a successful ready result, writable-session rejection before ledger access, and a false fixed probe.
 
 The legacy `verifyReadiness` API remains v2/query-string based. No production `/ready` route or application startup uses the new v3 verifier; role/ACL and connected-target identity enforcement remain release blockers.
+
+
+## Restricted probe-role preflight — candidate enforcement
+
+Added `src/db/migrations/probe-role-guard.js` and wired the registered v3 runner/readiness paths through it. Before a probe role is assumed, the guard checks on the same checked-out client:
+
+- executor identity is still `session_user = current_user`, and the executor has PostgreSQL 16 `SET` membership to the configured probe role;
+- probe role is NOLOGIN, NOSUPERUSER, NOCREATEDB, NOCREATEROLE, NOREPLICATION, NOBYPASSRLS, NOINHERIT, has no role memberships of its own, and has no role-level config;
+- probe role has schema USAGE but not CREATE, no database CREATE, and does not own the target schema, relations, functions, or types;
+- no executable SECURITY DEFINER function is reachable by the probe role anywhere in the database;
+- no target-schema RLS is enabled and no same-name temporary relation can shadow a required relation;
+- every relation required by the fixed probes is a persistent/unlogged ordinary or partitioned table, not owned by the probe role, has SELECT, and has no INSERT/UPDATE/DELETE/TRUNCATE/REFERENCES/TRIGGER privileges.
+
+The guard then uses `SET LOCAL ROLE`, verifies `session_user/current_user`, runs only fixed registry SQL, executes `RESET ROLE`, and verifies the executor identity is restored before the runner inserts the migration ledger row. Any failed preflight, switch, probe, or reset causes the migration transaction to roll back. The raw query executor is no longer exported from the registry module; runner/readiness reach it only through the role guard.
+
+Unit tests prove the runner rolls back before probing when a PUBLIC-executable SECURITY DEFINER function is available or when the probe role has a mutating table privilege. PostgreSQL 16 integration coverage provisions an isolated NOLOGIN role, verifies the same-session role switch and SELECT-only grants, then creates a PUBLIC SECURITY DEFINER function and confirms the guard rejects it before switching.
+
+**Still not a complete release boundary:** this is candidate enforcement for the registered v3 API only. The legacy v2 `runMigrations` / `verifyReadiness` paths remain query-string based and do not use the role guard. There is no production startup/CLI callsite for the v3 path, no approved per-migration manifest, and no connected-target identity/TLS provider verification. The DB role and object ACL setup remains an out-of-band prerequisite and requires independent review.
