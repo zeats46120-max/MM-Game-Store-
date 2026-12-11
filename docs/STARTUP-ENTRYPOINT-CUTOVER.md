@@ -26,6 +26,10 @@ The worker retains its explicit `ENABLE_SUPPLIER_WORKER=true` guard, DATABASE_UR
 
 The migration callback is currently a schema barrier. Removing it before a complete read-only verifier exists could start processing against an incomplete schema. The worker must not be enabled against an unverified schema.
 
+## Additional readiness fail-closed check
+
+The shared readiness verifier now checks PostgreSQL's `current_setting('transaction_read_only')` before touching the migration ledger. It returns `READINESS_TRANSACTION_NOT_READ_ONLY` unless the active transaction mode is explicitly read-only. The check is covered by a unit regression test and a PostgreSQL integration test that exercises both writable and read-only session defaults using a disposable schema and SELECT-only role. This is an additional defense-in-depth check; it does not replace the mandatory least-privilege database role, nor does it prove live-database readiness.
+
 ## Why readiness wiring is blocked
 
 The repository currently contains reusable migration primitives:
