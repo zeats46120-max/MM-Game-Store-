@@ -3,7 +3,7 @@
 const { assertReadOnlyQuery } = require("./read-only-client");
 const { freezePostconditions } = require("./postconditions");
 
-const REGISTRY_FORMAT = "mmgs-code-owned-postcondition-registry-v2";
+const REGISTRY_FORMAT = "mmgs-code-owned-postcondition-registry-v3";
 const IDENTIFIER = /^[a-z_][a-z0-9_]{0,62}$/;
 const SYSTEM_SCHEMA = value => value.startsWith("pg_") || value === "information_schema";
 
