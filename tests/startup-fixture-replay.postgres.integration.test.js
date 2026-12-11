@@ -235,11 +235,12 @@ test("each of the 21 provisional candidate units rolls back atomically and retri
       assert.equal(ids[ids.length - 1], boundary.after,
         "candidate unit fixture group must end at its declared boundary");
 
-      const applyGroup = async () => {
+      const applyGroup = async (lastFixtureIndex = ids.length - 1) => {
         if (ids[0] === "WAL-001") {
           await client.query("SELECT pg_advisory_xact_lock(74125,1)");
         }
-        for (const fixtureId of ids) {
+        for (let fixtureIndex = 0; fixtureIndex <= lastFixtureIndex; fixtureIndex += 1) {
+          const fixtureId = ids[fixtureIndex];
           const sql = PAYLOADS[fixtureId];
           assert.equal(typeof sql, "string", "missing candidate payload " + fixtureId);
           await client.query(sql);
@@ -255,16 +256,24 @@ test("each of the 21 provisional candidate units rolls back atomically and retri
         }
       };
 
-      await client.query("BEGIN");
-      await client.query('SET LOCAL search_path TO "' + schema + '"');
-      await applyGroup();
-      await assert.rejects(client.query("SELECT 1 / 0"), /division by zero/i);
-      await client.query("ROLLBACK");
+      // Inject a failure after every fixture payload in this candidate unit.
+      // Each prefix runs in its own transaction, so rollback must erase all
+      // preceding DDL/DML in that unit before the next prefix is attempted.
+      for (let failureIndex = 0; failureIndex < ids.length; failureIndex += 1) {
+        await client.query("BEGIN");
+        await client.query('SET LOCAL search_path TO "' + schema + '"');
+        await applyGroup(failureIndex);
+        await assert.rejects(client.query("SELECT 1 / 0"), /division by zero/i);
+        await client.query("ROLLBACK");
 
-      const afterRollback = await client.query(probe);
-      assert.equal(afterRollback.rows[0].absent, true,
-        "candidate unit ending " + boundary.after + " must leave no partial effects after rollback");
+        const afterRollback = await client.query(probe);
+        assert.equal(afterRollback.rows[0].absent, true,
+          "candidate unit ending " + boundary.after + " must leave no partial effects " +
+          "when failure is injected after " + ids[failureIndex]);
+      }
 
+      // After all fixture-level failure points have rolled back, replay the
+      // complete candidate unit and require its boundary postcondition.
       await client.query("BEGIN");
       await client.query('SET LOCAL search_path TO "' + schema + '"');
       await applyGroup();
@@ -497,8 +506,7 @@ test("all 70 captured startup SQL payloads replay in the audited interleaving on
     );
 
     await client.query("DELETE FROM game_topup_settings WHERE game_id = 1");
-    assert.equal(await verifyStartupSchemaCatalogCandidate(readonlyCatalogClient, schema), false,
-      "missing per-game top-up settings must fail data readiness");
+    assert.equal(await verifyStartupSchemaCatalogCandidate(readonlyCatalogClient, schema), false,      "missing per-game top-up settings must fail data readiness");
     await client.query("INSERT INTO game_topup_settings(game_id) VALUES (1)");
 
     console.log("STARTUP_SCHEMA_CATALOG_SNAPSHOT_BEGIN");
@@ -747,8 +755,7 @@ test("package USD price type-conversion failure rolls back and can be retried sa
     ], "failed conversion must preserve all original values");
 
     await client.query(
-      "UPDATE packages SET price_usd=12.5 WHERE id=2"
-    );
+      "UPDATE packages SET price_usd=12.5 WHERE id=2"    );
     await client.query("BEGIN");
     await client.query(PAYLOADS["WEB-005"]);
     await client.query(PAYLOADS["WEB-006"]);
