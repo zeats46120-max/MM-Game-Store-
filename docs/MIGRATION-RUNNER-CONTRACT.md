@@ -55,19 +55,20 @@ The final allowlisted staging identity must be derived from the actual Render st
 
 ## Current candidate module shape (not approved release format)
 
-Each migration is a plain immutable descriptor with:
+Each migration is a frozen data-only descriptor with:
 
-- monotonically increasing integer `version`;
+- monotonically increasing positive safe-integer `version`;
 - stable kebab-case `name`;
-- exact SQL/source payload whose bytes contribute to the checksum;
-- explicit `transactional: true|false`;
-- the runner executes each exact SQL string in `payloads` sequentially on its transaction client;
-- the current candidate runner requires a read-only `verify(client)` callback; this is a known checksum-identity defect and must be replaced by the declarative `postconditions` release design above;
-- documented preconditions, postconditions, and recovery notes.
+- explicit `transactional: true`;
+- a non-empty frozen array of exact SQL strings in `payloads`;
+- a non-empty ordered frozen `postconditions` array, each probe containing exactly `id`, `query`, and `params`;
+- a lowercase SHA-256 `checksum` over the v2 canonical descriptor.
 
-The current candidate manifest is sorted by version and validated for duplicate IDs/names before any database connection is opened. Its SHA-256 checksum covers version, name, transaction mode, and exact migration payload only; it does not cover verifier behavior. Runtime timestamps, environment variables, and secrets are excluded. This callback-based shape is not approved for a frozen/released manifest.
+The descriptor key order is fixed as `version, name, transactional, payloads, postconditions, checksum`; each probe key order is fixed as `id, query, params`. The manifest is strictly ascending by version. Executable fields such as `verify`, `up`, closures, getters, and unknown properties are rejected. `manifest-utils.js` validates this descriptor shape and covers all SQL/probe data in the checksum before the runner opens a database connection.
 
-Do not checksum a mutable function's incidental transpiled representation. Prefer a checked-in SQL payload plus a small deterministic runner, or a canonical source string whose exact bytes are reviewed. A source change after release must create a new migration version.
+The current implementation uses `mmgs-migration-checksum-v2` plus `mmgs-postcondition-engine-v1`. The exact-byte JSON parser requires compact canonical JSON, rejects duplicate keys and key-order variants, snapshots the input Buffer, deep-freezes parsed data, and validates the complete manifest. This is candidate infrastructure only: no approved checked-in manifest artifact or production loader callsite exists, and no migration versions have been frozen.
+
+Do not checksum a mutable function's incidental transpiled representation. A source/engine semantic change requires a reviewed engine-version/checksum-format change and an explicit release review. Runtime timestamps, environment variables, secrets, and mutable ambient inputs remain excluded from migration identity.
 
 ### Verifier identity — candidate implementation updated; release freeze still blocked
 
@@ -485,13 +486,10 @@ The current test suite has useful guard tests, but its names should not be mista
 This audit is a documentation and test-gap checkpoint. It does not claim that the migration gate is implemented or that any of these target tests have passed.
 
 
-## Current candidate callback execution behavior (not released contract)
+## Current data-only postcondition execution behavior (candidate implementation)
 
-- Every apply-mode migration's mandatory `verify(client)` callback must return literal `true` before the ledger row can be inserted and committed. False, missing/ambiguous return values, or exceptions abort and roll back the migration transaction. The readiness verifier independently requires a probe for every manifest entry and the same literal-true result.
-
-
-### Candidate callback restrictions (temporary implementation)
-
-The current candidate runner requires a `verify(client)` callback before it can apply or report readiness. Manifest validation rejects a missing callback before the runner opens a database connection. During apply, the callback runs inside the migration transaction after the checksummed SQL payloads and before the ledger insert, through a shared SELECT-only client wrapper. Attempts at DDL, DML, transaction control, locks, sequence advancement, multi-statement queries, comments, or reviewed side-effecting functions are rejected. Only literal boolean `true` permits the ledger row and commit; false, undefined, null, truthy non-boolean values, or exceptions cause rollback. Readiness independently requires and runs the same callback through its restricted read-only client.
-
-This is temporary candidate behavior only. It does not satisfy the verifier-code identity requirement, must not be treated as an approved release format, and must be replaced by the data-only checksummed `postconditions` contract specified in the manifest-freeze blocker section before any manifest can be frozen or applied.
+- Before any connection, manifest validation checks descriptor shape, exact canonical key order, frozen payload/probe arrays, probe IDs, parameter types/placeholders, read-only SELECT text, and the v2 checksum.
+- Apply mode executes migration SQL in its transaction, then runs every declarative probe sequentially through the runner-owned read-only wrapper. Exactly one PostgreSQL boolean field named `ok`, exactly one row, and literal `true` are required before the ledger insert and commit. Any false/ambiguous result or query error rolls back the migration.
+- Readiness uses the same engine through a read-only client after confirming `transaction_read_only = true`; it does not apply migrations or write the ledger.
+- The old callback-based fixture design has been removed from the candidate runner and the unit/disposable-PostgreSQL migration fixtures. Caller-owned callbacks in legacy helper modules are separate historical SQL extraction artifacts and are not per-migration verifier callbacks.
+- This is still a candidate runner only. The released manifest artifact, production loading callsite, connected target identity proof, startup wiring, and independent review remain outstanding. No migration may be frozen or applied.
