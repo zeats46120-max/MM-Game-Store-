@@ -17,6 +17,7 @@ const startupProbeRegistry = read("src/db/migrations/startup-probe-registry.js")
 const startupProbeRegistryTests = read("tests/migration-startup-probe-registry.test.js");
 const registeredPostconditions = read("src/db/migrations/registered-postconditions.js");
 const registeredPostconditionsTests = read("tests/registered-postconditions.test.js");
+const registeredManifestTests = read("tests/registered-manifest-utils.test.js");
 const manifestSource = read("src/db/migrations/manifest-utils.js");
 const runnerSource = read("src/db/migrations/runner.js");
 const readinessSource = read("src/db/migrations/readiness.js");
@@ -79,6 +80,13 @@ test("migration verifier identity is data-only, checksummed, and shared by apply
   assert.ok(registeredPostconditionsTests.includes("reject Pool-shaped clients before issuing SQL"));
   assert.ok(registeredPostconditionsTests.includes("manifest probes cannot smuggle SQL alongside a query ID"));
   assert.ok(registeredPostconditionsTests.includes("fixed catalog and startup data query IDs resolve only to module-owned SELECT templates"));
+  assert.ok(manifestSource.includes("mmgs-migration-checksum-v3"));
+  assert.ok(manifestSource.includes("function canonicalRegisteredMigrationBytes(migration)"));
+  assert.ok(manifestSource.includes("function validateRegisteredMigrationManifest(manifest)"));
+  assert.ok(manifestSource.includes("function parseRegisteredMigrationManifestJson(bytes)"));
+  assert.ok(registeredManifestTests.includes("registered checksum v3 binds registry format, query IDs, params, and exact payload bytes"));
+  assert.ok(registeredManifestTests.includes("registered manifest parser requires canonical JSON bytes and deep-freezes the result"));
+
   assert.ok(review.includes("Registered postcondition resolver prototype — review required"));
 
   assert.ok(privilegeBoundary.includes("Scope limitation — the apply-time manifest path is still NOT IMPLEMENTED"));
