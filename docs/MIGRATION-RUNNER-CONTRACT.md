@@ -148,13 +148,13 @@ The runner currently rejects non-transactional migrations. Its lock key remains 
 
 ### Candidate checksum/manifest validator implementation
 
-`src/db/migrations/manifest-utils.js` now provides a pure checksum and validation utility. The current implementation (not the proposed release format) computes candidate canonical bytes as UTF-8 JSON for the array:
+`src/db/migrations/manifest-utils.js` implements `mmgs-migration-checksum-v2`. Its canonical UTF-8 JSON input is the ordered tuple:
 
-`["mmgs-migration-checksum-v1", version, name, transactional, payloads]`
+`[checksumFormat, postconditionEngineFormat, version, name, transactional, payloads, postconditions.map(p => [p.id, p.query, p.params])]`
 
-The checksum is SHA-256 over those exact bytes. The current validator requires ordinary dense arrays with no holes or extra properties, plain descriptors with own data properties (no accessors), a frozen manifest, frozen descriptors and payload arrays, strictly ascending positive versions, unique names/versions, explicit transaction mode, the exact SQL payload array, a mandatory `verify(client)` callback, and a matching lowercase 64-character checksum. The callback requirement is only a property of the current candidate implementation; it is explicitly excluded from the proposed released descriptor contract and is not checksum-bound.
+The checksum covers exact SQL payload strings and every ordered probe ID/query/parameter tuple. Descriptor keys and probe keys have fixed canonical order. Executable `verify`/ `up` fields, accessors, unknown keys, mutable/sparse structures, duplicate IDs, invalid parameter types, and non-SELECT probes are rejected. The migration manifest validator verifies this before the runner calls `pool.connect()`.
 
-This serialization is implemented and unit-tested, but it is not yet frozen as the released manifest format. Independent review must approve the canonical bytes and descriptor contract before any migration version is assigned or applied.
+`parseMigrationManifestJson(bytes)` snapshots a bounded UTF-8 Buffer, parses JSON, requires byte-for-byte compact canonical serialization, deep-freezes the parsed tree, and validates the complete manifest. Duplicate keys, whitespace variants, descriptor/probe key reordering, invalid UTF-8, and oversized input are rejected. This parser is tested but no approved checked-in manifest artifact or production startup/CLI callsite uses it yet.
 
 The branch now contains `src/db/migrations/legacy-sql-payloads.js`, an immutable copy of the 70 historical SQL payload strings. It is deliberately only a payload catalog: it does not assign migration versions, transaction boundaries, checksums, or a session-lock key. Unit tests compare all 70 strings, byte lengths, and SHA-256 digests with the frozen fixture files.
 
