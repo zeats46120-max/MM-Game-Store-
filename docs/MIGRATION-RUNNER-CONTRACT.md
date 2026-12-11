@@ -93,6 +93,12 @@ If a genuinely necessary postcondition cannot be expressed as a static declarati
 
 This is a proposed design, not implemented behavior. Until the independent reviewer approves the design and the corresponding tests/loader, the current checksum format remains incomplete: no manifest may be frozen or applied.
 
+#### Isolated prototype status (not runner-integrated)
+
+A first isolated implementation now exists in `src/db/migrations/postconditions.js`, with focused tests in `tests/migration-postconditions.test.js`. It validates frozen data-only descriptors, exact keys, unique stable IDs, bounded dense primitive parameter arrays, positional placeholder coverage, and the existing conservative read-only SQL guard. Its engine executes probes sequentially through a read-only wrapper and accepts only one PostgreSQL boolean column named `ok`, with exactly one row whose value is literal `true`. Its prototype checksum covers the ordered probe ID, exact query text, parameters, and `mmgs-postcondition-engine-v1` format identifier.
+
+This is deliberately **not integrated** into `manifest-utils.js`, `runner.js`, or `readiness.js`. The current runner still requires executable `verify(client)` callbacks and its migration checksum still omits callback behavior. The prototype is not a released manifest format, not a migration-ready implementation, and not evidence that the verifier identity blocker is resolved. Next integration work must change manifest parsing/checksum validation and both apply/readiness execution paths together, update every unit and disposable-PostgreSQL fixture, and prove all malformed data fails before any database connection. The restricted non-superuser SELECT-only database role remains mandatory.
+
 ### Database target identity limitation
 
 The pure target guard compares the URL's hostname, port, and database name with configured fingerprints before connection. It does not resolve DNS, pin the resulting address, or authenticate the connected server's database identity. Hostname allowlisting alone is therefore not proof of the eventual network destination. Before any separately approved staging apply, target policy must include a verified server-identity check after TLS connection (and documented DNS/address expectations); the connected database identity must be checked before acquiring the migration lock or issuing DDL. This remains a design blocker, not permission to connect now.
