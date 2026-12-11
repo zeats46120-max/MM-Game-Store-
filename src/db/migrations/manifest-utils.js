@@ -25,8 +25,9 @@ function assertPlainDataProperties(value, requiredKeys, label) {
 function validateDenseArray(array, label, requireFrozen) {
   if (!Array.isArray(array) || Object.getPrototypeOf(array) !== Array.prototype ||
       array.length < 1 || (requireFrozen && !Object.isFrozen(array))) {
-    throw new TypeError(label + " must be a non-empty" +
-      (requireFrozen ? " frozen" : "") + " ordinary array");
+    throw new TypeError(label + (requireFrozen
+      ? " must be a non-empty frozen array with an ordinary prototype"
+      : " must be a non-empty ordinary array"));
   }
 
   const keys = Reflect.ownKeys(array);
@@ -86,20 +87,22 @@ function validateMigrationManifest(manifest) {
     if (!Object.isFrozen(migration)) {
       throw new TypeError("Migration descriptors and payload arrays must be frozen");
     }
-    assertPlainDataProperties(migration, REQUIRED_DESCRIPTOR_KEYS, "Migration descriptor");
+    assertPlainDataProperties(migration, ["checksum"], "Migration descriptor");
     for (const key of Reflect.ownKeys(migration)) {
       if (typeof key !== "string" || !DESCRIPTOR_KEYS.has(key)) {
         throw new TypeError("Migration descriptor contains an unsupported field");
       }
+    }
+    const verifyDescriptor = Object.getOwnPropertyDescriptor(migration, "verify");
+    if (!verifyDescriptor || !Object.prototype.hasOwnProperty.call(verifyDescriptor, "value") ||
+        typeof verifyDescriptor.value !== "function") {
+      throw new TypeError("Migration verify(client) postcondition callback is required");
     }
     if (Reflect.ownKeys(migration).length !== REQUIRED_DESCRIPTOR_KEYS.length ||
         !Object.isFrozen(migration.payloads)) {
       throw new TypeError("Migration descriptors and payload arrays must be frozen and complete");
     }
     validateDenseArray(migration.payloads, "Migration payloads", true);
-    if (typeof migration.verify !== "function") {
-      throw new TypeError("Migration verify(client) postcondition callback is required");
-    }
     if (!CHECKSUM_PATTERN.test(migration.checksum || "")) {
       throw new TypeError("Migration checksum must be lowercase SHA-256 hex");
     }
