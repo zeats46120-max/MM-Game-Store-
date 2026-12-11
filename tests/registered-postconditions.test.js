@@ -103,9 +103,26 @@ test("registry construction rejects non-read-only SQL and mutable/accessor defin
   );
 });
 
+test("registered postconditions reject Pool-shaped clients before issuing SQL", async () => {
+  let queryCalls = 0;
+  const poolLike = {
+    async query() { queryCalls += 1; return { fields: [], rows: [] }; }
+  };
+  await assert.rejects(
+    executeRegisteredPostconditions(
+      poolLike,
+      Object.freeze([probe("table-present-v1", [true])]),
+      REGISTRY
+    ),
+    /checked-out PostgreSQL client/
+  );
+  assert.equal(queryCalls, 0);
+});
+
 test("registered postconditions execute only the code-owned SQL and require a boolean true result", async () => {
   const events = [];
   const client = {
+    release() {},
     async query(sql, params) {
       events.push({ sql, params });
       return {
