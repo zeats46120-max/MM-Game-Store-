@@ -117,3 +117,30 @@ This session-store schema is **not** among the 70 frozen startup SQL fixtures or
 - add tests proving a missing session table causes readiness failure and is not auto-created by the application.
 
 The adapter's automatic prune timer is initialized when the store handles a session lookup; its `pruneSessions` path issues DELETE. This is another reason readiness must pass before the HTTP listener is exposed. No session table was inspected in any live database.
+
+
+## Exact-head bounded source rescan — 2026-12-11
+
+Reviewed implementation head: `daa18daeac8afc4f2b29d5a31a1df4cfcf8a7c18`.
+
+The recursive Git tree was fetched without truncation. It contained 162 tracked files and 44 production JavaScript files (excluding tests, scripts, and docs). All 44 production JavaScript files were fetched at this exact head and scanned for direct PostgreSQL advisory-lock spellings (`pg_advisory_*`, `pg_try_advisory_*`) and common dynamic `.query(...)` call patterns.
+
+The direct lock findings were confined to these five files:
+
+| File | Exact lock family / expression | Interpretation |
+|---|---|---|
+| `server.pg.js` | `pg_advisory_xact_lock(74124,1)` | Existing supplier/pricing coordination; multiple call sites, unchanged. |
+| `server.pg.js` | `pg_advisory_xact_lock(74123,$1::int)` | Existing package-scoped coordination. |
+| `server.pg.js` | `pg_advisory_xact_lock(74125,hashtext($1))` | Existing customer order-idempotency coordination. |
+| `wallet-migrations.js` | `pg_advisory_xact_lock(74125,1)` | Existing wallet migration transaction lock. |
+| `src/db/migrations/legacy-helper-callbacks.js` | `pg_advisory_xact_lock(74125,1)` | Extracted callback preserves the same wallet lock on its caller-owned client. |
+| `proof-storage/reference-lock.js` | `pg_advisory_xact_lock(hashtextextended($1, 0))` | Existing proof-reference lock; unrelated to startup migration coordination. |
+| `src/db/migrations/runner.js` | Parameterized `pg_advisory_lock($1::integer, $2::integer)` and matching unlock | Generic runner mechanism; caller must provide a separately reviewed, frozen key. No key is assigned in this branch. |
+
+No direct try/shared advisory-lock variant or additional direct lock call was found in the other production JavaScript files in this bounded scan.
+
+The common dynamic-query scan found two template-query call sites in `server.pg.js` (the referral/purchase report queries around lines 665 and 685). Both interpolate the same local, fixed SQL CTE fragment named `bounds`; the user-selected period is passed as a PostgreSQL bind parameter, not interpolated as SQL. The other identified dynamic query boundaries are the runner's immutable fixture-payload loop, the helper callback's immutable payload loop, the read-only client's guarded forwarding call, and the data-invariant query generated from a validated schema identifier. These findings are source-pattern observations, not a proof of all possible runtime SQL construction.
+
+This rescan updates the earlier baseline-only scan to the exact implementation head. It is still **not an independent review**, SQL parser, dependency audit, or runtime trace. It does not prove the absence of dynamic behavior hidden in dependencies or generated code, and it does not resolve the existing possible two-int lock-key overlap between wallet migration `(74125,1)` and the order-idempotency `hashtext(...)` namespace. Therefore the runner session-lock key remains unassigned; independent reproduction and collision analysis are still mandatory before apply-mode can be enabled.
+
+No database connection, migration execution, staging/production access, merge, deployment, supplier, wallet, refund, cleanup, or object-storage operation was performed during this source rescan.
