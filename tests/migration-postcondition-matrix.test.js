@@ -170,13 +170,18 @@ test("candidate replay compares every original row and column in altered migrati
     "supplier_package_mappings",
     "wallet_deposits",
     "wallet_transactions",
-    "wallet_withdrawals"
+    "wallet_withdrawals",
+    "game_topup_settings"
   ]) {
     assert.ok(integration.includes('captureExistingRows(client, "' + table + '"'),
       "full original-row snapshot must cover " + table);
   }
   assert.ok(integration.includes("to_jsonb(row_data) - 'attempt_number'"),
     "supplier order attempt migration must compare all original row fields");
+  assert.ok(integration.includes("const topupOriginal = await client.query"),
+    "WEB-041 must snapshot a legacy top-up row before adding columns");
+  assert.ok(integration.includes("to_jsonb(row_data) - ARRAY['server_input_type','server_options','server_label']::text[]"),
+    "WEB-041 must compare every pre-existing top-up column after adding new defaults");
   assert.ok(integration.includes("to_jsonb(row_data) - $1::text[]"),
     "new migration-owned columns must be excluded explicitly while all prior fields are compared");
   for (const name of ["pricingBefore", "paymentBefore", "providerBefore", "topupBefore"]) {
