@@ -583,21 +583,7 @@ test("each of the 21 provisional candidate units rolls back atomically and retri
               "VALUES (1,1,'LEGACY-PACKAGE-CODE',false)"
             );
           }
-          if (fixtureId === "WEB-010") {
-        await client.query(
-          "INSERT INTO supplier_providers(code,name,base_url,enabled) " +
-          "VALUES ('PACKETUP','Legacy PacketUP','https://legacy.example.invalid',false)"
-        );
-        await client.query(
-          "INSERT INTO supplier_game_mappings(provider_id,game_id,supplier_game_code,active) " +
-          "VALUES (1,1,'LEGACY-GAME-CODE',false)"
-        );
-        await client.query(
-          "INSERT INTO supplier_package_mappings(provider_id,package_id,supplier_package_code,active) " +
-          "VALUES (1,1,'LEGACY-PACKAGE-CODE',false)"
-        );
-      }
-      if (fixtureId === "WEB-017") {
+          if (fixtureId === "WEB-017") {
             await client.query(
               "INSERT INTO store_package_price_history(" +
               "package_id,package_title,game_name,old_price_usd,new_price_usd,old_price_mmk,new_price_mmk," +
@@ -693,6 +679,20 @@ test("all 70 captured startup SQL payloads replay in the audited interleaving on
       await client.query(sql);
       applied += 1;
 
+      if (fixtureId === "WEB-010") {
+        await client.query(
+          "INSERT INTO supplier_providers(code,name,base_url,enabled) " +
+          "VALUES ('PACKETUP','Legacy PacketUP','https://legacy.example.invalid',false)"
+        );
+        await client.query(
+          "INSERT INTO supplier_game_mappings(provider_id,game_id,supplier_game_code,active) " +
+          "VALUES (1,1,'LEGACY-GAME-CODE',false)"
+        );
+        await client.query(
+          "INSERT INTO supplier_package_mappings(provider_id,package_id,supplier_package_code,active) " +
+          "VALUES (1,1,'LEGACY-PACKAGE-CODE',false)"
+        );
+      }
       if (fixtureId === "WEB-017") {
         await client.query(
           "INSERT INTO store_package_price_history(" +
