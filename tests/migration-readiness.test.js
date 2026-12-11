@@ -9,20 +9,19 @@ function verifyReadiness(options) {
   return verifyReadinessCore({ schema: "public", ...options });
 }
 
-function makeMigration(version, name, probe = "SELECT 1") {
+function makeMigration(version, name, probe = "SELECT schema_probe AS ok") {
   const fields = {
     version,
     name,
     transactional: true,
-    payloads: Object.freeze(["CREATE TABLE " + name + " (id INTEGER)"])
+    payloads: Object.freeze(["CREATE TABLE " + name + " (id INTEGER)"]),
+    postconditions: Object.freeze([
+      Object.freeze({ id: "schema-probe", query: probe, params: Object.freeze([]) })
+    ])
   };
   return Object.freeze({
     ...fields,
-    checksum: computeMigrationChecksum(fields),
-    verify: async client => {
-      const result = await client.query(probe);
-      return result.rows?.[0]?.ready !== false;
-    }
+    checksum: computeMigrationChecksum(fields)
   });
 }
 
@@ -45,9 +44,11 @@ class ReadinessClient {
     if (sql.startsWith("SELECT version::text AS version")) {
       return { rows: this.options.ledger || [] };
     }
-    if (sql === "SELECT schema_probe") {
-      if (this.options.probeFails) return { rows: [{ ready: false }] };
-      return { rows: [{ ready: true }] };
+    if (sql === "SELECT schema_probe AS ok") {
+      const value = Object.prototype.hasOwnProperty.call(this.options, "probeResult")
+        ? this.options.probeResult
+        : this.options.probeFails ? false : true;
+      return { fields: [{ name: "ok", dataTypeID: 16 }], rows: [{ ok: value }] };
     }
     return { rows: [] };
   }
@@ -63,7 +64,7 @@ function ledgerRow(migration) {
 }
 
 test("readiness succeeds only when ledger and every read-only schema probe pass", async () => {
-  const migration = makeMigration(1, "sample-schema", "SELECT schema_probe");
+  const migration = makeMigration(1, "sample-schema", "SELECT schema_probe AS ok");
   const client = new ReadinessClient({ ledger: [ledgerRow(migration)] });
   const result = await verifyReadiness({ client, manifest: Object.freeze([migration]) });
   assert.deepEqual(result, { ready: true, code: "READY", appliedCount: 1 });
@@ -97,7 +98,7 @@ test("readiness reports pending migrations without attempting to apply them", as
 });
 
 test("readiness fails closed when ledger is missing, corrupt, or schema probe fails", async () => {
-  const migration = makeMigration(1, "sample-schema", "SELECT schema_probe");
+  const migration = makeMigration(1, "sample-schema", "SELECT schema_probe AS ok");
   const manifest = Object.freeze([migration]);
 
   const missing = await verifyReadiness({
@@ -125,13 +126,10 @@ test("readiness fails closed when ledger is missing, corrupt, or schema probe fa
 
 test("readiness fails closed unless every schema probe returns literal true", async () => {
   for (const probeResult of [undefined, null, 0, 1, "true", {}]) {
-    const migration = makeMigration(1, "strict-probe", "SELECT schema_probe");
-    const descriptor = Object.freeze({
-      ...migration,
-      verify: async () => probeResult
-    });
+    const migration = makeMigration(1, "strict-probe", "SELECT schema_probe AS ok");
+    const descriptor = Object.freeze({ ...migration });
     const result = await verifyReadiness({
-      client: new ReadinessClient({ ledger: [ledgerRow(descriptor)] }),
+      client: new ReadinessClient({ ledger: [ledgerRow(descriptor)], probeResult }),
       manifest: Object.freeze([descriptor])
     });
     assert.deepEqual(result, {
@@ -143,16 +141,8 @@ test("readiness fails closed unless every schema probe returns literal true", as
 });
 
 test("readiness requires an explicit probe for every manifest migration", async () => {
-  const fields = {
-    version: 1,
-    name: "sample-schema",
-    transactional: true,
-    payloads: Object.freeze(["CREATE TABLE sample (id INTEGER)"])
-  };
-  const migration = Object.freeze({
-    ...fields,
-    checksum: computeMigrationChecksum(fields),
-  });
+  const valid = makeMigration(1, "sample-schema");
+  const migration = Object.freeze({ ...valid, postconditions: undefined });
   const result = await verifyReadiness({
     client: new ReadinessClient({ ledger: [ledgerRow(migration)] }),
     manifest: Object.freeze([migration])
