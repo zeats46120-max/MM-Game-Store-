@@ -334,6 +334,30 @@ async function assertCandidateUnitBoundary(client, schema, boundary, unitIndex) 
   assert.deepEqual(actualRelations.rows.map(row => row.tablename), expectedRelations,
     "candidate boundary " + boundary.after + " must have exactly the cumulative migration-owned relation inventory");
 
+  // All historical fixtures must leave the four pre-existing baseline records intact.
+  for (const table of ["customers", "orders", "games"]) {
+    const baseline = await client.query("SELECT id FROM " + table + " ORDER BY id");
+    assert.deepEqual(baseline.rows, [{ id: 1 }],
+      "candidate boundary " + boundary.after + " must preserve baseline " + table + " rows");
+  }
+  if (unitIndex < 2) {
+    const priceColumn = await client.query(
+      "SELECT COUNT(*)::int AS count FROM information_schema.columns " +
+      "WHERE table_schema=$1 AND table_name='packages' AND column_name='price_usd'",
+      [schema]
+    );
+    assert.equal(priceColumn.rows[0].count, 0,
+      "package USD normalization must not appear before candidate unit 3");
+    const packageRows = await client.query("SELECT id,price::text AS price FROM packages ORDER BY id");
+    assert.deepEqual(packageRows.rows, [{ id: 1, price: "6000.00" }]);
+  } else {
+    const packageRows = await client.query(
+      "SELECT id,price::text AS price,price_usd::numeric(18,6)::text AS price_usd FROM packages ORDER BY id"
+    );
+    assert.deepEqual(packageRows.rows, [{ id: 1, price: "6000.00", price_usd: "1.000000" }],
+      "package price conversion must preserve the original MMK amount and backfill only the USD column");
+  }
+
   const expectedCatalog = expectedCatalogAtBoundary(unitIndex);
   assert.equal(await verifySchemaCatalog({ client, schema, expected: expectedCatalog }), true,
     "candidate boundary " + boundary.after +
