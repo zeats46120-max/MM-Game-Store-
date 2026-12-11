@@ -2,11 +2,12 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const registeredPostconditions = require("../src/db/migrations/registered-postconditions");
 const {
   POSTCONDITION_QUERY_REGISTRY,
   resolveRegisteredPostconditions,
   executeRegisteredPostconditions
-} = require("../src/db/migrations/registered-postconditions");
+} = registeredPostconditions;
 
 function probe(queryId, params = []) {
   return Object.freeze({
@@ -16,9 +17,22 @@ function probe(queryId, params = []) {
   });
 }
 
+test("module exports no registry-construction or registry-replacement API", () => {
+  assert.deepEqual(
+    Object.keys(registeredPostconditions).sort(),
+    [
+      "POSTCONDITION_QUERY_REGISTRY",
+      "REGISTRY_FORMAT",
+      "executeRegisteredPostconditions",
+      "resolveRegisteredPostconditions"
+    ].sort()
+  );
+});
+
 test("postcondition query registry is module-owned, frozen, and contains only fixed SQL", () => {
   assert.equal(Object.isFrozen(POSTCONDITION_QUERY_REGISTRY), true);
   assert.equal(Object.getPrototypeOf(POSTCONDITION_QUERY_REGISTRY), null);
+  assert.equal(Object.isFrozen(POSTCONDITION_QUERY_REGISTRY["relation-present-v1"]), true);
   assert.deepEqual(Reflect.ownKeys(POSTCONDITION_QUERY_REGISTRY), ["relation-present-v1"]);
   assert.match(
     POSTCONDITION_QUERY_REGISTRY["relation-present-v1"].query,
