@@ -125,7 +125,7 @@ test("all 21 candidate rollback probes are unique, single-statement read-only ab
     "the injected failure path must roll back");
   assert.match(integration, /await client\.query\("COMMIT"\)/,
     "the same candidate group must be retried and committed");
-  assert.ok(integration.includes("await assertCandidateUnitBoundary(client, schema, boundary, index, baselineSnapshot)"),
+  assert.ok(integration.includes("await assertCandidateUnitBoundary(client, schema, boundary, index, baselineSnapshot, preservationSnapshots)"),
     "the successful retry must satisfy its indexed candidate boundary assertion");
 });
 
@@ -153,6 +153,30 @@ test("candidate rollback integration injects failure after every SQL statement b
     "each of the 21 intermediate boundaries must match the exact cumulative table set");
   assert.ok(integration.includes('tables: ["supplier_orders"]'),
     "the supplier-order table must enter the cumulative relation set at WEB-034");
-  assert.ok(integration.includes("await assertCandidateUnitBoundary(client, schema, CANDIDATE_UNIT_BOUNDARIES[boundaryIndex], boundaryIndex, baselineSnapshot)"),
+  assert.ok(integration.includes("await assertCandidateUnitBoundary(client, schema, CANDIDATE_UNIT_BOUNDARIES[boundaryIndex], boundaryIndex, baselineSnapshot, preservationSnapshots)"),
     "full fixture replay must identify the exact boundary index");
+});
+
+test("candidate replay compares every original row and column in altered migration-owned tables", () => {
+  const integration = fs.readFileSync(
+    path.join(ROOT, "tests/startup-fixture-replay.postgres.integration.test.js"),
+    "utf8"
+  );
+  assert.ok(integration.includes("async function captureExistingRows(client, table, excludedColumns = [])"));
+  assert.ok(integration.includes("async function assertExistingRowsUnchanged(client, snapshots, context)"));
+  for (const table of [
+    "store_package_price_history",
+    "supplier_game_mappings",
+    "supplier_package_mappings",
+    "wallet_deposits",
+    "wallet_transactions",
+    "wallet_withdrawals"
+  ]) {
+    assert.ok(integration.includes('captureExistingRows(client, "' + table + '"'),
+      "full original-row snapshot must cover " + table);
+  }
+  assert.ok(integration.includes("to_jsonb(row_data) - 'attempt_number'"),
+    "supplier order attempt migration must compare all original row fields");
+  assert.ok(integration.includes("to_jsonb(row_data) - $1::text[]"),
+    "new migration-owned columns must be excluded explicitly while all prior fields are compared");
 });
