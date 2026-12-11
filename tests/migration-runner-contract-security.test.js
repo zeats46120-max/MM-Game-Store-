@@ -20,6 +20,7 @@ const registeredPostconditionsTests = read("tests/registered-postconditions.test
 const registeredManifestTests = read("tests/registered-manifest-utils.test.js");
 const manifestSource = read("src/db/migrations/manifest-utils.js");
 const runnerSource = read("src/db/migrations/runner.js");
+const registeredRunnerTests = read("tests/registered-migration-runner.test.js");
 const readinessSource = read("src/db/migrations/readiness.js");
 const postconditionsTests = read("tests/migration-postconditions.test.js");
 const privilegeBoundaryIntegration = read("tests/migration-privilege-boundary.postgres.integration.test.js");
@@ -122,7 +123,11 @@ test("migration verifier identity is data-only, checksummed, and shared by apply
   assert.ok(privilegeBoundaryIntegration.includes("runMigrations"));
   assert.ok(privilegeBoundaryIntegration.includes("same executor role that performed DDL"));
   assert.ok(privilegeBoundaryIntegration.includes("ledger_count: 1"));
-  assert.ok(runnerSource.includes("executePostconditions(client, migration.postconditions)"));
+  assert.ok(runnerSource.includes("executeProbes(client, migration.postconditions)"));
+  assert.ok(runnerSource.includes("function runRegisteredMigrations(options)"));
+  assert.ok(runnerSource.includes("validateRegisteredMigrationManifest"));
+  assert.ok(registeredRunnerTests.includes("registered runner validates v3 manifest before connect and executes only fixed registry SQL"));
+  assert.ok(registeredRunnerTests.includes("registered runner rolls back and withholds the ledger row when a fixed probe is false"));
   assert.ok(readinessSource.includes("executePostconditions(readonlyClient, migration.postconditions)"));
   assert.ok(readinessSource.includes("READINESS_DEDICATED_CLIENT_REQUIRED"));
   assert.ok(read("tests/migration-readiness.test.js").includes("readiness rejects a Pool-shaped query object before its first query"));
