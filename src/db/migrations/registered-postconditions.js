@@ -1,7 +1,7 @@
 "use strict";
 
 const { assertReadOnlyQuery } = require("./read-only-client");
-const { freezePostconditions, validatePostconditions } = require("./postconditions");
+const { freezePostconditions } = require("./postconditions");
 
 const QUERY_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const REGISTRY_FORMAT = "mmgs-code-owned-postcondition-registry-v1";
