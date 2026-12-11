@@ -118,7 +118,7 @@ function makePool(client) {
   };
 }
 
-const LOCK_KEY_FOR_TESTS_ONLY = [2147483000, 2147483001];
+const LOCK_KEY_FOR_TESTS_ONLY = Object.freeze([2147483000, 2147483001]);
 
 test("runner serializes apply, commits each migration with its ledger row, and releases the same session lock", async () => {
   const client = new FakeClient();
@@ -286,7 +286,7 @@ test("runner refuses a non-transactional migration and requires an explicit lock
   const client = new FakeClient();
   await assert.rejects(
     runMigrations({ pool: makePool(client), manifest, mode: "apply" }),
-    /explicitly reviewed two-integer migration lock key/
+    /explicitly reviewed frozen two-integer migration lock key/
   );
   assert.equal(client.events.length, 0);
 
@@ -296,6 +296,40 @@ test("runner refuses a non-transactional migration and requires an explicit lock
   );
   assert.equal(client.ledger.length, 0);
   assert.equal(client.locked, false);
+});
+
+test("apply rejects mutable, sparse, accessor, subclass, and extended advisory lock keys before connecting", async () => {
+  const client = new FakeClient();
+  const pool = makePool(client);
+  const manifest = Object.freeze([makeMigration(1, "lock-key-validation", "SELECT 1")]);
+  const sparse = new Array(2);
+  Object.freeze(sparse);
+  const accessor = [0, 1];
+  Object.defineProperty(accessor, "0", { get() { return 0; }, enumerable: true });
+  Object.freeze(accessor);
+  class LockKey extends Array {}
+  const subclass = new LockKey(0, 1);
+  Object.freeze(subclass);
+  const extended = [0, 1];
+  Object.defineProperty(extended, "reviewed", { value: true, enumerable: true });
+  Object.freeze(extended);
+
+  for (const lockKey of [
+    [0, 1],
+    sparse,
+    accessor,
+    subclass,
+    extended,
+    Object.freeze([0, 2147483648]),
+    Object.freeze([0, 1.5])
+  ]) {
+    await assert.rejects(
+      runMigrations({ pool, manifest, mode: "apply", lockKey }),
+      /Migration lock key|explicitly reviewed frozen two-integer/
+    );
+  }
+  assert.equal(pool.connects, 0);
+  assert.equal(client.events.length, 0);
 });
 
 test("lock release failure is reported and the dedicated client is still closed", async () => {
