@@ -140,3 +140,39 @@ test("helper migration callbacks import no operational cleanup, supplier, or ref
     assert.equal(source.includes(forbidden), false, "migration callback must not import or call " + forbidden);
   }
 });
+
+
+test("all helper callbacks use only the supplied query capability and cannot reach operational client APIs", async () => {
+  for (const item of cases) {
+    const accessed = [];
+    const statements = [];
+    const query = async sql => {
+      statements.push(sql);
+      return { rowCount: 0, rows: [] };
+    };
+    const client = new Proxy({ query }, {
+      get(target, property, receiver) {
+        accessed.push(String(property));
+        if (property !== "query") {
+          throw new Error("prohibited client capability accessed: " + String(property));
+        }
+        return Reflect.get(target, property, receiver);
+      },
+      set(_target, property) {
+        throw new Error("callback must not mutate client capability: " + String(property));
+      },
+      defineProperty(_target, property) {
+        throw new Error("callback must not extend client capability: " + String(property));
+      },
+      deleteProperty(_target, property) {
+        throw new Error("callback must not remove client capability: " + String(property));
+      }
+    });
+
+    await item.run(client);
+    assert.ok(accessed.length > 0, item.name + " must use the supplied query capability");
+    assert.equal(accessed.every(property => property === "query"), true,
+      item.name + " must not inspect or invoke connection, pool, network, filesystem, timer, or storage APIs");
+    assert.equal(statements.length, (item.prefix || []).length + item.ids.length);
+  }
+});
