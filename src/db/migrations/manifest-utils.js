@@ -6,11 +6,44 @@ const CHECKSUM_FORMAT = "mmgs-migration-checksum-v1";
 const NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const CHECKSUM_PATTERN = /^[a-f0-9]{64}$/;
 const DESCRIPTOR_KEYS = new Set(["version", "name", "transactional", "payloads", "checksum", "verify"]);
+const REQUIRED_DESCRIPTOR_KEYS = Object.freeze(["version", "name", "transactional", "payloads", "checksum", "verify"]);
+
+function assertPlainDataProperties(value, requiredKeys, label) {
+  if (!value || typeof value !== "object" || Array.isArray(value) ||
+      Object.getPrototypeOf(value) !== Object.prototype) {
+    throw new TypeError(label + " must be a plain object");
+  }
+  for (const key of requiredKeys) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value") ||
+        descriptor.enumerable !== true) {
+      throw new TypeError(label + " must contain own enumerable data properties");
+    }
+  }
+}
+
+function validateDenseArray(array, label, requireFrozen) {
+  if (!Array.isArray(array) || Object.getPrototypeOf(array) !== Array.prototype ||
+      array.length < 1 || (requireFrozen && !Object.isFrozen(array))) {
+    throw new TypeError(label + " must be a non-empty" +
+      (requireFrozen ? " frozen" : "") + " ordinary array");
+  }
+
+  const keys = Reflect.ownKeys(array);
+  if (keys.length !== array.length + 1 || !keys.includes("length")) {
+    throw new TypeError(label + " must not contain holes or extra properties");
+  }
+  for (let index = 0; index < array.length; index += 1) {
+    const descriptor = Object.getOwnPropertyDescriptor(array, String(index));
+    if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value") ||
+        descriptor.enumerable !== true) {
+      throw new TypeError(label + " must be dense and contain only data elements");
+    }
+  }
+}
 
 function validatePayloadFields(migration) {
-  if (!migration || typeof migration !== "object" || Array.isArray(migration)) {
-    throw new TypeError("Migration descriptor must be an object");
-  }
+  assertPlainDataProperties(migration, ["version", "name", "transactional", "payloads"], "Migration descriptor");
   if (!Number.isSafeInteger(migration.version) || migration.version < 1) {
     throw new TypeError("Migration version must be a positive safe integer");
   }
@@ -20,8 +53,8 @@ function validatePayloadFields(migration) {
   if (typeof migration.transactional !== "boolean") {
     throw new TypeError("Migration transaction mode must be explicit");
   }
-  if (!Array.isArray(migration.payloads) || migration.payloads.length < 1 ||
-      migration.payloads.some(payload => typeof payload !== "string" || payload.trim().length < 1)) {
+  validateDenseArray(migration.payloads, "Migration payloads", false);
+  if (migration.payloads.some(payload => typeof payload !== "string" || payload.trim().length < 1)) {
     throw new TypeError("Migration payloads must be a non-empty array of SQL strings");
   }
 }
@@ -42,9 +75,7 @@ function computeMigrationChecksum(migration) {
 }
 
 function validateMigrationManifest(manifest) {
-  if (!Array.isArray(manifest) || manifest.length < 1 || !Object.isFrozen(manifest)) {
-    throw new TypeError("Migration manifest must be a non-empty frozen array");
-  }
+  validateDenseArray(manifest, "Migration manifest", true);
 
   const versions = new Set();
   const names = new Set();
@@ -52,14 +83,20 @@ function validateMigrationManifest(manifest) {
 
   for (const migration of manifest) {
     validatePayloadFields(migration);
-    if (!Object.isFrozen(migration) || !Object.isFrozen(migration.payloads)) {
+    if (!Object.isFrozen(migration)) {
       throw new TypeError("Migration descriptors and payload arrays must be frozen");
     }
+    assertPlainDataProperties(migration, REQUIRED_DESCRIPTOR_KEYS, "Migration descriptor");
     for (const key of Reflect.ownKeys(migration)) {
       if (typeof key !== "string" || !DESCRIPTOR_KEYS.has(key)) {
         throw new TypeError("Migration descriptor contains an unsupported field");
       }
     }
+    if (Reflect.ownKeys(migration).length !== REQUIRED_DESCRIPTOR_KEYS.length ||
+        !Object.isFrozen(migration.payloads)) {
+      throw new TypeError("Migration descriptors and payload arrays must be frozen and complete");
+    }
+    validateDenseArray(migration.payloads, "Migration payloads", true);
     if (typeof migration.verify !== "function") {
       throw new TypeError("Migration verify(client) postcondition callback is required");
     }
