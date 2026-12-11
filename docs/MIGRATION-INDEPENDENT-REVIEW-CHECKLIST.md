@@ -1,0 +1,94 @@
+# Independent review gate — startup migration candidate
+
+Date: 2026-12-11
+
+Status: review protocol only. This document does not approve a manifest freeze, migration apply, startup cutover, merge, or deployment.
+
+## Review objective
+
+A reviewer who did not author the candidate implementation must be able to reproduce the evidence from the exact PR head, challenge the assumptions, and record explicit PASS / FAIL / NOT REVIEWED outcomes. A green CI run is necessary but is not an independent review.
+
+## Exact-head evidence to pin
+
+For every review session, record:
+
+- PR number, head SHA, base SHA, and branch names.
+- Node and PostgreSQL major/minor versions.
+- Exact commands and complete test output or immutable CI run links.
+- Fixture SHA-256 values and source blob identities.
+- Whether each test actually ran or was skipped because TEST_DATABASE_URL was absent.
+- Reviewer identity, date, findings, and disposition.
+
+Never describe a skipped disposable-PostgreSQL test as passed.
+
+## Required independent review tracks
+
+### A. Historical payload and execution order
+
+- Independently extract all 42 inline and 28 helper SQL payloads from the pinned source revision.
+- Recompute UTF-8 byte lengths and SHA-256 digests without importing the candidate payload catalog as the source of truth.
+- Compare all 70 statements byte-for-byte and verify the original global interleaving.
+- Review every statement with a PostgreSQL-aware parser or manual statement-by-statement analysis, including procedural bodies and nested comments.
+- Confirm no hidden operational behavior, data rewrite, destructive DDL, or non-transactional operation is omitted from the inventory.
+
+### B. Transaction callbacks and connection ownership
+
+- Trace every callback caller and prove it receives one checked-out pg PoolClient for the complete transaction.
+- Verify callbacks never acquire/release connections, issue BEGIN/COMMIT/ROLLBACK, schedule work, or call supplier, webhook, refund, filesystem, network, process, or object-storage operations.
+- Challenge the query()+release() shape check: it rejects pg.Pool but is not nominal type proof; wrappers can imitate it.
+- Re-run injected failure at every SQL statement position and verify no later statement runs.
+- Confirm caller-owned rollback and connection cleanup for every thrown error.
+
+### C. Advisory lock and concurrency
+
+- Enumerate every advisory lock call in the complete web, worker, migration, session-store, and helper call graph, including both PostgreSQL overload families.
+- Verify the proposed runner key is unused by every reachable path; source grep alone is insufficient.
+- Independently test same-key serialization, different-key non-blocking behavior, lock release on every failure path, and transaction/session lock scope.
+- Review the existing wallet lock and order-idempotency hash namespace overlap.
+
+### D. Schema catalog correctness
+
+- Independently derive the expected PostgreSQL catalog from source payloads, not from the candidate terminal snapshot.
+- Compare relation kind/persistence, every column attribute, collation, owned sequence definition/ownership, full constraints and validation flags, and index definitions/state.
+- Challenge each reverse-projection rule for the 21 candidate boundaries.
+- Include the pre-existing baseline relations and connect-pg-simple session relation.
+- Verify catalog queries remain SELECT-only under the restricted readiness role.
+
+### E. Existing-row preservation and data conversion
+
+- Build a table-by-table inventory of every existing relation touched by ALTER, constraint replacement, type conversion, seed conflict handling, or backfill.
+- For each affected table, capture a complete before/after row representation in disposable PostgreSQL, not only selected columns or representative rows.
+- Include duplicate, NULL, malformed, out-of-range, maximum-precision, and conflicting legacy values where applicable.
+- Specifically challenge package price conversion; supplier order attempt conversion; wallet deposit/transaction/withdrawal constraint changes; settings/provider/top-up seed conflicts; supplier mapping alterations; and refund-ledger backfill.
+- Prove both rollback and corrected retry preserve all pre-existing rows and values.
+- Keep synthetic evidence distinct from any future separately authorized live read-only preflight.
+
+### F. Readiness and startup cutover
+
+- Verify every manifest entry has exact checksum, immutable descriptor, transaction boundary, and literal-true postcondition.
+- Verify unknown versions, gaps, duplicates, checksum drift, non-prefix history, missing probes, and ambiguous verifier returns fail closed.
+- Verify the readiness verifier uses only reviewed static SELECT probes through the restricted SELECT-only role.
+- Verify web and worker startup cannot start serving or schedule cleanup/supplier work before readiness succeeds.
+- Verify shutdown waits for active work and releases resources on startup failure.
+- Test rollback/retry, concurrent startup, stale lock, process interruption, and database restart behavior.
+
+## Mandatory no-go conditions
+
+Any unresolved FAIL, NOT REVIEWED, skipped required integration test, unexplained catalog difference, incomplete affected-row inventory, unreviewed advisory-lock key, or unproven startup ordering keeps the candidate in Draft and unwired.
+
+Do not:
+- connect to staging or production;
+- apply migrations or mutate live data;
+- generate a released/frozen manifest from provisional groupings;
+- wire the candidate runner or readiness verifier into web/worker startup;
+- run wallet, refund, supplier, payment, cleanup, or object-storage operations;
+- merge or deploy.
+
+## Current known limitations at this review protocol's creation
+
+- The 70-fixture payloads and provisional 21-unit map are candidate artifacts, not a released migration manifest.
+- Full catalog comparisons at 21 boundaries are projected backward from one terminal PostgreSQL 16 replay snapshot; they are not 21 independent catalog captures.
+- Existing-row preservation tests are focused synthetic cases, not complete before/after snapshots of every affected table.
+- The callback PoolClient guard is a shape check, not proof of an authentic pg PoolClient.
+- Advisory-lock namespace review and independent source review remain outstanding.
+- The readiness/catalog helpers and callbacks remain isolated and are not wired into application startup.
