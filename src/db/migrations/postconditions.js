@@ -18,8 +18,9 @@ function ownDataObject(value, keys, label) {
     throw new TypeError(label + " must be a frozen plain object");
   }
   const ownKeys = Reflect.ownKeys(value);
-  if (ownKeys.length !== keys.length || keys.some(key => !ownKeys.includes(key))) {
-    throw new TypeError(label + " contains missing or unsupported keys");
+  if (ownKeys.length !== keys.length ||
+      !keys.every((key, index) => ownKeys[index] === key)) {
+    throw new TypeError(label + " contains missing, unsupported, or non-canonical keys");
   }
   for (const key of keys) {
     const descriptor = Object.getOwnPropertyDescriptor(value, key);
