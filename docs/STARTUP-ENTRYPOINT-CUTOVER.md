@@ -32,7 +32,7 @@ The shared readiness verifier now checks PostgreSQL's `current_setting('transact
 
 ## Migration search-path built-in precedence
 
-The isolated runner now sets each migration transaction's local search path in this order: `pg_catalog`, the explicitly validated target schema, then `pg_temp`. PostgreSQL built-in functions and operators therefore take precedence over same-named objects in the migration schema; this avoids allowing a shadow object in that schema to silently replace a built-in used by a migration payload. A disposable-PostgreSQL integration test creates a target-schema `lower(text)` shadow function and verifies the migration still resolves PostgreSQL's built-in `lower()`.
+The isolated runner sets each migration transaction's local search path to the explicitly validated target schema followed by `pg_temp`, without explicitly listing `pg_catalog`. PostgreSQL implicitly searches `pg_catalog` before the configured path when it is omitted, so built-in functions and operators take precedence over same-named objects in the target schema. Keeping the target schema first also preserves it as the current schema for unqualified `CREATE` statements. A disposable-PostgreSQL integration test creates a target-schema `lower(text)` shadow function and verifies the migration still resolves PostgreSQL's built-in `lower()`.
 
 This is defense in depth, not a substitute for exclusive control of the target schema, reviewed migration SQL, or a least-privilege migration role. The runner remains isolated and is not wired into either application entrypoint.
 
