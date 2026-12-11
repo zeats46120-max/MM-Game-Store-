@@ -483,7 +483,8 @@ test("PostgreSQL ledger insert failure rolls back migration DDL and retry succee
 });
 
 test("two independent runner pools serialize on the same session lock", {
-  skip: !connectionString && "TEST_DATABASE_URL is required"
+  skip: !connectionString && "TEST_DATABASE_URL is required",
+  timeout: 60000
 }, async () => {
   const poolA = new Pool({ connectionString, max: 1 });
   const poolB = new Pool({ connectionString, max: 1 });
@@ -509,6 +510,14 @@ test("two independent runner pools serialize on the same session lock", {
   try {
     await setSearchPath(poolA, schema);
     await setSearchPath(poolB, schema);
+    for (const pool of [poolA, poolB]) {
+      const timeoutClient = await pool.connect();
+      try {
+        await timeoutClient.query("SET statement_timeout = '15000ms'");
+      } finally {
+        timeoutClient.release();
+      }
+    }
     const firstPromise = runMigrations({
       pool: poolA,
       manifest,
