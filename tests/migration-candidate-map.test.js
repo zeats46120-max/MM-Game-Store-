@@ -93,3 +93,29 @@ test("candidate execution order preserves inline ordinals and helper source orde
     "helper fixture groups must retain their original source order"
   );
 });
+
+
+test("candidate fixture interleaving matches the live startup source call order", () => {
+  const startupSource = fs.readFileSync(path.join(ROOT, "server.pg.js"), "utf8");
+  const sourceAnchors = [
+    "await runSupplierOutboxMigration(pool);",
+    "CREATE TABLE IF NOT EXISTS customer_order_idempotency",
+    "await runPacketUpWebhookInboxMigration(pool);",
+    "CREATE INDEX IF NOT EXISTS supplier_package_mappings_package_idx",
+    "INSERT INTO supplier_providers (code, name, base_url, enabled)",
+    "await runWalletMigrations(pool);",
+    "await runProofRetentionMigration(pool);",
+    "await runOrderRefundLedgerMigration(pool);",
+    "CREATE TABLE IF NOT EXISTS game_topup_settings"
+  ];
+  const offsets = sourceAnchors.map(anchor => startupSource.indexOf(anchor));
+
+  assert.ok(offsets.every(offset => offset >= 0), "all source-order anchors must exist");
+  for (let index = 1; index < offsets.length; index += 1) {
+    assert.ok(
+      offsets[index - 1] < offsets[index],
+      "startup source order changed between: " + sourceAnchors[index - 1] +
+        " and " + sourceAnchors[index]
+    );
+  }
+});
