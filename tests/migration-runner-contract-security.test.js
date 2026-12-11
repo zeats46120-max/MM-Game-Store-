@@ -64,7 +64,17 @@ test("migration verifier identity is data-only, checksummed, and shared by apply
   assert.ok(registeredPostconditions.includes("POSTCONDITION_PARAMS_INVALID"));
   assert.ok(registeredPostconditionsTests.includes("module exports no registry-construction or registry-replacement API"));
   assert.ok(registeredPostconditions.includes("const POSTCONDITION_QUERY_REGISTRY = createPostconditionQueryRegistry"));
-  assert.ok(registeredPostconditions.includes("probe.queryId"));\n  assert.ok(registeredPostconditions.includes("relation-shape-v1"));\n  assert.ok(registeredPostconditions.includes("column-definition-v1"));\n  assert.ok(registeredPostconditions.includes("constraint-definition-v1"));\n  assert.ok(registeredPostconditions.includes("index-definition-v1"));\n  assert.ok(registeredPostconditions.includes("owned-sequence-definition-v1"));\n  assert.ok(registeredPostconditions.includes("startup-data-invariants-v1"));\n  assert.ok(registeredPostconditions.includes(function validateQueryParams(queryId, params)));\n  assert.ok(registeredPostconditions.includes(function snapshotParams(value)));
+  assert.ok(registeredPostconditions.includes("probe.queryId"));
+  for (const id of [
+    "relation-shape-v1",
+    "column-definition-v1",
+    "constraint-definition-v1",
+    "index-definition-v1",
+    "owned-sequence-definition-v1",
+    "startup-data-invariants-v1"
+  ]) assert.ok(registeredPostconditions.includes('"' + id + '"'));
+  assert.ok(registeredPostconditions.includes("function validateQueryParams(queryId, params)"));
+  assert.ok(registeredPostconditions.includes("function snapshotParams(value)"));
   assert.ok(registeredPostconditions.includes('typeof client.release !== "function"'));
   assert.ok(registeredPostconditionsTests.includes("reject Pool-shaped clients before issuing SQL"));
   assert.ok(registeredPostconditionsTests.includes("manifest probes cannot smuggle SQL alongside a query ID"));
