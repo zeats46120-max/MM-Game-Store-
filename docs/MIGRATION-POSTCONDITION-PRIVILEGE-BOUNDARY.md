@@ -236,7 +236,7 @@ Added `src/db/migrations/probe-role-guard.js` and wired the registered v3 runner
 - no target-schema RLS is enabled and no same-name temporary relation can shadow a required relation;
 - every relation required by the fixed probes is a persistent/unlogged ordinary or partitioned table, not owned by the probe role, has SELECT, and has no INSERT/UPDATE/DELETE/TRUNCATE/REFERENCES/TRIGGER privileges.
 
-The guard then uses `SET LOCAL ROLE`, verifies `session_user/current_user`, runs only fixed registry SQL, executes `RESET ROLE`, and verifies the executor identity is restored before the runner inserts the migration ledger row. Any failed preflight, switch, probe, or reset causes the migration transaction to roll back. The raw query executor is no longer exported from the registry module; runner/readiness reach it only through the role guard.
+The guard then uses `SET LOCAL ROLE`, verifies `session_user/current_user` and `pg_backend_pid()` before and after the switch, runs only fixed registry SQL, executes `RESET ROLE`, and verifies the same backend/executor identity is restored before the runner inserts the migration ledger row. Any failed preflight, switch, probe, or reset causes the migration transaction to roll back. The raw query executor is no longer exported from the registry module; runner/readiness reach it only through the role guard.
 
 Unit tests prove the runner rolls back before probing when a PUBLIC-executable SECURITY DEFINER function is available or when the probe role has a mutating table privilege. PostgreSQL 16 integration coverage provisions an isolated NOLOGIN role, verifies the same-session role switch and SELECT-only grants, then creates a PUBLIC SECURITY DEFINER function and confirms the guard rejects it before switching.
 
