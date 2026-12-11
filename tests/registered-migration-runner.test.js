@@ -8,6 +8,7 @@ const {
 const {
   runRegisteredMigrations
 } = require("../src/db/migrations/runner");
+const { verifyRegisteredReadiness } = require("../src/db/migrations/readiness");
 const {
   POSTCONDITION_QUERY_REGISTRY
 } = require("../src/db/migrations/registered-postconditions");
@@ -43,6 +44,7 @@ class RegisteredRunnerClient {
     this.snapshot = null;
     this.locked = false;
     this.releaseError = undefined;
+    this.transactionReadOnly = options.transactionReadOnly !== false;
   }
 
   async query(sql, params = []) {
@@ -60,7 +62,7 @@ class RegisteredRunnerClient {
       this.ledgerExists = true;
       return { rows: [] };
     }
-    if (normalized.startsWith("SELECT to_regclass")) {
+    if (normalized.startsWith("SELECT current_setting('transaction_read_only')")) {\n      return { rows: [{ read_only: this.transactionReadOnly }] };\n    }\n    if (normalized === "SELECT 1") return { rows: [{ "?column?": 1 }] };\n    if (normalized.startsWith("SELECT to_regclass")) {
       return { rows: [{ present: this.ledgerExists }] };
     }
     if (normalized.startsWith("SELECT version::text AS version")) {
@@ -143,6 +145,64 @@ test("registered runner validates v3 manifest before connect and executes only f
   assert.equal(client.events.some(event => event.sql.includes("queryId")), false);
   assert.equal(client.locked, false);
   assert.equal(client.releaseError, undefined);
+});
+
+test("registered readiness uses the v3 manifest and the same checked-out read-only client", async () => {
+  const migration = makeMigration();
+  const client = new RegisteredRunnerClient();
+  client.ledger.push({
+    version: migration.version,
+    name: migration.name,
+    checksum: migration.checksum,
+    execution_ms: 1
+  });
+  const result = await verifyRegisteredReadiness({
+    client,
+    manifest: Object.freeze([migration]),
+    schema: "public"
+  });
+  assert.deepEqual(result, {
+    ready: true,
+    code: "READY",
+    appliedCount: 1
+  });
+  const statements = client.events.map(event => event.sql);
+  assert.ok(statements.indexOf("SELECT current_setting('transaction_read_only')::boolean AS read_only") <
+    statements.indexOf("SELECT to_regclass($1) IS NOT NULL AS present"));
+  assert.ok(statements.some(sql => sql.startsWith("SELECT EXISTS (")));
+  assert.equal(client.events.some(event => /^(INSERT|UPDATE|DELETE|CREATE|ALTER|DROP)\\b/i.test(event.sql)), false);
+});
+
+test("registered readiness fails closed when the session is not read-only or a fixed probe fails", async () => {
+  const migration = makeMigration();
+  const writableClient = new RegisteredRunnerClient({ transactionReadOnly: false });
+  writableClient.ledger.push({
+    version: migration.version,
+    name: migration.name,
+    checksum: migration.checksum,
+    execution_ms: 1
+  });
+  const writable = await verifyRegisteredReadiness({
+    client: writableClient,
+    manifest: Object.freeze([migration]),
+    schema: "public"
+  });
+  assert.equal(writable.code, "READINESS_TRANSACTION_NOT_READ_ONLY");
+  assert.equal(writableClient.events.some(event => event.sql.startsWith("SELECT to_regclass")), false);
+
+  const failedProbeClient = new RegisteredRunnerClient({ probeResult: false });
+  failedProbeClient.ledger.push({
+    version: migration.version,
+    name: migration.name,
+    checksum: migration.checksum,
+    execution_ms: 1
+  });
+  const failedProbe = await verifyRegisteredReadiness({
+    client: failedProbeClient,
+    manifest: Object.freeze([migration]),
+    schema: "public"
+  });
+  assert.equal(failedProbe.code, "SCHEMA_PROBE_FAILED");
 });
 
 test("registered runner rejects legacy SQL-string manifests before opening a connection", async () => {
