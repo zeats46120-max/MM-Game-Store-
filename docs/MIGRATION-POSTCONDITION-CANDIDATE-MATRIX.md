@@ -132,3 +132,18 @@ Latest verified head 757c859f9ab91f11765e78c1e100f81fd27abdd8: the candidate-uni
 The disposable-PostgreSQL candidate-unit replay and complete 70-fixture replay now each seed two pre-existing withdrawal rows immediately after WAL-008 creates `wallet_withdrawals` and before WAL-009/WAL-010 apply the request-key column guard and partial unique index. At the WAL-016 boundary in both replay paths, it verifies both rows retain customer, payout/fee/total amounts, payment method, account name/number, status, and NULL request key. Keeping two legacy rows with NULL request keys also exercises the intended partial-index behavior: historical rows without an idempotency key remain present and are not rejected as duplicates by the new index.
 
 This is representative synthetic preservation coverage only. It does not establish the number, contents, or uniqueness state of withdrawals in any live database, nor does it validate a live database that already has non-NULL duplicate request keys.
+
+## Complete synthetic row-preservation snapshots — 2026-12-11
+
+The PostgreSQL replay now captures every pre-existing row and every original column as JSONB before the relevant schema evolution, then compares the full snapshots at the candidate boundary and during the complete 70-fixture replay. Migration-added columns are excluded only where they did not exist at snapshot time (`change_source`, `old_package_title`, supplier catalog reference columns, and withdrawal `request_key`); their expected post-migration values remain covered by separate assertions and catalog checks.
+
+The full-row snapshots cover:
+- Every seeded legacy row in `store_package_price_history` across WEB-018–WEB-020.
+- Every seeded legacy row in `supplier_game_mappings` and `supplier_package_mappings` across WEB-023–WEB-028.
+- Every seeded legacy row in `wallet_deposits` across WAL-005/WAL-006 constraint replacement.
+- Every seeded legacy row in `wallet_transactions` across WAL-013/WAL-014 constraint replacement and ORF-002 backfill.
+- Both legacy `wallet_withdrawals` rows across WAL-009/WAL-010 request-key/index creation.
+- The complete original `supplier_orders` row across WEB-029–WEB-034, excluding only the added `attempt_number` column.
+- Full JSONB rows for existing pricing settings, KBZPay payment account, PACKETUP provider configuration, and per-game top-up settings across their insert-on-conflict seed fixtures, including repeat replay.
+
+The snapshots are synthetic disposable-PostgreSQL fixtures and cover all rows present in those test tables, not every possible production row or unknown live schema. The source-level regression test asserts the full-row snapshot coverage. This code change has not yet received a completed exact-head CI run; previous green CI results do not validate it. Independent review and live-schema preflight remain separate no-go gates.
