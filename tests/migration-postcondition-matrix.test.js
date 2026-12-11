@@ -199,6 +199,39 @@ test("candidate replay compares every original row and column in altered migrati
   }
 });
 
+test("every row-changing fixture has an exact target-table map and preservation assertion", () => {
+  const integration = fs.readFileSync(
+    path.join(ROOT, "tests/startup-fixture-replay.postgres.integration.test.js"),
+    "utf8"
+  );
+  const fixtures = [...inline.fixtures, ...helper.fixtures];
+  const dml = fixtures.flatMap(item => {
+    const matches = [...item.payload.sql.matchAll(
+      /\\b(INSERT\\s+INTO|UPDATE)\\s+([a-z_][a-z0-9_]*)/gi
+    )];
+    return matches.map(match => [item.id, match[2]]);
+  });
+  assert.deepEqual(Object.fromEntries(dml), {
+    "WEB-004": "store_settings",
+    "WEB-007": "packages",
+    "WEB-039": "supplier_providers",
+    "WEB-042": "game_topup_settings",
+    "WAL-002": "wallet_payment_settings",
+    "ORF-002": "order_refund_ledger"
+  }, "every direct row-changing fixture must retain its source-derived target table");
+
+  for (const marker of [
+    "pricingBefore", "paymentBefore", "providerBefore", "topupBefore",
+    "package USD price migration preserves operator values",
+    "wallet refund backfill is idempotent"
+  ]) {
+    assert.ok(integration.includes(marker),
+      "row-changing fixture must retain an explicit preservation test: " + marker);
+  }
+  assert.match(integration, /wallet_transactions[\\s\\S]{0,1200}ORF-002/);
+  assert.match(integration, /wallet balances[\\s\\S]{0,1200}unchanged|unchanged[\\s\\S]{0,1200}wallet/i);
+});
+
 test("every existing-table ALTER fixture maps to explicit synthetic row-preservation evidence", () => {
   const integration = fs.readFileSync(
     path.join(ROOT, "tests/startup-fixture-replay.postgres.integration.test.js"),
