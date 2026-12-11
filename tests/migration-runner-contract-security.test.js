@@ -17,7 +17,7 @@ test("manifest freeze is blocked until verifier implementation identity is cover
   assert.ok(contract.includes("executed from the same already-verified byte buffer"));
   assert.ok(review.includes("data-only, checksummed static SELECT postconditions"));
   assert.ok(review.includes("Verify-code identity"));
-  assert.ok(review.includes("changing verifier behavior changes the released migration identity"));
+  assert.ok(review.includes("Test that every verifier-behavior change changes the released migration identity"));
 });
 
 test("target allowlisting is not treated as connected-server authentication", () => {
