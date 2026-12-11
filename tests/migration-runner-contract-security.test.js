@@ -90,6 +90,7 @@ test("migration verifier identity is data-only, checksummed, and shared by apply
   assert.ok(probeRoleGuardSource.includes("has_table_privilege"));
   assert.ok(probeRoleGuardSource.includes("SET LOCAL ROLE"));
   assert.ok(probeRoleGuardSource.includes("RESET ROLE"));
+  assert.ok(probeRoleGuardSource.includes("SET LOCAL search_path TO"));
   assert.ok(probeRoleGuardSource.includes("pg_catalog.pg_backend_pid() AS backend_pid"));
   assert.ok(probeRoleGuardSource.includes("row.current_schema === schema"));
   assert.ok(probeRoleGuardSource.includes("switchedIdentity.rows[0].current_schema !== schema"));
