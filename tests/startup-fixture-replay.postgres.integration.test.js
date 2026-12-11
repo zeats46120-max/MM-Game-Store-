@@ -199,6 +199,68 @@ function expectedCatalogAtBoundary(unitIndex) {
   return deepFreeze({ relations });
 }
 
+async function readCatalogSnapshot(client, schema, relationNames) {
+  const params = [schema, relationNames];
+  const relationRows = await client.query(CATALOG_QUERIES.relations, params);
+  const columnRows = await client.query(CATALOG_QUERIES.columns, params);
+  const sequenceRows = await client.query(CATALOG_QUERIES.sequences, params);
+  const constraintRows = await client.query(CATALOG_QUERIES.constraints, params);
+  const indexRows = await client.query(CATALOG_QUERIES.indexes, params);
+  return {
+    relations: relationRows.rows.map(relation => ({
+      name: relation.name,
+      kind: relation.kind,
+      persistence: relation.persistence,
+      sequences: sequenceRows.rows.filter(row => row.relation === relation.name).map(row => ({
+        name: row.name,
+        column: row.column_name,
+        dataType: row.data_type,
+        startValue: row.start_value,
+        incrementBy: row.increment_by,
+        minValue: row.min_value,
+        maxValue: row.max_value,
+        cacheSize: row.cache_size,
+        cycle: row.cycle,
+        ownershipKind: row.ownership_kind
+      })),
+      columns: columnRows.rows.filter(row => row.relation === relation.name).map(row => ({
+        name: row.name,
+        dataType: row.data_type,
+        notNull: row.not_null,
+        identityKind: row.identity_kind,
+        generatedKind: row.generated_kind,
+        defaultExpression: row.default_expression,
+        collation: row.collation_name === null ? null : {
+          name: row.collation_name,
+          schema: row.collation_schema,
+          provider: row.collation_provider,
+          deterministic: row.collation_deterministic
+        }
+      })),
+      constraints: constraintRows.rows.filter(row => row.relation === relation.name).map(row => ({
+        name: row.name,
+        type: row.type,
+        definition: row.definition,
+        validated: row.validated,
+        deferrable: row.deferrable,
+        initiallyDeferred: row.initially_deferred,
+        noInherit: row.no_inherit
+      })),
+      indexes: indexRows.rows.filter(row => row.relation === relation.name).map(row => ({
+        name: row.name,
+        definition: row.definition,
+        valid: row.valid,
+        ready: row.ready,
+        live: row.live,
+        uniqueIndex: row.unique_index,
+        primaryIndex: row.primary_index,
+        exclusionIndex: row.exclusion_index,
+        nullsNotDistinct: row.nulls_not_distinct
+      }))
+    }))
+  };
+}
+
 test("projected intermediate catalog snapshots preserve later fixture boundaries", () => {
   const unit4 = expectedCatalogAtBoundary(3);
   const gameAt4 = unit4.relations.find(item => item.name === "supplier_game_mappings");
@@ -230,6 +292,15 @@ test("projected intermediate catalog snapshots preserve later fixture boundaries
 });
 
 async function assertCandidateUnitBoundary(client, schema, boundary, unitIndex) {
+  const expectedCatalog = expectedCatalogAtBoundary(unitIndex);
+  const relationNames = expectedCatalog.relations.map(relation => relation.name);
+  const actualCatalog = await readCatalogSnapshot(client, schema, relationNames);
+  assert.deepEqual(
+    sortCatalogRelations(actualCatalog),
+    sortCatalogRelations(expectedCatalog),
+    "candidate boundary " + boundary.after +
+      " must match the complete projected PostgreSQL catalog (relations, columns, sequences, constraints, indexes, collations)"
+  );
   if (boundary.tables?.length) {
     const result = await client.query(
       "SELECT c.relname FROM pg_catalog.pg_class AS c " +
