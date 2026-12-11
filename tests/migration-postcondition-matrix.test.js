@@ -153,4 +153,8 @@ test("candidate rollback integration injects failure after every SQL statement b
     "the PostgreSQL test must prove every individual SQL statement was injected");
   assert.ok(integration.includes("exactly the cumulative migration-owned relation inventory"),
     "each of the 21 intermediate boundaries must match the exact cumulative table set");
+  assert.ok(integration.includes('tables: ["supplier_orders"]'),
+    "the supplier-order table must enter the cumulative relation set at WEB-034");
+  assert.ok(integration.includes("CANDIDATE_UNIT_BOUNDARIES[boundaryIndex], boundaryIndex"),
+    "both rollback retry and full fixture replay must identify the exact boundary index");
 });
