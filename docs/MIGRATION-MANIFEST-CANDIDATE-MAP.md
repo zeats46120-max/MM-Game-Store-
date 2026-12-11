@@ -33,8 +33,8 @@ No database was connected and no SQL was executed.
 | 12 | supplier-orders-attempt-history | WEB-029–WEB-034 | Base table/index, removal of old one-order constraint, attempt number, unique order-attempt index, history index. Requires legacy duplicate/preflight checks. |
 | 13 | supplier-order-outbox | OUT-001–OUT-003 | Existing helper transaction must become runner-owned; resolve `DEFAULT_MAX_ATTEMPTS` to the captured value 5 in canonical payload. |
 | 14 | customer-order-idempotency-and-reconciliation | WEB-035–WEB-037 | Idempotency table, reconciliation table, order index. |
-| 15 | supplier-package-mapping-index | WEB-038 | Standalone index payload; preserve exact index definition. |
-| 16 | packetup-webhook-inbox | PWI-001–PWI-002 | Schema only; no webhook execution or supplier API call. |
+| 15 | packetup-webhook-inbox | PWI-001–PWI-002 | Schema only; no webhook execution or supplier API call. |
+| 16 | supplier-package-mapping-index | WEB-038 | Standalone index payload; preserve exact index definition. |
 | 17 | supplier-provider-disabled-seed | WEB-039 | Insert missing HEXZ/PACKETUP/IMOTOP placeholders with `base_url=NULL` and `enabled=FALSE`; `ON CONFLICT(code) DO NOTHING` intentionally leaves existing provider rows unchanged. This does not disable already-existing providers. No credentials or external calls. |
 | 18 | wallet-schema-and-payment-method-seed | WAL-001–WAL-016 | Keep `pg_advisory_xact_lock(74125,1)` inside the same runner transaction client. Preserve legacy data and seed semantics. |
 | 19 | proof-retention-outboxes | PRT-001–PRT-005 | Schema only. Must not schedule cleanup, drain outboxes, delete local files, or delete R2 objects. |
