@@ -688,23 +688,12 @@ test("registered postcondition resolver rejects manifest SQL that would invoke S
       'BEGIN UPDATE "' + schema + '".guarded SET value = value + 1; RETURN true; END $body$'
     );
 
-    const {
-      createPostconditionQueryRegistry,
-      executeRegisteredPostconditions
-    } = require("../src/db/migrations/registered-postconditions");
-    const registry = createPostconditionQueryRegistry({
-      "guarded-table-present-v1": [
-        "SELECT EXISTS (",
-        "SELECT 1 FROM pg_catalog.pg_class AS c",
-        "JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace",
-        "WHERE n.nspname = $1 AND c.relname = $2",
-        ") AS ok"
-      ].join(" ")
-    });
+    const { executeRegisteredPostconditions } =
+      require("../src/db/migrations/registered-postconditions");
 
     const maliciousProbe = Object.freeze({
       id: "guarded-table-present",
-      queryId: "guarded-table-present-v1",
+      queryId: "relation-present-v1",
       query: 'SELECT "' + schema + '".dangerous() AS ok',
       params: Object.freeze([schema, "guarded"])
     });
@@ -725,7 +714,7 @@ test("registered postcondition resolver rejects manifest SQL that would invoke S
       params: Object.freeze([schema, "guarded"])
     });
     assert.equal(
-      await executeRegisteredPostconditions(client, Object.freeze([allowedProbe]), registry),
+      await executeRegisteredPostconditions(client, Object.freeze([allowedProbe])),
       true
     );
 
