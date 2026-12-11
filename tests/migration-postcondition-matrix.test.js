@@ -72,8 +72,8 @@ test("postcondition matrix remains explicitly provisional and forbids deriving r
     path.join(ROOT, "tests/startup-fixture-replay.postgres.integration.test.js"),
     "utf8"
   );
-  assert.match(integration, /function expectedCatalogAtBoundary\\(unitIndex\\)/);
-  assert.match(integration, /verifySchemaCatalog\\(\\{ client, schema, expected: expectedCatalog \\}\\)/);
+  assert.ok(integration.includes("function expectedCatalogAtBoundary(unitIndex)"));
+  assert.ok(integration.includes("verifySchemaCatalog({ client, schema, expected: expectedCatalog })"));
   assert.match(matrix, /Do not generate checksums, assign released migration IDs, connect to staging\/production/i);
 });
 
