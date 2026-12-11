@@ -199,6 +199,16 @@ function expectedCatalogAtBoundary(unitIndex) {
 }
 
 test("projected intermediate catalog snapshots preserve later fixture boundaries", () => {
+  const unit4 = expectedCatalogAtBoundary(3);
+  const gameAt4 = unit4.relations.find(item => item.name === "supplier_game_mappings");
+  const packageAt4 = unit4.relations.find(item => item.name === "supplier_package_mappings");
+  for (const mapping of [gameAt4, packageAt4]) {
+    assert.equal(mapping.columns.find(item => item.name.endsWith("_code")).notNull, true);
+    assert.ok(!mapping.columns.some(item => item.name.startsWith("supplier_catalog_")));
+    assert.ok(!mapping.constraints.some(item => item.name.includes("supplier_catalog_")));
+    assert.ok(!mapping.indexes.some(item => item.name.endsWith("_catalog_idx")));
+  }
+
   const unit10 = expectedCatalogAtBoundary(9);
   const gameMappings = unit10.relations.find(item => item.name === "supplier_game_mappings");
   const packageMappings = unit10.relations.find(item => item.name === "supplier_package_mappings");
