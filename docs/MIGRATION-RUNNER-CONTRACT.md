@@ -503,3 +503,8 @@ The URL parser validates an expected host/port/database fingerprint and requires
 ## Registered query runner candidate
 
 A separate `runRegisteredMigrations(options)` API now accepts only the v3 registered-query manifest, validates it before acquiring a connection, and executes fixed registry SQL during each migration transaction. The existing `runMigrations(options)` remains the v2 compatibility/candidate path and still accepts query-string postconditions. The registered path is not wired to web/worker startup or a production manifest loader. Readiness remains v2 and must be migrated before the two paths can share one reviewed release artifact.
+
+
+## Registered query readiness candidate
+
+`verifyRegisteredReadiness(options)` is available for the v3 manifest. It requires the same dedicated checked-out client across the transaction-read-only check, ledger read, and fixed registry probes; it rejects a writable session before ledger access. The legacy `verifyReadiness` remains v2/query-string based. No production route/startup callsite invokes the registered verifier.
