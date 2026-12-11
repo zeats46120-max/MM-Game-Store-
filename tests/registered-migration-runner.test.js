@@ -121,6 +121,7 @@ class RegisteredRunnerClient {
     if (normalized.startsWith("SELECT pg_catalog.pg_backend_pid() AS backend_pid, session_user::text AS session_user")) {
       return { rows: [{
         backend_pid: 42,
+        current_schema: "public",
         session_user: "mmgs_executor",
         current_user: this.probeRoleActive ? "mmgs_probe" : "mmgs_executor"
       }] };
