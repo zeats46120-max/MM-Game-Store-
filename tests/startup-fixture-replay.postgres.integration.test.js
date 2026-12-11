@@ -521,3 +521,124 @@ test("seed fixtures preserve existing pricing, payment, supplier provider and to
     await pool.end();
   }
 });
+
+
+test("package USD price migration preserves operator values and only backfills NULL rows", {
+  skip: !connectionString && "TEST_DATABASE_URL is required"
+}, async () => {
+  const pool = new Pool({ connectionString, max: 1 });
+  const client = await pool.connect();
+  const schema = "startup_package_price_" + crypto.randomBytes(6).toString("hex");
+  try {
+    await client.query("BEGIN");
+    await client.query('CREATE SCHEMA "' + schema + '"');
+    await client.query('SET LOCAL search_path TO "' + schema + '"');
+    await client.query(
+      "CREATE TABLE packages (" +
+      "id INTEGER PRIMARY KEY, price NUMERIC(18,2) NOT NULL, price_usd NUMERIC(10,2))"
+    );
+    await client.query(
+      "INSERT INTO packages(id,price,price_usd) VALUES " +
+      "(1,12000,9.99),(2,18000,NULL),(3,0,NULL)"
+    );
+
+    await client.query(PAYLOADS["WEB-005"]);
+    await client.query(PAYLOADS["WEB-006"]);
+    await client.query(PAYLOADS["WEB-007"]);
+
+    const columns = await client.query(
+      "SELECT data_type,is_nullable,numeric_precision,numeric_scale " +
+      "FROM information_schema.columns " +
+      "WHERE table_schema=$1 AND table_name='packages' AND column_name='price_usd'",
+      [schema]
+    );
+    assert.deepEqual(columns.rows, [{
+      data_type: "numeric",
+      is_nullable: "YES",
+      numeric_precision: 18,
+      numeric_scale: 6
+    }], "legacy price_usd remains nullable and converts to NUMERIC(18,6)");
+
+    const prices = await client.query(
+      "SELECT id,price_usd::text AS price_usd FROM packages ORDER BY id"
+    );
+    assert.deepEqual(prices.rows, [
+      { id: 1, price_usd: "9.990000" },
+      { id: 2, price_usd: "3.000000" },
+      { id: 3, price_usd: "0.000000" }
+    ], "only NULL USD prices are backfilled; existing operator values remain unchanged");
+  } finally {
+    await client.query("ROLLBACK").catch(() => {});
+    client.release();
+    await pool.end();
+  }
+});
+
+test("package USD price type-conversion failure rolls back and can be retried safely", {
+  skip: !connectionString && "TEST_DATABASE_URL is required"
+}, async () => {
+  const pool = new Pool({ connectionString, max: 1 });
+  const client = await pool.connect();
+  const schema = "startup_package_rollback_" + crypto.randomBytes(6).toString("hex");
+  try {
+    await client.query("CREATE SCHEMA \"" + schema + "\"");
+    await client.query('SET search_path TO "' + schema + '"');
+    await client.query(
+      "CREATE TABLE packages (" +
+      "id INTEGER PRIMARY KEY, price NUMERIC(18,2) NOT NULL, price_usd NUMERIC(20,8))"
+    );
+    await client.query(
+      "INSERT INTO packages(id,price,price_usd) VALUES (1,12000,123.45678901)," +
+      "(2,18000,99999999999999999999)"
+    );
+
+    await client.query("BEGIN");
+    await client.query(PAYLOADS["WEB-005"]);
+    await assert.rejects(
+      client.query(PAYLOADS["WEB-006"]),
+      /numeric field overflow|value overflows numeric format/i
+    );
+    await client.query("ROLLBACK");
+
+    let state = await client.query(
+      "SELECT data_type,numeric_precision,numeric_scale " +
+      "FROM information_schema.columns " +
+      "WHERE table_schema=$1 AND table_name='packages' AND column_name='price_usd'",
+      [schema]
+    );
+    assert.deepEqual(state.rows, [{
+      data_type: "numeric",
+      numeric_precision: 20,
+      numeric_scale: 8
+    }], "failed conversion must roll back the column type change");
+    let rows = await client.query(
+      "SELECT id,price_usd::text AS price_usd FROM packages ORDER BY id"
+    );
+    assert.deepEqual(rows.rows, [
+      { id: 1, price_usd: "123.45678901" },
+      { id: 2, price_usd: "99999999999999999999.00000000" }
+    ], "failed conversion must preserve all original values");
+
+    await client.query(
+      "UPDATE packages SET price_usd=12.5 WHERE id=2"
+    );
+    await client.query("BEGIN");
+    await client.query(PAYLOADS["WEB-005"]);
+    await client.query(PAYLOADS["WEB-006"]);
+    await client.query(PAYLOADS["WEB-007"]);
+    await client.query("COMMIT");
+
+    rows = await client.query(
+      "SELECT id,price_usd::text AS price_usd FROM packages ORDER BY id"
+    );
+    assert.deepEqual(rows.rows, [
+      { id: 1, price_usd: "123.456789" },
+      { id: 2, price_usd: "12.500000" }
+    ], "corrected data permits a clean retry with existing values preserved");
+  } finally {
+    await client.query("ROLLBACK").catch(() => {});
+    await client.query('DROP SCHEMA IF EXISTS "' + schema + '" CASCADE').catch(() => {});
+    client.release();
+    await pool.end();
+  }
+});
