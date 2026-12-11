@@ -144,7 +144,9 @@ async function applyOne(client, migration, schema) {
     transactionOpen = true;
     // Keep PostgreSQL built-ins ahead of the migration schema so a same-named
     // object in that schema cannot shadow trusted catalog functions during DDL.
-    await client.query("SET LOCAL search_path TO pg_catalog, " + validateSchema(schema) + ", pg_temp");
+    // Leave pg_catalog implicit: PostgreSQL searches it before the configured path,
+    // while the target schema remains first for unqualified CREATE statements.
+    await client.query("SET LOCAL search_path TO " + validateSchema(schema) + ", pg_temp");
     for (const payload of migration.payloads) {
       await client.query(payload);
     }
