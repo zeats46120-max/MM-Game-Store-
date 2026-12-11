@@ -60,3 +60,5 @@ These focused tests strengthen data-sensitive boundary evidence; they do not rep
 - Object-level candidate source: `tests/fixtures/readiness-schema-catalog-candidate.json` and PostgreSQL 16 replay snapshot.
 - Candidate ordering: `docs/MIGRATION-MANIFEST-CANDIDATE-MAP.md` and `tests/migration-candidate-map.test.js`.
 - No staging/production database was accessed or changed. No migration was applied or deployed.
+
+Statement-level rollback coverage now uses a dedicated SQL fixture lexer that respects single/double quoted values, nested block comments, line comments, and tagged/untagged dollar-quoted bodies. The PostgreSQL integration injects after each parsed statement across all 70 captured fixture payloads, checks rollback absence probes, then commits an exact full-unit retry. This does not create intermediate catalog snapshots or freeze the provisional candidate manifest.
