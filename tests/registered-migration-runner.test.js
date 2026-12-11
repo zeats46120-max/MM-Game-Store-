@@ -100,7 +100,7 @@ class RegisteredRunnerClient {
         rls_forced: false,
         can_select: true,
         can_insert: false,
-        can_update: false,
+        can_update: this.options.mutatingPrivilege === true,
         can_delete: false,
         can_truncate: false,
         can_reference: false,
@@ -277,6 +277,43 @@ test("registered readiness fails closed when the session is not read-only or a f
     probeRole: "mmgs_probe"
   });
   assert.equal(failedProbe.code, "SCHEMA_PROBE_FAILED");
+});
+
+test("registered runner rolls back before probing when the probe role can reach a SECURITY DEFINER function", async () => {
+  const client = new RegisteredRunnerClient({ securityDefiner: true });
+  await assert.rejects(
+    runRegisteredMigrations({
+      pool: makePool(client),
+      manifest: Object.freeze([makeMigration()]),
+      mode: "apply",
+      schema: "public",
+      probeRole: "mmgs_probe",
+      lockKey: LOCK_KEY_FOR_TESTS_ONLY
+    }),
+    /POSTCONDITION_PROBE_ROLE_PRIVILEGE_BOUNDARY_FAILED/
+  );
+  assert.equal(client.ledger.length, 0);
+  assert.equal(client.probeRoleActive, false);
+  assert.equal(client.events.some(event => event.sql.startsWith("SET LOCAL ROLE")), false);
+  assert.equal(client.events.some(event => event.sql === "ROLLBACK"), true);
+});
+
+test("registered runner rolls back when probe role has a mutating table privilege", async () => {
+  const client = new RegisteredRunnerClient({ mutatingPrivilege: true });
+  await assert.rejects(
+    runRegisteredMigrations({
+      pool: makePool(client),
+      manifest: Object.freeze([makeMigration()]),
+      mode: "apply",
+      schema: "public",
+      probeRole: "mmgs_probe",
+      lockKey: LOCK_KEY_FOR_TESTS_ONLY
+    }),
+    /POSTCONDITION_PROBE_RELATION_PRIVILEGE_BOUNDARY_FAILED/
+  );
+  assert.equal(client.ledger.length, 0);
+  assert.equal(client.probeRoleActive, false);
+  assert.equal(client.events.some(event => event.sql.startsWith("SET LOCAL ROLE")), false);
 });
 
 test("registered runner rejects legacy SQL-string manifests before opening a connection", async () => {
