@@ -598,3 +598,75 @@ test("PostgreSQL bigint and two-integer advisory lock key spaces do not overlap"
     await pool.end();
   }
 });
+
+
+test("fixed startup probe registry executes all seven reviewed queries against an isolated PostgreSQL schema", {
+  skip: !connectionString && "TEST_DATABASE_URL is required"
+}, async () => {
+  const pool = new Pool({ connectionString, max: 1 });
+  const schema = "startup_probe_registry_" + crypto.randomBytes(6).toString("hex");
+  const client = await pool.connect();
+  try {
+    await client.query('CREATE SCHEMA "' + schema + '"');
+    await client.query('SET search_path TO "' + schema + '"');
+    await client.query("CREATE TABLE customers(id INTEGER PRIMARY KEY)");
+    await client.query("CREATE TABLE games(id INTEGER PRIMARY KEY)");
+    await client.query("CREATE TABLE packages(id INTEGER PRIMARY KEY, price_usd NUMERIC NOT NULL)");
+    await client.query("CREATE TABLE orders(id INTEGER PRIMARY KEY)");
+    await client.query("CREATE TABLE store_settings(key TEXT PRIMARY KEY, value NUMERIC NOT NULL)");
+    await client.query("INSERT INTO store_settings(key, value) VALUES ('usd_mmk_rate', 6000), ('profit_margin_percent', 3.5)");
+    await client.query("CREATE TABLE supplier_providers(code TEXT PRIMARY KEY)");
+    await client.query("INSERT INTO supplier_providers(code) VALUES ('HEXZ'), ('PACKETUP'), ('IMOTOP')");
+    await client.query("CREATE TABLE wallet_payment_settings(payment_method TEXT PRIMARY KEY)");
+    await client.query("INSERT INTO wallet_payment_settings(payment_method) VALUES ('KBZPay'), ('WavePay')");
+    await client.query("CREATE TABLE game_topup_settings(game_id INTEGER PRIMARY KEY REFERENCES games(id))");
+    await client.query("INSERT INTO games(id) VALUES (1)");
+    await client.query("INSERT INTO packages(id, price_usd) VALUES (1, 1.00)");
+    await client.query("INSERT INTO game_topup_settings(game_id) VALUES (1)");
+
+    const {
+      BASELINE_RELATIONS,
+      getStartupProbeDefinition
+    } = require("../src/db/migrations/startup-probe-registry");
+    const { verifyBaselineRelations } = require("../src/db/migrations/baseline-probes");
+    const { verifyStartupDataInvariants } = require("../src/db/migrations/data-invariants");
+
+    assert.equal(await verifyBaselineRelations({ client, schema }), true);
+
+    const relationNames = [
+      ...BASELINE_RELATIONS,
+      "store_settings",
+      "supplier_providers",
+      "wallet_payment_settings",
+      "game_topup_settings"
+    ];
+    const params = [schema, relationNames];
+    const queryIds = [
+      "catalog-relations-v1",
+      "catalog-columns-v1",
+      "catalog-sequences-v1",
+      "catalog-constraints-v1",
+      "catalog-indexes-v1"
+    ];
+    for (const queryId of queryIds) {
+      const result = await client.query(getStartupProbeDefinition(queryId).query, params);
+      assert.ok(Array.isArray(result.rows), queryId + " must return catalog rows");
+      assert.ok(Array.isArray(result.fields) && result.fields.length > 0,
+        queryId + " must return the documented catalog projection");
+    }
+
+    assert.equal(
+      await verifyStartupDataInvariants(client, schema),
+      true,
+      "the fixed data-invariant query must verify the isolated target schema"
+    );
+  } finally {
+    try {
+      await client.query("RESET search_path");
+      await client.query('DROP SCHEMA IF EXISTS "' + schema + '" CASCADE');
+    } finally {
+      client.release();
+      await pool.end();
+    }
+  }
+});
