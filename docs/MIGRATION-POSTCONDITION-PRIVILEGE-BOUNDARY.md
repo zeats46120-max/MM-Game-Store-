@@ -37,6 +37,20 @@ This design is not automatically secure merely because it uses `SET LOCAL ROLE`.
 - Check that no role membership, PUBLIC ACL, default-privilege rule, ownership, or extension install silently expands the postcondition role's capabilities.
 - Verify the role remains non-owner and non-privileged after DDL, not just before it. A migration must not be able to grant itself a path that defeats the probe boundary.
 
+## Executable PostgreSQL 16 evidence added
+
+The workflow now runs `tests/migration-privilege-boundary.postgres.integration.test.js` against its disposable PostgreSQL 16 service. This is an adversarial proof of why the current SELECT-text filter and table-level SELECT grants are insufficient; it is **not** an implementation of the runner's privilege boundary.
+
+The test creates temporary executor/probe roles and an isolated schema, then verifies all of the following:
+
+- The probe role has the expected non-login, non-superuser, non-owner-style role attributes, and its PostgreSQL 16 membership edge has `SET TRUE` with `INHERIT FALSE`.
+- Direct UPDATE against a protected table is denied when the session has switched to the probe role and the role has only schema USAGE plus table SELECT.
+- A SECURITY DEFINER function whose default EXECUTE grant remains available to PUBLIC can nevertheless update that protected table when called by the probe role. This demonstrates a real privilege escape around table-only SELECT grants.
+- Database TEMP and function EXECUTE can be inherited through PUBLIC; revoking TEMP directly from the probe role does not remove the inherited PUBLIC grant.
+- The role switch and reset use a real executor login and the same checked-out PostgreSQL client/transaction.
+
+The test intentionally demonstrates the unsafe condition so the release gate cannot be mistaken for complete merely because direct DML is denied. Passing this test means the documented PostgreSQL behavior was reproduced; it does **not** mean the candidate runner is safe to cut over.
+
 ## Required disposable PostgreSQL 16 tests
 
 All tests must run only against a newly created disposable database or isolated schema. They must never use staging or production.
