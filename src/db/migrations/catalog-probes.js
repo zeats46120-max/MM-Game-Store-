@@ -5,7 +5,8 @@ const CATALOG_QUERIES = Object.freeze({
     "SELECT c.relname AS name, c.relkind AS kind, c.relpersistence AS persistence",
     "FROM pg_catalog.pg_class AS c",
     "JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace",
-    "WHERE n.nspname = $1 AND c.relname = ANY($2::text[])"
+    "WHERE n.nspname = $1 AND c.relname = ANY($2::text[])",
+    "ORDER BY c.relname"
   ].join(" "),
   columns: [
     "SELECT c.relname AS relation, a.attname AS name,",
