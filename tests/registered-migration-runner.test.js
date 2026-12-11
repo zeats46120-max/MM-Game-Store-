@@ -45,6 +45,7 @@ class RegisteredRunnerClient {
     this.locked = false;
     this.releaseError = undefined;
     this.transactionReadOnly = options.transactionReadOnly !== false;
+    this.probeRoleActive = false;
   }
 
   async query(sql, params = []) {
@@ -61,6 +62,64 @@ class RegisteredRunnerClient {
     if (normalized.startsWith('CREATE TABLE IF NOT EXISTS "public"."mmgs_schema_migrations"')) {
       this.ledgerExists = true;
       return { rows: [] };
+    }
+    if (normalized.includes("FROM pg_catalog.pg_roles AS r")) {
+      return { rows: [{
+        session_user: "mmgs_executor",
+        current_user: "mmgs_executor",
+        rolname: params[1],
+        rolcanlogin: false,
+        rolsuper: false,
+        rolcreatedb: false,
+        rolcreaterole: false,
+        rolreplication: false,
+        rolbypassrls: false,
+        rolinherit: false,
+        config_clean: true,
+        executor_can_set: true,
+        schema_usage: true,
+        schema_create: false,
+        database_create: false,
+        has_role_memberships: false,
+        owns_schema: false,
+        owns_relations: false,
+        owns_functions: false,
+        owns_types: false,
+        executable_security_definer: this.options.securityDefiner === true,
+        rls_enabled: false,
+        temp_name_collision: false
+      }] };
+    }
+    if (normalized.startsWith("SELECT c.relname, c.relkind")) {
+      return { rows: params[2].map(relname => ({
+        relname,
+        relkind: "r",
+        relpersistence: "p",
+        is_owner: false,
+        rls_enabled: false,
+        rls_forced: false,
+        can_select: true,
+        can_insert: false,
+        can_update: false,
+        can_delete: false,
+        can_truncate: false,
+        can_reference: false,
+        can_trigger: false
+      })) };
+    }
+    if (normalized.startsWith("SET LOCAL ROLE ")) {
+      this.probeRoleActive = true;
+      return { rows: [] };
+    }
+    if (normalized === "RESET ROLE") {
+      this.probeRoleActive = false;
+      return { rows: [] };
+    }
+    if (normalized === "SELECT session_user::text AS session_user, current_user::text AS current_user") {
+      return { rows: [{
+        session_user: "mmgs_executor",
+        current_user: this.probeRoleActive ? "mmgs_probe" : "mmgs_executor"
+      }] };
     }
     if (normalized.startsWith("SELECT current_setting('transaction_read_only')")) {
       return { rows: [{ read_only: this.transactionReadOnly }] };
@@ -136,6 +195,7 @@ test("registered runner validates v3 manifest before connect and executes only f
     manifest,
     mode: "apply",
     schema: "public",
+    probeRole: "mmgs_probe",
     lockKey: LOCK_KEY_FOR_TESTS_ONLY
   });
 
@@ -149,6 +209,13 @@ test("registered runner validates v3 manifest before connect and executes only f
   assert.equal(client.events.some(event => event.sql.includes("queryId")), false);
   assert.equal(client.locked, false);
   assert.equal(client.releaseError, undefined);
+  assert.equal(client.probeRoleActive, false);
+  const resetIndex = client.events.findIndex(event => event.sql === "RESET ROLE");
+  const ledgerInsertIndex = client.events.findIndex(event =>
+    event.sql.startsWith('INSERT INTO "public"."mmgs_schema_migrations"')
+  );
+  assert.ok(resetIndex >= 0 && resetIndex < ledgerInsertIndex,
+    "probe role must be reset before ledger insertion");
 });
 
 test("registered readiness uses the v3 manifest and the same checked-out read-only client", async () => {
@@ -163,7 +230,8 @@ test("registered readiness uses the v3 manifest and the same checked-out read-on
   const result = await verifyRegisteredReadiness({
     client,
     manifest: Object.freeze([migration]),
-    schema: "public"
+    schema: "public",
+    probeRole: "mmgs_probe"
   });
   assert.deepEqual(result, {
     ready: true,
@@ -189,7 +257,8 @@ test("registered readiness fails closed when the session is not read-only or a f
   const writable = await verifyRegisteredReadiness({
     client: writableClient,
     manifest: Object.freeze([migration]),
-    schema: "public"
+    schema: "public",
+    probeRole: "mmgs_probe"
   });
   assert.equal(writable.code, "READINESS_TRANSACTION_NOT_READ_ONLY");
   assert.equal(writableClient.events.some(event => event.sql.startsWith("SELECT to_regclass")), false);
@@ -204,7 +273,8 @@ test("registered readiness fails closed when the session is not read-only or a f
   const failedProbe = await verifyRegisteredReadiness({
     client: failedProbeClient,
     manifest: Object.freeze([migration]),
-    schema: "public"
+    schema: "public",
+    probeRole: "mmgs_probe"
   });
   assert.equal(failedProbe.code, "SCHEMA_PROBE_FAILED");
 });
@@ -242,6 +312,7 @@ test("registered runner rolls back and withholds the ledger row when a fixed pro
       manifest: Object.freeze([makeMigration()]),
       mode: "apply",
       schema: "public",
+      probeRole: "mmgs_probe",
       lockKey: LOCK_KEY_FOR_TESTS_ONLY
     }),
     /MIGRATION_SCHEMA_VERIFICATION_FAILED/
