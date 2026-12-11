@@ -28,4 +28,6 @@ test("target allowlisting is not treated as connected-server authentication", ()
   assert.ok(contract.includes("before advisory-lock acquisition and before any DDL"));
   assert.ok(review.includes("The pure parser now requires exact `sslmode=verify-full`"));
   assert.ok(review.includes("Connected target identity"));
+  assert.ok(contract.includes("requires an explicit `sslmode=verify-full` URL parameter"));
+  assert.ok(contract.includes("does not prove the actual pool/socket used that URL unchanged"));
 });
