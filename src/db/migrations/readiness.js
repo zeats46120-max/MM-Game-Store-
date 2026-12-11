@@ -1,9 +1,13 @@
 "use strict";
 
-const { validateMigrationManifest } = require("./manifest-utils");
+const {
+  validateMigrationManifest,
+  validateRegisteredMigrationManifest
+} = require("./manifest-utils");
 const { readLedger, compareLedgerToManifest, validateSchema } = require("./runner");
 const { assertReadOnlyQuery, createReadOnlyClient } = require("./read-only-client");
 const { executePostconditions } = require("./postconditions");
+const { executeRegisteredPostconditions } = require("./registered-postconditions");
 
 function findMissingPostcondition(manifest) {
   if (!Array.isArray(manifest)) return null;
@@ -33,7 +37,7 @@ function findMissingPostcondition(manifest) {
   return null;
 }
 
-async function verifyReadiness(options) {
+async function verifyReadinessWithContract(options, validateManifest, executeProbes) {
   const { client, manifest, schema } = options || {};
   let readonlyClient;
 
@@ -46,7 +50,7 @@ async function verifyReadiness(options) {
         migrationVersion: missingProbe.migrationVersion
       });
     }
-    validateMigrationManifest(manifest);
+    validateManifest(manifest);
     validateSchema(schema);
     if (!client || typeof client.query !== "function" || typeof client.release !== "function") {
       throw new TypeError("READINESS_DEDICATED_CLIENT_REQUIRED");
@@ -75,7 +79,7 @@ async function verifyReadiness(options) {
     }
 
     for (const migration of manifest) {
-      const result = await executePostconditions(readonlyClient, migration.postconditions);
+      const result = await executeProbes(client, readonlyClient, migration.postconditions);
       if (result !== true) {
         return Object.freeze({
           ready: false,
@@ -99,8 +103,25 @@ async function verifyReadiness(options) {
   }
 }
 
+function verifyReadiness(options) {
+  return verifyReadinessWithContract(
+    options,
+    validateMigrationManifest,
+    (_client, readonlyClient, probes) => executePostconditions(readonlyClient, probes)
+  );
+}
+
+function verifyRegisteredReadiness(options) {
+  return verifyReadinessWithContract(
+    options,
+    validateRegisteredMigrationManifest,
+    (client, _readonlyClient, probes) => executeRegisteredPostconditions(client, probes)
+  );
+}
+
 module.exports = Object.freeze({
   assertReadOnlyQuery,
   createReadOnlyClient,
-  verifyReadiness
+  verifyReadiness,
+  verifyRegisteredReadiness
 });
