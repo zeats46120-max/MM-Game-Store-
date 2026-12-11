@@ -62,7 +62,9 @@ class RegisteredRunnerClient {
       this.ledgerExists = true;
       return { rows: [] };
     }
-    if (normalized.startsWith("SELECT current_setting('transaction_read_only')")) {\n      return { rows: [{ read_only: this.transactionReadOnly }] };\n    }\n    if (normalized === "SELECT 1") return { rows: [{ "?column?": 1 }] };\n    if (normalized.startsWith("SELECT to_regclass")) {
+    if (normalized.startsWith("SELECT current_setting('transaction_read_only')")) {
+      return { rows: [{ read_only: this.transactionReadOnly }] };
+    }\n    if (normalized === "SELECT 1") return { rows: [{ "?column?": 1 }] };\n    if (normalized.startsWith("SELECT to_regclass")) {
       return { rows: [{ present: this.ledgerExists }] };
     }
     if (normalized.startsWith("SELECT version::text AS version")) {
