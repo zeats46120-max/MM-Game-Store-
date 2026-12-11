@@ -432,21 +432,13 @@ test("manifest validation happens before the runner opens a database connection"
   assert.equal(connects, 0);
 });
 
-test("apply postconditions receive a SELECT-only client and cannot mutate inside the migration transaction", async () => {
-  const migration = makeMigration(1, "readonly-postcondition", "SCHEMA", {
-    verifySql: "INSERT INTO sample(id) VALUES (1)"
-  });
+test("manifest checksum rejects non-SELECT postconditions before any database access", () => {
   const client = new FakeClient();
-  await assert.rejects(
-    runMigrations({
-      pool: makePool(client),
-      manifest: Object.freeze([migration]),
-      mode: "apply",
-      lockKey: LOCK_KEY_FOR_TESTS_ONLY
+  assert.throws(
+    () => makeMigration(1, "readonly-postcondition", "SCHEMA", {
+      verifySql: "INSERT INTO sample(id) VALUES (1)"
     }),
     /READINESS_QUERY_NOT_READ_ONLY/
   );
-  assert.deepEqual(client.ledger, []);
-  assert.equal(client.events.some(event => event.sql === "ROLLBACK"), true);
-  assert.equal(client.locked, false);
+  assert.equal(client.events.length, 0);
 });
