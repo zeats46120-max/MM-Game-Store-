@@ -1,6 +1,6 @@
 "use strict";
 
-const { assertReadOnlyQuery, createReadOnlyClient } = require("./read-only-client");
+const { assertReadOnlyQuery } = require("./read-only-client");
 const { freezePostconditions, validatePostconditions } = require("./postconditions");
 
 const QUERY_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -86,8 +86,7 @@ async function executeRegisteredPostconditions(client, probes, registry) {
     throw new TypeError("A read-only PostgreSQL query client is required");
   }
   const resolved = resolveRegisteredPostconditions(probes, registry);
-  const readonlyClient = createReadOnlyClient(client);
-  return require("./postconditions").executePostconditions(readonlyClient, resolved);
+  return require("./postconditions").executePostconditions(client, resolved);
 }
 
 module.exports = Object.freeze({
