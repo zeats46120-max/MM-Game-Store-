@@ -10,6 +10,7 @@ const map = fs.readFileSync(path.join(ROOT, "docs/MIGRATION-MANIFEST-CANDIDATE-M
 const matrix = fs.readFileSync(path.join(ROOT, "docs/MIGRATION-POSTCONDITION-CANDIDATE-MATRIX.md"), "utf8");
 const inline = require("./fixtures/startup-inline-sql.json");
 const helper = require("./fixtures/startup-helper-sql.json");
+const schemaCandidate = require("./fixtures/readiness-schema-catalog-candidate.json");
 
 function expandIds(value) {
   const result = [];
@@ -196,4 +197,55 @@ test("candidate replay compares every original row and column in altered migrati
     assert.ok(integration.includes("const " + name + " = await client.query"),
       "repeat fixture replay must compare full seed row " + name);
   }
+});
+
+test("every existing-table ALTER fixture maps to explicit synthetic row-preservation evidence", () => {
+  const integration = fs.readFileSync(
+    path.join(ROOT, "tests/startup-fixture-replay.postgres.integration.test.js"),
+    "utf8"
+  );
+  const actual = Object.fromEntries(schemaCandidate.alterStatements.map(item => {
+    const match = /\\bALTER\\s+TABLE\\s+([a-z_][a-z0-9_]*)/i.exec(item.sql);
+    assert.ok(match, item.fixtureId + " must identify its ALTER TABLE target");
+    return [item.fixtureId, match[1]];
+  }));
+  assert.deepEqual(actual, {
+    "WEB-005": "packages",
+    "WEB-006": "packages",
+    "WEB-019": "store_package_price_history",
+    "WEB-020": "store_package_price_history",
+    "WEB-023": "supplier_game_mappings",
+    "WEB-024": "supplier_game_mappings",
+    "WEB-026": "supplier_package_mappings",
+    "WEB-027": "supplier_package_mappings",
+    "WEB-031": "supplier_orders",
+    "WEB-032": "supplier_orders",
+    "WEB-041": "game_topup_settings",
+    "WAL-005": "wallet_deposits",
+    "WAL-006": "wallet_deposits",
+    "WAL-009": "wallet_withdrawals",
+    "WAL-013": "wallet_transactions",
+    "WAL-014": "wallet_transactions",
+    "PRT-002": "proof_deletion_outbox"
+  }, "the source-derived ALTER target inventory must remain complete and stable");
+
+  assert.ok(integration.includes("async function captureBaselineData(client)"));
+  assert.ok(integration.includes("assertBaselineDataUnchanged("),
+    "package rows must be compared as complete baseline snapshots");
+  for (const table of [
+    "store_package_price_history",
+    "supplier_game_mappings",
+    "supplier_package_mappings",
+    "wallet_deposits",
+    "wallet_transactions",
+    "wallet_withdrawals",
+    "game_topup_settings"
+  ]) {
+    assert.ok(integration.includes('captureExistingRows(client, "' + table + '"'),
+      "every altered migration-owned table must have full-row snapshot evidence: " + table);
+  }
+  assert.ok(integration.includes("originalLegacyRows") && integration.includes("preservedLegacyRows"),
+    "supplier_orders must compare all original columns after its ALTER sequence");
+  assert.ok(integration.includes('test("proof deletion outbox column migration preserves all pre-existing legacy rows"'),
+    "proof_deletion_outbox must exercise its legacy no-column path");
 });
