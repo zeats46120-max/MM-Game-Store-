@@ -66,6 +66,7 @@ class RegisteredRunnerClient {
     if (normalized.includes("FROM pg_catalog.pg_roles AS r")) {
       return { rows: [{
         backend_pid: 42,
+        current_schema: "public",
         session_user: "mmgs_executor",
         current_user: "mmgs_executor",
         rolname: params[1],
@@ -123,6 +124,9 @@ class RegisteredRunnerClient {
         session_user: "mmgs_executor",
         current_user: this.probeRoleActive ? "mmgs_probe" : "mmgs_executor"
       }] };
+    }
+    if (normalized.startsWith("SELECT pg_catalog.current_schema()::text AS schema")) {
+      return { rows: [{ schema: "public", backend_pid: 42 }] };
     }
     if (normalized.startsWith("SELECT current_setting('transaction_read_only')")) {
       return { rows: [{ read_only: this.transactionReadOnly }] };
