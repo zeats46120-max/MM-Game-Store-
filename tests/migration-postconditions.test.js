@@ -97,6 +97,11 @@ test("postcondition validation rejects malformed, mutable, duplicate, and access
     id: "Bad_ID", query: "SELECT true AS ok", params: Object.freeze([])
   }))), /stable kebab-case/);
   assert.throws(() => validatePostconditions(probes(probe("bad id"))), /stable kebab-case/);
+  assert.throws(() => validatePostconditions(probes(Object.freeze({
+    query: "SELECT true AS ok",
+    id: "non-canonical-order",
+    params: Object.freeze([])
+  }))), /non-canonical keys/);
   assert.throws(() => validatePostconditions(probes(probe("bad-query", "DELETE FROM t"))), /READINESS_QUERY_NOT_READ_ONLY/);
   assert.throws(() => validatePostconditions(probes(probe("multi", "SELECT 1; SELECT 2"))), /READINESS_QUERY_NOT_READ_ONLY/);
   assert.throws(() => validatePostconditions(probes(probe("unbound", "SELECT $1::int AS ok"))), /placeholders must match/);
