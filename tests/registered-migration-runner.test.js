@@ -174,7 +174,7 @@ test("registered readiness uses the v3 manifest and the same checked-out read-on
   assert.ok(statements.indexOf("SELECT current_setting('transaction_read_only')::boolean AS read_only") <
     statements.indexOf("SELECT to_regclass($1) IS NOT NULL AS present"));
   assert.ok(statements.some(sql => sql.startsWith("SELECT EXISTS (")));
-  assert.equal(client.events.some(event => /^(INSERT|UPDATE|DELETE|CREATE|ALTER|DROP)\\b/i.test(event.sql)), false);
+  assert.equal(client.events.some(event => /^(INSERT|UPDATE|DELETE|CREATE|ALTER|DROP)\b/i.test(event.sql)), false);
 });
 
 test("registered readiness fails closed when the session is not read-only or a fixed probe fails", async () => {
