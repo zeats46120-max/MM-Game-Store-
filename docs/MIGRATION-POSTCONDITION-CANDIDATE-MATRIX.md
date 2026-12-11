@@ -94,3 +94,9 @@ The complete source scan classified the remaining captured payloads as schema/ca
 ### Explicit scope boundary
 
 This is a complete inventory of direct row-changing SQL in the 70 captured startup payloads and a map to the focused preservation tests found at this head. It is **not** a complete before/after row snapshot of every pre-existing application table, does not cover unknown live triggers/rules/extensions, and does not prove that an unknown live database matches the synthetic baseline. Existing rows affected by type conversion, future schema drift, and operational effects from unknown database objects still require an independently reviewed read-only preflight and an approved baseline-preservation plan. Do not interpret this inventory as approval to freeze the manifest or apply migrations.
+
+## Additional existing-row preservation evidence — 2026-12-11
+
+The disposable-PostgreSQL 70-fixture replay now seeds a representative pre-existing row in `store_package_price_history` immediately after WEB-017 creates the relation and before WEB-019/WEB-020 alter it. At the WEB-020 boundary, the test checks the original package reference/title, game name, old/new USD and MMK prices, and old/new supplier-cost values are unchanged. It also checks that WEB-019's added `change_source` receives its expected default (`supplier_auto`) and `old_package_title` remains NULL, while WEB-020 has relaxed the two supplier-cost columns to nullable without rewriting the seeded values.
+
+This adds an actual before/after row-preservation assertion for that schema-evolution path. It does not convert the broader matrix into a complete snapshot of every pre-existing row in every application table; the remaining focused evidence and gaps above still apply.
