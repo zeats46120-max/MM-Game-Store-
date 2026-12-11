@@ -16,6 +16,7 @@ const postconditionsSource = read("src/db/migrations/postconditions.js");
 const startupProbeRegistry = read("src/db/migrations/startup-probe-registry.js");
 const startupProbeRegistryTests = read("tests/migration-startup-probe-registry.test.js");
 const registeredPostconditions = read("src/db/migrations/registered-postconditions.js");
+const probeRoleGuardSource = read("src/db/migrations/probe-role-guard.js");
 const registeredPostconditionsTests = read("tests/registered-postconditions.test.js");
 const registeredManifestTests = read("tests/registered-manifest-utils.test.js");
 const manifestSource = read("src/db/migrations/manifest-utils.js");
@@ -77,9 +78,18 @@ test("migration verifier identity is data-only, checksummed, and shared by apply
   ]) assert.ok(registeredPostconditions.includes('"' + id + '"'));
   assert.ok(registeredPostconditions.includes("function validateQueryParams(queryId, params)"));
   assert.ok(registeredPostconditions.includes("function snapshotParams(value)"));
-  assert.ok(registeredPostconditions.includes('typeof client.release !== "function"'));
-  assert.ok(registeredPostconditionsTests.includes("reject Pool-shaped clients before issuing SQL"));
   assert.ok(registeredPostconditionsTests.includes("manifest probes cannot smuggle SQL alongside a query ID"));
+  assert.ok(probeRoleGuardSource.includes("function executeRegisteredPostconditionsAsRole(client, probes, options)"));
+  assert.ok(probeRoleGuardSource.includes("PROBE_ROLE_AUDIT_SQL"));
+  assert.ok(probeRoleGuardSource.includes("PROBE_RELATION_PRIVILEGE_SQL"));
+  assert.ok(probeRoleGuardSource.includes("executable_security_definer"));
+  assert.ok(probeRoleGuardSource.includes("has_table_privilege"));
+  assert.ok(probeRoleGuardSource.includes("SET LOCAL ROLE"));
+  assert.ok(probeRoleGuardSource.includes("RESET ROLE"));
+  assert.ok(registeredRunnerTests.includes("registered runner rolls back before probing when the probe role can reach a SECURITY DEFINER function"));
+  assert.ok(registeredRunnerTests.includes("registered runner rolls back when probe role has a mutating table privilege"));
+  assert.ok(privilegeBoundaryIntegration.includes("registered postcondition probes switch to a restricted role and reject PUBLIC SECURITY DEFINER access"));
+
   assert.ok(registeredPostconditionsTests.includes("fixed catalog and startup data query IDs resolve only to module-owned SELECT templates"));
   assert.ok(manifestSource.includes("mmgs-migration-checksum-v3"));
   assert.ok(manifestSource.includes("function canonicalRegisteredMigrationBytes(migration)"));
