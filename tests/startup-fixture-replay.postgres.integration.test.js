@@ -210,6 +210,8 @@ test("each of the 21 provisional candidate units rolls back atomically and retri
   const flattened = CANDIDATE_UNIT_FIXTURE_GROUPS.flat();
   assert.equal(flattened.length, 70);
   assert.equal(new Set(flattened).size, 70);
+  assert.deepEqual(flattened, candidate.executionOrder,
+    "21 rollback/retry groups must preserve the exact 70-fixture startup interleaving");
 
   const pool = new Pool({ connectionString, max: 1 });
   const schema = "candidate_unit_retry_" + crypto.randomBytes(6).toString("hex");
@@ -230,6 +232,8 @@ test("each of the 21 provisional candidate units rolls back atomically and retri
       const ids = CANDIDATE_UNIT_FIXTURE_GROUPS[index];
       const boundary = CANDIDATE_UNIT_BOUNDARIES[index];
       const probe = CANDIDATE_UNIT_ROLLBACK_PROBES[index][0];
+      assert.equal(ids[ids.length - 1], boundary.after,
+        "candidate unit fixture group must end at its declared boundary");
 
       const applyGroup = async () => {
         if (ids[0] === "WAL-001") {
