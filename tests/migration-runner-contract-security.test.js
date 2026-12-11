@@ -65,7 +65,7 @@ test("migration verifier identity is data-only, checksummed, and shared by apply
   assert.ok(registeredPostconditions.includes("const POSTCONDITION_QUERY_REGISTRY = createPostconditionQueryRegistry"));
   assert.ok(registeredPostconditions.includes("probe.queryId"));
   assert.ok(registeredPostconditions.includes('typeof client.release !== "function"'));
-  assert.ok(registeredPostconditionsTests.includes("reject Pool-shaped registered postcondition clients"));
+  assert.ok(registeredPostconditionsTests.includes("reject Pool-shaped clients before issuing SQL"));
   assert.ok(registeredPostconditionsTests.includes("manifest probes cannot smuggle SQL alongside a query ID"));
   assert.ok(registeredPostconditionsTests.includes("execute only module-owned SQL"));
   assert.ok(review.includes("Registered postcondition resolver prototype — review required"));
