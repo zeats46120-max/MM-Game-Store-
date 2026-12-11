@@ -152,7 +152,7 @@ test("SQL fixture splitter preserves semicolons inside strings, comments and dol
   ]);
 });
 
-async function assertCandidateUnitBoundary(client, schema, boundary) {
+async function assertCandidateUnitBoundary(client, schema, boundary, unitIndex) {
   if (boundary.tables?.length) {
     const result = await client.query(
       "SELECT c.relname FROM pg_catalog.pg_class AS c " +
@@ -245,6 +245,19 @@ async function assertCandidateUnitBoundary(client, schema, boundary) {
     assert.deepEqual(result.rows[0].server_options, []);
     assert.equal(result.rows[0].server_label, "Server ID");
   }
+  const expectedRelations = CANDIDATE_UNIT_BOUNDARIES
+    .slice(0, unitIndex + 1)
+    .flatMap(item => item.tables || [])
+    .sort();
+  const actualRelations = await client.query(
+    "SELECT tablename FROM pg_catalog.pg_tables " +
+    "WHERE schemaname=$1 AND tablename NOT IN ('customers','orders','games','packages') " +
+    "ORDER BY tablename",
+    [schema]
+  );
+  assert.deepEqual(actualRelations.rows.map(row => row.tablename), expectedRelations,
+    "candidate boundary " + boundary.after + " must have exactly the cumulative migration-owned relation inventory");
+
 }
 
 
@@ -386,7 +399,7 @@ test("each of the 21 provisional candidate units rolls back atomically and retri
       await applyGroup();
       await client.query("COMMIT");
 
-      await assertCandidateUnitBoundary(client, schema, boundary);
+      await assertCandidateUnitBoundary(client, schema, boundary, index);
     }
     const expectedStatementFailures = CANDIDATE_UNIT_FIXTURE_GROUPS.flat()
       .reduce((count, fixtureId) => count + splitSqlStatements(PAYLOADS[fixtureId]).length, 0);
