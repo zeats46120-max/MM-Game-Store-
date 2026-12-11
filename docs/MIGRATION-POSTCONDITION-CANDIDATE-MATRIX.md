@@ -41,6 +41,8 @@ This matrix translates the provisional 21-unit map into explicit object/data exp
 5. Focused disposable-PostgreSQL pre/post tests cover data preservation and prohibited operational effects for data-sensitive units 3, 12, 17, 18, 20 and 21 (details in Additional disposable-PostgreSQL data-preservation evidence). Candidate-unit rollback/retry is exercised for all 21 groups at the transaction boundary. Full catalog snapshots are now compared at all 21 boundaries; complete data-row snapshots and independent source review remain outstanding.
 6. This matrix is a review checklist, not a callback implementation. Do not generate checksums, assign released migration IDs, connect to staging/production, wire startup, or enable a CLI solely from this document.
 
+At every candidate boundary, the replay also asserts that the synthetic pre-existing `customers`, `orders`, and `games` rows remain byte-for-byte represented by their original `id` values, and that the baseline `packages` row retains its original `price=6000.00`. Before candidate unit 3, `packages.price_usd` must not exist; from unit 3 onward, it must equal `1.000000` while the original MMK price remains unchanged. These assertions run in both the normal replay and the per-unit rollback/retry boundary checks. They validate the disposable synthetic baseline only and do not claim a live database's complete baseline schema or data has been reviewed.
+
 ## Additional disposable-PostgreSQL data-preservation evidence
 
 The replay integration suite now includes focused pre-existing-data and retry cases for the data-sensitive candidates:
