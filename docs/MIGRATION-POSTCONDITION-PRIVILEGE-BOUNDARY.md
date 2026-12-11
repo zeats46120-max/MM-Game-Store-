@@ -250,3 +250,6 @@ The relation privilege audit follows `pg_inherits` recursively. Foreign-table pa
 
 
 The role audit also verifies `current_schema()` equals the explicit target schema before switching roles. The registered readiness verifier sets `SET LOCAL search_path TO <target>, pg_temp` only after confirming `transaction_read_only=true`, then checks the resulting current schema and backend PID. It therefore requires the caller to supply a checked-out client already inside an explicit read-only transaction; if `SET LOCAL` does not take effect, the schema/role identity checks fail closed.
+
+
+Registry semantic format was bumped to `mmgs-code-owned-postcondition-registry-v4` when startup-data equality operators were pinned to `pg_catalog` and relation probes were restricted to durable ordinary/partitioned tables (`relkind r/p`, persistence `p/u`). Since the checksum v3 tuple binds this registry-format identifier, any future SQL semantic change must bump the registry format again.
