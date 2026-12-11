@@ -168,3 +168,15 @@ A code-owned registry now exists at `src/db/migrations/startup-probe-registry.js
 The existing `baseline-probes.js`, `catalog-probes.js`, and `data-invariants.js` helpers now obtain their SQL from these fixed registry entries. The data-invariant query accepts only a validated schema identifier and quotes it before interpolation. A dedicated test pins the exact registry ID set, rejects unknown IDs, verifies the fixed catalog queries remain read-only/parameterized, and rejects unsafe schema identifiers.
 
 **Scope limitation — the apply-time manifest path is still NOT IMPLEMENTED.** This registry currently centralizes the existing startup verification helpers only. `postconditions.js`, `manifest-utils.js`, and `runner.js` still accept and execute manifest-provided `query` SQL strings for per-migration postconditions. The seven helper IDs have not yet been integrated into the manifest/checksum format, and they do not cover all migration-by-migration schema states. Do not treat this partial registry as closing the arbitrary-SQL privilege escape or as satisfying the release gate. A separate, reviewed finite registry/DSL is still required for every migration postcondition before apply-time execution can be considered safe.
+
+
+## Registered postcondition resolver prototype — 2026-12-11
+
+A separate candidate module, `src/db/migrations/registered-postconditions.js`, now provides a strict code-owned query-ID resolver:
+
+- Registry definitions are accepted only as a plain object of stable kebab-case IDs mapped to static SQL strings; each SQL string passes the existing read-only query validator.
+- Manifest-side probe shape is exactly `{ id, queryId, params }`; arbitrary `query` text or unknown IDs are rejected before the database client is queried.
+- The resolver substitutes the fixed code-owned SQL for each query ID, then delegates result validation and execution to the existing boolean postcondition engine.
+- Unit tests cover registry immutability, unknown-ID rejection, SQL smuggling rejection, accessor rejection, non-read-only SQL rejection, and execution of only the registry SQL.
+
+**This is a resolver prototype, not yet the migration runner's active execution path.** The current `postconditions.js`, `manifest-utils.js`, and `runner.js` still validate and execute manifest-supplied `query` strings. No migration descriptors/checksums have been converted to `queryId`; no complete per-unit query inventory has been frozen. The resolver API must be independently reviewed and then wired into a new manifest/checksum format before it can be considered an enforcement boundary. The existing SECURITY DEFINER privilege escape remains a release blocker.
