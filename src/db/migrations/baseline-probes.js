@@ -1,29 +1,10 @@
 "use strict";
 
-const BASELINE_RELATIONS = Object.freeze([
-  "customers",
-  "games",
-  "packages",
-  "orders"
-]);
-
-const BASELINE_QUERY = [
-  "SELECT c.relname AS name, c.relkind AS kind, c.relpersistence AS persistence,",
-  "a.attname AS column_name, a.attnotnull AS not_null,",
-  "EXISTS (",
-  "  SELECT 1 FROM pg_catalog.pg_index AS ix",
-  "  WHERE ix.indrelid = c.oid AND ix.indisunique AND ix.indisvalid",
-  "    AND ix.indisready AND ix.indislive AND ix.indpred IS NULL AND ix.indexprs IS NULL AND ix.indnkeyatts = 1",
-  "    AND ix.indkey[0] = a.attnum",
-  ") AS has_unique_key",
-  "FROM pg_catalog.pg_class AS c",
-  "JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace",
-  "JOIN pg_catalog.pg_attribute AS a ON a.attrelid = c.oid",
-  "WHERE n.nspname = $1 AND c.relname = ANY($2::text[])",
-  "  AND c.relkind IN ('r', 'p') AND c.relpersistence IN ('p', 'u')",
-  "  AND a.attname = 'id' AND a.attnum > 0 AND NOT a.attisdropped",
-  "ORDER BY c.relname"
-].join(" ");
+const {
+  BASELINE_RELATIONS,
+  BASELINE_QUERY,
+  getStartupProbeDefinition
+} = require("./startup-probe-registry");
 
 async function verifyBaselineRelations({ client, schema }) {
   if (!client || typeof client.query !== "function" ||
@@ -31,7 +12,8 @@ async function verifyBaselineRelations({ client, schema }) {
     throw new TypeError("A query client and explicit schema name are required");
   }
 
-  const result = await client.query(BASELINE_QUERY, [schema, BASELINE_RELATIONS]);
+  const query = getStartupProbeDefinition("baseline-relations-v1").query;
+  const result = await client.query(query, [schema, BASELINE_RELATIONS]);
   if (!Array.isArray(result?.rows) || result.rows.length !== BASELINE_RELATIONS.length) {
     return false;
   }
