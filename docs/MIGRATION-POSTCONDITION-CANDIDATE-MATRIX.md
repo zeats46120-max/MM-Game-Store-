@@ -118,3 +118,11 @@ This supplements the existing wallet transaction/refund-ledger and wallet balanc
 The disposable-PostgreSQL candidate-unit replay seeds an existing REFUND wallet transaction immediately after WAL-007 creates the table and before WAL-013/WAL-014 replace the transaction-type check constraint. At the WAL-016 boundary, the test verifies customer, type, amount, reference, and description remain unchanged. The complete 70-fixture replay repeats the assertion after all later startup fixtures, including ORF-002 refund-ledger backfill, to confirm that the original wallet transaction is neither rewritten nor removed.
 
 This is a focused synthetic row-preservation assertion; it does not replace a complete snapshot of all live wallet_transactions rows or prove that an unknown live database contains only transaction types accepted by the replacement constraint.
+
+## Complete catalog assertions at every candidate-unit boundary — 2026-12-11
+
+The disposable-PostgreSQL replay now captures and compares the full projected catalog at all 21 candidate-unit boundaries, not only selected table/index/column names. Each boundary comparison covers relation kind and persistence; every column's type, nullability, identity/generated flags, default expression and collation metadata; owned sequence definition and ownership; complete constraint definitions and validation/deferrability flags; and index definitions plus valid/ready/live/unique/primary/exclusion/nulls-not-distinct flags.
+
+The expected intermediate states are projected from the checked-in terminal PostgreSQL 16 replay snapshot, with explicit reverse-projection rules for the later supplier-game/package mapping column, nullability, foreign-key and index changes. The integration test compares those projections against live catalog queries on the disposable PostgreSQL instance. It is strong intermediate-boundary regression coverage, but it is not a second independent catalog capture or evidence about an unknown live database.
+
+Latest verified head 757c859f9ab91f11765e78c1e100f81fd27abdd8: the candidate-unit rollback/retry test, complete 70-fixture replay, all 21 full catalog boundary comparisons, and the website syntax workflow passed.
