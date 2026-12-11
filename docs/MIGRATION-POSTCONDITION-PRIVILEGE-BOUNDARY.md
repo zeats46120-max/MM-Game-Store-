@@ -176,6 +176,7 @@ A separate candidate module, `src/db/migrations/registered-postconditions.js`, n
 
 - Registry definitions are accepted only as a plain object of stable kebab-case IDs mapped to static SQL strings; each SQL string passes the existing read-only query validator.
 - Manifest-side probe shape is exactly `{ id, queryId, params }`; arbitrary `query` text or unknown IDs are rejected before the database client is queried.
+- Resolver execution requires a checked-out client exposing both `query()` and `release()`, rejecting Pool-shaped clients before any SQL.
 - The resolver substitutes the fixed code-owned SQL for each query ID, then delegates result validation and execution to the existing boolean postcondition engine.
 - Unit tests cover registry immutability, unknown-ID rejection, SQL smuggling rejection, accessor rejection, non-read-only SQL rejection, and execution of only the registry SQL.
 
