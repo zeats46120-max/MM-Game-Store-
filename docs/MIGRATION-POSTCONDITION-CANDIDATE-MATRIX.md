@@ -62,3 +62,5 @@ These focused tests strengthen data-sensitive boundary evidence; they do not rep
 - No staging/production database was accessed or changed. No migration was applied or deployed.
 
 Statement-level rollback coverage now uses a dedicated SQL fixture lexer that respects single/double quoted values, nested block comments, line comments, and tagged/untagged dollar-quoted bodies. The PostgreSQL integration injects after each parsed statement across all 70 captured fixture payloads, checks rollback absence probes, then commits an exact full-unit retry. This does not create intermediate catalog snapshots or freeze the provisional candidate manifest.
+
+The PostgreSQL boundary replay additionally compares the exact cumulative set of migration-owned relations after each of the 21 candidate units, excluding only the four synthetic baseline relations (`customers`, `orders`, `games`, `packages`). This catches both missing relations and relations appearing before their candidate boundary. It is an intermediate relation-inventory snapshot only; complete per-boundary column, constraint, index, sequence, collation, and data snapshots remain outstanding.
