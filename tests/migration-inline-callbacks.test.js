@@ -10,6 +10,7 @@ test("inline executor runs each of the 42 WEB fixture statements exactly on the 
   for (const fixture of fixtures.fixtures) {
     const calls = [];
     const client = {
+      release() {},
       async query(sql) {
         calls.push(sql);
         return { rowCount: 0, rows: [] };
@@ -22,7 +23,7 @@ test("inline executor runs each of the 42 WEB fixture statements exactly on the 
 
 test("inline executor rejects helper and unknown fixture IDs without querying", async () => {
   let calls = 0;
-  const client = { async query() { calls += 1; } };
+  const client = { release() {}, async query() { calls += 1; } };
   for (const id of ["OUT-001", "WAL-001", "WEB-000", "WEB-999", "__proto__", "toString"]) {
     await assert.rejects(applyInlineStartupStatement(client, id), {
       name: "TypeError",
@@ -35,6 +36,19 @@ test("inline executor rejects helper and unknown fixture IDs without querying", 
 test("inline executor requires a caller-owned transaction client", async () => {
   await assert.rejects(applyInlineStartupStatement(null, "WEB-001"), {
     name: "TypeError",
-    message: "A caller-owned PostgreSQL transaction client is required"
+    message: "A checked-out PostgreSQL client with query() and release() is required"
   });
+});
+
+test("inline executor rejects a pool object without a checked-out client release capability", async () => {
+  let calls = 0;
+  await assert.rejects(applyInlineStartupStatement({
+    async query() { calls += 1; },
+    connect() {},
+    end() {}
+  }, "WEB-001"), {
+    name: "TypeError",
+    message: "A checked-out PostgreSQL client with query() and release() is required"
+  });
+  assert.equal(calls, 0);
 });
