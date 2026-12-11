@@ -67,6 +67,6 @@ test("postcondition matrix covers the same 70 fixture IDs exactly once as the ca
 
 test("postcondition matrix remains explicitly provisional and forbids deriving runtime authority from documentation", () => {
   assert.match(matrix, /NOT a frozen manifest, executable probe set, or authorization/i);
-  assert.match(matrix, /final replay catalog is not sufficient to prove intermediate migration boundaries/i);
+  assert.match(matrix, /boundary smoke assertions, not complete intermediate catalog snapshots/i);
   assert.match(matrix, /Do not generate checksums, assign released migration IDs, connect to staging\/production/i);
 });
