@@ -247,3 +247,6 @@ The startup-data invariant registry query explicitly qualifies equality operator
 
 
 The relation privilege audit follows `pg_inherits` recursively. Foreign-table partitions, descendants outside the target schema, RLS-enabled descendants, ownership by the probe role, or mutation grants on any descendant cause preflight rejection before `SET LOCAL ROLE`. A unit regression covers a foreign-table descendant.
+
+
+The role audit also verifies `current_schema()` equals the explicit target schema before switching roles. The registered readiness verifier sets `SET LOCAL search_path TO <target>, pg_temp` only after confirming `transaction_read_only=true`, then checks the resulting current schema and backend PID. It therefore requires the caller to supply a checked-out client already inside an explicit read-only transaction; if `SET LOCAL` does not take effect, the schema/role identity checks fail closed.
