@@ -213,3 +213,46 @@ test("HTTP upload preserves an S3 object when the deposit insert outcome is ambi
     await fs.rm(directory, { recursive: true, force: true });
   }
 });
+
+
+test("HTTP upload preserves a local proof file when the deposit insert outcome is ambiguous", async () => {
+  const directory = await tempDirectory();
+  let depositInsertAttempted = false;
+  try {
+    await withUploadServer({
+      directory,
+      pool: {
+        async query(sql) {
+          if (sql.startsWith("INSERT INTO wallet_deposits")) {
+            depositInsertAttempted = true;
+            const error = new Error("connection lost after commit");
+            error.code = "ECONNRESET";
+            throw error;
+          }
+          return { rowCount: 1, rows: [] };
+        }
+      },
+      proofRuntime: {
+        async storeUpload({ file }) {
+          const localPath = path.join(directory, "preserved-proof.jpg");
+          await fs.rename(file.path, localPath);
+          return { reference: "preserved-proof.jpg", localPath, objectKey: null };
+        }
+      },
+      proofStorage: null,
+      enqueueOrphan: async () => assert.fail("local upload must not enqueue an S3 orphan")
+    }, async base => {
+      const response = await fetch(base + "/api/customer/wallet/deposits", {
+        method: "POST",
+        body: form()
+      });
+      assert.equal(response.status, 500);
+    });
+    assert.equal(depositInsertAttempted, true);
+    const files = await fs.readdir(directory);
+    assert.deepEqual(files, ["preserved-proof.jpg"]);
+    assert.deepEqual(await fs.readFile(path.join(directory, "preserved-proof.jpg")), JPEG);
+  } finally {
+    await fs.rm(directory, { recursive: true, force: true });
+  }
+});
