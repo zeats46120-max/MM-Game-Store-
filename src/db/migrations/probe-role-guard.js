@@ -18,7 +18,7 @@ const STARTUP_DATA_RELATIONS = Object.freeze([
 ]);
 
 const PROBE_ROLE_AUDIT_SQL = [
-  "SELECT pg_catalog.pg_backend_pid() AS backend_pid, session_user::text AS session_user, current_user::text AS current_user,",
+  "SELECT pg_catalog.pg_backend_pid() AS backend_pid, pg_catalog.current_schema()::text AS current_schema, session_user::text AS session_user, current_user::text AS current_user,",
   "r.rolname, r.rolcanlogin, r.rolsuper, r.rolcreatedb, r.rolcreaterole,",
   "r.rolreplication, r.rolbypassrls, r.rolinherit, r.rolconfig IS NULL AS config_clean,",
   "pg_catalog.pg_has_role(session_user, r.oid, 'SET') AS executor_can_set,",
@@ -97,6 +97,7 @@ function assertRoleAudit(row, schema, probeRole) {
   const expected = row &&
     Number.isInteger(row.backend_pid) &&
     row.session_user === row.current_user &&
+    row.current_schema === schema &&
     row.rolname === probeRole &&
     row.rolcanlogin === false &&
     row.rolsuper === false &&
