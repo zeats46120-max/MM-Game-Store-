@@ -3,15 +3,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
-  createPostconditionQueryRegistry,
+  POSTCONDITION_QUERY_REGISTRY,
   resolveRegisteredPostconditions,
   executeRegisteredPostconditions
 } = require("../src/db/migrations/registered-postconditions");
-
-const REGISTRY = createPostconditionQueryRegistry({
-  "table-present-v1": "SELECT $1::boolean AS ok",
-  "row-count-valid-v1": "SELECT ($1::integer >= 0) AS ok"
-});
 
 function probe(queryId, params = []) {
   return Object.freeze({
@@ -21,85 +16,72 @@ function probe(queryId, params = []) {
   });
 }
 
-test("code-owned postcondition registry is frozen and resolves only registered query IDs", () => {
-  assert.equal(Object.isFrozen(REGISTRY), true);
-  assert.equal(Object.getPrototypeOf(REGISTRY), null);
-  const resolved = resolveRegisteredPostconditions(
-    Object.freeze([probe("table-present-v1", [true])]),
-    REGISTRY
+test("postcondition query registry is module-owned, frozen, and contains only fixed SQL", () => {
+  assert.equal(Object.isFrozen(POSTCONDITION_QUERY_REGISTRY), true);
+  assert.equal(Object.getPrototypeOf(POSTCONDITION_QUERY_REGISTRY), null);
+  assert.deepEqual(Reflect.ownKeys(POSTCONDITION_QUERY_REGISTRY), ["relation-present-v1"]);
+  assert.match(
+    POSTCONDITION_QUERY_REGISTRY["relation-present-v1"].query,
+    /^SELECT EXISTS \( SELECT 1 FROM pg_catalog\.pg_class/
   );
-  assert.equal(resolved[0].query, "SELECT $1::boolean AS ok");
-  assert.deepEqual(resolved[0].params, [true]);
   assert.throws(
     () => resolveRegisteredPostconditions(
-      Object.freeze([probe("attacker-query-v1")]),
-      REGISTRY
+      Object.freeze([probe("attacker-query-v1")])
     ),
     /POSTCONDITION_QUERY_ID_UNKNOWN/
+  );
+  assert.throws(
+    () => resolveRegisteredPostconditions(
+      Object.freeze([probe("relation-present-v1", ["public", "packages"])]),
+      Object.freeze(Object.create(null))
+    ),
+    /Only the module-owned/
   );
 });
 
 test("manifest probes cannot smuggle SQL alongside a query ID", () => {
   const malicious = Object.freeze({
     id: "required-condition",
-    queryId: "table-present-v1",
+    queryId: "relation-present-v1",
     query: "SELECT pg_catalog.set_config('x', 'y', false)",
-    params: Object.freeze([])
+    params: Object.freeze(["public", "packages"])
   });
   assert.throws(
-    () => resolveRegisteredPostconditions(Object.freeze([malicious]), REGISTRY),
+    () => resolveRegisteredPostconditions(Object.freeze([malicious])),
     /only id, queryId and params/
   );
 });
 
-test("registry bounds the number of fixed query definitions and SQL bytes", () => {
-  assert.throws(
-    () => createPostconditionQueryRegistry({
-      "oversized-query-v1": "SELECT " + "x".repeat(16 * 1024) + " AS ok"
-    }),
-    /own SQL string values/
-  );
-  const many = {};
-  for (let index = 0; index < 257; index += 1) {
-    many["fixed-query-" + index] = "SELECT true AS ok";
-  }
-  assert.throws(
-    () => createPostconditionQueryRegistry(many),
-    /stable query IDs only/
-  );
-});
-
 test("registered postcondition arrays reject holes and extra properties", () => {
-  const extended = [probe("table-present-v1")];
+  const extended = [probe("relation-present-v1", ["public", "packages"])];
   Object.defineProperty(extended, "unreviewed", { value: true, enumerable: true });
   Object.freeze(extended);
   assert.throws(
-    () => resolveRegisteredPostconditions(extended, REGISTRY),
+    () => resolveRegisteredPostconditions(extended),
     /no extra array properties/
   );
   const sparse = new Array(1);
   Object.freeze(sparse);
   assert.throws(
-    () => resolveRegisteredPostconditions(sparse, REGISTRY),
+    () => resolveRegisteredPostconditions(sparse),
     /no extra array properties/
   );
 });
 
-test("registry construction rejects non-read-only SQL and mutable/accessor definitions", () => {
-  assert.throws(
-    () => createPostconditionQueryRegistry({
-      "dangerous-query-v1": "SELECT pg_catalog.set_config('x', 'y', false)"
-    }),
-    /READINESS_QUERY_NOT_READ_ONLY/
+test("registered probes resolve to fixed SQL and retain only validated parameters", () => {
+  const resolved = resolveRegisteredPostconditions(
+    Object.freeze([probe("relation-present-v1", ["public", "packages"])])
   );
-  const accessor = {};
-  Object.defineProperty(accessor, "table-present-v1", {
-    enumerable: true,
-    get() { return "SELECT true AS ok"; }
-  });
+  assert.equal(resolved[0].query, POSTCONDITION_QUERY_REGISTRY["relation-present-v1"].query);
+  assert.deepEqual(resolved[0].params, ["public", "packages"]);
+  assert.equal(Object.isFrozen(resolved), true);
+  assert.equal(Object.isFrozen(resolved[0]), true);
+  assert.equal(Object.isFrozen(resolved[0].params), true);
   assert.throws(
-    () => createPostconditionQueryRegistry(accessor),
-    /own SQL string values/
+    () => resolveRegisteredPostconditions(
+      Object.freeze([probe("relation-present-v1", ["public", "packages", 1])])
+    ),
+    /placeholders must match/
   );
 });
 
@@ -111,15 +93,14 @@ test("registered postconditions reject Pool-shaped clients before issuing SQL", 
   await assert.rejects(
     executeRegisteredPostconditions(
       poolLike,
-      Object.freeze([probe("table-present-v1", [true])]),
-      REGISTRY
+      Object.freeze([probe("relation-present-v1", ["public", "packages"])])
     ),
     /checked-out PostgreSQL client/
   );
   assert.equal(queryCalls, 0);
 });
 
-test("registered postconditions execute only the code-owned SQL and require a boolean true result", async () => {
+test("registered postconditions execute only module-owned SQL and require a boolean true result", async () => {
   const events = [];
   const client = {
     release() {},
@@ -133,12 +114,11 @@ test("registered postconditions execute only the code-owned SQL and require a bo
   };
   const ok = await executeRegisteredPostconditions(
     client,
-    Object.freeze([probe("table-present-v1", [true])]),
-    REGISTRY
+    Object.freeze([probe("relation-present-v1", ["public", "packages"])])
   );
   assert.equal(ok, true);
   assert.deepEqual(events, [{
-    sql: "SELECT $1::boolean AS ok",
-    params: [true]
+    sql: POSTCONDITION_QUERY_REGISTRY["relation-present-v1"].query,
+    params: ["public", "packages"]
   }]);
 });
