@@ -112,3 +112,9 @@ The full 70-fixture replay uses the same pre-existing PACKETUP provider values, 
 The disposable-PostgreSQL candidate-unit replay now seeds an existing approved KBZPay deposit immediately after WAL-004 creates `wallet_deposits`, before WAL-005/WAL-006 drop and recreate the status check constraint. At the WAL-016 boundary, the test verifies customer, amount, payment method, proof reference, status, reviewed timestamp, and rejection reason are unchanged. The row uses an existing status (`Approved`) accepted by both the original and replacement constraints.
 
 This supplements the existing wallet transaction/refund-ledger and wallet balance preservation assertions. It remains a representative synthetic row, not a complete snapshot of live wallet deposit history.
+
+## Existing wallet-transaction preservation — 2026-12-11
+
+The disposable-PostgreSQL candidate-unit replay seeds an existing REFUND wallet transaction immediately after WAL-007 creates the table and before WAL-013/WAL-014 replace the transaction-type check constraint. At the WAL-016 boundary, the test verifies customer, type, amount, reference, and description remain unchanged. The complete 70-fixture replay repeats the assertion after all later startup fixtures, including ORF-002 refund-ledger backfill, to confirm that the original wallet transaction is neither rewritten nor removed.
+
+This is a focused synthetic row-preservation assertion; it does not replace a complete snapshot of all live wallet_transactions rows or prove that an unknown live database contains only transaction types accepted by the replacement constraint.
