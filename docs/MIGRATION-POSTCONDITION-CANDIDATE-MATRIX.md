@@ -169,3 +169,7 @@ A fresh scan of all 70 captured SQL payloads finds exactly six direct row-changi
 The regression suite now derives the target relation from each captured payload and pins the exact six-fixture map. Any new direct INSERT/UPDATE fixture changes the expected map and forces explicit review. This inventory describes direct DML only; schema changes and implicit effects (defaults, constraints, triggers, sequences, and foreign-key actions) require separate catalog and behavior checks.
 
 Limit: these fixtures are disposable synthetic cases. They do not prove all possible production row distributions, trigger behavior, unknown historical schemas, or live-data compatibility.
+
+## Readiness transaction-mode guard — 2026-12-11
+
+`verifyReadiness()` now checks `current_setting('transaction_read_only')::boolean` through its SELECT-only query wrapper before reading the migration ledger. A writable transaction returns `READINESS_TRANSACTION_NOT_READ_ONLY` without attempting ledger or schema probes. Unit and disposable-PostgreSQL integration tests cover the negative and positive cases. This defense-in-depth check supplements, and does not replace, the required least-privilege SELECT-only database role.
