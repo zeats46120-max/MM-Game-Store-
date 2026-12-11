@@ -87,6 +87,8 @@ test("startup data invariant query pins equality operators to pg_catalog", () =>
 test("registered catalog query parameters reject malformed identifiers and invalid catalog flags", () => {
   const invalid = [
     ["relation-shape-v1", ["public", "packages", "DELETE", "p"]],
+    ["relation-shape-v1", ["public", "packages", "v", "p"]],
+    ["relation-shape-v1", ["public", "packages", "r", "t"]],
     ["column-definition-v1", ["public", "packages", "id;DROP", "bigint", true, "", "", null, null, null, null, null]],
     ["constraint-definition-v1", ["public", "packages", "x", "z", "x", true, false, false, false]],
     ["index-definition-v1", ["public", "packages", "x", "x", true, true, true, true, 1, false, false]],
