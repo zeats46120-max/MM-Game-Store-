@@ -661,9 +661,16 @@ test("fixed startup probe registry executes all seven reviewed queries against a
       "the fixed data-invariant query must verify the isolated target schema"
     );
   } finally {
+    if (transactionOpen) {
+      try { await client.query("ROLLBACK"); } catch {}
+    }
     try {
       await client.query("RESET search_path");
       await client.query('DROP SCHEMA IF EXISTS "' + schema + '" CASCADE');
+      if (roleCreated) {
+        await client.query("REVOKE " + probeId + " FROM CURRENT_USER");
+        await client.query("DROP ROLE " + probeId);
+      }
     } finally {
       client.release();
       await pool.end();
@@ -676,11 +683,19 @@ test("registered postcondition catalog and data probes execute on PostgreSQL 16 
   skip: !connectionString && "TEST_DATABASE_URL is required"
 }, async () => {
   const pool = new Pool({ connectionString, max: 1 });
-  const schema = "registered_catalog_" + crypto.randomBytes(6).toString("hex");
+  const suffix = crypto.randomBytes(6).toString("hex");
+  const schema = "registered_catalog_" + suffix;
+  const probeRole = "mmgs_registry_reader_" + suffix;
+  const probeId = '"' + probeRole + '"';
   const client = await pool.connect();
+  let roleCreated = false;
+  let transactionOpen = false;
   try {
-    const { executeRegisteredPostconditions } =
-      require("../src/db/migrations/registered-postconditions");
+    const { executeRegisteredPostconditionsAsRole } =
+      require("../src/db/migrations/probe-role-guard");
+    await client.query("CREATE ROLE " + probeId + " NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT");
+    roleCreated = true;
+    await client.query("GRANT " + probeId + " TO CURRENT_USER WITH INHERIT FALSE, SET TRUE");
     await client.query('CREATE SCHEMA "' + schema + '"');
     await client.query('SET search_path TO "' + schema + '", pg_temp');
     await client.query('CREATE TABLE catalog_probe (id INTEGER NOT NULL)');
@@ -701,6 +716,10 @@ test("registered postcondition catalog and data probes execute on PostgreSQL 16 
     await client.query('INSERT INTO packages(id, price_usd) VALUES (1, 1.25)');
     await client.query('INSERT INTO games(id) VALUES (1)');
     await client.query('INSERT INTO game_topup_settings(game_id) VALUES (1)');
+    await client.query("GRANT USAGE ON SCHEMA \"" + schema + "\" TO " + probeId);
+    await client.query("GRANT SELECT ON ALL TABLES IN SCHEMA \"" + schema + "\" TO " + probeId);
+    await client.query("BEGIN");
+    transactionOpen = true;
 
     const indexResult = await client.query(
       "SELECT pg_catalog.pg_get_indexdef(i.indexrelid, 0, true) AS definition " +
@@ -719,7 +738,9 @@ test("registered postcondition catalog and data probes execute on PostgreSQL 16 
       Object.freeze({ id: "owned-sequence-definition", queryId: "owned-sequence-definition-v1", params: Object.freeze([schema, "catalog_probe", "id", "catalog_probe_id_seq", "bigint", "1", "1", "1", "9223372036854775807", "1", false, "a"]) }),
       Object.freeze({ id: "startup-data-invariants", queryId: "startup-data-invariants-v1", params: Object.freeze([schema]) })
     ]);
-    assert.equal(await executeRegisteredPostconditions(client, probes), true);
+    assert.equal(await executeRegisteredPostconditionsAsRole(client, probes, { schema, probeRole }), true);
+    await client.query("COMMIT");
+    transactionOpen = false;
   } finally {
     try {
       await client.query("RESET search_path");
@@ -747,7 +768,7 @@ test("registered postcondition resolver rejects manifest SQL that would invoke S
       'BEGIN UPDATE "' + schema + '".guarded SET value = value + 1; RETURN true; END $body$'
     );
 
-    const { executeRegisteredPostconditions } =
+    const { resolveRegisteredPostconditions } =
       require("../src/db/migrations/registered-postconditions");
 
     const maliciousProbe = Object.freeze({
@@ -757,7 +778,7 @@ test("registered postcondition resolver rejects manifest SQL that would invoke S
       params: Object.freeze([schema, "guarded"])
     });
     await assert.rejects(
-      executeRegisteredPostconditions(client, Object.freeze([maliciousProbe])),
+      resolveRegisteredPostconditions(Object.freeze([maliciousProbe])),
       /only id, queryId and params/
     );
 
@@ -772,10 +793,9 @@ test("registered postcondition resolver rejects manifest SQL that would invoke S
       queryId: "relation-present-v1",
       params: Object.freeze([schema, "guarded"])
     });
-    assert.equal(
-      await executeRegisteredPostconditions(client, Object.freeze([allowedProbe])),
-      true
-    );
+    const resolvedAllowedProbe = resolveRegisteredPostconditions(Object.freeze([allowedProbe]));
+    assert.equal(resolvedAllowedProbe.length, 1);
+    assert.match(resolvedAllowedProbe[0].query, /^SELECT EXISTS/);
 
     const finalState = await client.query('SELECT value FROM "' + schema + '".guarded');
     assert.deepEqual(finalState.rows, [{ value: 0 }],
