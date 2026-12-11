@@ -90,8 +90,8 @@ test("manifest validator rejects checksum drift, missing declarative probes, and
   const valid = makeMigration(1, "sample-schema");
   const drifted = Object.freeze({ ...valid, payloads: Object.freeze(["DROP TABLE sample"]) });
   assert.throws(() => validateMigrationManifest(Object.freeze([drifted])), /checksum does not match/);
-  const noVerify = Object.freeze({ ...valid, verify: undefined });
-  assert.throws(() => validateMigrationManifest(Object.freeze([noVerify])), /verify\(client\) postcondition callback is required/);
+  const noPostconditions = Object.freeze({ ...valid, postconditions: undefined });
+  assert.throws(() => validateMigrationManifest(Object.freeze([noPostconditions])), /Postconditions must be a non-empty frozen array/);
   assert.throws(() => computeMigrationChecksum({
     version: 0,
     name: "bad name",
