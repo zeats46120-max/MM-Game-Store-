@@ -410,16 +410,22 @@ test("registered runner rejects unsafe probe-role identifiers before opening a c
 test("registered runner rejects probes bound to a different schema before switching roles", async () => {
   const client = new RegisteredRunnerClient();
   const migration = makeMigration();
-  const wrongSchema = Object.freeze([Object.freeze({
-    ...migration,
+  const descriptor = {
+    version: migration.version,
+    name: migration.name,
+    transactional: migration.transactional,
+    payloads: migration.payloads,
     postconditions: Object.freeze([
       Object.freeze({
         id: "required-condition",
         queryId: "relation-present-v1",
         params: Object.freeze(["other_schema", "packages"])
       })
-    ]),
-    checksum: "0".repeat(64)
+    ])
+  };
+  const wrongSchema = Object.freeze([Object.freeze({
+    ...descriptor,
+    checksum: computeRegisteredMigrationChecksum(descriptor)
   })]);
   await assert.rejects(
     runRegisteredMigrations({
@@ -430,7 +436,7 @@ test("registered runner rejects probes bound to a different schema before switch
       probeRole: "mmgs_probe",
       lockKey: LOCK_KEY_FOR_TESTS_ONLY
     }),
-    /checksum/i
+    /REGISTERED_PROBE_SCHEMA_MISMATCH/
   );
   assert.equal(client.events.some(event => event.sql.startsWith("SET LOCAL ROLE")), false);
 });
