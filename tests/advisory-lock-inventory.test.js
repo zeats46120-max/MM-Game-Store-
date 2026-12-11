@@ -118,3 +118,16 @@ test("migration session lock SQL remains parameterized and receives an explicit 
   assert.doesNotMatch(source, /pg_advisory_(?:un)?lock\(\s*\d/);
   assert.doesNotMatch(source, /(?:MIGRATION_LOCK_KEY|DEFAULT_LOCK_KEY)\s*=/);
 });
+
+
+test("proposed migration lock namespace remains unused by reviewed production source", () => {
+  const files = listSourceFiles(root);
+  for (const file of files) {
+    const source = fs.readFileSync(file.absolute, "utf8");
+    assert.doesNotMatch(
+      source,
+      /\bpg_(?:try_)?advisory_(?:xact_)?(?:lock|unlock)(?:_shared)?\s*\(\s*74126\s*,\s*1\b/i,
+      "proposed migration lock pair (74126, 1) must not be claimed by " + file.relative
+    );
+  }
+});
