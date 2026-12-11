@@ -451,10 +451,10 @@ test("all 21 generated candidate rollback probes are unique single-statement rea
   assert.equal(CANDIDATE_UNIT_ROLLBACK_PROBES.length, 21);
   assert.equal(new Set(CANDIDATE_UNIT_ROLLBACK_PROBES).size, 21);
   for (const probe of CANDIDATE_UNIT_ROLLBACK_PROBES) {
-    assert.match(probe, /^SELECT\\b/i);
-    assert.match(probe, /\\sAS absent$/i);
+    assert.match(probe, /^SELECT\b/i);
+    assert.match(probe, /\sAS absent$/i);
     assert.doesNotMatch(probe,
-      /;|--|\\/\\*|\\*\\/|\\b(?:INSERT|UPDATE|DELETE|MERGE|ALTER|CREATE|DROP|TRUNCATE|GRANT|REVOKE|CALL|DO|COPY|LOCK|SET)\\b/i);
+      /;|--|\/\*|\*\/|\b(?:INSERT|UPDATE|DELETE|MERGE|ALTER|CREATE|DROP|TRUNCATE|GRANT|REVOKE|CALL|DO|COPY|LOCK|SET)\b/i);
   }
 });
 
