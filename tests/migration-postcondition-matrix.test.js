@@ -205,7 +205,7 @@ test("every existing-table ALTER fixture maps to explicit synthetic row-preserva
     "utf8"
   );
   const actual = Object.fromEntries(schemaCandidate.alterStatements.map(item => {
-    const match = /\\bALTER\\s+TABLE\\s+([a-z_][a-z0-9_]*)/i.exec(item.sql);
+    const match = /\bALTER\s+TABLE\s+([a-z_][a-z0-9_]*)/i.exec(item.sql);
     assert.ok(match, item.fixtureId + " must identify its ALTER TABLE target");
     return [item.fixtureId, match[1]];
   }));
