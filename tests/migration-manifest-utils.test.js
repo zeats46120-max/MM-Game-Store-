@@ -66,6 +66,7 @@ test("canonical manifest JSON bytes parse into a deeply frozen validated manifes
   const item = makeMigration(1, "json-loaded-schema");
   const bytes = Buffer.from(JSON.stringify([item]), "utf8");
   const manifest = parseMigrationManifestJson(bytes);
+  bytes.fill(0);
   assert.equal(validateMigrationManifest(manifest), true);
   assert.equal(Object.isFrozen(manifest), true);
   assert.equal(Object.isFrozen(manifest[0]), true);
