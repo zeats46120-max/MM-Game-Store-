@@ -3,7 +3,7 @@
 const { assertReadOnlyQuery } = require("./read-only-client");
 const { freezePostconditions } = require("./postconditions");
 
-const REGISTRY_FORMAT = "mmgs-code-owned-postcondition-registry-v3";
+const REGISTRY_FORMAT = "mmgs-code-owned-postcondition-registry-v4";
 const IDENTIFIER = /^[a-z_][a-z0-9_]{0,62}$/;
 const SYSTEM_SCHEMA = value => value.startsWith("pg_") || value === "information_schema";
 
@@ -42,7 +42,7 @@ const POSTCONDITION_QUERY_REGISTRY = createPostconditionQueryRegistry({
     "SELECT 1 FROM pg_catalog.pg_class AS c",
     "JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace",
     "WHERE n.nspname = $1 AND c.relname = $2",
-    "AND c.relkind IN ('r', 'p', 'v', 'm', 'f')",
+    "AND c.relkind IN ('r', 'p')",
     ") AS ok"
   ].join(" "),
   "relation-shape-v1": [
@@ -170,8 +170,8 @@ function validateQueryParams(queryId, params) {
       return;
     case "relation-shape-v1":
       if (params.length !== 4 || !schemaRelation() ||
-          !["r", "p", "v", "m", "f", "S"].includes(params[2]) ||
-          !["p", "u", "t", "x"].includes(params[3])) break;
+          !["r", "p"].includes(params[2]) ||
+          !["p", "u"].includes(params[3])) break;
       return;
     case "column-definition-v1":
       if (params.length !== 12 || !schemaRelation() || !validRelation(params[2]) ||
