@@ -112,13 +112,13 @@ function verifyReadiness(options) {
 }
 
 function verifyRegisteredReadiness(options) {
-  const { schema } = validateProbeRoleOptions(options);
+  let schema;
   let searchPathPrepared = false;
   return verifyReadinessWithContract(
     options,
     manifest => {
       validateRegisteredMigrationManifest(manifest);
-      validateProbeRoleOptions(options);
+      ({ schema } = validateProbeRoleOptions(options));
     },
     async (client, _readonlyClient, probes) => {
       if (!searchPathPrepared) {
