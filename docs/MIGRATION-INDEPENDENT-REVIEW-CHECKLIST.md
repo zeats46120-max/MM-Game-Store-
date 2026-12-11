@@ -123,3 +123,6 @@ This is still not the runner's active path: the manifest/checksum schema remains
 
 
 - A separate `runRegisteredMigrations` candidate now consumes the v3 query-ID manifest and invokes only the module-owned registry executor. Verify pre-connect validation, checksum v3 binding, rollback/no-ledger on false results, and that no manifest SQL string reaches the database. The legacy v2 runner and readiness verifier remain query-string based; no startup callsite uses the registered runner.
+
+
+- Review `verifyRegisteredReadiness` for v3 manifest validation, same-session transaction-read-only enforcement, ledger integrity, and fixed registry probe execution. The legacy verifier remains v2/query-string based, and no production readiness route invokes the new candidate.
