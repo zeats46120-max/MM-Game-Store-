@@ -23,9 +23,9 @@ test("manifest freeze is blocked until verifier implementation identity is cover
 test("target allowlisting is not treated as connected-server authentication", () => {
   assert.ok(contract.includes("does not resolve DNS, pin the resulting address, or authenticate the connected server's database identity"));
   assert.ok(contract.includes("connected database identity must be checked before acquiring the migration lock or issuing DDL"));
-  assert.ok(contract.includes("without validating its value"));
-  assert.ok(contract.includes("equivalent to PostgreSQL `sslmode=verify-full`"));
+  assert.ok(contract.includes("require the exact `sslmode=verify-full` query value"));
+  assert.ok(contract.includes("actual `pg.Pool` was constructed from that exact URL without a conflicting `ssl` override"));
   assert.ok(contract.includes("before advisory-lock acquisition and before any DDL"));
-  assert.ok(review.includes("current parser does not constrain the `sslmode` value"));
+  assert.ok(review.includes("The pure parser now requires exact `sslmode=verify-full`"));
   assert.ok(review.includes("Connected target identity"));
 });
