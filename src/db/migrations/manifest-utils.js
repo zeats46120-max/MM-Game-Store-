@@ -74,6 +74,24 @@ function validatePayloadFields(migration) {
 
 function canonicalMigrationBytes(migration) {
   validatePayloadFields(migration);
+  assertPlainDataProperties(
+    migration,
+    ["version", "name", "transactional", "payloads", "postconditions"],
+    "Migration checksum descriptor"
+  );
+  const checksumKeys = new Set([
+    "version", "name", "transactional", "payloads", "postconditions", "checksum"
+  ]);
+  for (const key of Reflect.ownKeys(migration)) {
+    if (typeof key !== "string" || !checksumKeys.has(key)) {
+      throw new TypeError("Migration checksum descriptor contains an unsupported field");
+    }
+    const descriptor = Object.getOwnPropertyDescriptor(migration, key);
+    if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value") ||
+        descriptor.enumerable !== true) {
+      throw new TypeError("Migration checksum descriptor must contain own enumerable data properties");
+    }
+  }
   validatePostconditions(migration.postconditions);
   const postconditions = migration.postconditions.map(probe => [
     probe.id,
