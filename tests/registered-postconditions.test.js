@@ -9,7 +9,11 @@ const {
   executeRegisteredPostconditions
 } = registeredPostconditions;
 
-function probeWithParams(queryId, params) {\n  return Object.freeze({ id: "required-condition", queryId, params });\n}\n\nfunction probe(queryId, params = []) {
+function probeWithParams(queryId, params) {
+  return Object.freeze({ id: "required-condition", queryId, params });
+}
+
+function probe(queryId, params = []) {
   return Object.freeze({
     id: "required-condition",
     queryId,
