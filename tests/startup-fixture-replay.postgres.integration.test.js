@@ -447,6 +447,17 @@ const CANDIDATE_UNIT_ROLLBACK_PROBES = Object.freeze(
 );
 
 
+test("all 21 generated candidate rollback probes are unique single-statement read-only checks", () => {
+  assert.equal(CANDIDATE_UNIT_ROLLBACK_PROBES.length, 21);
+  assert.equal(new Set(CANDIDATE_UNIT_ROLLBACK_PROBES).size, 21);
+  for (const probe of CANDIDATE_UNIT_ROLLBACK_PROBES) {
+    assert.match(probe, /^SELECT\\b/i);
+    assert.match(probe, /\\sAS absent$/i);
+    assert.doesNotMatch(probe,
+      /;|--|\\/\\*|\\*\\/|\\b(?:INSERT|UPDATE|DELETE|MERGE|ALTER|CREATE|DROP|TRUNCATE|GRANT|REVOKE|CALL|DO|COPY|LOCK|SET)\\b/i);
+  }
+});
+
 test("every candidate rollback probe covers all newly introduced tables, indexes and columns", () => {
   assert.equal(CANDIDATE_UNIT_ROLLBACK_PROBES.length, CANDIDATE_UNIT_BOUNDARIES.length);
   for (let index = 0; index < CANDIDATE_UNIT_BOUNDARIES.length; index += 1) {

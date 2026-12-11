@@ -106,26 +106,18 @@ test("all 21 candidate rollback probes are unique, single-statement read-only ab
     path.join(ROOT, "tests/startup-fixture-replay.postgres.integration.test.js"),
     "utf8"
   );
-  const start = integration.indexOf("const CANDIDATE_UNIT_ROLLBACK_PROBES = Object.freeze([");
-  const endMarker = "].map(probes => Object.freeze(probes)));";
-  const end = integration.indexOf(endMarker, start);
-  assert.ok(start >= 0 && end > start, "candidate rollback probe inventory must exist");
-
-  const declaration = integration.slice(start, end + endMarker.length);
-  const probes = [...declaration.matchAll(/\["(SELECT[^"]*)"\]/g)]
-    .map(match => match[1]);
-
-  assert.equal(probes.length, 21, "every candidate unit needs one rollback probe");
-  assert.equal(new Set(probes).size, 21, "rollback probes must not be duplicated");
-  for (const probe of probes) {
-    assert.match(probe, /^SELECT\b/i);
-    assert.match(probe, /\sAS absent$/i);
-    assert.doesNotMatch(
-      probe,
-      /;|--|\/\*|\*\/|\b(?:INSERT|UPDATE|DELETE|MERGE|ALTER|CREATE|DROP|TRUNCATE|GRANT|REVOKE|CALL|DO|COPY|LOCK|SET)\b/i,
-      "rollback probes must remain one read-only statement"
-    );
-  }
+  assert.ok(integration.includes("function buildCandidateUnitRollbackProbe(boundary)"),
+    "every rollback probe must be generated from its candidate boundary metadata");
+  assert.ok(integration.includes("CANDIDATE_UNIT_BOUNDARIES.map(boundary => buildCandidateUnitRollbackProbe(boundary))"),
+    "all 21 candidate boundaries must receive a generated rollback probe");
+  assert.ok(integration.includes('test("all 21 generated candidate rollback probes are unique single-statement read-only checks"'),
+    "generated probes must be checked for uniqueness and read-only single-statement form");
+  assert.ok(integration.includes("CANDIDATE_UNIT_ROLLBACK_COLUMNS[boundary.after]"),
+    "newly introduced columns must be included in rollback absence checks");
+  assert.ok(integration.includes('boundary.data === "pricing"') &&
+    integration.includes('boundary.data === "providers"') &&
+    integration.includes('boundary.data === "wallet-methods"'),
+    "seed-data effects must be included in rollback absence checks");
 
   assert.match(integration, /assert\.rejects\(client\.query\("SELECT 1 \/ 0"\)/,
     "each candidate transaction must encounter an injected failure");
