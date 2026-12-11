@@ -142,3 +142,12 @@ This is an inventory of existing source templates, not approval to use them as a
 6. Obtain independent review of the registry SQL, manifest format, role provisioning and test evidence before freezing the manifest or considering any startup wiring.
 
 **Current status:** NOT IMPLEMENTED. The existing postconditions.js still accepts a manifest-supplied query string and executes it after lexical validation. The existing candidate runner still runs apply-time probes as the migration DDL executor. The adversarial PostgreSQL test intentionally demonstrates that the current runner can invoke a PUBLIC-executable SECURITY DEFINER function and commit its side effect. This registry section is a design requirement only; it does not change that result or authorize cutover.
+
+
+### Additional PostgreSQL 16 evidence: SET LOCAL ROLE is not a sufficient sandbox
+
+The adversarial integration test now exercises the proposed role-switch shape itself, not only the current executor-role path. It connects as a disposable non-superuser migration executor, opens one transaction, runs `SET LOCAL ROLE` to the non-login probe role, confirms `current_user` is the probe role while `session_user` remains the executor, and proves a direct UPDATE is denied. It then invokes the schema-qualified function that has the default PUBLIC EXECUTE grant. The SECURITY DEFINER function changes the protected row successfully. After `RESET ROLE`, the test confirms the executor identity is restored, commits, and observes the changed row from the admin test session.
+
+Therefore a same-client/same-transaction `SET LOCAL ROLE` implementation, even when the role has only table SELECT and direct UPDATE is denied, does not close the demonstrated escape while arbitrary manifest SQL can invoke PUBLIC-executable SECURITY DEFINER functions. Role switching remains necessary for least privilege, but it must be combined with the fixed code-owned query registry and reviewed PostgreSQL object/function surface. The runner-level exploit remains a separate proof showing that the current candidate does not yet switch roles at all.
+
+This is an intentionally passing exploit demonstration on a disposable PostgreSQL 16 test database. It is not evidence that production roles or databases were accessed, and it does not authorize cutover.
