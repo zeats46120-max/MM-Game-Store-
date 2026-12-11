@@ -69,3 +69,28 @@ The PostgreSQL boundary replay compares the complete projected catalog snapshot 
 
 
 Rollback-probe coverage was strengthened alongside statement-level failure injection. Each of the 21 generated absence probes checks all tables and indexes introduced at its boundary, explicitly identified newly introduced columns, and supplier-provider seed rows where the provider table already exists. Seed data in a table created by the same candidate is covered by the table's absence after rollback. These are rollback-state probes, not complete table-row snapshots; the separate full data-row preservation review remains outstanding.
+
+## Exact-head data-changing fixture inventory and focused preservation coverage — 2026-12-11
+
+A source-derived scan of all 70 captured payloads at this head found six payloads with direct row-changing DML. No captured payload contains a DELETE, TRUNCATE, or MERGE statement.
+
+| Fixture | Data effect | Existing focused preservation evidence | Remaining limitation |
+|---|---|---|---|
+| WEB-004 | Insert default pricing settings with `ON CONFLICT(key) DO NOTHING`. | `tests/startup-fixture-replay.postgres.integration.test.js` seed-preservation test preloads operator pricing values and asserts they remain unchanged. | Synthetic disposable rows only; no live store_settings snapshot. |
+| WEB-007 | Backfill `packages.price_usd` only where NULL. | Focused PostgreSQL tests retain existing non-NULL operator values, backfill NULL values, preserve the original MMK price, and prove a failed numeric conversion rolls back with original type/values intact before a corrected retry. | Conversion risk against actual live types, row counts, precision, and extreme values remains unknown until a separately approved read-only live preflight. |
+| WEB-039 | Insert missing supplier-provider placeholders with `ON CONFLICT(code) DO NOTHING`. | Seed-preservation test retains an existing PACKETUP name, base URL, and enabled state. | Only the synthetic provider configuration used by the test is covered. |
+| WAL-002 | Insert KBZPay/WavePay method rows with `ON CONFLICT(payment_method) DO NOTHING`. | Seed-preservation test retains an existing KBZPay account name and phone number; wallet migration integration covers schema/legacy compatibility. | Synthetic payment account details only; no live account configuration snapshot. |
+| ORF-002 | Insert a refund-ledger reference for the earliest valid legacy REFUND transaction per order; no source wallet transaction update. | Focused test covers pre-existing ledger rows, multiple legacy refunds, malformed/missing references, idempotency, unchanged wallet balances, and unchanged wallet transaction rows. | Test dataset is synthetic; no live wallet/refund reconciliation snapshot. |
+| WEB-042 | Insert missing per-game top-up settings from existing games with `ON CONFLICT(game_id) DO NOTHING`. | Seed-preservation test retains existing per-game requirements and server input configuration; missing game rows are inserted. | Synthetic game/configuration rows only. |
+
+The complete source scan classified the remaining captured payloads as schema/catalog changes (CREATE/ALTER/INDEX/constraint changes) without direct row-changing DML. This inventory is based on the exact immutable captured payload strings, not on inferred behavior from fixture IDs.
+
+### Preservation evidence beyond direct DML
+
+- WEB-029–WEB-034 has a focused test that retains a legacy supplier-order row and its provider/idempotency/status/remote-reference/attempt/error state as attempt one, permits a later attempt, and rejects duplicate attempt numbers.
+- WAL-001–WAL-016 has dedicated wallet migration compatibility integration coverage; the startup replay also checks wallet seed preservation and refund non-credit behavior.
+- The four synthetic baseline relations are checked at each candidate boundary, but only their seeded IDs and the baseline package price are asserted in that common replay. Focused tests supply deeper preservation assertions for the data-sensitive cases above.
+
+### Explicit scope boundary
+
+This is a complete inventory of direct row-changing SQL in the 70 captured startup payloads and a map to the focused preservation tests found at this head. It is **not** a complete before/after row snapshot of every pre-existing application table, does not cover unknown live triggers/rules/extensions, and does not prove that an unknown live database matches the synthetic baseline. Existing rows affected by type conversion, future schema drift, and operational effects from unknown database objects still require an independently reviewed read-only preflight and an approved baseline-preservation plan. Do not interpret this inventory as approval to freeze the manifest or apply migrations.
