@@ -127,8 +127,8 @@ test("all 21 candidate rollback probes are unique, single-statement read-only ab
     "the injected failure path must roll back");
   assert.match(integration, /await client\.query\("COMMIT"\)/,
     "the same candidate group must be retried and committed");
-  assert.match(integration, /await assertCandidateUnitBoundary\(client, schema, boundary\)/,
-    "the successful retry must satisfy its candidate boundary assertion");
+  assert.ok(integration.includes("await assertCandidateUnitBoundary(client, schema, boundary, index)"),
+    "the successful retry must satisfy its indexed candidate boundary assertion");
 });
 
 test("candidate rollback integration injects failure after every SQL statement before exact-unit retry", () => {
@@ -155,6 +155,6 @@ test("candidate rollback integration injects failure after every SQL statement b
     "each of the 21 intermediate boundaries must match the exact cumulative table set");
   assert.ok(integration.includes('tables: ["supplier_orders"]'),
     "the supplier-order table must enter the cumulative relation set at WEB-034");
-  assert.ok(integration.includes("CANDIDATE_UNIT_BOUNDARIES[boundaryIndex], boundaryIndex"),
-    "both rollback retry and full fixture replay must identify the exact boundary index");
+  assert.ok(integration.includes("await assertCandidateUnitBoundary(client, schema, CANDIDATE_UNIT_BOUNDARIES[boundaryIndex], boundaryIndex)"),
+    "full fixture replay must identify the exact boundary index");
 });
