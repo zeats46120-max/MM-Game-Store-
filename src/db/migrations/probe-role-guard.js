@@ -37,8 +37,18 @@ const PROBE_ROLE_AUDIT_SQL = [
 ].join(" ");
 
 const PROBE_RELATION_PRIVILEGE_SQL = [
-  "SELECT c.relname, c.relkind, c.relpersistence, c.relowner = r.oid AS is_owner,",
-  "c.relrowsecurity AS rls_enabled, c.relforcerowsecurity AS rls_forced,",
+  "WITH RECURSIVE target_relations AS (",
+  "SELECT c.oid, c.relname FROM pg_catalog.pg_class AS c",
+  "JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace",
+  "WHERE n.nspname = $1 AND c.relname = ANY($3::text[])",
+  "UNION",
+  "SELECT child.oid, child.relname FROM pg_catalog.pg_inherits AS inh",
+  "JOIN target_relations AS parent ON parent.oid = inh.inhparent",
+  "JOIN pg_catalog.pg_class AS child ON child.oid = inh.inhrelid",
+  ")",
+  "SELECT n.nspname AS relation_schema, c.relname, c.relkind, c.relpersistence,",
+  "c.relowner = r.oid AS is_owner, c.relrowsecurity AS rls_enabled,",
+  "c.relforcerowsecurity AS rls_forced,",
   "pg_catalog.has_table_privilege(r.oid, c.oid, 'SELECT') AS can_select,",
   "pg_catalog.has_table_privilege(r.oid, c.oid, 'INSERT') AS can_insert,",
   "pg_catalog.has_table_privilege(r.oid, c.oid, 'UPDATE') AS can_update,",
@@ -46,12 +56,12 @@ const PROBE_RELATION_PRIVILEGE_SQL = [
   "pg_catalog.has_table_privilege(r.oid, c.oid, 'TRUNCATE') AS can_truncate,",
   "pg_catalog.has_table_privilege(r.oid, c.oid, 'REFERENCES') AS can_reference,",
   "pg_catalog.has_table_privilege(r.oid, c.oid, 'TRIGGER') AS can_trigger",
-  "FROM pg_catalog.pg_class AS c",
+  "FROM target_relations AS tr",
+  "JOIN pg_catalog.pg_class AS c ON c.oid = tr.oid",
   "JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace",
   "JOIN pg_catalog.pg_roles AS r ON r.rolname = $2",
-  "WHERE n.nspname = $1 AND c.relname = ANY($3::text[])",
-  "AND c.relkind IN ('r', 'p', 'v', 'm', 'f')",
-  "ORDER BY c.relname"
+  "WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f')",
+  "ORDER BY n.nspname, c.relname"
 ].join(" ");
 
 function validateProbeRoleOptions(options) {
@@ -114,17 +124,26 @@ function assertRoleAudit(row, schema, probeRole) {
   return Object.freeze({ sessionUser: row.session_user, backendPid: row.backend_pid });
 }
 
-function assertRelationPrivileges(rows, relationNames) {
-  if (!Array.isArray(rows) || rows.length !== relationNames.length) {
+function assertRelationPrivileges(rows, relationNames, schema) {
+  if (!Array.isArray(rows) || rows.length < relationNames.length) {
     throw new Error("POSTCONDITION_PROBE_RELATION_PRIVILEGES_INCOMPLETE");
   }
   const byName = new Map(rows.map(row => [row.relname, row]));
   for (const name of relationNames) {
     const row = byName.get(name);
-    if (!row || !["r", "p"].includes(row.relkind) ||
+    if (!row || row.relation_schema !== schema || !["r", "p"].includes(row.relkind) ||
         !["p", "u"].includes(row.relpersistence) ||
         row.is_owner !== false || row.rls_enabled !== false || row.rls_forced !== false ||
         row.can_select !== true ||
+        row.can_insert !== false || row.can_update !== false || row.can_delete !== false ||
+        row.can_truncate !== false || row.can_reference !== false || row.can_trigger !== false) {
+      throw new Error("POSTCONDITION_PROBE_RELATION_PRIVILEGE_BOUNDARY_FAILED");
+    }
+  }
+  for (const row of rows) {
+    if (row.relation_schema !== schema || !["r", "p"].includes(row.relkind) ||
+        !["p", "u"].includes(row.relpersistence) || row.is_owner !== false ||
+        row.rls_enabled !== false || row.rls_forced !== false || row.can_select !== true ||
         row.can_insert !== false || row.can_update !== false || row.can_delete !== false ||
         row.can_truncate !== false || row.can_reference !== false || row.can_trigger !== false) {
       throw new Error("POSTCONDITION_PROBE_RELATION_PRIVILEGE_BOUNDARY_FAILED");
@@ -147,7 +166,7 @@ async function executeRegisteredPostconditionsAsRole(client, probes, options) {
     PROBE_RELATION_PRIVILEGE_SQL,
     [schema, probeRole, relationNames]
   );
-  assertRelationPrivileges(relationResult.rows, relationNames);
+  assertRelationPrivileges(relationResult.rows, relationNames, schema);
 
   const quotedRole = '"' + probeRole + '"';
   let switched = false;
