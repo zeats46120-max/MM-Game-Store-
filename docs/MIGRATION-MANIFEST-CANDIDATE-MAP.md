@@ -1,12 +1,12 @@
 # Migration manifest candidate map
 
-Date: 2026-12-10
+Date: 2026-12-11
 Reviewed branch: `feat/explicit-startup-migration-gate`
 Status: candidate grouping only — NOT approved or frozen.
 
 This map was produced by comparing the ordered 42 web SQL fixture records with the 28 helper SQL fixture records and the current startup source order. It maps all 70 captured SQL payload IDs exactly once. It does not claim that grouping is operationally safe for a live database. The candidate versions below intentionally remain provisional until independent source review, schema preflight design, and disposable-PostgreSQL tests pass.
 
-No database was connected and no SQL was executed.
+At the time this candidate map was first generated, no database was connected and no SQL was executed. Subsequent PostgreSQL CI work has replayed the captured fixtures only inside disposable test schemas; no staging or production database has been accessed or changed.
 
 ## Fixture coverage
 
