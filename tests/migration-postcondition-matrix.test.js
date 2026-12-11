@@ -145,4 +145,7 @@ test("candidate rollback integration injects failure after every fixture payload
     "failure diagnostics must identify the exact fixture payload");
   assert.match(integration, /await applyGroup\(\);\s*await client\.query\("COMMIT"\)/,
     "the complete candidate unit must be replayed and committed after all injected rollbacks");
+  assert.match(integration, /injectedFixtureFailures \+= 1/);
+  assert.match(integration, /assert\.equal\(injectedFixtureFailures, 70/,
+    "the PostgreSQL test must prove all 70 captured fixture failure points actually ran");
 });
