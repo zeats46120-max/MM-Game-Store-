@@ -113,9 +113,9 @@ test("registered probes resolve to fixed SQL and retain only validated parameter
   assert.equal(Object.isFrozen(resolved[0].params), true);
   assert.throws(
     () => resolveRegisteredPostconditions(
-      Object.freeze([probe("relation-present-v1", ["public", "packages", 1])])
+      Object.freeze([probe("relation-present-v1", ["public", "packages", "extra"])])
     ),
-    /placeholders must match/
+    /POSTCONDITION_RELATION_PARAMS_INVALID/
   );
 });
 
