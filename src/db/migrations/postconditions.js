@@ -30,6 +30,70 @@ function ownDataObject(value, keys, label) {
   }
 }
 
+function freezePostconditions(input) {
+  if (!Array.isArray(input) || Object.getPrototypeOf(input) !== Array.prototype ||
+      input.length < 1 || input.length > MAX_PROBES) {
+    throw new TypeError("Parsed postconditions must be a non-empty ordinary array within the probe limit");
+  }
+  const inputKeys = Reflect.ownKeys(input);
+  if (inputKeys.length !== input.length + 1 || !inputKeys.includes("length")) {
+    throw new TypeError("Parsed postconditions must be dense and contain no extra properties");
+  }
+
+  const frozen = [];
+  for (let index = 0; index < input.length; index += 1) {
+    const itemDescriptor = Object.getOwnPropertyDescriptor(input, String(index));
+    if (!itemDescriptor || !Object.prototype.hasOwnProperty.call(itemDescriptor, "value") ||
+        itemDescriptor.enumerable !== true) {
+      throw new TypeError("Parsed postconditions must contain own data elements");
+    }
+    const item = itemDescriptor.value;
+    if (!item || typeof item !== "object" || Array.isArray(item) ||
+        Object.getPrototypeOf(item) !== Object.prototype) {
+      throw new TypeError("Parsed postcondition probe must be a plain object");
+    }
+    const itemKeys = Reflect.ownKeys(item);
+    if (itemKeys.length !== PROBE_KEYS.length ||
+        PROBE_KEYS.some(key => !itemKeys.includes(key))) {
+      throw new TypeError("Parsed postcondition probe contains missing or unsupported keys");
+    }
+    const values = {};
+    for (const key of PROBE_KEYS) {
+      const descriptor = Object.getOwnPropertyDescriptor(item, key);
+      if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value") ||
+          descriptor.enumerable !== true) {
+        throw new TypeError("Parsed postcondition probe must contain own enumerable data properties");
+      }
+      values[key] = descriptor.value;
+    }
+    if (!Array.isArray(values.params) || Object.getPrototypeOf(values.params) !== Array.prototype) {
+      throw new TypeError("Parsed postcondition params must be an ordinary array");
+    }
+    const paramKeys = Reflect.ownKeys(values.params);
+    if (paramKeys.length !== values.params.length + 1 || !paramKeys.includes("length") ||
+        values.params.length > MAX_PARAMS) {
+      throw new TypeError("Parsed postcondition params must be dense and contain no extra properties");
+    }
+    const params = [];
+    for (let paramIndex = 0; paramIndex < values.params.length; paramIndex += 1) {
+      const descriptor = Object.getOwnPropertyDescriptor(values.params, String(paramIndex));
+      if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value") ||
+          descriptor.enumerable !== true) {
+        throw new TypeError("Parsed postcondition params must contain own data elements");
+      }
+      params.push(descriptor.value);
+    }
+    frozen.push(Object.freeze({
+      id: values.id,
+      query: values.query,
+      params: Object.freeze(params)
+    }));
+  }
+  const result = Object.freeze(frozen);
+  validatePostconditions(result);
+  return result;
+}
+
 function validateParams(params, label) {
   if (!Array.isArray(params) || Object.getPrototypeOf(params) !== Array.prototype ||
       !Object.isFrozen(params) || params.length > MAX_PARAMS) {
@@ -140,5 +204,6 @@ module.exports = Object.freeze({
   canonicalPostconditionBytes,
   computePostconditionChecksum,
   executePostconditions,
+  freezePostconditions,
   validatePostconditions
 });
