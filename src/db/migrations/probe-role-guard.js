@@ -173,7 +173,7 @@ async function executeRegisteredPostconditionsAsRole(client, probes, options) {
       try {
         await client.query("RESET ROLE");
         const restoredIdentity = await client.query(
-          "SELECT session_user::text AS session_user, current_user::text AS current_user"
+          "SELECT pg_catalog.pg_backend_pid() AS backend_pid, session_user::text AS session_user, current_user::text AS current_user"
         );
         if (restoredIdentity.rows?.length !== 1 ||
             restoredIdentity.rows[0].session_user !== executor.sessionUser ||
