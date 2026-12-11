@@ -52,6 +52,9 @@ test("migration verifier identity is data-only, checksummed, and shared by apply
   assert.ok(privilegeBoundaryIntegration.includes("SET LOCAL ROLE"));
   assert.ok(privilegeBoundaryIntegration.includes("revoking TEMP directly from the role must not hide the inherited PUBLIC grant"));
   assert.ok(privilegeBoundaryIntegration.includes("a PUBLIC-executable SECURITY DEFINER function changed a table despite the probe role having only SELECT"));
+  assert.ok(privilegeBoundaryIntegration.includes("runMigrations"));
+  assert.ok(privilegeBoundaryIntegration.includes("same executor role that performed DDL"));
+  assert.ok(privilegeBoundaryIntegration.includes("ledger_count: 1"));
   assert.ok(runnerSource.includes("executePostconditions(client, migration.postconditions)"));
   assert.ok(readinessSource.includes("executePostconditions(readonlyClient, migration.postconditions)"));
   assert.ok(readinessSource.includes("READINESS_DEDICATED_CLIENT_REQUIRED"));
