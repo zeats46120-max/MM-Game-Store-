@@ -7,7 +7,7 @@ const {
 const { readLedger, compareLedgerToManifest, validateSchema } = require("./runner");
 const { assertReadOnlyQuery, createReadOnlyClient } = require("./read-only-client");
 const { executePostconditions } = require("./postconditions");
-const { executeRegisteredPostconditions } = require("./registered-postconditions");
+const { executeRegisteredPostconditionsAsRole } = require("./probe-role-guard");
 
 function findMissingPostcondition(manifest) {
   if (!Array.isArray(manifest)) return null;
@@ -115,7 +115,7 @@ function verifyRegisteredReadiness(options) {
   return verifyReadinessWithContract(
     options,
     validateRegisteredMigrationManifest,
-    (client, _readonlyClient, probes) => executeRegisteredPostconditions(client, probes)
+    (client, _readonlyClient, probes) => executeRegisteredPostconditionsAsRole(client, probes, options)
   );
 }
 
