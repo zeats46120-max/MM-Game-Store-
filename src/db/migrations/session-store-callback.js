@@ -15,6 +15,8 @@ ON "session" ("expire")
 `;
 
 async function applySessionStoreSchema(client) {
+  // pg.Pool also has query(), but only a checked-out PoolClient has release().
+  // Requiring that capability prevents accidental per-query pool connections.
   if (!client || typeof client.query !== "function" || typeof client.release !== "function") {
     throw new TypeError("A checked-out PostgreSQL client with query() and release() is required");
   }
