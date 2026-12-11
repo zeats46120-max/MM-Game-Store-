@@ -69,13 +69,11 @@ The current candidate manifest is sorted by version and validated for duplicate 
 
 Do not checksum a mutable function's incidental transpiled representation. Prefer a checked-in SQL payload plus a small deterministic runner, or a canonical source string whose exact bytes are reviewed. A source change after release must create a new migration version.
 
-### Unresolved verifier-code identity gap — manifest freeze blocker
+### Verifier identity — candidate implementation updated; release freeze still blocked
 
-The current candidate checksum covers version, name, transaction mode, and SQL payload strings; it does **not** cover the executable `verify(client)` callback or the code/dependencies that callback invokes. The manifest validator requires a frozen function reference, but `Object.freeze(function)` does not make the function's behavior or its imported dependencies immutable. Replacing a verifier implementation while keeping the same SQL payload can therefore leave the migration checksum unchanged. This means the current checksum is not yet a complete identity for all migration behavior.
+The earlier callback-based candidate checksum covered only version, name, transaction mode, and SQL payload strings. It omitted executable `verify(client)` behavior and dependencies, and freezing a function reference did not make those dependencies immutable. That callback-based descriptor shape is no longer accepted by the candidate manifest validator.
 
-**Preferred resolution: remove executable per-migration verifier callbacks from the released manifest.** Replace `verify(client)` with a data-only `postconditions` array. Each probe should contain only a stable identifier, exact static SELECT query text, canonical JSON parameter values, and a fixed expected scalar result (for example, exactly one row with `ok === true`). A single reviewed runner-owned engine executes these descriptors through the read-only client and performs the fixed result check. The canonical migration checksum must cover every probe field and exact query byte; there must be no per-migration JavaScript predicate, closure, dynamic import, environment lookup, or unlisted helper dependency. This makes the verifier behavior a function of checksummed data plus one separately versioned and reviewed engine.
-
-Use this exact version-1 declarative probe shape (the version is part of the proposed checksum-format identifier):
+**Candidate implementation now uses data-only `postconditions`.** Each migration descriptor must contain a non-empty ordered array of probes. Each probe has exactly three keys:
 ```json
 {
   "id": "stable-kebab-case-id",
@@ -83,21 +81,26 @@ Use this exact version-1 declarative probe shape (the version is part of the pro
   "params": ["literal", 17, true, null]
 }
 ```
-Each migration has a non-empty, ordered `postconditions` array. Each probe has exactly those three keys: `id` is unique within the migration and matches stable kebab-case; `query` is a non-empty, static, single-statement SELECT using positional parameters; `params` is a dense array containing only strings, booleans, null, or safe integers (represent other values explicitly as strings). There is no caller-defined expected value: the fixed engine contract requires exactly one result row, exactly one result column named `ok`, and the PostgreSQL boolean value `true`. The engine checks the result field metadata as well as the row value, so a query returning extra columns or rows cannot pass.
+The ID is unique within its migration and uses stable kebab-case. The query is exact static single-statement SELECT text using positional parameters. Parameters are a dense array containing only strings, booleans, null, or safe integers other than negative zero. There is no caller-defined expected value: the fixed engine requires exactly one result row, exactly one result column named `ok`, PostgreSQL boolean OID 16, and the literal boolean value `true`. Probes run sequentially; the first failed result stops evaluation.
 
-The proposed canonical checksum input is the ordered tuple `[formatId, version, name, transactional, payloads, postconditions.map(p => [p.id, p.query, p.params])]`, encoded as UTF-8 JSON with the format ID identifying both the checksum layout and `postcondition-engine-v1`. Array order is significant; object key order is not part of the tuple because probe fields are projected in the fixed order shown. The parser must reject unknown keys, accessors, sparse arrays, non-JSON values, duplicate IDs, non-finite or unsafe numeric parameters, negative zero, and mutable descriptors before any connection is opened. Prefer loading the released manifest from checked-in JSON bytes and parsing it as data rather than importing executable JavaScript objects.
+The migration checksum format is now `mmgs-migration-checksum-v2`. Its canonical UTF-8 JSON input includes the checksum format ID, `mmgs-postcondition-engine-v1`, version, name, transaction mode, exact SQL payload array, and ordered `[id, query, params]` tuples for every probe. Thus changing probe ID, exact query bytes, parameter values, or probe order changes the migration checksum. The validator rejects missing/unknown descriptor fields, executable callback fields, mutable/sparse/accessor-backed probe structures, duplicate IDs, invalid parameter types, and mismatched placeholders before `pool.connect()`.
 
-Query text remains subject to the read-only SQL guard, static-probe review, and restricted non-superuser SELECT-only role; declarative SQL is not a substitute for those controls. Any change to the canonical descriptor shape or engine semantics must bump the checksum format/engine identifier. Regression tests must prove that changing query text, parameter values, probe order, or probe IDs changes the released migration identity, and that malformed probe descriptors fail before any connection is opened.
+Implemented candidate code:
+- `src/db/migrations/postconditions.js`: safe parsed-JSON copier/freezer, descriptor validation, canonical probe checksum support, and a sequential engine that always wraps the supplied client with the existing conservative read-only query guard.
+- `src/db/migrations/manifest-utils.js`: v2 migration checksum and frozen data-only manifest validation; executable `verify(client)` callbacks are no longer allowed.
+- `src/db/migrations/runner.js`: apply path executes the shared declarative engine inside the migration transaction before the ledger insert.
+- `src/db/migrations/readiness.js`: read-only readiness executes the same engine for every applied migration.
+- Unit and disposable-PostgreSQL fixtures have been converted from per-migration callback functions to static boolean SELECT probes.
 
-If a genuinely necessary postcondition cannot be expressed as a static declarative probe, treat it as a separately versioned verifier artifact. The artifact must include the exact bytes of the complete dependency closure, prohibit dynamic loading and ambient mutable inputs, and be executed from the same already-verified byte buffer to avoid a verify-then-load file replacement race. Its loader and execution contract require independent security review; a filename or hash of `Function.prototype.toString()` alone is not sufficient.
+Important remaining limitations:
+1. There is still no approved, checked-in released manifest JSON or loader that reads and freezes exact manifest bytes. `freezePostconditions()` safely copies parsed probe data, but the production manifest-loading pipeline has not been created.
+2. `mmgs-postcondition-engine-v1` is a semantic/version identifier, not a cryptographic hash of the engine source bytes. Any engine behavior change must be reviewed and bump the engine/checksum format identifier; independent review must verify this release discipline.
+3. The SQL guard is a conservative text filter, not a complete PostgreSQL parser. A restricted non-superuser SELECT-only database role remains mandatory.
+4. No independent reviewer has approved the manifest, engine, probes, or live-schema baseline. The candidate is not frozen, wired into application startup, or approved for apply.
 
-This is a proposed design, not implemented behavior. Until the independent reviewer approves the design and the corresponding tests/loader, the current checksum format remains incomplete: no manifest may be frozen or applied.
+If a genuinely necessary postcondition cannot be expressed as a static declarative probe, do not add a closure to the manifest. A separately versioned verifier artifact would need dependency-closed byte identity, no dynamic loading or ambient mutable inputs, same-buffer verification/execution, and independent review before use.
 
-#### Isolated prototype status (not runner-integrated)
-
-A first isolated implementation now exists in `src/db/migrations/postconditions.js`, with focused tests in `tests/migration-postconditions.test.js`. It provides `freezePostconditions()` to copy parsed JSON into a newly frozen data-only structure without invoking accessors, then validates exact keys, unique stable IDs, bounded dense primitive parameter arrays, positional placeholder coverage, and the existing conservative read-only SQL guard. Its engine executes probes sequentially through a read-only wrapper and accepts only one PostgreSQL boolean column named `ok`, with exactly one row whose value is literal `true`. Its prototype checksum covers the ordered probe ID, exact query text, parameters, and `mmgs-postcondition-engine-v1` format identifier.
-
-This is deliberately **not integrated** into `manifest-utils.js`, `runner.js`, or `readiness.js`. The current runner still requires executable `verify(client)` callbacks and its migration checksum still omits callback behavior. The prototype is not a released manifest format, not a migration-ready implementation, and not evidence that the verifier identity blocker is resolved. Next integration work must change manifest parsing/checksum validation and both apply/readiness execution paths together, update every unit and disposable-PostgreSQL fixture, and prove all malformed data fails before any database connection. The restricted non-superuser SELECT-only database role remains mandatory.
+These changes resolve the specific per-migration callback checksum omission in the candidate runner, but they do **not** resolve all manifest release/freeze prerequisites. No manifest may be frozen or applied until the remaining items and independent review are complete.
 
 ### Database target identity limitation
 
