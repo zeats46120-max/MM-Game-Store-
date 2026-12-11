@@ -25,6 +25,15 @@ function deepFreeze(value) {
   return value;
 }
 
+function sortCatalogRelations(catalog) {
+  return {
+    ...catalog,
+    relations: [...catalog.relations].sort((left, right) =>
+      left.name.localeCompare(right.name)
+    )
+  };
+}
+
 test("all 70 captured startup SQL payloads replay in the audited interleaving on disposable PostgreSQL", {
   skip: !connectionString && "TEST_DATABASE_URL is required"
 }, async () => {
@@ -210,10 +219,10 @@ test("all 70 captured startup SQL payloads replay in the audited interleaving on
       candidate.finalReplayCatalog.postReplayConstraints);
     assert.equal(snapshot.relations.reduce((count, relation) => count + relation.indexes.length, 0),
       candidate.finalReplayCatalog.postReplayIndexes);
-    assert.deepEqual(snapshot, replayedCatalog,
-      "PostgreSQL 16 replayed schema must match the reviewed static catalog snapshot");
-    assert.deepEqual(snapshot, EXPECTED_STARTUP_SCHEMA_CATALOG_CANDIDATE,
-      "Runtime catalog candidate must match the PostgreSQL replay fixture");
+    assert.deepEqual(sortCatalogRelations(snapshot), sortCatalogRelations(replayedCatalog),
+      "PostgreSQL 16 replayed schema must match the reviewed static catalog snapshot independent of catalog row order");
+    assert.deepEqual(sortCatalogRelations(snapshot), sortCatalogRelations(EXPECTED_STARTUP_SCHEMA_CATALOG_CANDIDATE),
+      "Runtime catalog candidate must match the PostgreSQL replay fixture independent of catalog row order");
     assert.equal(await verifySchemaCatalog({
       client: createReadOnlyClient(client),
       schema,
