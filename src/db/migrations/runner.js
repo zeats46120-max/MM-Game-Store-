@@ -142,7 +142,9 @@ async function applyOne(client, migration, schema) {
   try {
     await client.query("BEGIN");
     transactionOpen = true;
-    await client.query("SET LOCAL search_path TO " + validateSchema(schema) + ", pg_catalog, pg_temp");
+    // Keep PostgreSQL built-ins ahead of the migration schema so a same-named
+    // object in that schema cannot shadow trusted catalog functions during DDL.
+    await client.query("SET LOCAL search_path TO pg_catalog, " + validateSchema(schema) + ", pg_temp");
     for (const payload of migration.payloads) {
       await client.query(payload);
     }
