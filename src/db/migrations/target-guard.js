@@ -16,18 +16,6 @@ const TARGET_OVERRIDE_PARAMETERS = new Set([
 ]);
 const ALLOWED_URI_PARAMETERS = new Set([
   "sslmode",
-  "sslrootcert",
-  "sslcert",
-  "sslkey",
-  "sslpassword",
-  "sslcrl",
-  "sslcrldir",
-  "ssl_min_protocol_version",
-  "ssl_max_protocol_version",
-  "sslsni",
-  "gssencmode",
-  "krbsrvname",
-  "gsslib",
   "channel_binding",
   "application_name",
   "fallback_application_name",
