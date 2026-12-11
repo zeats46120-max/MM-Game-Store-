@@ -123,7 +123,19 @@ test("helper migration callbacks import no operational cleanup, supplier, or ref
     "processNextPacketUpWebhookEvent",
     "claimNextSupplierJob",
     "refundOrderOnce",
-    "finalizeFailedSupplierOrder"
+    "finalizeFailedSupplierOrder",
+    "module.require",
+    "import(",
+    "process.",
+    "fetch(",
+    "http.request",
+    "https.request",
+    "child_process",
+    "node:fs",
+    "setTimeout(",
+    "setInterval(",
+    "unlink(",
+    "storage.delete"
   ]) {
     assert.equal(source.includes(forbidden), false, "migration callback must not import or call " + forbidden);
   }
