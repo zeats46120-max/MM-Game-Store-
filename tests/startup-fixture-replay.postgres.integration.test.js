@@ -1249,6 +1249,9 @@ test("seed fixtures preserve existing pricing, payment, supplier provider and to
       "INSERT INTO store_settings(key,value) VALUES " +
       "('usd_mmk_rate',6500),('profit_margin_percent',7.5)"
     );
+    const pricingBefore = await client.query(
+      "SELECT jsonb_agg(to_jsonb(row_data) ORDER BY key) AS rows FROM store_settings AS row_data"
+    );
     await client.query(PAYLOADS["WEB-004"]);
     let pricing = await client.query(
       "SELECT key,value::text AS value FROM store_settings ORDER BY key"
@@ -1257,12 +1260,21 @@ test("seed fixtures preserve existing pricing, payment, supplier provider and to
       { key: "profit_margin_percent", value: "7.5000" },
       { key: "usd_mmk_rate", value: "6500.0000" }
     ], "WEB-004 must preserve existing operator pricing values");
+    const pricingAfter = await client.query(
+      "SELECT jsonb_agg(to_jsonb(row_data) ORDER BY key) AS rows FROM store_settings AS row_data"
+    );
+    assert.deepEqual(pricingAfter.rows[0].rows.filter(row => row.key !== "default_currency"),
+      pricingBefore.rows[0].rows,
+      "WEB-004 must preserve every original column of each pre-existing pricing setting");
 
     // WAL-002 must preserve existing payment account details.
     await client.query(PAYLOADS["WAL-001"]);
     await client.query(
       "INSERT INTO wallet_payment_settings(payment_method,account_name,phone_number) " +
       "VALUES ('KBZPay','Operator Account','09-123456789')"
+    );
+    const paymentBefore = await client.query(
+      "SELECT to_jsonb(row_data) AS row FROM wallet_payment_settings AS row_data WHERE payment_method='KBZPay'"
     );
     await client.query(PAYLOADS["WAL-002"]);
     let paymentSettings = await client.query(
@@ -1273,12 +1285,20 @@ test("seed fixtures preserve existing pricing, payment, supplier provider and to
       { payment_method: "KBZPay", account_name: "Operator Account", phone_number: "09-123456789" },
       { payment_method: "WavePay", account_name: "", phone_number: "" }
     ], "WAL-002 must preserve existing payment account configuration");
+    const paymentAfter = await client.query(
+      "SELECT to_jsonb(row_data) AS row FROM wallet_payment_settings AS row_data WHERE payment_method='KBZPay'"
+    );
+    assert.deepEqual(paymentAfter.rows[0].row, paymentBefore.rows[0].row,
+      "WAL-002 must preserve every original column of the existing KBZPay account row");
 
     // Create the exact supplier table from the captured historical fixture.
     await client.query(PAYLOADS["WEB-008"]);
     await client.query(
       "INSERT INTO supplier_providers(code,name,base_url,enabled) " +
       "VALUES ('PACKETUP','Operator PacketUP','https://operator.example',TRUE)"
+    );
+    const providerBefore = await client.query(
+      "SELECT to_jsonb(row_data) AS row FROM supplier_providers AS row_data WHERE code='PACKETUP'"
     );
     await client.query(PAYLOADS["WEB-039"]);
     let providers = await client.query(
@@ -1289,6 +1309,11 @@ test("seed fixtures preserve existing pricing, payment, supplier provider and to
       { code: "IMOTOP", name: "iMo Top", base_url: null, enabled: false },
       { code: "PACKETUP", name: "Operator PacketUP", base_url: "https://operator.example", enabled: true }
     ], "WEB-039 must not overwrite existing supplier credentials or enabled state");
+    const providerAfter = await client.query(
+      "SELECT to_jsonb(row_data) AS row FROM supplier_providers AS row_data WHERE code='PACKETUP'"
+    );
+    assert.deepEqual(providerAfter.rows[0].row, providerBefore.rows[0].row,
+      "WEB-039 must preserve every original column of the operator's provider row");
 
     // Build the exact top-up table and additive columns before preserving a
     // pre-existing operator configuration across the seed fixture.
@@ -1299,6 +1324,9 @@ test("seed fixtures preserve existing pricing, payment, supplier provider and to
       "game_id,player_id_required,server_id_required,account_verification_enabled," +
       "server_input_type,server_options,server_label" +
       ") VALUES (1,FALSE,TRUE,TRUE,'select','[\"Asia\",\"EU\"]'::jsonb,'Region')"
+    );
+    const topupBefore = await client.query(
+      "SELECT to_jsonb(row_data) AS row FROM game_topup_settings AS row_data WHERE game_id=1"
     );
     await client.query(PAYLOADS["WEB-042"]);
     let settings = await client.query(
@@ -1315,6 +1343,11 @@ test("seed fixtures preserve existing pricing, payment, supplier provider and to
       server_options: ["Asia", "EU"],
       server_label: "Region"
     }], "WEB-042 must preserve existing per-game top-up configuration");
+    const topupAfter = await client.query(
+      "SELECT to_jsonb(row_data) AS row FROM game_topup_settings AS row_data WHERE game_id=1"
+    );
+    assert.deepEqual(topupAfter.rows[0].row, topupBefore.rows[0].row,
+      "WEB-042 must preserve every original column of the operator's top-up row");
 
     // Replaying both seed fixtures must remain idempotent and non-destructive.
     await client.query(PAYLOADS["WEB-004"]);
