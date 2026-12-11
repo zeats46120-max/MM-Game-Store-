@@ -69,7 +69,7 @@ function validateProbe(probe, index) {
   assertReadOnlyQuery(probe.query);
   validateParams(probe.params, label + " params");
 
-  const placeholders = [...probe.query.matchAll(/\\$([1-9][0-9]*)/g)]
+  const placeholders = [...probe.query.matchAll(/\$([1-9][0-9]*)/g)]
     .map(match => Number(match[1]));
   const maxPlaceholder = placeholders.length ? Math.max(...placeholders) : 0;
   if (maxPlaceholder !== probe.params.length ||
