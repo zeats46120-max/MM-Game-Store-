@@ -171,3 +171,19 @@ This is a bounded lexical/source review, not a PostgreSQL SQL parser, database-r
 - The runner session-lock key remains unassigned pending independent two-integer advisory-lock collision analysis, including the existing wallet `(74125,1)` and customer order-idempotency `(74125,hashtext(...))` namespace.
 
 Consequently, callback extraction and payload replay evidence are stronger, but callback isolation and full data-row preservation are **not approved complete**. Do not freeze the manifest, wire readiness into startup, enable apply mode, or deploy based on this scan. No staging/production database, merge, deployment, supplier, wallet, refund, cleanup, or object-storage operation was performed.
+
+## Advisory-lock key-space analysis — 2026-12-11
+
+Reviewed PostgreSQL's documented advisory-lock key representation and the exact-head production-source inventory above.
+
+PostgreSQL defines two non-overlapping advisory-lock identifier spaces: one signed 64-bit key, or a pair of signed 32-bit keys. In pg_locks, the 64-bit form has objsubid = 1; the two-integer form has objsubid = 2. PostgreSQL's implementation builds the lock tag with this discriminator, so identical numeric high/low halves do not identify the same advisory resource across the two overloads. References: [PostgreSQL advisory-lock functions](https://www.postgresql.org/docs/current/functions-admin.html#FUNCTIONS-ADVISORY-LOCKS) and [PostgreSQL pg_locks view](https://www.postgresql.org/docs/current/view-pg-locks.html).
+
+The earlier apparent collision between the proof-reference call pg_advisory_xact_lock(hashtextextended(...)) and the runner's two-integer lock API is therefore not a cross-overload collision: the former uses the single-bigint key space and the latter uses the two-integer key space. The source inventory also shows that the two-integer business locks use first-key namespaces 74123 (package ID), 74124 (supplier/pricing), and 74125 (wallet key 1 and order-idempotency hash). The dynamic second key of the order-idempotency family remains inside first-key namespace 74125.
+
+A provisional unused two-integer candidate, (74126, 1), is now recorded for independent review only. The source inventory regression test asserts that this exact pair is not used by any scanned production source. It is not wired into the runner, is not a production reservation, and must not be treated as approved until an independent reviewer confirms the complete deployed application/source inventory and operational ownership of the namespace.
+
+A PostgreSQL integration test now acquires the single-bigint key whose numeric high/low halves equal (74125, 1) and the two-integer key (74125, 1) concurrently on separate sessions. It also checks the two pg_locks.objsubid values (1 and 2) and releases both locks. This verifies the documented key-space distinction on the disposable PostgreSQL test service; it does not prove that a proposed two-integer pair is unused by uninspected live code or external applications.
+
+**Decision:** the specific bigint-versus-two-int collision concern is resolved by PostgreSQL's documented and implementation-level key-tag separation. The migration runner key remains unassigned. Candidate (74126, 1) is pending independent review; no startup wiring or migration apply authorization follows from this analysis.
+
+No staging/production database was queried, no migration was applied, and no merge or deployment was performed.
