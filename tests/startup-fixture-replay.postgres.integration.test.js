@@ -545,15 +545,7 @@ test("each of the 21 provisional candidate units rolls back atomically and retri
             await client.query(statements[statementIndex]);
           }
           if (fixtureIndex === throughFixture && lastStatement < statements.length - 1) break;
-          if (fixtureId === "WEB-017") {
-        await client.query(
-          "INSERT INTO store_package_price_history(" +
-          "package_id,package_title,game_name,old_price_usd,new_price_usd,old_price_mmk,new_price_mmk," +
-          "old_supplier_cost_usd,new_supplier_cost_usd) " +
-          "VALUES (1,'Legacy package title','Legacy game',1.25,1.50,7500,9000,1.10,1.20)"
-        );
-      }
-      if (fixtureId === "WAL-003") {
+          if (fixtureId === "WAL-003") {
             await client.query("INSERT INTO wallets(customer_id,balance) VALUES (1,777777)");
           }
           if (fixtureId === "WAL-007") {
@@ -641,6 +633,14 @@ test("all 70 captured startup SQL payloads replay in the audited interleaving on
       await client.query(sql);
       applied += 1;
 
+      if (fixtureId === "WEB-017") {
+        await client.query(
+          "INSERT INTO store_package_price_history(" +
+          "package_id,package_title,game_name,old_price_usd,new_price_usd,old_price_mmk,new_price_mmk," +
+          "old_supplier_cost_usd,new_supplier_cost_usd) " +
+          "VALUES (1,'Legacy package title','Legacy game',1.25,1.50,7500,9000,1.10,1.20)"
+        );
+      }
       if (fixtureId === "WAL-003") {
         await client.query("INSERT INTO wallets(customer_id,balance) VALUES (1,777777)");
       }
