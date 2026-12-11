@@ -32,3 +32,30 @@ test("runtime SQL payload catalog preserves every fixture byte length and SHA-25
     assert.equal(sql, fixture.payload.sql, fixture.id + " SQL text changed");
   }
 });
+
+test("captured startup SQL contains no unreviewed server-side execution or external-effect primitives", () => {
+  const forbidden = [
+    /\bEXECUTE\b/i,
+    /\bCALL\b/i,
+    /\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:FUNCTION|PROCEDURE|EXTENSION)\b/i,
+    /\bdblink(?:_exec|_connect|_send_query)?\b/i,
+    /\bpg_read_(?:file|binary_file)\b/i,
+    /\bpg_ls_dir\b/i,
+    /\blo_(?:import|export)\b/i,
+    /\bpg_(?:cancel_backend|terminate_backend|create_logical_replication_slot|drop_replication_slot|switch_wal|reload_conf|stat_reset)\b/i,
+    /\bpg_sleep\b/i,
+    /\b(?:nextval|setval)\s*\(/i
+  ];
+
+  for (const fixture of fixtures) {
+    const sqlCode = fixture.payload.sql
+      .replace(/--[^\n]*/g, " ")
+      .replace(/\/\*[\s\S]*?\*\//g, " ")
+      .replace(/'(?:''|\\.|[^'])*'/g, "''")
+      .replace(/"(?:\"\"|[^"])*"/g, '""');
+    for (const pattern of forbidden) {
+      assert.doesNotMatch(sqlCode, pattern,
+        fixture.id + " must not introduce unreviewed SQL execution or external-effect primitives");
+    }
+  }
+});
