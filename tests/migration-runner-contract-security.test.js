@@ -23,7 +23,7 @@ test("migration verifier identity is data-only, checksummed, and shared by apply
   assert.ok(contract.includes("There is still no approved, checked-in released manifest JSON or loader"));
   assert.ok(contract.includes("semantic/version identifier, not a cryptographic hash of the engine source bytes"));
   assert.ok(review.includes("Verify-code identity"));
-  assert.ok(review.includes("Test that every verifier-behavior change changes the released identity"));
+  assert.ok(review.includes("engine identifier is a semantic version label, not a hash of engine source bytes"));
   assert.ok(postconditionsSource.includes("function freezePostconditions(input)"));
   assert.ok(postconditionsSource.includes("createReadOnlyClient(client)"));
   assert.ok(manifestSource.includes("validatePostconditions(migration.postconditions)"));
