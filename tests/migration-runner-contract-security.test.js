@@ -14,7 +14,9 @@ const connectedTargetIdentity = read("docs/MIGRATION-CONNECTED-TARGET-IDENTITY.m
 const targetGuardTests = read("tests/migration-target-guard.test.js");
 const postconditionsSource = read("src/db/migrations/postconditions.js");
 const startupProbeRegistry = read("src/db/migrations/startup-probe-registry.js");
-const startupProbeRegistryTests = read("tests/migration-startup-probe-registry.test.js");\nconst registeredPostconditions = read("src/db/migrations/registered-postconditions.js");\nconst registeredPostconditionsTests = read("tests/registered-postconditions.test.js");
+const startupProbeRegistryTests = read("tests/migration-startup-probe-registry.test.js");
+const registeredPostconditions = read("src/db/migrations/registered-postconditions.js");
+const registeredPostconditionsTests = read("tests/registered-postconditions.test.js");
 const manifestSource = read("src/db/migrations/manifest-utils.js");
 const runnerSource = read("src/db/migrations/runner.js");
 const readinessSource = read("src/db/migrations/readiness.js");
