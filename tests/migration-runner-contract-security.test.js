@@ -56,6 +56,8 @@ test("migration verifier identity is data-only, checksummed, and shared by apply
   assert.ok(privilegeBoundary.includes("Current status:** NOT IMPLEMENTED"));
   assert.ok(privilegeBoundary.includes("Additional PostgreSQL 16 evidence: SET LOCAL ROLE is not a sufficient sandbox"));
   assert.ok(privilegeBoundary.includes("Partial fixed-query registry implementation"));
+  assert.ok(review.includes("Fixed query registry — partial implementation only"));
+  assert.ok(review.includes("apply-time registry/DSL remains NOT IMPLEMENTED"));
   assert.ok(privilegeBoundary.includes("Scope limitation — the apply-time manifest path is still NOT IMPLEMENTED"));
   assert.ok(startupProbeRegistry.includes("const STARTUP_PROBE_QUERY_REGISTRY = Object.freeze"));
   for (const id of [
