@@ -234,6 +234,81 @@ test("migration failure rolls back schema and ledger together, then retry succee
   }
 });
 
+test("postcondition verifier failure rolls back migration DDL and ledger, then retry succeeds", {
+  skip: !connectionString && "TEST_DATABASE_URL is required"
+}, async () => {
+  const pool = new Pool({ connectionString, max: 1 });
+  const schema = "migration_verify_rollback_" + crypto.randomBytes(6).toString("hex");
+  const admin = await pool.connect();
+  try {
+    await admin.query('CREATE SCHEMA "' + schema + '" ');
+  } finally {
+    admin.release();
+  }
+
+  try {
+    await setSearchPath(pool, schema);
+    let rejectFirstVerification = true;
+    const item = migration(
+      1,
+      "verify-rollback-sample",
+      "CREATE TABLE verify_rollback_sample(id INTEGER PRIMARY KEY)",
+      async client => {
+        const result = await client.query(
+          "SELECT to_regclass('verify_rollback_sample') IS NOT NULL AS present"
+        );
+        if (result.rows[0].present !== true) return false;
+        if (rejectFirstVerification) {
+          rejectFirstVerification = false;
+          throw new Error("injected postcondition verifier failure");
+        }
+        return true;
+      }
+    );
+    const manifest = Object.freeze([item]);
+
+    await assert.rejects(
+      runMigrations({ pool, manifest, mode: "apply", lockKey: LOCK_KEY_FOR_TESTS_ONLY, schema }),
+      /injected postcondition verifier failure/
+    );
+
+    const check = await pool.connect();
+    try {
+      const state = await check.query(
+        "SELECT to_regclass('verify_rollback_sample') IS NOT NULL AS table_present, " +
+        "(SELECT COUNT(*)::int FROM mmgs_schema_migrations) AS ledger_count"
+      );
+      assert.deepEqual(state.rows[0], { table_present: false, ledger_count: 0 });
+    } finally {
+      check.release();
+    }
+
+    const retry = await runMigrations({
+      pool, manifest, mode: "apply", lockKey: LOCK_KEY_FOR_TESTS_ONLY, schema
+    });
+    assert.equal(retry.appliedNow.length, 1);
+
+    const verify = await pool.connect();
+    try {
+      const state = await verify.query(
+        "SELECT to_regclass('verify_rollback_sample') IS NOT NULL AS table_present, " +
+        "(SELECT COUNT(*)::int FROM mmgs_schema_migrations) AS ledger_count"
+      );
+      assert.deepEqual(state.rows[0], { table_present: true, ledger_count: 1 });
+    } finally {
+      verify.release();
+    }
+  } finally {
+    const cleanup = await pool.connect();
+    try {
+      await cleanup.query('DROP SCHEMA IF EXISTS "' + schema + '" CASCADE');
+    } finally {
+      cleanup.release();
+      await pool.end();
+    }
+  }
+});
+
 test("PostgreSQL ledger insert failure rolls back migration DDL and retry succeeds", {
   skip: !connectionString && "TEST_DATABASE_URL is required"
 }, async () => {
