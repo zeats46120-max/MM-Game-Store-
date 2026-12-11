@@ -126,3 +126,9 @@ The disposable-PostgreSQL replay now captures and compares the full projected ca
 The expected intermediate states are projected from the checked-in terminal PostgreSQL 16 replay snapshot, with explicit reverse-projection rules for the later supplier-game/package mapping column, nullability, foreign-key and index changes. The integration test compares those projections against live catalog queries on the disposable PostgreSQL instance. It is strong intermediate-boundary regression coverage, but it is not a second independent catalog capture or evidence about an unknown live database.
 
 Latest verified head 757c859f9ab91f11765e78c1e100f81fd27abdd8: the candidate-unit rollback/retry test, complete 70-fixture replay, all 21 full catalog boundary comparisons, and the website syntax workflow passed.
+
+## Existing wallet-withdrawal preservation — 2026-12-11
+
+The disposable-PostgreSQL candidate-unit replay now seeds two pre-existing withdrawal rows immediately after WAL-008 creates `wallet_withdrawals` and before WAL-009/WAL-010 apply the request-key column guard and partial unique index. At the WAL-016 boundary, it verifies both rows retain customer, payout/fee/total amounts, payment method, account name/number, status, and NULL request key. Keeping two legacy rows with NULL request keys also exercises the intended partial-index behavior: historical rows without an idempotency key remain present and are not rejected as duplicates by the new index.
+
+This is representative synthetic preservation coverage only. It does not establish the number, contents, or uniqueness state of withdrawals in any live database, nor does it validate a live database that already has non-NULL duplicate request keys.
