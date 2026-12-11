@@ -194,7 +194,7 @@ function makePool(client) {
   };
 }
 
-test("registered runner validates v3 manifest before connect and executes only fixed registry SQL", async () => {
+test("registered runner validates v4 manifest before connect and executes only fixed registry SQL", async () => {
   const client = new RegisteredRunnerClient();
   const pool = makePool(client);
   const manifest = Object.freeze([makeMigration()]);
@@ -235,7 +235,7 @@ test("registered runner validates v3 manifest before connect and executes only f
     "probe role must be reset before ledger insertion");
 });
 
-test("registered readiness uses the v3 manifest and the same checked-out read-only client", async () => {
+test("registered readiness uses the v4 manifest and the same checked-out read-only client", async () => {
   const migration = makeMigration();
   const client = new RegisteredRunnerClient();
   client.ledger.push({
