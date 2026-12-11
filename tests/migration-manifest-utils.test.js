@@ -119,3 +119,52 @@ test("manifest validator rejects unchecksummed apply callbacks and unknown descr
     /unsupported field/
   );
 });
+
+
+test("manifest validation rejects sparse payload arrays instead of hashing implicit null entries", () => {
+  const sparsePayloads = new Array(1);
+  assert.throws(() => computeMigrationChecksum({
+    version: 1,
+    name: "sparse-payload",
+    transactional: true,
+    payloads: sparsePayloads
+  }), /holes or extra properties/);
+});
+
+test("manifest validation rejects payload arrays with unchecksummed custom properties", () => {
+  const payloads = ["SELECT 1"];
+  Object.defineProperty(payloads, "extra", { value: "not checksummed", enumerable: true });
+  assert.throws(() => computeMigrationChecksum({
+    version: 1,
+    name: "extra-payload-property",
+    transactional: true,
+    payloads
+  }), /holes or extra properties/);
+});
+
+test("manifest validation rejects accessor-backed descriptor fields", () => {
+  const descriptor = {
+    name: "accessor-schema",
+    transactional: true,
+    payloads: Object.freeze(["SELECT 1"]),
+    verify: async () => true
+  };
+  Object.defineProperty(descriptor, "version", {
+    enumerable: true,
+    get() {
+      throw new Error("descriptor getter must not run");
+    }
+  });
+  Object.defineProperty(descriptor, "checksum", {
+    enumerable: true,
+    value: "0".repeat(64)
+  });
+  Object.freeze(descriptor);
+  assert.throws(() => validateMigrationManifest(Object.freeze([descriptor])), /own enumerable data properties/);
+});
+
+test("manifest validation rejects sparse frozen manifest arrays", () => {
+  const sparseManifest = new Array(1);
+  Object.freeze(sparseManifest);
+  assert.throws(() => validateMigrationManifest(sparseManifest), /holes or extra properties/);
+});
