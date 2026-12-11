@@ -83,7 +83,7 @@ test("target allowlisting is not treated as connected-server authentication", ()
   assert.ok(review.includes("MIGRATION-CONNECTED-TARGET-IDENTITY.md"));
   assert.ok(connectedTargetIdentity.includes("NOT IMPLEMENTED — release blocker"));
   assert.ok(connectedTargetIdentity.includes("actual TLS session reports authorized=true"));
-  assert.ok(connectedTargetIdentity.includes("provider-specific project/branch identity"));
+  assert.ok(connectedTargetIdentity.includes("provider-issued project/branch identity"));
   assert.ok(connectedTargetIdentity.includes("before advisory-lock acquisition"));
   assert.ok(connectedTargetIdentity.includes("zero advisory-lock calls"));
   assert.ok(connectedTargetIdentity.includes("sslmode=verify-full with a conflicting Pool ssl override"));
