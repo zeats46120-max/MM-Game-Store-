@@ -3,6 +3,7 @@
 const { validateMigrationManifest } = require("./manifest-utils");
 const { readLedger, compareLedgerToManifest, validateSchema } = require("./runner");
 const { assertReadOnlyQuery, createReadOnlyClient } = require("./read-only-client");
+const { executePostconditions } = require("./postconditions");
 
 async function verifyReadiness(options) {
   const { client, manifest, schema } = options || {};
@@ -10,7 +11,7 @@ async function verifyReadiness(options) {
 
   try {
     if (Array.isArray(manifest)) {
-      const missingProbe = manifest.find(migration => !migration || typeof migration.verify !== "function");
+      const missingProbe = manifest.find(migration => !migration || !Array.isArray(migration.postconditions) || migration.postconditions.length < 1);
       if (missingProbe) {
         return Object.freeze({
           ready: false,
@@ -45,17 +46,7 @@ async function verifyReadiness(options) {
     }
 
     for (const migration of manifest) {
-      if (typeof migration.verify !== "function") {
-        return Object.freeze({
-          ready: false,
-          code: "READINESS_PROBE_MISSING",
-          migrationVersion: migration.version
-        });
-      }
-    }
-
-    for (const migration of manifest) {
-      const result = await migration.verify(readonlyClient);
+      const result = await executePostconditions(readonlyClient, migration.postconditions);
       if (result !== true) {
         return Object.freeze({
           ready: false,
