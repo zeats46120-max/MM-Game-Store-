@@ -152,6 +152,72 @@ test("SQL fixture splitter preserves semicolons inside strings, comments and dol
   ]);
 });
 
+function expectedCatalogAtBoundary(unitIndex) {
+  const relationNames = CANDIDATE_UNIT_BOUNDARIES
+    .slice(0, unitIndex + 1)
+    .flatMap(item => item.tables || []);
+  const relations = replayedCatalog.relations
+    .filter(relation => relationNames.includes(relation.name))
+    .map(relation => {
+      const projected = JSON.parse(JSON.stringify(relation));
+
+      // These two base mapping tables are extended by later candidate units.
+      // Project the terminal replay catalog back to the exact fixture boundary.
+      if (projected.name === "supplier_game_mappings") {
+        if (unitIndex < 9) {
+          projected.columns = projected.columns.filter(column => column.name !== "supplier_catalog_game_id");
+          projected.constraints = projected.constraints.filter(item =>
+            item.name !== "supplier_game_mappings_supplier_catalog_game_id_fkey");
+          projected.indexes = projected.indexes.filter(item =>
+            item.name !== "supplier_game_mappings_catalog_idx");
+          const code = projected.columns.find(column => column.name === "supplier_game_code");
+          if (code) code.notNull = true;
+        }
+      }
+
+      if (projected.name === "supplier_package_mappings") {
+        if (unitIndex < 10) {
+          projected.columns = projected.columns.filter(column => column.name !== "supplier_catalog_package_id");
+          projected.constraints = projected.constraints.filter(item =>
+            item.name !== "supplier_package_mappings_supplier_catalog_package_id_fkey");
+          projected.indexes = projected.indexes.filter(item =>
+            item.name !== "supplier_package_mappings_catalog_idx");
+          const code = projected.columns.find(column => column.name === "supplier_package_code");
+          if (code) code.notNull = true;
+        }
+        if (unitIndex < 15) {
+          projected.indexes = projected.indexes.filter(item =>
+            item.name !== "supplier_package_mappings_package_idx");
+        }
+      }
+      return projected;
+    });
+
+  assert.deepEqual(relations.map(item => item.name).sort(), [...relationNames].sort(),
+    "terminal catalog must contain every relation introduced through the selected boundary");
+  return deepFreeze({ relations });
+}
+
+test("projected intermediate catalog snapshots preserve later fixture boundaries", () => {
+  const unit10 = expectedCatalogAtBoundary(9);
+  const gameMappings = unit10.relations.find(item => item.name === "supplier_game_mappings");
+  const packageMappings = unit10.relations.find(item => item.name === "supplier_package_mappings");
+  assert.ok(gameMappings.columns.some(item => item.name === "supplier_catalog_game_id"));
+  assert.equal(gameMappings.columns.find(item => item.name === "supplier_game_code").notNull, false);
+  assert.ok(!packageMappings.columns.some(item => item.name === "supplier_catalog_package_id"));
+  assert.equal(packageMappings.columns.find(item => item.name === "supplier_package_code").notNull, true);
+
+  const unit11 = expectedCatalogAtBoundary(10);
+  const packageAt11 = unit11.relations.find(item => item.name === "supplier_package_mappings");
+  assert.ok(packageAt11.columns.some(item => item.name === "supplier_catalog_package_id"));
+  assert.equal(packageAt11.columns.find(item => item.name === "supplier_package_code").notNull, false);
+  assert.ok(!packageAt11.indexes.some(item => item.name === "supplier_package_mappings_package_idx"));
+
+  const unit16 = expectedCatalogAtBoundary(15);
+  assert.ok(unit16.relations.find(item => item.name === "supplier_package_mappings")
+    .indexes.some(item => item.name === "supplier_package_mappings_package_idx"));
+});
+
 async function assertCandidateUnitBoundary(client, schema, boundary, unitIndex) {
   if (boundary.tables?.length) {
     const result = await client.query(
@@ -257,6 +323,11 @@ async function assertCandidateUnitBoundary(client, schema, boundary, unitIndex) 
   );
   assert.deepEqual(actualRelations.rows.map(row => row.tablename), expectedRelations,
     "candidate boundary " + boundary.after + " must have exactly the cumulative migration-owned relation inventory");
+
+  const expectedCatalog = expectedCatalogAtBoundary(unitIndex);
+  assert.equal(await verifySchemaCatalog({ client, schema, expected: expectedCatalog }), true,
+    "candidate boundary " + boundary.after +
+    " must match the complete cumulative columns, collations, sequences, constraints and indexes catalog snapshot");
 
 }
 
