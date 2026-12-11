@@ -1263,7 +1263,7 @@ test("seed fixtures preserve existing pricing, payment, supplier provider and to
     const pricingAfter = await client.query(
       "SELECT jsonb_agg(to_jsonb(row_data) ORDER BY key) AS rows FROM store_settings AS row_data"
     );
-    assert.deepEqual(pricingAfter.rows[0].rows.filter(row => row.key !== "default_currency"),
+    assert.deepEqual(pricingAfter.rows[0].rows,
       pricingBefore.rows[0].rows,
       "WEB-004 must preserve every original column of each pre-existing pricing setting");
 
@@ -1387,6 +1387,27 @@ test("seed fixtures preserve existing pricing, payment, supplier provider and to
       server_options: ["Asia", "EU"],
       server_label: "Region"
     });
+
+    const pricingReplay = await client.query(
+      "SELECT jsonb_agg(to_jsonb(row_data) ORDER BY key) AS rows FROM store_settings AS row_data"
+    );
+    assert.deepEqual(pricingReplay.rows[0].rows, pricingBefore.rows[0].rows,
+      "replaying seed fixtures must preserve all original pricing-setting columns");
+    const paymentReplay = await client.query(
+      "SELECT to_jsonb(row_data) AS row FROM wallet_payment_settings AS row_data WHERE payment_method='KBZPay'"
+    );
+    assert.deepEqual(paymentReplay.rows[0].row, paymentBefore.rows[0].row,
+      "replaying WAL-002 must preserve all original payment-account columns");
+    const providerReplay = await client.query(
+      "SELECT to_jsonb(row_data) AS row FROM supplier_providers AS row_data WHERE code='PACKETUP'"
+    );
+    assert.deepEqual(providerReplay.rows[0].row, providerBefore.rows[0].row,
+      "replaying WEB-039 must preserve all original provider columns");
+    const topupReplay = await client.query(
+      "SELECT to_jsonb(row_data) AS row FROM game_topup_settings AS row_data WHERE game_id=1"
+    );
+    assert.deepEqual(topupReplay.rows[0].row, topupBefore.rows[0].row,
+      "replaying WEB-042 must preserve all original top-up configuration columns");
   } finally {
     await client.query("ROLLBACK").catch(() => {});
     client.release();
