@@ -1147,3 +1147,51 @@ test("supplier order attempt migration preserves legacy rows and permits ordered
     await pool.end();
   }
 });
+
+test("all 21 candidate boundaries have complete frozen projected catalog snapshots", () => {
+  assert.equal(CANDIDATE_UNIT_BOUNDARIES.length, 21);
+  const allRelations = new Set();
+
+  for (let unitIndex = 0; unitIndex < CANDIDATE_UNIT_BOUNDARIES.length; unitIndex += 1) {
+    const boundary = CANDIDATE_UNIT_BOUNDARIES[unitIndex];
+    const snapshot = expectedCatalogAtBoundary(unitIndex);
+    const expectedNames = CANDIDATE_UNIT_BOUNDARIES
+      .slice(0, unitIndex + 1)
+      .flatMap(item => item.tables || [])
+      .sort();
+    const actualNames = snapshot.relations.map(relation => relation.name).sort();
+
+    assert.ok(Object.isFrozen(snapshot), boundary.after + " snapshot must be frozen");
+    assert.ok(Object.isFrozen(snapshot.relations), boundary.after + " relation list must be frozen");
+    assert.deepEqual(actualNames, expectedNames,
+      boundary.after + " snapshot must contain exactly the cumulative migration-owned relations");
+    assert.equal(new Set(actualNames).size, actualNames.length,
+      boundary.after + " snapshot must not duplicate relations");
+
+    for (const relation of snapshot.relations) {
+      assert.ok(!allRelations.has(relation.name) || expectedNames.includes(relation.name),
+        "relations may persist across cumulative snapshots");
+      allRelations.add(relation.name);
+      for (const field of ["columns", "sequences", "constraints", "indexes"]) {
+        assert.ok(Array.isArray(relation[field]), relation.name + "." + field + " must be represented");
+        assert.ok(Object.isFrozen(relation[field]), relation.name + "." + field + " must be frozen");
+      }
+      for (const [field, rows] of [
+        ["columns", relation.columns],
+        ["sequences", relation.sequences],
+        ["constraints", relation.constraints],
+        ["indexes", relation.indexes]
+      ]) {
+        const names = rows.map(row => row.name);
+        assert.equal(new Set(names).size, names.length,
+          boundary.after + " " + relation.name + " " + field + " names must be unique");
+        for (const row of rows) assert.ok(Object.isFrozen(row),
+          boundary.after + " " + relation.name + " " + field + " descriptors must be frozen");
+      }
+    }
+  }
+
+  const terminal = expectedCatalogAtBoundary(CANDIDATE_UNIT_BOUNDARIES.length - 1);
+  assert.deepEqual(terminal, replayedCatalog,
+    "the final projected boundary must equal the checked-in PostgreSQL 16 replay catalog exactly");
+});
