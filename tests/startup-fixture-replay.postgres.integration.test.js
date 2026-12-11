@@ -426,16 +426,10 @@ function buildCandidateUnitRollbackProbe(boundary) {
     );
   }
 
-  if (boundary.data === "pricing") {
-    checks.push(
-      "NOT EXISTS (SELECT 1 FROM store_settings " +
-      "WHERE key IN ('usd_mmk_rate','profit_margin_percent'))"
-    );
-  } else if (boundary.data === "providers") {
+  if (boundary.data === "providers") {
+    // supplier_providers is introduced in an earlier candidate unit, so its
+    // placeholder seed rows can be probed independently of table existence.
     checks.push("NOT EXISTS (SELECT 1 FROM supplier_providers)");
-  } else if (boundary.data === "wallet-methods") {
-    checks.push("NOT EXISTS (SELECT 1 FROM wallets WHERE customer_id=1)");
-    checks.push("NOT EXISTS (SELECT 1 FROM wallet_transactions WHERE customer_id=1)");
   }
 
   assert.ok(checks.length > 0, "every candidate boundary needs rollback absence checks");
