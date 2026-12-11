@@ -77,6 +77,63 @@ async function setSearchPath(pool, schema) {
   }
 }
 
+test("migration search path resolves PostgreSQL built-ins before same-named objects in the target schema", {
+  skip: !connectionString && "TEST_DATABASE_URL is required"
+}, async () => {
+  const pool = new Pool({ connectionString, max: 1 });
+  const schema = "migration_search_path_test_" + crypto.randomBytes(6).toString("hex");
+  const admin = await pool.connect();
+  try {
+    await admin.query('CREATE SCHEMA "' + schema + '"');
+  } finally {
+    admin.release();
+  }
+
+  try {
+    await setSearchPath(pool, schema);
+    const setup = await pool.connect();
+    try {
+      await setup.query("CREATE FUNCTION lower(text) RETURNS text LANGUAGE sql IMMUTABLE AS $body$ SELECT 'shadowed'::text $body$");
+    } finally {
+      setup.release();
+    }
+
+    const item = migration(
+      1,
+      "search-path-builtin-precedence",
+      "CREATE TABLE search_path_probe AS SELECT lower('ABC') AS value",
+      async client => {
+        const result = await client.query("SELECT value = 'abc' AS valid FROM search_path_probe");
+        return result.rows[0]?.valid === true;
+      }
+    );
+    const result = await runMigrations({
+      pool,
+      manifest: Object.freeze([item]),
+      mode: "apply",
+      lockKey: LOCK_KEY_FOR_TESTS_ONLY,
+      schema
+    });
+    assert.equal(result.appliedNow.length, 1);
+
+    const verify = await pool.connect();
+    try {
+      const row = await verify.query("SELECT value FROM search_path_probe");
+      assert.deepEqual(row.rows, [{ value: "abc" }]);
+    } finally {
+      verify.release();
+    }
+  } finally {
+    const cleanup = await pool.connect();
+    try {
+      await cleanup.query('DROP SCHEMA IF EXISTS "' + schema + '" CASCADE');
+    } finally {
+      cleanup.release();
+      await pool.end();
+    }
+  }
+});
+
 test("transactional migration runner applies once, verifies, and records atomically on PostgreSQL", {
   skip: !connectionString && "TEST_DATABASE_URL is required"
 }, async () => {
