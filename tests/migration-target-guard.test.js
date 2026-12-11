@@ -14,7 +14,7 @@ const confirmation = "I_UNDERSTAND_STAGING_ONLY";
 
 test("target parser returns only non-secret PostgreSQL identity", () => {
   assert.deepEqual(
-    parseDatabaseIdentity("postgresql://user:secret@STAGING-DB.example.internal:5432/mmgs_staging?sslmode=require"),
+    parseDatabaseIdentity("postgresql://user:secret@STAGING-DB.example.internal:5432/mmgs_staging?sslmode=verify-full"),
     { host: "staging-db.example.internal", port: 5432, database: "mmgs_staging" }
   );
 });
@@ -73,7 +73,7 @@ test("target parser rejects duplicate query parameters to avoid parser ambiguity
 
 test("staging guard accepts only exact allowlisted host, port, and database with both confirmations", () => {
   const identity = validateStagingTarget({
-    databaseUrl: "postgres://operator:secret@staging-db.example.internal:5432/mmgs_staging",
+    databaseUrl: "postgres://operator:secret@staging-db.example.internal:5432/mmgs_staging?sslmode=verify-full",
     environment: "staging",
     confirmation,
     stagingAllowlist: staging,
@@ -89,21 +89,21 @@ test("staging guard accepts only exact allowlisted host, port, and database with
 
 test("target guard rejects missing configuration, wrong environment, or missing confirmation", () => {
   assert.throws(() => validateStagingTarget({
-    databaseUrl: "postgres://u:p@staging-db.example.internal/mmgs_staging",
+    databaseUrl: "postgres://u:p@staging-db.example.internal/mmgs_staging?sslmode=verify-full",
     environment: "staging",
     confirmation,
     stagingAllowlist: [],
     productionTargets: production
   }), /MIGRATION_TARGET_POLICY_NOT_CONFIGURED/);
   assert.throws(() => validateStagingTarget({
-    databaseUrl: "postgres://u:p@staging-db.example.internal/mmgs_staging",
+    databaseUrl: "postgres://u:p@staging-db.example.internal/mmgs_staging?sslmode=verify-full",
     environment: "production",
     confirmation,
     stagingAllowlist: staging,
     productionTargets: production
   }), /MIGRATION_ENVIRONMENT_NOT_STAGING/);
   assert.throws(() => validateStagingTarget({
-    databaseUrl: "postgres://u:p@staging-db.example.internal/mmgs_staging",
+    databaseUrl: "postgres://u:p@staging-db.example.internal/mmgs_staging?sslmode=verify-full",
     environment: "staging",
     confirmation: "yes",
     stagingAllowlist: staging,
@@ -113,7 +113,7 @@ test("target guard rejects missing configuration, wrong environment, or missing 
 
 test("target guard rejects production even if accidentally included in staging allowlist", () => {
   assert.throws(() => validateStagingTarget({
-    databaseUrl: "postgres://u:p@prod-db.example.internal/mmgs_prod",
+    databaseUrl: "postgres://u:p@prod-db.example.internal/mmgs_prod?sslmode=verify-full",
     environment: "staging",
     confirmation,
     stagingAllowlist: [
@@ -126,8 +126,8 @@ test("target guard rejects production even if accidentally included in staging a
 
 test("target guard rejects any non-allowlisted database, protocol, and malformed URL", () => {
   for (const databaseUrl of [
-    "postgres://u:p@staging-db.example.internal:5432/another_db",
-    "postgres://u:p@other.example.internal:5432/mmgs_staging",
+    "postgres://u:p@staging-db.example.internal:5432/another_db?sslmode=verify-full",
+    "postgres://u:p@other.example.internal:5432/mmgs_staging?sslmode=verify-full",
     "https://staging-db.example.internal/mmgs_staging",
     "not-a-url",
     "postgres://u:p@staging-db.example.internal/"
@@ -173,7 +173,7 @@ test("target parser rejects percent-encoded database separators and malformed es
   for (const pathname of ["/mmgs%2Fprod", "/mmgs%00prod", "/mmgs%ZZ"]) {
     assert.throws(
       () => parseDatabaseIdentity(
-        "postgres://u:p@staging-db.example.internal" + pathname
+        "postgres://u:p@staging-db.example.internal" + pathname + "?sslmode=verify-full"
       ),
       /MIGRATION_DATABASE_URL_INVALID/
     );
@@ -184,11 +184,29 @@ test("target parser rejects invalid explicit ports before allowlist comparison",
   for (const port of [":0", ":65536", ":-1", ":abc"]) {
     assert.throws(
       () => parseDatabaseIdentity(
-        "postgres://u:p@staging-db.example.internal" + port + "/mmgs_staging"
+        "postgres://u:p@staging-db.example.internal" + port + "/mmgs_staging?sslmode=verify-full"
       ),
       /MIGRATION_DATABASE_URL_INVALID/
     );
   }
+});
+
+test("target parser requires PostgreSQL verify-full TLS and rejects weaker or missing modes", () => {
+  for (const query of ["", "?sslmode=disable", "?sslmode=allow", "?sslmode=prefer", "?sslmode=require", "?sslmode=verify-ca"]) {
+    assert.throws(
+      () => parseDatabaseIdentity(
+        "postgres://u:p@staging-db.example.internal/mmgs_staging" + query
+      ),
+      /MIGRATION_DATABASE_TLS_VERIFY_FULL_REQUIRED/,
+      query || "missing sslmode"
+    );
+  }
+  assert.deepEqual(
+    parseDatabaseIdentity(
+      "postgres://u:p@staging-db.example.internal/mmgs_staging?sslmode=verify-full"
+    ),
+    { host: "staging-db.example.internal", port: 5432, database: "mmgs_staging" }
+  );
 });
 
 test("target parser accepts known TLS metadata but rejects case-variant duplicate options", () => {
