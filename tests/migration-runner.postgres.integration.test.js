@@ -460,3 +460,59 @@ test("two independent runner pools serialize on the same session lock", {
     }
   }
 });
+
+
+test("PostgreSQL bigint and two-integer advisory lock key spaces do not overlap", {
+  skip: !connectionString && "TEST_DATABASE_URL is required"
+}, async () => {
+  const pool = new Pool({ connectionString, max: 2 });
+  const bigintClient = await pool.connect();
+  const pairClient = await pool.connect();
+  const firstKey = 74125;
+  const secondKey = 1;
+  const packedBigint = ((BigInt(firstKey) << 32n) | BigInt(secondKey)).toString();
+  let bigintHeld = false;
+  let pairHeld = false;
+
+  try {
+    const bigintLock = await bigintClient.query(
+      "SELECT pg_try_advisory_lock($1::bigint) AS locked",
+      [packedBigint]
+    );
+    bigintHeld = bigintLock.rows[0]?.locked === true;
+    assert.equal(bigintHeld, true, "64-bit advisory lock must be acquired");
+
+    const pairLock = await pairClient.query(
+      "SELECT pg_try_advisory_lock($1::integer, $2::integer) AS locked",
+      [firstKey, secondKey]
+    );
+    pairHeld = pairLock.rows[0]?.locked === true;
+    assert.equal(pairHeld, true,
+      "the same high/low numeric values in the two-int key space must remain independently acquirable");
+
+    const tags = await bigintClient.query(
+      "SELECT objsubid::int AS key_space FROM pg_catalog.pg_locks " +
+      "WHERE locktype='advisory' AND database=(SELECT oid FROM pg_catalog.pg_database WHERE datname=current_database()) " +
+      "AND classid=$1::oid AND objid=$2::oid AND objsubid IN (1,2) ORDER BY objsubid",
+      [firstKey, secondKey]
+    );
+    assert.deepEqual(tags.rows, [{ key_space: 1 }, { key_space: 2 }],
+      "pg_locks must expose distinct bigint and two-int advisory lock tags");
+  } finally {
+    if (pairHeld) {
+      await pairClient.query(
+        "SELECT pg_advisory_unlock($1::integer, $2::integer)",
+        [firstKey, secondKey]
+      );
+    }
+    if (bigintHeld) {
+      await bigintClient.query(
+        "SELECT pg_advisory_unlock($1::bigint)",
+        [packedBigint]
+      );
+    }
+    pairClient.release();
+    bigintClient.release();
+    await pool.end();
+  }
+});
