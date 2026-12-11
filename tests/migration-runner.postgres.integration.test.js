@@ -699,7 +699,8 @@ test("registered postcondition resolver rejects manifest SQL that would invoke S
         "JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace",
         "WHERE n.nspname = $1 AND c.relname = $2",
         ") AS ok"
-      ].join(" ");
+      ].join(" ")
+    });
 
     const maliciousProbe = Object.freeze({
       id: "guarded-table-present",
