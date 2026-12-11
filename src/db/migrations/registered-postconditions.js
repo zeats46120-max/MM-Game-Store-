@@ -118,7 +118,7 @@ const POSTCONDITION_QUERY_REGISTRY = createPostconditionQueryRegistry({
   ].join(" "),
   "startup-data-invariants-v1": [
     "SELECT (",
-    "pg_catalog.current_schema()::text = $1",
+    "pg_catalog.current_schema()::text OPERATOR(pg_catalog.=) $1",
     "AND (SELECT COUNT(*) = 2 FROM store_settings",
     "WHERE key IN ('usd_mmk_rate', 'profit_margin_percent'))",
     "AND (SELECT COUNT(*) = 3 FROM supplier_providers",
