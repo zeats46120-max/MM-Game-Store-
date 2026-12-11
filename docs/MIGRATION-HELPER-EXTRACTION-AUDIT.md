@@ -144,3 +144,30 @@ The common dynamic-query scan found two template-query call sites in `server.pg.
 This rescan updates the earlier baseline-only scan to the exact implementation head. It is still **not an independent review**, SQL parser, dependency audit, or runtime trace. It does not prove the absence of dynamic behavior hidden in dependencies or generated code, and it does not resolve the existing possible two-int lock-key overlap between wallet migration `(74125,1)` and the order-idempotency `hashtext(...)` namespace. Therefore the runner session-lock key remains unassigned; independent reproduction and collision analysis are still mandatory before apply-mode can be enabled.
 
 No database connection, migration execution, staging/production access, merge, deployment, supplier, wallet, refund, cleanup, or object-storage operation was performed during this source rescan.
+
+
+## Exact-head callback and SQL-payload capability rescan — 2026-12-11
+
+Reviewed exact implementation head: `68269ef9a3f3a8f0c5971da1cf8a19e9cb95b002`.
+
+### Callback module boundary
+
+The helper callback module has one static import, `./legacy-sql-payloads`. That payload module has no imports and contains the immutable captured SQL strings. Each helper callback accepts one caller-supplied object and only reads/calls its `query` capability; it does not acquire/release connections, issue transaction-control statements, schedule work, or import the cleanup, supplier, webhook, refund, filesystem, network, or process executors named in the static test.
+
+The unit tests compare every callback's emitted SQL strings and order with the fixture payloads. A Proxy test rejects any client property access other than `query`, and static checks reject the named operational imports/call patterns. The PostgreSQL helper integration test exercises idempotent replay, rollback of the proof-retention and refund-ledger groups, and wallet non-credit/non-transaction-insertion behavior.
+
+### Captured SQL payload lexical rescan
+
+The exact-head payload module was scanned for dynamic imports/requires and selected SQL/runtime capability tokens. No payload contained SQL `EXECUTE`, `COPY` command, `CALL`, function/extension creation, dblink, server-file/large-object functions, backend-control/replication-slot functions, sleep functions, or sequence mutation functions. The only `COPY` token match was the English word in the module's introductory comment. The one procedural `DO` block is WEB-006: it checks the current schema's `packages.price_usd` type metadata and conditionally performs the captured numeric type conversion; it contains no dynamic SQL execution. The SQL fixture module itself has no `require()` or dynamic `import()`.
+
+This is a bounded lexical/source review, not a PostgreSQL SQL parser, database-role sandbox, dependency/call-graph proof, or proof against server-side triggers/extensions installed in an unknown live database. The Proxy only constrains JavaScript property access on the supplied client; it cannot by itself constrain what SQL a query might cause PostgreSQL to execute. Exact captured payload parity and disposable-PostgreSQL replay provide separate evidence for the known payloads.
+
+### Remaining isolation and preservation gaps
+
+- No independent reviewer has reproduced the source/call-path review.
+- No restricted database role or runtime sandbox has yet been proven as the only capability available to a future apply-mode callback across every production entrypoint.
+- The PostgreSQL helper integration injects failures specifically in proof-retention and refund-ledger callbacks; the broader 70-payload replay injects statement failures across captured SQL fixtures, but does not establish all possible transitive operational effects.
+- Existing synthetic baseline-row assertions and focused data-sensitive tests do not constitute complete before/after row snapshots for every pre-existing application table. A live database baseline has not been inspected.
+- The runner session-lock key remains unassigned pending independent two-integer advisory-lock collision analysis, including the existing wallet `(74125,1)` and customer order-idempotency `(74125,hashtext(...))` namespace.
+
+Consequently, callback extraction and payload replay evidence are stronger, but callback isolation and full data-row preservation are **not approved complete**. Do not freeze the manifest, wire readiness into startup, enable apply mode, or deploy based on this scan. No staging/production database, merge, deployment, supplier, wallet, refund, cleanup, or object-storage operation was performed.
