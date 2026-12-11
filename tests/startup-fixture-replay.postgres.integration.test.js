@@ -384,12 +384,13 @@ async function assertCandidateUnitBoundary(client, schema, boundary, unitIndex, 
     ], "pricing seed must preserve the exact captured defaults on a clean replay");
   } else if (boundary.data === "package-price") {
     const result = await client.query(
-      "SELECT COUNT(*)::int AS total, COUNT(price_usd)::int AS populated, " +
-      "MIN(price_usd)::numeric(18,6)::text AS sample FROM packages"
+      "SELECT id,price::text AS price,price_usd::numeric(18,6)::text AS price_usd " +
+      "FROM packages ORDER BY id"
     );
-    assert.equal(result.rows[0].total, 2);
-    assert.equal(result.rows[0].populated, 2);
-    assert.equal(result.rows[0].sample, "1.000000");
+    assert.deepEqual(result.rows, [
+      { id: 1, price: "6000.00", price_usd: "1.000000" },
+      { id: 2, price: "12345.67", price_usd: "2.057600" }
+    ], "each baseline package must retain its MMK price and receive the exact four-decimal USD backfill");
   } else if (boundary.data === "game-mapping-preservation") {
     const result = await client.query(
       "SELECT provider_id,game_id,supplier_game_code,active,supplier_catalog_game_id " +
