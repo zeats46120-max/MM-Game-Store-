@@ -131,3 +131,18 @@ test("all 21 candidate rollback probes are unique, single-statement read-only ab
     "the successful retry must satisfy its candidate boundary assertion");
 });
 
+test("candidate rollback integration injects failure after every fixture payload before exact-unit retry", () => {
+  const integration = fs.readFileSync(
+    path.join(ROOT, "tests/startup-fixture-replay.postgres.integration.test.js"),
+    "utf8"
+  );
+  assert.match(integration,
+    /for \(let failureIndex = 0; failureIndex < ids\.length; failureIndex \+= 1\)/,
+    "each fixture position in every candidate unit must be a failure-injection boundary");
+  assert.match(integration, /await applyGroup\(failureIndex\)/,
+    "the test must execute each candidate-unit prefix before injecting failure");
+  assert.match(integration, /when failure is injected after " \+ ids\[failureIndex\]/,
+    "failure diagnostics must identify the exact fixture payload");
+  assert.match(integration, /await applyGroup\(\);\s*await client\.query\("COMMIT"\)/,
+    "the complete candidate unit must be replayed and committed after all injected rollbacks");
+});
