@@ -142,7 +142,13 @@ function createDepositProofUploadHandler({
       } else if (orphanKey && insertOutcomeUncertain) {
         logger.error("Proof insert outcome uncertain; object preserved for reconciliation.");
       }
-      await discardUpload(savedFile || request.file);
+      if (insertOutcomeUncertain && savedFile) {
+        // The INSERT may have committed even if its response was lost. Keep the
+        // local proof file so a committed row never points at a deleted file.
+        logger.error("Local proof insert outcome uncertain; file preserved for reconciliation.");
+      } else {
+        await discardUpload(savedFile || request.file);
+      }
       logger.error("Deposit request failed:", {
         errorName: String(error.name || "Error").slice(0, 64),
         errorCode: String(error.code || "DEPOSIT_FAILED").slice(0, 64)
