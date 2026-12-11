@@ -94,3 +94,40 @@ test("PostgreSQL replay boundary assertions terminate exactly at each of the 21 
   assert.deepEqual(actualBoundaries, expectedBoundaries,
     "every disposable-PostgreSQL smoke assertion must run after the final fixture in its exact candidate unit");
 });
+
+test("all 21 candidate rollback probes are unique, single-statement read-only absence checks", () => {
+  const integration = fs.readFileSync(
+    path.join(ROOT, "tests/startup-fixture-replay.postgres.integration.test.js"),
+    "utf8"
+  );
+  const start = integration.indexOf("const CANDIDATE_UNIT_ROLLBACK_PROBES = Object.freeze([");
+  const endMarker = "].map(probes => Object.freeze(probes)));";
+  const end = integration.indexOf(endMarker, start);
+  assert.ok(start >= 0 && end > start, "candidate rollback probe inventory must exist");
+
+  const declaration = integration.slice(start, end + endMarker.length);
+  const probes = [...declaration.matchAll(/\["(SELECT[^"]*)"\]/g)]
+    .map(match => match[1]);
+
+  assert.equal(probes.length, 21, "every candidate unit needs one rollback probe");
+  assert.equal(new Set(probes).size, 21, "rollback probes must not be duplicated");
+  for (const probe of probes) {
+    assert.match(probe, /^SELECT\b/i);
+    assert.match(probe, /\sAS absent$/i);
+    assert.doesNotMatch(
+      probe,
+      /;|--|\/\*|\*\/|\b(?:INSERT|UPDATE|DELETE|MERGE|ALTER|CREATE|DROP|TRUNCATE|GRANT|REVOKE|CALL|DO|COPY|LOCK|SET)\b/i,
+      "rollback probes must remain one read-only statement"
+    );
+  }
+
+  assert.match(integration, /assert\.rejects\(client\.query\("SELECT 1 \/ 0"\)/,
+    "each candidate transaction must encounter an injected failure");
+  assert.match(integration, /await client\.query\("ROLLBACK"\)/,
+    "the injected failure path must roll back");
+  assert.match(integration, /await client\.query\("COMMIT"\)/,
+    "the same candidate group must be retried and committed");
+  assert.match(integration, /await assertCandidateUnitBoundary\(client, schema, boundary\)/,
+    "the successful retry must satisfy its candidate boundary assertion");
+});
+
