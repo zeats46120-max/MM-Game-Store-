@@ -1272,6 +1272,7 @@ test("all 21 candidate boundaries have complete frozen projected catalog snapsho
 });
 
 
+
 test("captured startup payload DML inventory remains explicit and bounded", () => {
   const dmlPayloads = [];
   const forbiddenMutationPayloads = [];
@@ -1280,9 +1281,9 @@ test("captured startup payload DML inventory remains explicit and bounded", () =
     assert.equal(typeof payload, "string", fixtureId + " payload must remain a string");
     const statements = splitSqlStatements(payload);
     const verbs = statements.map(statement => {
-      const normalized = statement.replace(/^(?:\\s|\\/\\*[\\s\\S]*?\\*\\/|--[^\\n]*(?:\\n|$))*/g, "").trim();
-      const match = /^(INSERT\\s+INTO|UPDATE|DELETE\\s+FROM|MERGE\\s+INTO|TRUNCATE)\\b/i.exec(normalized);
-      return match ? match[1].toUpperCase().replace(/\\s+/g, " ") : null;
+      const normalized = statement.replace(/^(?:\s|\/\*[\s\S]*?\*\/|--[^\n]*(?:\n|$))*/g, "").trim();
+      const match = /^(INSERT\s+INTO|UPDATE|DELETE\s+FROM|MERGE\s+INTO|TRUNCATE)\b/i.exec(normalized);
+      return match ? match[1].toUpperCase().replace(/\s+/g, " ") : null;
     }).filter(Boolean);
 
     if (verbs.some(verb => verb === "INSERT INTO" || verb === "UPDATE")) {
