@@ -269,3 +269,107 @@ test("PostgreSQL 16 proves PUBLIC TEMP and SECURITY DEFINER execution can exceed
     await adminPool.end();
   }
 });
+
+
+test("registered postcondition probes switch to a restricted role and reject PUBLIC SECURITY DEFINER access", {
+  skip: !connectionString && "TEST_DATABASE_URL is required"
+}, async t => {
+  const adminPool = new Pool({ connectionString, max: 1 });
+  const admin = await adminPool.connect();
+  const suffix = crypto.randomBytes(6).toString("hex");
+  const probeRole = "mmgs_registry_reader_" + suffix;
+  const schema = "mmgs_registry_target_" + suffix;
+  const probeId = quoteIdentifier(probeRole);
+  const schemaId = quoteIdentifier(schema);
+  let roleCreated = false;
+  let schemaCreated = false;
+  let transactionOpen = false;
+  try {
+    const superuser = await admin.query(
+      "SELECT rolsuper FROM pg_catalog.pg_roles WHERE rolname = session_user"
+    );
+    if (superuser.rows[0]?.rolsuper !== true) {
+      t.skip("TEST_DATABASE_URL must connect as a disposable PostgreSQL 16 superuser");
+      return;
+    }
+    await admin.query(
+      "CREATE ROLE " + probeId +
+      " NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT"
+    );
+    roleCreated = true;
+    await admin.query(
+      "GRANT " + probeId + " TO CURRENT_USER WITH INHERIT FALSE, SET TRUE"
+    );
+    await admin.query("CREATE SCHEMA " + schemaId);
+    schemaCreated = true;
+    await admin.query(
+      "CREATE TABLE " + schemaId + ".packages(id INTEGER PRIMARY KEY)"
+    );
+    await admin.query("INSERT INTO " + schemaId + ".packages(id) VALUES (1)");
+    await admin.query("GRANT USAGE ON SCHEMA " + schemaId + " TO " + probeId);
+    await admin.query("GRANT SELECT ON " + schemaId + ".packages TO " + probeId);
+
+    const { executeRegisteredPostconditionsAsRole } =
+      require("../src/db/migrations/probe-role-guard");
+    const probes = Object.freeze([
+      Object.freeze({
+        id: "required-packages-relation",
+        queryId: "relation-present-v1",
+        params: Object.freeze([schema, "packages"])
+      })
+    ]);
+
+    await admin.query("BEGIN");
+    transactionOpen = true;
+    const verified = await executeRegisteredPostconditionsAsRole(
+      admin,
+      probes,
+      { schema, probeRole }
+    );
+    assert.equal(verified, true);
+    const restored = await admin.query(
+      "SELECT session_user::text AS session_user, current_user::text AS current_user"
+    );
+    assert.equal(restored.rows[0].session_user, restored.rows[0].current_user,
+      "the executor role must be restored before returning");
+
+    await admin.query("SAVEPOINT probe_role_write_denial");
+    await assert.rejects(
+      admin.query("SET LOCAL ROLE " + probeId).then(() =>
+        admin.query("UPDATE " + schemaId + ".packages SET id = id WHERE id = 1")
+      ),
+      /permission denied/i
+    );
+    await admin.query("ROLLBACK TO SAVEPOINT probe_role_write_denial");
+    await admin.query("RESET ROLE");
+
+    await admin.query(
+      "CREATE FUNCTION " + schemaId + ".public_secdef() RETURNS BOOLEAN " +
+      "LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog AS 'SELECT TRUE'"
+    );
+    await assert.rejects(
+      executeRegisteredPostconditionsAsRole(admin, probes, { schema, probeRole }),
+      /POSTCONDITION_PROBE_ROLE_PRIVILEGE_BOUNDARY_FAILED/
+    );
+    const identityAfterReject = await admin.query(
+      "SELECT session_user::text AS session_user, current_user::text AS current_user"
+    );
+    assert.equal(identityAfterReject.rows[0].session_user, identityAfterReject.rows[0].current_user,
+      "a rejected preflight must not change the executor role");
+    await admin.query("COMMIT");
+    transactionOpen = false;
+  } finally {
+    if (transactionOpen) {
+      try { await admin.query("ROLLBACK"); } catch {}
+    }
+    if (schemaCreated) {
+      try { await admin.query("DROP SCHEMA " + schemaId + " CASCADE"); } catch {}
+    }
+    if (roleCreated) {
+      try { await admin.query("REVOKE " + probeId + " FROM CURRENT_USER"); } catch {}
+      try { await admin.query("DROP ROLE " + probeId); } catch {}
+    }
+    admin.release();
+    await adminPool.end();
+  }
+});
