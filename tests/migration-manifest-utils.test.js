@@ -65,6 +65,7 @@ test("manifest validator rejects mutable manifests and descriptors", () => {
       transactional: true,
       payloads: mutablePayloads
     }),
+    verify: valid.verify
   });
   assert.throws(() => validateMigrationManifest(Object.freeze([mutableDescriptor])), /payload arrays must be frozen/);
 });
