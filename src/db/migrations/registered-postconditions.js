@@ -119,15 +119,15 @@ const POSTCONDITION_QUERY_REGISTRY = createPostconditionQueryRegistry({
   "startup-data-invariants-v1": [
     "SELECT (",
     "pg_catalog.current_schema()::text OPERATOR(pg_catalog.=) $1",
-    "AND (SELECT COUNT(*) = 2 FROM store_settings",
-    "WHERE key IN ('usd_mmk_rate', 'profit_margin_percent'))",
-    "AND (SELECT COUNT(*) = 3 FROM supplier_providers",
-    "WHERE code IN ('HEXZ', 'PACKETUP', 'IMOTOP'))",
-    "AND (SELECT COUNT(*) = 2 FROM wallet_payment_settings",
-    "WHERE payment_method IN ('KBZPay', 'WavePay'))",
+    "AND (SELECT COUNT(*) OPERATOR(pg_catalog.=) 2 FROM store_settings",
+    "WHERE key OPERATOR(pg_catalog.=) 'usd_mmk_rate' OR key OPERATOR(pg_catalog.=) 'profit_margin_percent')",
+    "AND (SELECT COUNT(*) OPERATOR(pg_catalog.=) 3 FROM supplier_providers",
+    "WHERE code OPERATOR(pg_catalog.=) 'HEXZ' OR code OPERATOR(pg_catalog.=) 'PACKETUP' OR code OPERATOR(pg_catalog.=) 'IMOTOP')",
+    "AND (SELECT COUNT(*) OPERATOR(pg_catalog.=) 2 FROM wallet_payment_settings",
+    "WHERE payment_method OPERATOR(pg_catalog.=) 'KBZPay' OR payment_method OPERATOR(pg_catalog.=) 'WavePay')",
     "AND NOT EXISTS (SELECT 1 FROM packages WHERE price_usd IS NULL)",
     "AND NOT EXISTS (SELECT 1 FROM games AS g",
-    "LEFT JOIN game_topup_settings AS s ON s.game_id = g.id",
+    "LEFT JOIN game_topup_settings AS s ON s.game_id OPERATOR(pg_catalog.=) g.id",
     "WHERE s.game_id IS NULL)",
     ") AS ok"
   ].join(" ")
