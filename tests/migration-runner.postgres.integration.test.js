@@ -742,9 +742,16 @@ test("registered postcondition catalog and data probes execute on PostgreSQL 16 
     await client.query("COMMIT");
     transactionOpen = false;
   } finally {
+    if (transactionOpen) {
+      try { await client.query("ROLLBACK"); } catch {}
+    }
     try {
       await client.query("RESET search_path");
       await client.query('DROP SCHEMA IF EXISTS "' + schema + '" CASCADE');
+      if (roleCreated) {
+        await client.query("REVOKE " + probeId + " FROM CURRENT_USER");
+        await client.query("DROP ROLE " + probeId);
+      }
     } finally {
       client.release();
       await pool.end();
