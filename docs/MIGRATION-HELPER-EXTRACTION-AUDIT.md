@@ -187,3 +187,11 @@ A PostgreSQL integration test now acquires the single-bigint key whose numeric h
 **Decision:** the specific bigint-versus-two-int collision concern is resolved by PostgreSQL's documented and implementation-level key-tag separation. The migration runner key remains unassigned. Candidate (74126, 1) is pending independent review; no startup wiring or migration apply authorization follows from this analysis.
 
 No staging/production database was queried, no migration was applied, and no merge or deployment was performed.
+
+## Checked-out PostgreSQL client enforcement — 2026-12-11
+
+A follow-up contract review found that the first callback guard only required `query()`. That is insufficient to distinguish a checked-out `pg` PoolClient from a `pg.Pool`, because both expose `query()`. Passing a pool to a callback could execute each statement on a separately acquired connection and silently defeat the runner-owned transaction boundary.
+
+The helper, inline WEB, and session-store callbacks now require both `query()` and `release()` before issuing any SQL. A checked-out `pg` PoolClient exposes `release()`; a `pg.Pool` does not. The callbacks validate but never invoke `release()`, and transaction ownership remains with the caller. Unit tests explicitly pass pool-shaped objects and verify rejection occurs before the first query. The helper Proxy test tracks the `release` capability and confirms it is never called; inline/session tests use a throwing release stub to enforce the same property.
+
+This narrows the accidental Pool-vs-PoolClient misuse path; it is not a cryptographic or nominal type proof. A custom wrapper can still expose both methods while delegating incorrectly, so callers must continue to pass the actual checked-out client from the runner. The callbacks remain unwired to production startup.
