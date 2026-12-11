@@ -52,6 +52,23 @@ test("manifest probes cannot smuggle SQL alongside a query ID", () => {
   );
 });
 
+test("registry bounds the number of fixed query definitions and SQL bytes", () => {
+  assert.throws(
+    () => createPostconditionQueryRegistry({
+      "oversized-query-v1": "SELECT " + "x".repeat(16 * 1024) + " AS ok"
+    }),
+    /own SQL string values/
+  );
+  const many = {};
+  for (let index = 0; index < 257; index += 1) {
+    many["fixed-query-" + index] = "SELECT true AS ok";
+  }
+  assert.throws(
+    () => createPostconditionQueryRegistry(many),
+    /stable query IDs only/
+  );
+});
+
 test("registered postcondition arrays reject holes and extra properties", () => {
   const extended = [probe("table-present-v1")];
   Object.defineProperty(extended, "unreviewed", { value: true, enumerable: true });
