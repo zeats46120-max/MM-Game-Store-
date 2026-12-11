@@ -1,12 +1,20 @@
 "use strict";
 
 const crypto = require("node:crypto");
+const {
+  POSTCONDITION_FORMAT,
+  validatePostconditions
+} = require("./postconditions");
 
-const CHECKSUM_FORMAT = "mmgs-migration-checksum-v1";
+const CHECKSUM_FORMAT = "mmgs-migration-checksum-v2";
 const NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const CHECKSUM_PATTERN = /^[a-f0-9]{64}$/;
-const DESCRIPTOR_KEYS = new Set(["version", "name", "transactional", "payloads", "checksum", "verify"]);
-const REQUIRED_DESCRIPTOR_KEYS = Object.freeze(["version", "name", "transactional", "payloads", "checksum", "verify"]);
+const DESCRIPTOR_KEYS = new Set([
+  "version", "name", "transactional", "payloads", "postconditions", "checksum"
+]);
+const REQUIRED_DESCRIPTOR_KEYS = Object.freeze([
+  "version", "name", "transactional", "payloads", "postconditions", "checksum"
+]);
 
 function assertPlainDataProperties(value, requiredKeys, label) {
   if (!value || typeof value !== "object" || Array.isArray(value) ||
@@ -44,7 +52,11 @@ function validateDenseArray(array, label, requireFrozen) {
 }
 
 function validatePayloadFields(migration) {
-  assertPlainDataProperties(migration, ["version", "name", "transactional", "payloads"], "Migration descriptor");
+  assertPlainDataProperties(
+    migration,
+    ["version", "name", "transactional", "payloads"],
+    "Migration descriptor"
+  );
   if (!Number.isSafeInteger(migration.version) || migration.version < 1) {
     throw new TypeError("Migration version must be a positive safe integer");
   }
@@ -62,12 +74,20 @@ function validatePayloadFields(migration) {
 
 function canonicalMigrationBytes(migration) {
   validatePayloadFields(migration);
+  validatePostconditions(migration.postconditions);
+  const postconditions = migration.postconditions.map(probe => [
+    probe.id,
+    probe.query,
+    probe.params
+  ]);
   return Buffer.from(JSON.stringify([
     CHECKSUM_FORMAT,
+    POSTCONDITION_FORMAT,
     migration.version,
     migration.name,
     migration.transactional,
-    migration.payloads
+    migration.payloads,
+    postconditions
   ]), "utf8");
 }
 
@@ -87,22 +107,18 @@ function validateMigrationManifest(manifest) {
     if (!Object.isFrozen(migration)) {
       throw new TypeError("Migration descriptors and payload arrays must be frozen");
     }
-    assertPlainDataProperties(migration, ["checksum"], "Migration descriptor");
+    assertPlainDataProperties(migration, REQUIRED_DESCRIPTOR_KEYS, "Migration descriptor");
     for (const key of Reflect.ownKeys(migration)) {
       if (typeof key !== "string" || !DESCRIPTOR_KEYS.has(key)) {
         throw new TypeError("Migration descriptor contains an unsupported field");
       }
-    }
-    const verifyDescriptor = Object.getOwnPropertyDescriptor(migration, "verify");
-    if (!verifyDescriptor || !Object.prototype.hasOwnProperty.call(verifyDescriptor, "value") ||
-        verifyDescriptor.enumerable !== true || typeof verifyDescriptor.value !== "function") {
-      throw new TypeError("Migration verify(client) postcondition callback is required");
     }
     if (Reflect.ownKeys(migration).length !== REQUIRED_DESCRIPTOR_KEYS.length ||
         !Object.isFrozen(migration.payloads)) {
       throw new TypeError("Migration descriptors and payload arrays must be frozen and complete");
     }
     validateDenseArray(migration.payloads, "Migration payloads", true);
+    validatePostconditions(migration.postconditions);
     if (!CHECKSUM_PATTERN.test(migration.checksum || "")) {
       throw new TypeError("Migration checksum must be lowercase SHA-256 hex");
     }
