@@ -443,7 +443,7 @@ async function assertCandidateUnitBoundary(client, schema, boundary, unitIndex) 
       transaction_type: "REFUND",
       amount: "12345",
       reference_id: "ORDER_REFUND:1",
-      description: "candidate rollback fixture"
+      description: "fixture backfill proof"
     }], "existing wallet transaction values must survive the transaction-type check replacement");
   } else if (boundary.data === "refund-ledger") {
     const result = await client.query(
