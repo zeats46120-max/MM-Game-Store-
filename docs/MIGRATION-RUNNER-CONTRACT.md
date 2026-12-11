@@ -513,3 +513,6 @@ A separate `runRegisteredMigrations(options)` API now accepts only the v3 regist
 ## Registered runner probe-role boundary candidate
 
 The v3 `runRegisteredMigrations` and `verifyRegisteredReadiness` APIs now execute probes through `probe-role-guard.js`. It validates the configured non-login probe role's attributes, membership, schema/table privileges, ownership, RLS and SECURITY DEFINER exposure before `SET LOCAL ROLE`; it verifies the role switch and reset identities on the same checked-out session. The migration runner resets to the executor before ledger insertion. This guard does not affect legacy v2 APIs and is not wired to application startup.
+
+
+Registered readiness also sets and verifies the target schema's local search path before executing the registry probes. Callers must provide a checked-out client in an explicit read-only transaction; `SET LOCAL ROLE` and `SET LOCAL search_path` are verified to take effect on that same backend.
