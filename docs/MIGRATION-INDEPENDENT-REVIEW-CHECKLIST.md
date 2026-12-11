@@ -105,3 +105,8 @@ Do not:
 - The callback PoolClient guard is a shape check, not proof of an authentic pg PoolClient.
 - Advisory-lock namespace review and independent source review remain outstanding.
 - The readiness/catalog helpers and callbacks remain isolated and are not wired into application startup.
+
+
+## Registered postcondition resolver prototype — review required
+
+`src/db/migrations/registered-postconditions.js` is a separate candidate resolver for exact `{id, queryId, params}` probes. It rejects unknown IDs and any extra SQL property, and resolves only static SQL from a code-owned registry. Its unit tests do not prove the migration runner uses it. Confirm the API, source-owned registry authority, canonical checksum transition, and full per-unit probe coverage before replacing the legacy manifest SQL path. Until the runner is wired and PostgreSQL privilege/target-identity tests pass, this is not a release gate closure.
