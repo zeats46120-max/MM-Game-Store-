@@ -191,7 +191,8 @@ async function assertCandidateUnitBoundary(client, schema, boundary) {
   for (const [table, column] of boundary.nullable || []) {
     const result = await client.query(
       "SELECT is_nullable FROM information_schema.columns " +
-      "WHERE table_schema=$1 AND table_name=$2 AND column_name=$3",      [schema, table, column]
+      "WHERE table_schema=$1 AND table_name=$2 AND column_name=$3",
+      [schema, table, column]
     );
     assert.equal(result.rows[0]?.is_nullable, "YES",
       "candidate boundary " + boundary.after + " must relax nullability for " + table + "." + column);
@@ -290,7 +291,8 @@ const CANDIDATE_UNIT_ROLLBACK_PROBES = Object.freeze([
   ["SELECT to_regclass('supplier_package_mappings_package_idx') IS NULL AS absent"],
   ["SELECT NOT EXISTS (SELECT 1 FROM supplier_providers) AS absent"],
   ["SELECT to_regclass('wallet_payment_settings') IS NULL AS absent"],
-  ["SELECT to_regclass('proof_deletion_outbox') IS NULL AS absent"],  ["SELECT to_regclass('order_refund_ledger') IS NULL AS absent"],
+  ["SELECT to_regclass('proof_deletion_outbox') IS NULL AS absent"],
+  ["SELECT to_regclass('order_refund_ledger') IS NULL AS absent"],
   ["SELECT to_regclass('game_topup_settings') IS NULL AS absent"]
 ].map(probes => Object.freeze(probes)));
 
@@ -404,7 +406,8 @@ test("all 70 captured startup SQL payloads replay in the audited interleaving on
 }, async () => {
   const pool = new Pool({ connectionString, max: 1 });
   let client;
-  let transactionOpen = false;  const schema = "startup_replay_" + crypto.randomBytes(6).toString("hex");
+  let transactionOpen = false;
+  const schema = "startup_replay_" + crypto.randomBytes(6).toString("hex");
 
   try {
     client = await pool.connect();
@@ -503,7 +506,8 @@ test("all 70 captured startup SQL payloads replay in the audited interleaving on
       "customer_daily_visits", "store_settings", "supplier_providers",
       "supplier_game_mappings", "supplier_package_mappings", "supplier_catalog_games",
       "supplier_catalog_packages", "supplier_price_history", "store_package_price_history",
-      "pricing_settings_history", "supplier_orders", "customer_order_idempotency",      "supplier_attempt_reconciliations", "game_topup_settings", "supplier_order_outbox",
+      "pricing_settings_history", "supplier_orders", "customer_order_idempotency",
+      "supplier_attempt_reconciliations", "game_topup_settings", "supplier_order_outbox",
       "supplier_webhook_events", "wallet_payment_settings", "wallets", "wallet_deposits",
       "wallet_transactions", "wallet_withdrawals", "proof_deletion_outbox",
       "proof_storage_orphan_outbox", "order_refund_ledger"
@@ -602,7 +606,8 @@ test("all 70 captured startup SQL payloads replay in the audited interleaving on
     ), true);
 
     await client.query("UPDATE packages SET price_usd = NULL WHERE id = 1");
-    assert.equal(await verifyStartupSchemaCatalogCandidate(readonlyCatalogClient, schema), false,      "missing package USD price must fail data readiness");
+    assert.equal(await verifyStartupSchemaCatalogCandidate(readonlyCatalogClient, schema), false,
+      "missing package USD price must fail data readiness");
     await client.query("UPDATE packages SET price_usd = 1.000000 WHERE id = 1");
     await client.query("DELETE FROM wallet_payment_settings WHERE payment_method = 'KBZPay'");
     assert.equal(await verifyStartupSchemaCatalogCandidate(readonlyCatalogClient, schema), false,
@@ -701,7 +706,8 @@ test("seed fixtures preserve existing pricing, payment, supplier provider and to
       "game_id,player_id_required,server_id_required,account_verification_enabled," +
       "server_input_type,server_options,server_label" +
       ") VALUES (1,FALSE,TRUE,TRUE,'select','[\"Asia\",\"EU\"]'::jsonb,'Region')"
-    );    await client.query(PAYLOADS["WEB-042"]);
+    );
+    await client.query(PAYLOADS["WEB-042"]);
     let settings = await client.query(
       "SELECT game_id,player_id_required,server_id_required,account_verification_enabled," +
       "server_input_type,server_options,server_label " +
@@ -800,7 +806,8 @@ test("package USD price migration preserves operator values and only backfills N
     }], "legacy price_usd remains nullable and converts to NUMERIC(18,6)");
 
     const prices = await client.query(
-      "SELECT id,price_usd::text AS price_usd FROM packages ORDER BY id"    );
+      "SELECT id,price_usd::text AS price_usd FROM packages ORDER BY id"
+    );
     assert.deepEqual(prices.rows, [
       { id: 1, price_usd: "9.990000" },
       { id: 2, price_usd: "3.000000" },
@@ -899,7 +906,8 @@ test("legacy refund-ledger backfill is idempotent and never credits or rewrites 
       "transaction_type TEXT NOT NULL, amount BIGINT NOT NULL, reference_id TEXT)"
     );
     await client.query("CREATE TABLE wallets (customer_id INTEGER PRIMARY KEY, balance BIGINT NOT NULL)");
-    await client.query("INSERT INTO customers(id) VALUES (1),(2)");    await client.query("INSERT INTO orders(id) VALUES (100),(200)");
+    await client.query("INSERT INTO customers(id) VALUES (1),(2)");
+    await client.query("INSERT INTO orders(id) VALUES (100),(200)");
     await client.query("INSERT INTO wallets(customer_id,balance) VALUES (1,5000),(2,7000)");
     await client.query(
       "INSERT INTO wallet_transactions(id,customer_id,transaction_type,amount,reference_id) VALUES " +
@@ -998,7 +1006,8 @@ test("supplier order attempt migration preserves legacy rows and permits ordered
       status: "Failed",
       attempts: 2,
       last_error: "timeout",
-      attempt_number: 1    }], "legacy supplier order must be retained as attempt one without rewriting state");
+      attempt_number: 1
+    }], "legacy supplier order must be retained as attempt one without rewriting state");
 
     await client.query(
       "INSERT INTO supplier_orders(order_id,provider_id,idempotency_key,status,attempt_number) " +
