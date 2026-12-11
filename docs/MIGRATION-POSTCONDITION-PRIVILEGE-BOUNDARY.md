@@ -151,3 +151,20 @@ The adversarial integration test now exercises the proposed role-switch shape it
 Therefore a same-client/same-transaction `SET LOCAL ROLE` implementation, even when the role has only table SELECT and direct UPDATE is denied, does not close the demonstrated escape while arbitrary manifest SQL can invoke PUBLIC-executable SECURITY DEFINER functions. Role switching remains necessary for least privilege, but it must be combined with the fixed code-owned query registry and reviewed PostgreSQL object/function surface. The runner-level exploit remains a separate proof showing that the current candidate does not yet switch roles at all.
 
 This is an intentionally passing exploit demonstration on a disposable PostgreSQL 16 test database. It is not evidence that production roles or databases were accessed, and it does not authorize cutover.
+
+
+## Partial fixed-query registry implementation — 2026-12-11
+
+A code-owned registry now exists at `src/db/migrations/startup-probe-registry.js` for the seven existing startup baseline/catalog/data-invariant helper queries:
+
+- `baseline-relations-v1`
+- `catalog-relations-v1`
+- `catalog-columns-v1`
+- `catalog-sequences-v1`
+- `catalog-constraints-v1`
+- `catalog-indexes-v1`
+- `startup-data-invariants-v1`
+
+The existing `baseline-probes.js`, `catalog-probes.js`, and `data-invariants.js` helpers now obtain their SQL from these fixed registry entries. The data-invariant query accepts only a validated schema identifier and quotes it before interpolation. A dedicated test pins the exact registry ID set, rejects unknown IDs, verifies the fixed catalog queries remain read-only/parameterized, and rejects unsafe schema identifiers.
+
+**Scope limitation — the apply-time manifest path is still NOT IMPLEMENTED.** This registry currently centralizes the existing startup verification helpers only. `postconditions.js`, `manifest-utils.js`, and `runner.js` still accept and execute manifest-provided `query` SQL strings for per-migration postconditions. The seven helper IDs have not yet been integrated into the manifest/checksum format, and they do not cover all migration-by-migration schema states. Do not treat this partial registry as closing the arbitrary-SQL privilege escape or as satisfying the release gate. A separate, reviewed finite registry/DSL is still required for every migration postcondition before apply-time execution can be considered safe.
