@@ -4,7 +4,7 @@ Date: 2026-12-11
 
 Status: source-derived review artifact only. This is NOT a frozen manifest, executable probe set, or authorization to apply migrations.
 
-This matrix translates the provisional 21-unit map into explicit object/data expectations to be reviewed before writing any `verify(client)` callbacks. Fixture IDs and SQL meanings are grounded in the captured 42 inline and 28 helper payloads plus the PostgreSQL 16 final replay catalog. It deliberately does not infer intermediate catalog snapshots from the final snapshot. Each row now has a disposable-PostgreSQL boundary smoke assertion for selected objects/data; exact per-unit catalog postconditions and independent review remain pending.
+This matrix translates the provisional 21-unit map into explicit object/data expectations to be reviewed before writing any `verify(client)` callbacks. Fixture IDs and SQL meanings are grounded in the captured 42 inline and 28 helper payloads plus the PostgreSQL 16 final replay catalog. It deliberately does not infer intermediate catalog snapshots from the final snapshot. Each row has a disposable-PostgreSQL boundary smoke assertion for selected objects/data. A separate test injects failure immediately after each candidate unit, verifies representative schema/data rollback, retries the exact fixture group, and checks the boundary postconditions. Exact per-unit catalog snapshots and independent review remain pending.
 
 ## Candidate per-unit postconditions
 
@@ -36,9 +36,9 @@ This matrix translates the provisional 21-unit map into explicit object/data exp
 
 1. The 70 fixture payload IDs execute in the exact original global interleaving already asserted by `tests/migration-candidate-map.test.js`; candidate versions must not be sorted by prefix or regrouped in a way that changes this order.
 2. The four external FK baseline targets (`customers`, `games`, `packages`, `orders`) must exist in the explicit schema as permanent/unlogged table relations; each must expose a non-null `id` backed by a valid, ready, live, non-partial, non-expression single-column unique index.
-3. `tests/startup-fixture-replay.postgres.integration.test.js` now asserts expected table/index/column/data presence at all 21 unit boundaries during disposable PostgreSQL replay. These are boundary smoke assertions, not complete intermediate catalog snapshots; the exact catalog comparison still proves the final replay state only. `tests/migration-postcondition-matrix.test.js` also cross-checks that all 21 replay boundary markers exactly match the terminal fixture ID of each ordered candidate unit. Add per-unit rollback/ledger-atomicity and exact intermediate catalog assertions before freezing callbacks.
+3. `tests/startup-fixture-replay.postgres.integration.test.js` asserts expected table/index/column/data presence at all 21 unit boundaries during disposable PostgreSQL replay. A separate disposable-PostgreSQL test injects a failure immediately after each candidate unit, verifies a representative schema/data effect is absent after rollback, retries that exact fixture group, and checks its boundary postconditions. It binds all 21 groups to the exact 70-fixture global interleaving and terminal boundary IDs. These remain boundary smoke assertions, not complete intermediate catalog snapshots; the exact catalog comparison still proves the final replay state only. `tests/migration-postcondition-matrix.test.js` cross-checks all 21 replay boundary markers against the terminal fixture IDs of the ordered candidate units.
 4. Every future `verify(client)` must be a static, reviewed SELECT-only callback returning literal `true`; it must run through the existing restricted read-only wrapper before the ledger insert.
-5. Focused disposable-PostgreSQL pre/post tests now cover data preservation and prohibited operational effects for data-sensitive units 3, 12, 17, 18, 20 and 21 (details in Additional disposable-PostgreSQL data-preservation evidence). Exact intermediate catalog snapshots and per-unit rollback/retry remain outstanding.
+5. Focused disposable-PostgreSQL pre/post tests cover data preservation and prohibited operational effects for data-sensitive units 3, 12, 17, 18, 20 and 21 (details in Additional disposable-PostgreSQL data-preservation evidence). Candidate-unit rollback/retry is now exercised for all 21 groups at the transaction boundary. Exact intermediate catalog snapshots and independent review remain outstanding.
 6. This matrix is a review checklist, not a callback implementation. Do not generate checksums, assign released migration IDs, connect to staging/production, wire startup, or enable a CLI solely from this document.
 
 ## Additional disposable-PostgreSQL data-preservation evidence
@@ -52,7 +52,7 @@ The replay integration suite now includes focused pre-existing-data and retry ca
 - Candidate 20 (ORF-001–ORF-002): preserves an existing refund-ledger row, imports the earliest matching refund for an unrecorded order, ignores unrelated/invalid references, is idempotent, and leaves wallet balances and source wallet transactions unchanged.
 - Candidate 21 (WEB-040–WEB-042): preserves existing per-game top-up requirements and server-input configuration on initial seed and replay.
 
-These focused tests strengthen data-sensitive boundary evidence; they do not replace exact intermediate catalog snapshots, all-21-unit injected rollback/retry tests, or independent review.
+These focused tests strengthen data-sensitive boundary evidence; they do not replace exact intermediate catalog snapshots, per-statement failure injection, or independent review.
 
 ## Evidence and boundaries
 
