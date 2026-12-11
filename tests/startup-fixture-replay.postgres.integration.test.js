@@ -478,8 +478,25 @@ test("seed fixtures preserve existing pricing, payment, supplier provider and to
     }], "WEB-042 must preserve existing per-game top-up configuration");
 
     // Replaying both seed fixtures must remain idempotent and non-destructive.
+    await client.query(PAYLOADS["WEB-004"]);
+    await client.query(PAYLOADS["WAL-002"]);
     await client.query(PAYLOADS["WEB-039"]);
     await client.query(PAYLOADS["WEB-042"]);
+    pricing = await client.query(
+      "SELECT key,value::text AS value FROM store_settings ORDER BY key"
+    );
+    assert.deepEqual(pricing.rows, [
+      { key: "profit_margin_percent", value: "7.5000" },
+      { key: "usd_mmk_rate", value: "6500.0000" }
+    ]);
+    paymentSettings = await client.query(
+      "SELECT payment_method,account_name,phone_number " +
+      "FROM wallet_payment_settings ORDER BY payment_method"
+    );
+    assert.deepEqual(paymentSettings.rows, [
+      { payment_method: "KBZPay", account_name: "Operator Account", phone_number: "09-123456789" },
+      { payment_method: "WavePay", account_name: "", phone_number: "" }
+    ]);
     providers = await client.query(
       "SELECT code,name,base_url,enabled FROM supplier_providers ORDER BY code"
     );
