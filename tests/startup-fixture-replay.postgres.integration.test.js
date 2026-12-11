@@ -1150,7 +1150,7 @@ test("supplier order attempt migration preserves legacy rows and permits ordered
 
 test("all 21 candidate boundaries have complete frozen projected catalog snapshots", () => {
   assert.equal(CANDIDATE_UNIT_BOUNDARIES.length, 21);
-  const allRelations = new Set();
+  let previousRelations = new Set();
 
   for (let unitIndex = 0; unitIndex < CANDIDATE_UNIT_BOUNDARIES.length; unitIndex += 1) {
     const boundary = CANDIDATE_UNIT_BOUNDARIES[unitIndex];
@@ -1167,11 +1167,12 @@ test("all 21 candidate boundaries have complete frozen projected catalog snapsho
       boundary.after + " snapshot must contain exactly the cumulative migration-owned relations");
     assert.equal(new Set(actualNames).size, actualNames.length,
       boundary.after + " snapshot must not duplicate relations");
+    for (const previousName of previousRelations) {
+      assert.ok(actualNames.includes(previousName),
+        boundary.after + " snapshot must retain previously introduced relation " + previousName);
+    }
 
     for (const relation of snapshot.relations) {
-      assert.ok(!allRelations.has(relation.name) || expectedNames.includes(relation.name),
-        "relations may persist across cumulative snapshots");
-      allRelations.add(relation.name);
       for (const field of ["columns", "sequences", "constraints", "indexes"]) {
         assert.ok(Array.isArray(relation[field]), relation.name + "." + field + " must be represented");
         assert.ok(Object.isFrozen(relation[field]), relation.name + "." + field + " must be frozen");
@@ -1189,6 +1190,7 @@ test("all 21 candidate boundaries have complete frozen projected catalog snapsho
           boundary.after + " " + relation.name + " " + field + " descriptors must be frozen");
       }
     }
+    previousRelations = new Set(actualNames);
   }
 
   const terminal = expectedCatalogAtBoundary(CANDIDATE_UNIT_BOUNDARIES.length - 1);
