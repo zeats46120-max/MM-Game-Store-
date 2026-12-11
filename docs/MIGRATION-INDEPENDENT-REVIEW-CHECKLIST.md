@@ -8,6 +8,10 @@ Status: review protocol only. This document does not approve a manifest freeze, 
 
 The candidate SQL wrapper is a conservative text filter only. The apply runner currently executes probes on the migration DDL role, and readiness does not inspect role grants. Do not mark this item complete until the apply path establishes a separately reviewed read-only privilege boundary and readiness verifies the expected non-superuser/non-owner role, with no write grants, no BYPASSRLS, and no unreviewed SECURITY DEFINER function path. Exercise the privilege boundary against disposable PostgreSQL, including attempted side-effect functions and object privilege changes. Detailed same-transaction design and acceptance tests: [MIGRATION-POSTCONDITION-PRIVILEGE-BOUNDARY.md](./MIGRATION-POSTCONDITION-PRIVILEGE-BOUNDARY.md). This is a design gate, not an implemented control or permission to connect to staging/production.
 
+## Fixed query registry — partial implementation only
+
+The seven code-owned startup baseline/catalog/data-invariant helper queries are now centralized in `src/db/migrations/startup-probe-registry.js`, and the corresponding helper modules resolve those fixed IDs. Review the exact ID set, SQL bytes, schema-identifier quoting, and disposable PostgreSQL behavior. This does **not** replace the SQL strings in migration manifest postconditions: `postconditions.js`, `manifest-utils.js`, and `runner.js` still accept/execute arbitrary manifest `query` text. The apply-time registry/DSL remains NOT IMPLEMENTED and the SECURITY DEFINER privilege escape remains a release blocker. Do not mark the postcondition privilege boundary complete based on this partial helper registry.
+
 ## Review objective
 
 A reviewer who did not author the candidate implementation must be able to reproduce the evidence from the exact PR head, challenge the assumptions, and record explicit PASS / FAIL / NOT REVIEWED outcomes. A green CI run is necessary but is not an independent review.
