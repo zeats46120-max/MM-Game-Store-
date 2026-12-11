@@ -95,7 +95,7 @@ function validateMigrationManifest(manifest) {
     }
     const verifyDescriptor = Object.getOwnPropertyDescriptor(migration, "verify");
     if (!verifyDescriptor || !Object.prototype.hasOwnProperty.call(verifyDescriptor, "value") ||
-        typeof verifyDescriptor.value !== "function") {
+        verifyDescriptor.enumerable !== true || typeof verifyDescriptor.value !== "function") {
       throw new TypeError("Migration verify(client) postcondition callback is required");
     }
     if (Reflect.ownKeys(migration).length !== REQUIRED_DESCRIPTOR_KEYS.length ||
