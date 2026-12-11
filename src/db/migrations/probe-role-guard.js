@@ -70,7 +70,7 @@ function requiredRelations(probes, schema) {
     if (params[0] !== schema) {
       throw new TypeError("REGISTERED_PROBE_SCHEMA_MISMATCH");
     }
-    if (probe.id && probe.query.includes("store_settings")) {
+    if (probe.query === require("./registered-postconditions").POSTCONDITION_QUERY_REGISTRY["startup-data-invariants-v1"].query) {
       // The fixed startup invariant query depends on this complete source-owned set.
       for (const name of STARTUP_DATA_RELATIONS) names.add(name);
     } else if (params.length > 1 && typeof params[1] === "string") {
