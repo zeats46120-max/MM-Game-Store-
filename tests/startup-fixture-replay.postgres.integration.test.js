@@ -325,8 +325,9 @@ async function captureExistingRows(client, table, excludedColumns = []) {
     "wallet_deposits", "wallet_transactions", "wallet_withdrawals", "game_topup_settings"
   ]);
   if (!allowedTables.has(table)) throw new Error("Unreviewed row snapshot table: " + table);
+  const orderColumn = table === "game_topup_settings" ? "game_id" : "id";
   const result = await client.query(
-    "SELECT COALESCE(jsonb_agg(to_jsonb(row_data) - $1::text[] ORDER BY row_data.id), '[]'::jsonb) AS rows " +
+    "SELECT COALESCE(jsonb_agg(to_jsonb(row_data) - $1::text[] ORDER BY row_data." + orderColumn + "), '[]'::jsonb) AS rows " +
     "FROM " + table + " AS row_data",
     [excludedColumns]
   );
