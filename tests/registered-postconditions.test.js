@@ -77,7 +77,7 @@ test("fixed catalog and startup data query IDs resolve only to module-owned SELE
 
 test("startup data invariant query pins equality operators to pg_catalog", () => {
   const sql = POSTCONDITION_QUERY_REGISTRY["startup-data-invariants-v1"].query;
-  assert.equal((sql.match(/OPERATOR\\(pg_catalog\\.=\\)/g) || []).length, 7);
+  assert.equal((sql.match(/OPERATOR\\(pg_catalog\\.=\\)/g) || []).length, 12);
   assert.equal(sql.includes(" key IN ("), false);
   assert.equal(sql.includes(" code IN ("), false);
   assert.equal(sql.includes(" payment_method IN ("), false);
