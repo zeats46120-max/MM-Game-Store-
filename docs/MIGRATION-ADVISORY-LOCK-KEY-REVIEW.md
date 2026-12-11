@@ -27,4 +27,6 @@ A PostgreSQL integration test also acquires the two-integer key (74126, 1) and t
 
 This is a bounded source-level collision review of the tracked production code in this repository. It cannot prove that an external process, an untracked deployment script, another application sharing the same database, or future code does not independently claim (74126, 1). Before wiring the key into a live entrypoint, confirm the shared-database lock namespace with the operational owner and repeat the source/configuration inventory against the exact deployment artifact.
 
+A separate payload-catalog regression test also scans all 70 captured SQL fixtures for a bounded list of known server-side execution, external-access, backend-control, sleep, and sequence-mutation primitives. This is a lexical guard over the captured source text, not a SQL parser or proof against effects of unknown triggers, rules, extensions, or database-side code.
+
 No migration manifest is frozen by this note. No staging or production database was queried or changed. The runner remains unwired to the website/worker startup paths, and no migration was applied.
