@@ -389,6 +389,52 @@ test("registered runner rolls back when probe role has a mutating table privileg
   assert.equal(client.events.some(event => event.sql.startsWith("SET LOCAL ROLE")), false);
 });
 
+test("registered runner rejects unsafe probe-role identifiers before opening a connection", async () => {
+  const client = new RegisteredRunnerClient();
+  const pool = makePool(client);
+  await assert.rejects(
+    runRegisteredMigrations({
+      pool,
+      manifest: Object.freeze([makeMigration()]),
+      mode: "apply",
+      schema: "public",
+      probeRole: 'reader"; DROP ROLE postgres; --',
+      lockKey: LOCK_KEY_FOR_TESTS_ONLY
+    }),
+    /safe explicit target schema and non-system probe role/
+  );
+  assert.equal(pool.connects, 0);
+  assert.equal(client.events.length, 0);
+});
+
+test("registered runner rejects probes bound to a different schema before switching roles", async () => {
+  const client = new RegisteredRunnerClient();
+  const migration = makeMigration();
+  const wrongSchema = Object.freeze([Object.freeze({
+    ...migration,
+    postconditions: Object.freeze([
+      Object.freeze({
+        id: "required-condition",
+        queryId: "relation-present-v1",
+        params: Object.freeze(["other_schema", "packages"])
+      })
+    ]),
+    checksum: "0".repeat(64)
+  })]);
+  await assert.rejects(
+    runRegisteredMigrations({
+      pool: makePool(client),
+      manifest: wrongSchema,
+      mode: "apply",
+      schema: "public",
+      probeRole: "mmgs_probe",
+      lockKey: LOCK_KEY_FOR_TESTS_ONLY
+    }),
+    /checksum/i
+  );
+  assert.equal(client.events.some(event => event.sql.startsWith("SET LOCAL ROLE")), false);
+});
+
 test("registered runner rejects legacy SQL-string manifests before opening a connection", async () => {
   const client = new RegisteredRunnerClient();
   const pool = makePool(client);
