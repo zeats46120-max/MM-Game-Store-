@@ -22,8 +22,8 @@ const SQL = Object.freeze({
 });
 
 function assertTransactionClient(client) {
-  if (!client || typeof client.query !== "function") {
-    throw new TypeError("A caller-owned PostgreSQL transaction client is required");
+  if (!client || typeof client.query !== "function" || typeof client.release !== "function") {
+    throw new TypeError("A checked-out PostgreSQL client with query() and release() is required");
   }
 }
 
