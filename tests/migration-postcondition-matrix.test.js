@@ -223,13 +223,14 @@ test("every row-changing fixture has an exact target-table map and preservation 
   for (const marker of [
     "pricingBefore", "paymentBefore", "providerBefore", "topupBefore",
     "package USD price migration preserves operator values",
-    "wallet refund backfill is idempotent"
+    "legacy refund-ledger backfill is idempotent and never credits or rewrites wallet transactions"
   ]) {
     assert.ok(integration.includes(marker),
       "row-changing fixture must retain an explicit preservation test: " + marker);
   }
   assert.match(integration, /wallet_transactions[\s\S]{0,1200}ORF-002/);
-  assert.match(integration, /wallet balances[\s\S]{0,1200}unchanged|unchanged[\s\S]{0,1200}wallet/i);
+  assert.ok(integration.includes("backfill must not credit or otherwise change wallet balances"));
+  assert.ok(integration.includes("backfill must not insert, update or delete wallet transactions"));
 });
 
 test("every existing-table ALTER fixture maps to explicit synthetic row-preservation evidence", () => {
