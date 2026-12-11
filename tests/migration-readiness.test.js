@@ -31,6 +31,8 @@ class ReadinessClient {
     this.calls = [];
   }
 
+  release() {}
+
   async query(sql, params = []) {
     this.calls.push({ sql, params });
     if (sql === "SELECT current_setting('transaction_read_only')::boolean AS read_only") {
@@ -62,6 +64,26 @@ function ledgerRow(migration) {
     execution_ms: "0"
   };
 }
+
+test("readiness rejects a Pool-shaped query object before its first query", async () => {
+  let calls = 0;
+  const poolShaped = {
+    async query() {
+      calls += 1;
+      return { rows: [] };
+    }
+  };
+  const migration = makeMigration(1, "pool-not-client");
+  const result = await verifyReadiness({
+    client: poolShaped,
+    manifest: Object.freeze([migration])
+  });
+  assert.deepEqual(result, {
+    ready: false,
+    code: "READINESS_DEDICATED_CLIENT_REQUIRED"
+  });
+  assert.equal(calls, 0);
+});
 
 test("readiness succeeds only when ledger and every read-only schema probe pass", async () => {
   const migration = makeMigration(1, "sample-schema", "SELECT schema_probe AS ok");
