@@ -89,8 +89,8 @@ function resolveRegisteredPostconditions(probes, registry) {
 }
 
 async function executeRegisteredPostconditions(client, probes, registry) {
-  if (!client || typeof client.query !== "function") {
-    throw new TypeError("A read-only PostgreSQL query client is required");
+  if (!client || typeof client.query !== "function" || typeof client.release !== "function") {
+    throw new TypeError("A checked-out PostgreSQL client with query() and release() is required");
   }
   const resolved = resolveRegisteredPostconditions(probes, registry);
   return require("./postconditions").executePostconditions(client, resolved);
