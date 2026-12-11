@@ -33,6 +33,9 @@ test("migration verifier identity is data-only, checksummed, and shared by apply
   assert.ok(manifestSource.includes("MIGRATION_MANIFEST_JSON_NOT_CANONICAL"));
   assert.ok(manifestSource.includes("deepFreezeJson(parsed)"));
   assert.ok(contract.includes("no production startup/CLI callsite uses this parser"));
+  assert.ok(contract.includes("it does not switch to or verify a restricted SELECT-only role"));
+  assert.ok(contract.includes("not a database privilege boundary"));
+  assert.ok(review.includes("The candidate SQL wrapper is a conservative text filter only"));
   assert.ok(runnerSource.includes("executePostconditions(client, migration.postconditions)"));
   assert.ok(readinessSource.includes("executePostconditions(readonlyClient, migration.postconditions)"));
   assert.ok(readinessSource.includes("READINESS_DEDICATED_CLIENT_REQUIRED"));
