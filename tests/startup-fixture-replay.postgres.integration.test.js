@@ -1363,6 +1363,18 @@ test("seed fixtures preserve existing pricing, payment, supplier provider and to
     );
     assert.deepEqual(topupAfterAlter.rows[0].row, topupOriginal.rows[0].row,
       "WEB-041 must preserve every original column on a pre-existing top-up row");
+    const topupDefaults = await client.query(
+      "SELECT server_input_type,server_options,server_label FROM game_topup_settings WHERE game_id=1"
+    );
+    assert.deepEqual(topupDefaults.rows[0], {
+      server_input_type: "text",
+      server_options: [],
+      server_label: "Server ID"
+    }, "WEB-041 must populate the documented defaults on legacy rows");
+    await client.query(
+      "UPDATE game_topup_settings SET server_input_type='select'," +
+      "server_options='[\"Asia\",\"EU\"]'::jsonb,server_label='Region' WHERE game_id=1"
+    );
     const topupBefore = await client.query(
       "SELECT to_jsonb(row_data) AS row FROM game_topup_settings AS row_data WHERE game_id=1"
     );
