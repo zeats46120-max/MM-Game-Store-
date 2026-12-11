@@ -508,3 +508,8 @@ A separate `runRegisteredMigrations(options)` API now accepts only the v3 regist
 ## Registered query readiness candidate
 
 `verifyRegisteredReadiness(options)` is available for the v3 manifest. It requires the same dedicated checked-out client across the transaction-read-only check, ledger read, and fixed registry probes; it rejects a writable session before ledger access. The legacy `verifyReadiness` remains v2/query-string based. No production route/startup callsite invokes the registered verifier.
+
+
+## Registered runner probe-role boundary candidate
+
+The v3 `runRegisteredMigrations` and `verifyRegisteredReadiness` APIs now execute probes through `probe-role-guard.js`. It validates the configured non-login probe role's attributes, membership, schema/table privileges, ownership, RLS and SECURITY DEFINER exposure before `SET LOCAL ROLE`; it verifies the role switch and reset identities on the same checked-out session. The migration runner resets to the executor before ledger insertion. This guard does not affect legacy v2 APIs and is not wired to application startup.
