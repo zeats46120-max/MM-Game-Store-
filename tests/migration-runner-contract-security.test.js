@@ -28,12 +28,17 @@ test("migration verifier identity is data-only, checksummed, and shared by apply
   assert.ok(postconditionsSource.includes("createReadOnlyClient(client)"));
   assert.ok(manifestSource.includes("validatePostconditions(migration.postconditions)"));
   assert.ok(manifestSource.includes("mmgs-migration-checksum-v2"));
+  assert.ok(manifestSource.includes("function parseMigrationManifestJson(bytes)"));
+  assert.ok(manifestSource.includes("MIGRATION_MANIFEST_JSON_NOT_CANONICAL"));
+  assert.ok(manifestSource.includes("deepFreezeJson(parsed)"));
+  assert.ok(contract.includes("no production startup/CLI callsite uses this parser"));
   assert.ok(runnerSource.includes("executePostconditions(client, migration.postconditions)"));
   assert.ok(readinessSource.includes("executePostconditions(readonlyClient, migration.postconditions)"));
   assert.equal(runnerSource.includes("migration.verify"), false);
   assert.equal(readinessSource.includes("migration.verify"), false);
   assert.ok(postconditionsTests.includes("exactly one PostgreSQL boolean true result"));
   assert.ok(postconditionsTests.includes("JSON-parsed postconditions are copied into immutable data"));
+  assert.ok(read("tests/migration-manifest-utils.test.js").includes("manifest JSON loader rejects non-canonical bytes, duplicate keys, invalid UTF-8, and oversized input"));
 });
 
 test("target allowlisting is not treated as connected-server authentication", () => {
