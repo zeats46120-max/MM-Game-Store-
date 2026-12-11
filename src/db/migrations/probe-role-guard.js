@@ -1,7 +1,7 @@
 "use strict";
 
-const { resolveRegisteredPostconditions, executeRegisteredPostconditions } =
-  require("./registered-postconditions");
+const { resolveRegisteredPostconditions } = require("./registered-postconditions");
+const { executePostconditions } = require("./postconditions");
 
 const IDENTIFIER = /^[a-z_][a-z0-9_]{0,62}$/;
 const SYSTEM_SCHEMA = value => value.startsWith("pg_") || value === "information_schema";
@@ -159,7 +159,7 @@ async function executeRegisteredPostconditionsAsRole(client, probes, options) {
         switchedIdentity.rows[0].current_user !== probeRole) {
       throw new Error("POSTCONDITION_PROBE_ROLE_SWITCH_IDENTITY_FAILED");
     }
-    return await executeRegisteredPostconditions(client, probes);
+    return await executePostconditions(client, resolveRegisteredPostconditions(probes));
   } catch (error) {
     primaryError = error;
     throw error;
