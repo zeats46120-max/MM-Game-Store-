@@ -392,8 +392,8 @@ test("registered runner rolls back when probe role has a mutating table privileg
 test("registered runner rejects unsafe probe-role identifiers before opening a connection", async () => {
   const client = new RegisteredRunnerClient();
   const pool = makePool(client);
-  await assert.rejects(
-    runRegisteredMigrations({
+  assert.throws(
+    () => runRegisteredMigrations({
       pool,
       manifest: Object.freeze([makeMigration()]),
       mode: "apply",
