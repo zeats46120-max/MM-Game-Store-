@@ -179,4 +179,12 @@ test("candidate replay compares every original row and column in altered migrati
     "supplier order attempt migration must compare all original row fields");
   assert.ok(integration.includes("to_jsonb(row_data) - $1::text[]"),
     "new migration-owned columns must be excluded explicitly while all prior fields are compared");
+  for (const name of ["pricingBefore", "paymentBefore", "providerBefore", "topupBefore"]) {
+    assert.ok(integration.includes("const " + name + " = await client.query"),
+      "full seed-row snapshot must be captured for " + name);
+  }
+  for (const name of ["pricingReplay", "paymentReplay", "providerReplay", "topupReplay"]) {
+    assert.ok(integration.includes("const " + name + " = await client.query"),
+      "repeat fixture replay must compare full seed row " + name);
+  }
 });
