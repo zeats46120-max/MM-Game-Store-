@@ -44,6 +44,7 @@ test("migration verifier identity is data-only, checksummed, and shared by apply
   assert.ok(privilegeBoundary.includes("SECURITY DEFINER"));
   assert.ok(privilegeBoundary.includes("same backend PID"));
   assert.ok(privilegeBoundary.includes("never use staging or production"));
+  assert.ok(privilegeBoundary.includes("direct `REVOKE TEMP FROM probe_role` cannot cancel a grant inherited through `PUBLIC`"));
   assert.ok(runnerSource.includes("executePostconditions(client, migration.postconditions)"));
   assert.ok(readinessSource.includes("executePostconditions(readonlyClient, migration.postconditions)"));
   assert.ok(readinessSource.includes("READINESS_DEDICATED_CLIENT_REQUIRED"));
