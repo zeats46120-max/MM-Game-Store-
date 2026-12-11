@@ -120,3 +120,6 @@ This is still not the runner's active path: the manifest/checksum schema remains
 
 
 - Registered manifest checksum v3 is now prototyped alongside the legacy v2 API. Review that its checksum binds the registry format, migration metadata, SQL payload bytes, and ordered query IDs/typed params; review canonical JSON parsing and malformed-input rejection. The v3 API is not wired into runner/readiness and has no approved checked-in manifest artifact, so the legacy query-string execution path remains active and unsafe for cutover.
+
+
+- A separate `runRegisteredMigrations` candidate now consumes the v3 query-ID manifest and invokes only the module-owned registry executor. Verify pre-connect validation, checksum v3 binding, rollback/no-ledger on false results, and that no manifest SQL string reaches the database. The legacy v2 runner and readiness verifier remain query-string based; no startup callsite uses the registered runner.
