@@ -87,13 +87,13 @@ The migration checksum format is now `mmgs-migration-checksum-v2`. Its canonical
 
 Implemented candidate code:
 - `src/db/migrations/postconditions.js`: safe parsed-JSON copier/freezer, descriptor validation, canonical probe checksum support, and a sequential engine that always wraps the supplied client with the existing conservative read-only query guard.
-- `src/db/migrations/manifest-utils.js`: v2 migration checksum and frozen data-only manifest validation; executable `verify(client)` callbacks are no longer allowed.
+- `src/db/migrations/manifest-utils.js`: v2 migration checksum, canonical exact-byte JSON parser/deep-freezer, and frozen data-only manifest validation; executable `verify(client)` callbacks are no longer allowed.
 - `src/db/migrations/runner.js`: apply path executes the shared declarative engine inside the migration transaction before the ledger insert.
 - `src/db/migrations/readiness.js`: read-only readiness executes the same engine for every applied migration.
 - Unit and disposable-PostgreSQL fixtures have been converted from per-migration callback functions to static boolean SELECT probes.
 
 Important remaining limitations:
-1. There is still no approved, checked-in released manifest JSON or loader that reads and freezes exact manifest bytes. `freezePostconditions()` safely copies parsed probe data, but the production manifest-loading pipeline has not been created.
+1. `parseMigrationManifestJson(bytes)` now accepts a bounded UTF-8 Buffer, requires byte-for-byte canonical compact JSON (rejecting duplicate keys and whitespace variants), deep-freezes the parsed tree, and validates the complete manifest before returning it. However, there is still no approved checked-in released manifest JSON artifact and no production startup/CLI callsite uses this parser; the actual released manifest artifact and loading integration remain absent.
 2. `mmgs-postcondition-engine-v1` is a semantic/version identifier, not a cryptographic hash of the engine source bytes. Any engine behavior change must be reviewed and bump the engine/checksum format identifier; independent review must verify this release discipline.
 3. The SQL guard is a conservative text filter, not a complete PostgreSQL parser. A restricted non-superuser SELECT-only database role remains mandatory.
 4. No independent reviewer has approved the manifest, engine, probes, or live-schema baseline. The candidate is not frozen, wired into application startup, or approved for apply.
