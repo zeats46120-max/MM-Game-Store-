@@ -1273,6 +1273,7 @@ test("all 21 candidate boundaries have complete frozen projected catalog snapsho
 
 
 
+
 test("captured startup payload DML inventory remains explicit and bounded", () => {
   const dmlPayloads = [];
   const forbiddenMutationPayloads = [];
@@ -1280,11 +1281,13 @@ test("captured startup payload DML inventory remains explicit and bounded", () =
   for (const [fixtureId, payload] of Object.entries(PAYLOADS)) {
     assert.equal(typeof payload, "string", fixtureId + " payload must remain a string");
     const statements = splitSqlStatements(payload);
-    const verbs = statements.map(statement => {
-      const normalized = statement.replace(/^(?:\s|\/\*[\s\S]*?\*\/|--[^\n]*(?:\n|$))*/g, "").trim();
-      const match = /^(INSERT\s+INTO|UPDATE|DELETE\s+FROM|MERGE\s+INTO|TRUNCATE)\b/i.exec(normalized);
-      return match ? match[1].toUpperCase().replace(/\s+/g, " ") : null;
-    }).filter(Boolean);
+    const sqlCode = statements.join("\n")
+      .replace(/--[^\n]*/g, " ")
+      .replace(/\/\*[\s\S]*?\*\//g, " ")
+      .replace(/'(?:''|\\.|[^'])*'/g, "''")
+      .replace(/"(?:\"\"|[^"])*"/g, '""');
+    const verbs = [...sqlCode.matchAll(/\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM|MERGE\s+INTO|TRUNCATE)\b/gi)]
+      .map(match => match[1].toUpperCase().replace(/\s+/g, " "));
 
     if (verbs.some(verb => verb === "INSERT INTO" || verb === "UPDATE")) {
       dmlPayloads.push(fixtureId);
