@@ -253,3 +253,6 @@ The role audit also verifies `current_schema()` equals the explicit target schem
 
 
 Registry semantic format was bumped to `mmgs-code-owned-postcondition-registry-v4` when startup-data equality operators were pinned to `pg_catalog` and relation probes were restricted to durable ordinary/partitioned tables (`relkind r/p`, persistence `p/u`). Since the checksum v3 tuple binds this registry-format identifier, any future SQL semantic change must bump the registry format again.
+
+
+Because `RESET ROLE` can restore role-specific session defaults, the guard explicitly reapplies `SET LOCAL search_path` to the target schema after role reset and before confirming restored identity/returning to the runner. This keeps subsequent probes and the ledger insert bound to the requested schema.
