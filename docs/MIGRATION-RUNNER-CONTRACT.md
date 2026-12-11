@@ -69,6 +69,16 @@ The manifest is sorted by version and validated for duplicate IDs/names before a
 
 Do not checksum a mutable function's incidental transpiled representation. Prefer a checked-in SQL payload plus a small deterministic runner, or a canonical source string whose exact bytes are reviewed. A source change after release must create a new migration version.
 
+### Unresolved verifier-code identity gap — manifest freeze blocker
+
+The current candidate checksum covers version, name, transaction mode, and SQL payload strings; it does **not** cover the executable `verify(client)` callback or the code/dependencies that callback invokes. The manifest validator requires a frozen function reference, but `Object.freeze(function)` does not make the function's behavior or its imported dependencies immutable. Replacing a verifier implementation while keeping the same SQL payload can therefore leave the migration checksum unchanged. This means the current checksum is not yet a complete identity for all migration behavior.
+
+Before any manifest is frozen, the independent reviewer must approve a deterministic verifier-code identity design. It must bind each postcondition to reviewed, immutable source/module bytes (including relevant helper dependencies), or otherwise make the verifier implementation part of a reproducible versioned artifact. Merely hashing `Function.prototype.toString()` is not sufficient proof of closure/dependency identity. Add regression tests showing that a verifier implementation change cannot retain the same released migration identity. Until then, the candidate checksum format is incomplete for release and no manifest may be frozen or applied.
+
+### Database target identity limitation
+
+The pure target guard compares the URL's hostname, port, and database name with configured fingerprints before connection. It does not resolve DNS, pin the resulting address, or authenticate the connected server's database identity. Hostname allowlisting alone is therefore not proof of the eventual network destination. Before any separately approved staging apply, target policy must include a verified server-identity check after TLS connection (and documented DNS/address expectations); the connected database identity must be checked before acquiring the migration lock or issuing DDL. This remains a design blocker, not permission to connect now.
+
 
 ### Current payload/callback building blocks
 
