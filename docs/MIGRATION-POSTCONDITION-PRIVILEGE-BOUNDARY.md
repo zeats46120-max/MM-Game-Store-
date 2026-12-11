@@ -46,8 +46,9 @@ The test creates temporary executor/probe roles and an isolated schema, then ver
 - The probe role has the expected non-login, non-superuser, non-owner-style role attributes, and its PostgreSQL 16 membership edge has `SET TRUE` with `INHERIT FALSE`.
 - Direct UPDATE against a protected table is denied when the session has switched to the probe role and the role has only schema USAGE plus table SELECT.
 - A SECURITY DEFINER function whose default EXECUTE grant remains available to PUBLIC can nevertheless update that protected table when called by the probe role. This demonstrates a real privilege escape around table-only SELECT grants.
+- The test then invokes the actual candidate `runMigrations` path using a real, non-superuser executor login. A migration's SELECT postcondition calls the same PUBLIC-executable SECURITY DEFINER function; the protected row changes and the migration ledger commits. This proves the current runner still executes probes as its DDL executor rather than the restricted probe role.
 - Database TEMP and function EXECUTE can be inherited through PUBLIC; revoking TEMP directly from the probe role does not remove the inherited PUBLIC grant.
-- The role switch and reset use a real executor login and the same checked-out PostgreSQL client/transaction.
+- The explicit role-switch proof uses a real executor login and the same checked-out PostgreSQL client/transaction. The separate current-runner exploit uses the runner's own checked-out client and transaction.
 
 The test intentionally demonstrates the unsafe condition so the release gate cannot be mistaken for complete merely because direct DML is denied. Passing this test means the documented PostgreSQL behavior was reproduced; it does **not** mean the candidate runner is safe to cut over.
 
