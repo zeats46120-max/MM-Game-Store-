@@ -42,6 +42,10 @@ function resolveRegisteredPostconditions(probes, registry) {
   if (!Array.isArray(probes) || probes.length < 1 || !Object.isFrozen(probes)) {
     throw new TypeError("Registered postconditions must be a non-empty frozen array");
   }
+  const probeArrayKeys = Reflect.ownKeys(probes);
+  if (probeArrayKeys.length !== probes.length + 1 || !probeArrayKeys.includes("length")) {
+    throw new TypeError("Registered postconditions must be dense and contain no extra array properties");
+  }
   const resolved = [];
   for (let index = 0; index < probes.length; index += 1) {
     const descriptor = Object.getOwnPropertyDescriptor(probes, String(index));
