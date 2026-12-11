@@ -397,29 +397,75 @@ const CANDIDATE_UNIT_FIXTURE_GROUPS = Object.freeze([
   ["WEB-040", "WEB-041", "WEB-042"]
 ].map(ids => Object.freeze(ids)));
 
-const CANDIDATE_UNIT_ROLLBACK_PROBES = Object.freeze([
-  ["SELECT to_regclass('customer_daily_visits') IS NULL AS absent"],
-  ["SELECT to_regclass('store_settings') IS NULL AS absent"],
-  ["SELECT NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='packages' AND column_name='price_usd') AS absent"],
-  ["SELECT to_regclass('supplier_providers') IS NULL AS absent"],
-  ["SELECT to_regclass('supplier_catalog_games') IS NULL AS absent"],
-  ["SELECT to_regclass('supplier_catalog_packages') IS NULL AS absent"],
-  ["SELECT to_regclass('supplier_price_history') IS NULL AS absent"],
-  ["SELECT to_regclass('store_package_price_history') IS NULL AS absent"],
-  ["SELECT to_regclass('pricing_settings_history') IS NULL AS absent"],
-  ["SELECT NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='supplier_game_mappings' AND column_name='supplier_catalog_game_id') AS absent"],
-  ["SELECT NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='supplier_package_mappings' AND column_name='supplier_catalog_package_id') AS absent"],
-  ["SELECT NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='supplier_orders' AND column_name='attempt_number') AS absent"],
-  ["SELECT to_regclass('supplier_order_outbox') IS NULL AS absent"],
-  ["SELECT to_regclass('customer_order_idempotency') IS NULL AS absent"],
-  ["SELECT to_regclass('supplier_webhook_events') IS NULL AS absent"],
-  ["SELECT to_regclass('supplier_package_mappings_package_idx') IS NULL AS absent"],
-  ["SELECT NOT EXISTS (SELECT 1 FROM supplier_providers) AS absent"],
-  ["SELECT to_regclass('wallet_payment_settings') IS NULL AS absent"],
-  ["SELECT to_regclass('proof_deletion_outbox') IS NULL AS absent"],
-  ["SELECT to_regclass('order_refund_ledger') IS NULL AS absent"],
-  ["SELECT to_regclass('game_topup_settings') IS NULL AS absent"]
-].map(probes => Object.freeze(probes)));
+const CANDIDATE_UNIT_ROLLBACK_COLUMNS = Object.freeze({
+  "WEB-007": Object.freeze([["packages", "price_usd"]]),
+  "WEB-025": Object.freeze([["supplier_game_mappings", "supplier_catalog_game_id"]]),
+  "WEB-028": Object.freeze([["supplier_package_mappings", "supplier_catalog_package_id"]]),
+  "WEB-034": Object.freeze([["supplier_orders", "attempt_number"]])
+});
+
+function buildCandidateUnitRollbackProbe(boundary) {
+  const checks = [];
+  const quote = value => {
+    assert.match(value, /^[a-z_][a-z0-9_]*$/,
+      "rollback probe identifiers must be fixed lowercase SQL identifiers");
+    return "'" + value + "'";
+  };
+
+  for (const table of boundary.tables || []) {
+    checks.push("to_regclass(" + quote(table) + ") IS NULL");
+  }
+  for (const index of boundary.indexes || []) {
+    checks.push("to_regclass(" + quote(index) + ") IS NULL");
+  }
+  for (const [table, column] of CANDIDATE_UNIT_ROLLBACK_COLUMNS[boundary.after] || []) {
+    checks.push(
+      "NOT EXISTS (SELECT 1 FROM information_schema.columns " +
+      "WHERE table_schema=current_schema() AND table_name=" + quote(table) +
+      " AND column_name=" + quote(column) + ")"
+    );
+  }
+
+  if (boundary.data === "pricing") {
+    checks.push(
+      "NOT EXISTS (SELECT 1 FROM store_settings " +
+      "WHERE key IN ('usd_mmk_rate','profit_margin_percent'))"
+    );
+  } else if (boundary.data === "providers") {
+    checks.push("NOT EXISTS (SELECT 1 FROM supplier_providers)");
+  } else if (boundary.data === "wallet-methods") {
+    checks.push("NOT EXISTS (SELECT 1 FROM wallets WHERE customer_id=1)");
+    checks.push("NOT EXISTS (SELECT 1 FROM wallet_transactions WHERE customer_id=1)");
+  }
+
+  assert.ok(checks.length > 0, "every candidate boundary needs rollback absence checks");
+  return "SELECT " + checks.join(" AND ") + " AS absent";
+}
+
+const CANDIDATE_UNIT_ROLLBACK_PROBES = Object.freeze(
+  CANDIDATE_UNIT_BOUNDARIES.map(boundary => buildCandidateUnitRollbackProbe(boundary))
+);
+
+
+test("every candidate rollback probe covers all newly introduced tables, indexes and columns", () => {
+  assert.equal(CANDIDATE_UNIT_ROLLBACK_PROBES.length, CANDIDATE_UNIT_BOUNDARIES.length);
+  for (let index = 0; index < CANDIDATE_UNIT_BOUNDARIES.length; index += 1) {
+    const boundary = CANDIDATE_UNIT_BOUNDARIES[index];
+    const probe = CANDIDATE_UNIT_ROLLBACK_PROBES[index];
+    for (const table of boundary.tables || []) {
+      assert.ok(probe.includes("to_regclass('" + table + "') IS NULL"),
+        boundary.after + " rollback probe must cover table " + table);
+    }
+    for (const name of boundary.indexes || []) {
+      assert.ok(probe.includes("to_regclass('" + name + "') IS NULL"),
+        boundary.after + " rollback probe must cover index " + name);
+    }
+    for (const [table, column] of CANDIDATE_UNIT_ROLLBACK_COLUMNS[boundary.after] || []) {
+      assert.ok(probe.includes("table_name='" + table + "' AND column_name='" + column + "'"),
+        boundary.after + " rollback probe must cover column " + table + "." + column);
+    }
+  }
+});
 
 test("each of the 21 provisional candidate units rolls back atomically and retries on disposable PostgreSQL", {
   skip: !connectionString && "TEST_DATABASE_URL is required"
