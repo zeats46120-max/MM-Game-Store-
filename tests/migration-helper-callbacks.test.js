@@ -191,3 +191,21 @@ test("all helper callbacks use only the supplied query capability and cannot rea
     assert.equal(releaseCalls, 0, item.name + " must not release the caller-owned connection");
   }
 });
+
+test("every helper callback stops at each possible failed statement position", async () => {
+  for (const item of cases) {
+    const total = (item.prefix || []).length + item.ids.length;
+    for (let failAt = 1; failAt <= total; failAt += 1) {
+      let calls = 0;
+      await assert.rejects(item.run({
+        release() {},
+        async query() {
+          calls += 1;
+          if (calls === failAt) throw new Error("injected failure at statement " + failAt);
+          return { rowCount: 0, rows: [] };
+        }
+      }), new RegExp("injected failure at statement " + failAt));
+      assert.equal(calls, failAt, item.name + " must stop immediately at failed statement " + failAt);
+    }
+  }
+});
