@@ -5,6 +5,10 @@ const {
   POSTCONDITION_FORMAT,
   validatePostconditions
 } = require("./postconditions");
+const {
+  REGISTRY_FORMAT,
+  resolveRegisteredPostconditions
+} = require("./registered-postconditions");
 
 const CHECKSUM_FORMAT = "mmgs-migration-checksum-v2";
 const NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -208,7 +212,124 @@ function validateMigrationManifest(manifest) {
   return true;
 }
 
+const REGISTERED_CHECKSUM_FORMAT = "mmgs-migration-checksum-v3";
+
+function canonicalRegisteredMigrationBytes(migration) {
+  validatePayloadFields(migration);
+  assertPlainDataProperties(
+    migration,
+    ["version", "name", "transactional", "payloads", "postconditions"],
+    "Registered migration checksum descriptor"
+  );
+  const ownKeys = Reflect.ownKeys(migration);
+  const expectedKeys = ownKeys.includes("checksum")
+    ? REQUIRED_DESCRIPTOR_KEYS
+    : REQUIRED_DESCRIPTOR_KEYS.slice(0, -1);
+  if (ownKeys.length !== expectedKeys.length ||
+      !expectedKeys.every((key, index) => ownKeys[index] === key)) {
+    throw new TypeError("Registered migration checksum descriptor keys must use canonical order");
+  }
+  for (const key of ownKeys) {
+    const descriptor = Object.getOwnPropertyDescriptor(migration, key);
+    if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value") ||
+        descriptor.enumerable !== true) {
+      throw new TypeError("Registered migration descriptor must contain own enumerable data properties");
+    }
+  }
+  resolveRegisteredPostconditions(migration.postconditions);
+  const postconditions = migration.postconditions.map(probe => [
+    Object.getOwnPropertyDescriptor(probe, "id").value,
+    Object.getOwnPropertyDescriptor(probe, "queryId").value,
+    Object.getOwnPropertyDescriptor(probe, "params").value
+  ]);
+  return Buffer.from(JSON.stringify([
+    REGISTERED_CHECKSUM_FORMAT,
+    REGISTRY_FORMAT,
+    migration.version,
+    migration.name,
+    migration.transactional,
+    migration.payloads,
+    postconditions
+  ]), "utf8");
+}
+
+function computeRegisteredMigrationChecksum(migration) {
+  return crypto.createHash("sha256")
+    .update(canonicalRegisteredMigrationBytes(migration))
+    .digest("hex");
+}
+
+function validateRegisteredMigrationManifest(manifest) {
+  validateDenseArray(manifest, "Registered migration manifest", true);
+  const versions = new Set();
+  const names = new Set();
+  let previousVersion = 0;
+  for (const migration of manifest) {
+    validatePayloadFields(migration);
+    if (!Object.isFrozen(migration)) {
+      throw new TypeError("Registered migration descriptors and payload arrays must be frozen");
+    }
+    assertPlainDataProperties(migration, REQUIRED_DESCRIPTOR_KEYS, "Registered migration descriptor");
+    for (const key of Reflect.ownKeys(migration)) {
+      if (typeof key !== "string" || !DESCRIPTOR_KEYS.has(key)) {
+        throw new TypeError("Registered migration descriptor contains an unsupported field");
+      }
+    }
+    if (Reflect.ownKeys(migration).length !== REQUIRED_DESCRIPTOR_KEYS.length ||
+        !Object.isFrozen(migration.payloads) || !Object.isFrozen(migration.postconditions)) {
+      throw new TypeError("Registered migration descriptors, payloads, and postconditions must be frozen and complete");
+    }
+    validateDenseArray(migration.payloads, "Registered migration payloads", true);
+    resolveRegisteredPostconditions(migration.postconditions);
+    if (!CHECKSUM_PATTERN.test(migration.checksum || "")) {
+      throw new TypeError("Registered migration checksum must be lowercase SHA-256 hex");
+    }
+    if (versions.has(migration.version) || names.has(migration.name)) {
+      throw new TypeError("Registered migration versions and names must be unique");
+    }
+    if (migration.version <= previousVersion) {
+      throw new TypeError("Registered migration manifest must be in strictly ascending version order");
+    }
+    if (computeRegisteredMigrationChecksum(migration) !== migration.checksum) {
+      throw new TypeError("Registered migration checksum does not match its canonical payload");
+    }
+    versions.add(migration.version);
+    names.add(migration.name);
+    previousVersion = migration.version;
+  }
+  return true;
+}
+
+function parseRegisteredMigrationManifestJson(bytes) {
+  if (!Buffer.isBuffer(bytes) || bytes.length < 2 ||
+      bytes.length > MAX_MANIFEST_JSON_BYTES) {
+    throw new TypeError("Registered migration manifest must be a bounded UTF-8 Buffer");
+  }
+  const sourceBytes = Buffer.from(bytes);
+  const text = sourceBytes.toString("utf8");
+  if (!Buffer.from(text, "utf8").equals(sourceBytes)) {
+    throw new TypeError("REGISTERED_MIGRATION_MANIFEST_JSON_INVALID_UTF8");
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new TypeError("REGISTERED_MIGRATION_MANIFEST_JSON_INVALID");
+  }
+  if (!Buffer.from(JSON.stringify(parsed), "utf8").equals(sourceBytes)) {
+    throw new TypeError("REGISTERED_MIGRATION_MANIFEST_JSON_NOT_CANONICAL");
+  }
+  const manifest = deepFreezeJson(parsed);
+  validateRegisteredMigrationManifest(manifest);
+  return manifest;
+}
+
 module.exports = Object.freeze({
+  REGISTERED_CHECKSUM_FORMAT,
+  canonicalRegisteredMigrationBytes,
+  computeRegisteredMigrationChecksum,
+  parseRegisteredMigrationManifestJson,
+  validateRegisteredMigrationManifest,
   canonicalMigrationBytes,
   parseMigrationManifestJson,
   computeMigrationChecksum,
