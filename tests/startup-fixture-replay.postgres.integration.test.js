@@ -445,6 +445,35 @@ async function assertCandidateUnitBoundary(client, schema, boundary, unitIndex) 
       reference_id: "ORDER_REFUND:1",
       description: "fixture backfill proof"
     }], "existing wallet transaction values must survive the transaction-type check replacement");
+    const withdrawals = await client.query(
+      "SELECT customer_id,payout_amount::text AS payout_amount,fee_amount::text AS fee_amount," +
+      "total_debit::text AS total_debit,payment_method,account_name,account_number,request_key,status " +
+      "FROM wallet_withdrawals ORDER BY id"
+    );
+    assert.deepEqual(withdrawals.rows, [
+      {
+        customer_id: 1,
+        payout_amount: "10000",
+        fee_amount: "500",
+        total_debit: "10500",
+        payment_method: "KBZPay",
+        account_name: "Legacy payout one",
+        account_number: "09-111111111",
+        request_key: null,
+        status: "Pending"
+      },
+      {
+        customer_id: 1,
+        payout_amount: "20000",
+        fee_amount: "750",
+        total_debit: "20750",
+        payment_method: "WavePay",
+        account_name: "Legacy payout two",
+        account_number: "09-222222222",
+        request_key: null,
+        status: "Completed"
+      }
+    ], "legacy withdrawal rows and their null request keys must survive request-key/index creation");
   } else if (boundary.data === "refund-ledger") {
     const result = await client.query(
       "SELECT order_id,customer_id,amount,wallet_transaction_id FROM order_refund_ledger"
@@ -701,6 +730,15 @@ test("each of the 21 provisional candidate units rolls back atomically and retri
             await client.query(
               "INSERT INTO wallet_transactions(customer_id,transaction_type,amount,reference_id,description) " +
               "VALUES (1,'REFUND',12345,'ORDER_REFUND:1','fixture backfill proof')"
+            );
+          }
+          if (fixtureId === "WAL-008") {
+            await client.query(
+              "INSERT INTO wallet_withdrawals(" +
+              "customer_id,payout_amount,fee_amount,total_debit,payment_method,account_name,account_number,status" +
+              ") VALUES " +
+              "(1,10000,500,10500,'KBZPay','Legacy payout one','09-111111111','Pending')," +
+              "(1,20000,750,20750,'WavePay','Legacy payout two','09-222222222','Completed')"
             );
           }
         }
