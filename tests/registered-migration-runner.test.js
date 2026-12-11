@@ -295,6 +295,16 @@ test("registered readiness fails closed when the session is not read-only or a f
   });
   assert.equal(unsafeRole.code, "POSTCONDITION_PROBE_ROLE_PRIVILEGE_BOUNDARY_FAILED");
   assert.equal(unsafeRoleClient.events.some(event => event.sql.startsWith("SET LOCAL ROLE")), false);
+
+  const missingRoleClient = new RegisteredRunnerClient();
+  const missingRole = await verifyRegisteredReadiness({
+    client: missingRoleClient,
+    manifest: Object.freeze([migration]),
+    schema: "public"
+  });
+  assert.equal(missingRole.ready, false);
+  assert.equal(missingRoleClient.events.length, 0,
+    "missing probe-role configuration must be rejected before the first database query");
 });
 
 test("registered runner rolls back before probing when the probe role can reach a SECURITY DEFINER function", async () => {
