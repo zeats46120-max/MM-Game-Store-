@@ -122,7 +122,15 @@ function canonicalMigrationBytes(migration) {
   const checksumKeys = new Set([
     "version", "name", "transactional", "payloads", "postconditions", "checksum"
   ]);
-  for (const key of Reflect.ownKeys(migration)) {
+  const ownKeys = Reflect.ownKeys(migration);
+  const expectedKeys = ownKeys.includes("checksum")
+    ? REQUIRED_DESCRIPTOR_KEYS
+    : REQUIRED_DESCRIPTOR_KEYS.slice(0, -1);
+  if (ownKeys.length !== expectedKeys.length ||
+      !expectedKeys.every((key, index) => ownKeys[index] === key)) {
+    throw new TypeError("Migration checksum descriptor keys must use canonical order");
+  }
+  for (const key of ownKeys) {
     if (typeof key !== "string" || !checksumKeys.has(key)) {
       throw new TypeError("Migration checksum descriptor contains an unsupported field");
     }
