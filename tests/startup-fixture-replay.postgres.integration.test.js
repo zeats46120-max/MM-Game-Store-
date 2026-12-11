@@ -34,6 +34,125 @@ function sortCatalogRelations(catalog) {
   };
 }
 
+const CANDIDATE_UNIT_BOUNDARIES = Object.freeze([
+  { after: "WEB-002", tables: ["customer_daily_visits"], indexes: ["customer_daily_visits_date_idx"] },
+  { after: "WEB-004", tables: ["store_settings"], data: "pricing" },
+  { after: "WEB-007", columns: [["packages", "price_usd", "numeric", "NO", 18, 6]], data: "package-price" },
+  { after: "WEB-010", tables: ["supplier_providers", "supplier_game_mappings", "supplier_package_mappings"] },
+  { after: "WEB-012", tables: ["supplier_catalog_games"], indexes: ["supplier_catalog_games_code_unique"] },
+  { after: "WEB-014", tables: ["supplier_catalog_packages"], indexes: ["supplier_catalog_packages_code_unique"] },
+  { after: "WEB-016", tables: ["supplier_price_history"], indexes: ["supplier_price_history_package_idx"] },
+  { after: "WEB-020", tables: ["store_package_price_history"], indexes: ["store_package_price_history_changed_idx"], columns: [["store_package_price_history", "change_source"], ["store_package_price_history", "old_package_title"], ["store_package_price_history", "old_supplier_cost_usd"], ["store_package_price_history", "new_supplier_cost_usd"]], nullable: [["store_package_price_history", "old_supplier_cost_usd"], ["store_package_price_history", "new_supplier_cost_usd"]] },
+  { after: "WEB-022", tables: ["pricing_settings_history"], indexes: ["pricing_settings_history_changed_idx"] },
+  { after: "WEB-025", indexes: ["supplier_game_mappings_catalog_idx"], columns: [["supplier_game_mappings", "supplier_catalog_game_id"]] },
+  { after: "WEB-028", indexes: ["supplier_package_mappings_catalog_idx"], columns: [["supplier_package_mappings", "supplier_catalog_package_id"]] },
+  { after: "WEB-034", indexes: ["supplier_orders_provider_status_idx", "supplier_orders_order_attempt_unique", "supplier_orders_order_history_idx"], columns: [["supplier_orders", "attempt_number"]] },
+  { after: "OUT-003", tables: ["supplier_order_outbox"], indexes: ["supplier_order_outbox_pending_idx", "supplier_order_outbox_order_idx"] },
+  { after: "WEB-037", tables: ["customer_order_idempotency", "supplier_attempt_reconciliations"], indexes: ["supplier_attempt_reconciliations_order_idx"] },
+  { after: "PWI-002", tables: ["supplier_webhook_events"], indexes: ["supplier_webhook_events_pending_idx"] },
+  { after: "WEB-038", indexes: ["supplier_package_mappings_package_idx"] },
+  { after: "WEB-039", data: "providers" },
+  { after: "WAL-016", tables: ["wallet_payment_settings", "wallets", "wallet_deposits", "wallet_transactions", "wallet_withdrawals"], indexes: ["wallet_withdrawals_customer_request_key_uidx", "wallet_withdrawals_customer_idx", "wallet_withdrawals_status_idx", "wallet_deposits_customer_idx", "wallet_transactions_customer_idx"], data: "wallet-methods" },
+  { after: "PRT-005", tables: ["proof_deletion_outbox", "proof_storage_orphan_outbox"], indexes: ["proof_deletion_outbox_created_idx", "proof_storage_orphan_outbox_created_idx"], columns: [["proof_deletion_outbox", "next_attempt_at"]] },
+  { after: "ORF-002", tables: ["order_refund_ledger"], data: "refund-ledger" },
+  { after: "WEB-042", tables: ["game_topup_settings"], columns: [["game_topup_settings", "server_input_type"], ["game_topup_settings", "server_options"], ["game_topup_settings", "server_label"]], data: "topup" }
+]);
+
+async function assertCandidateUnitBoundary(client, schema, boundary) {
+  if (boundary.tables?.length) {
+    const result = await client.query(
+      "SELECT c.relname FROM pg_catalog.pg_class AS c " +
+      "JOIN pg_catalog.pg_namespace AS n ON n.oid=c.relnamespace " +
+      "WHERE n.nspname=$1 AND c.relkind IN ('r','p') AND c.relname=ANY($2::text[]) " +
+      "ORDER BY c.relname",
+      [schema, boundary.tables]
+    );
+    assert.deepEqual(result.rows.map(row => row.relname), [...boundary.tables].sort(),
+      "candidate boundary " + boundary.after + " must have its tables");
+  }
+  if (boundary.indexes?.length) {
+    const result = await client.query(
+      "SELECT c.relname FROM pg_catalog.pg_class AS c " +
+      "JOIN pg_catalog.pg_namespace AS n ON n.oid=c.relnamespace " +
+      "WHERE n.nspname=$1 AND c.relkind='i' AND c.relname=ANY($2::text[]) " +
+      "ORDER BY c.relname",
+      [schema, boundary.indexes]
+    );
+    assert.deepEqual(result.rows.map(row => row.relname), [...boundary.indexes].sort(),
+      "candidate boundary " + boundary.after + " must have its indexes");
+  }
+  for (const [table, column, type, nullable, precision, scale] of boundary.columns || []) {
+    const result = await client.query(
+      "SELECT data_type,is_nullable,numeric_precision,numeric_scale " +
+      "FROM information_schema.columns WHERE table_schema=$1 AND table_name=$2 AND column_name=$3",
+      [schema, table, column]
+    );
+    assert.equal(result.rows.length, 1,
+      "candidate boundary " + boundary.after + " must have column " + table + "." + column);
+    if (type) assert.equal(result.rows[0].data_type, type);
+    if (nullable) assert.equal(result.rows[0].is_nullable, nullable);
+    if (precision !== undefined) assert.equal(Number(result.rows[0].numeric_precision), precision);
+    if (scale !== undefined) assert.equal(Number(result.rows[0].numeric_scale), scale);
+  }
+  for (const [table, column] of boundary.nullable || []) {
+    const result = await client.query(
+      "SELECT is_nullable FROM information_schema.columns " +
+      "WHERE table_schema=$1 AND table_name=$2 AND column_name=$3",
+      [schema, table, column]
+    );
+    assert.equal(result.rows[0]?.is_nullable, "YES",
+      "candidate boundary " + boundary.after + " must relax nullability for " + table + "." + column);
+  }
+  if (boundary.data === "pricing") {
+    const result = await client.query(
+      "SELECT COUNT(*)::int AS count FROM store_settings " +
+      "WHERE key IN ('usd_mmk_rate','profit_margin_percent')"
+    );
+    assert.equal(result.rows[0].count, 2);
+  } else if (boundary.data === "package-price") {
+    const result = await client.query(
+      "SELECT COUNT(*)::int AS total, COUNT(price_usd)::int AS populated, " +
+      "price_usd::numeric(18,6)::text AS sample FROM packages GROUP BY price_usd"
+    );
+    assert.equal(result.rows[0].total, 1);
+    assert.equal(result.rows[0].populated, 1);
+    assert.equal(result.rows[0].sample, "1.000000");
+  } else if (boundary.data === "providers") {
+    const result = await client.query(
+      "SELECT code,base_url,enabled FROM supplier_providers ORDER BY code"
+    );
+    assert.deepEqual(result.rows, [
+      { code: "HEXZ", base_url: null, enabled: false },
+      { code: "IMOTOP", base_url: null, enabled: false },
+      { code: "PACKETUP", base_url: null, enabled: false }
+    ]);
+  } else if (boundary.data === "wallet-methods") {
+    const result = await client.query(
+      "SELECT payment_method FROM wallet_payment_settings ORDER BY payment_method"
+    );
+    assert.deepEqual(result.rows.map(row => row.payment_method), ["KBZPay", "WavePay"]);
+  } else if (boundary.data === "refund-ledger") {
+    const result = await client.query(
+      "SELECT order_id,customer_id,amount,wallet_transaction_id FROM order_refund_ledger"
+    );
+    assert.equal(result.rows.length, 1);
+    assert.equal(result.rows[0].order_id, 1);
+    assert.equal(result.rows[0].customer_id, 1);
+    assert.equal(result.rows[0].amount, "12345");
+    assert.equal(result.rows[0].wallet_transaction_id, 1);
+    const wallet = await client.query("SELECT balance::text AS balance FROM wallets WHERE customer_id=1");
+    assert.equal(wallet.rows[0].balance, "777777", "refund backfill must not credit the wallet");
+  } else if (boundary.data === "topup") {
+    const result = await client.query(
+      "SELECT server_input_type,server_options,server_label FROM game_topup_settings WHERE game_id=1"
+    );
+    assert.equal(result.rows.length, 1);
+    assert.equal(result.rows[0].server_input_type, "text");
+    assert.deepEqual(result.rows[0].server_options, []);
+    assert.equal(result.rows[0].server_label, "Server ID");
+  }
+}
+
 test("all 70 captured startup SQL payloads replay in the audited interleaving on disposable PostgreSQL", {
   skip: !connectionString && "TEST_DATABASE_URL is required"
 }, async () => {
@@ -76,8 +195,12 @@ test("all 70 captured startup SQL payloads replay in the audited interleaving on
           "VALUES (1,'REFUND',12345,'ORDER_REFUND:1','fixture backfill proof')"
         );
       }
+      const boundary = CANDIDATE_UNIT_BOUNDARIES.find(item => item.after === fixtureId);
+      if (boundary) await assertCandidateUnitBoundary(client, schema, boundary);
     }
     assert.equal(applied, 70);
+    assert.equal(CANDIDATE_UNIT_BOUNDARIES.length, 21,
+      "every provisional candidate unit must have a disposable-PostgreSQL boundary assertion");
 
     const packageResult = await client.query(
       "SELECT price_usd::numeric(18,6)::text AS price_usd FROM packages WHERE id=1"
