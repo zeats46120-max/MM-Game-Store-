@@ -85,6 +85,18 @@ This is a proposed design, not implemented behavior. Until the independent revie
 
 The pure target guard compares the URL's hostname, port, and database name with configured fingerprints before connection. It does not resolve DNS, pin the resulting address, or authenticate the connected server's database identity. Hostname allowlisting alone is therefore not proof of the eventual network destination. Before any separately approved staging apply, target policy must include a verified server-identity check after TLS connection (and documented DNS/address expectations); the connected database identity must be checked before acquiring the migration lock or issuing DDL. This remains a design blocker, not permission to connect now.
 
+The current parser also permits the `sslmode` query parameter without validating its value. Therefore a URL using `sslmode=disable` or non-identity-verifying TLS settings is not rejected by this pure guard today. This is an additional concrete gap: a host/database string match does not prove that TLS is enabled or that the peer certificate authenticates the intended endpoint.
+
+The target-identity design must, before any lock or DDL on the same checked-out connection:
+- require TLS with full certificate-chain and hostname verification for the exact approved endpoint (equivalent to PostgreSQL `sslmode=verify-full`); reject disabled, merely encrypted-but-unverified, or caller-overridden TLS configurations;
+- verify the actual negotiated TLS peer identity, not just the requested URL option, and fail closed if the client cannot expose trustworthy verification state;
+- query the connected server for `current_database()`, `current_user`, `server_version_num`, `inet_server_addr()`, and `inet_server_port()`, then compare the required database/role/version and record the server address as evidence;
+- bind to a provider-specific immutable project/cluster/branch identity where the provider exposes one. Do not treat `inet_server_addr()` alone as a stable cluster identity when a managed proxy or backend pool may rotate addresses;
+- document whether DNS addresses are fixed or provider-managed. If addresses legitimately rotate, authenticate the approved hostname and provider identity rather than pinning one transient backend IP. If the provider requires address pinning, resolve and constrain addresses in a way that closes the DNS time-of-check/time-of-use gap;
+- prove with fake-client and disposable-PostgreSQL tests that wrong TLS identity, wrong database, wrong role, wrong provider identity, and missing identity evidence all abort before advisory-lock acquisition and before any DDL.
+
+This is a design requirement only. No TLS connection, DNS lookup, staging/production database connection, or live target inspection was performed.
+
 
 ### Current payload/callback building blocks
 
