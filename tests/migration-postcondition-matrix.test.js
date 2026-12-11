@@ -184,6 +184,10 @@ test("candidate replay compares every original row and column in altered migrati
     "WEB-041 must compare every pre-existing top-up column after adding new defaults");
   assert.ok(integration.includes("to_jsonb(row_data) - $1::text[]"),
     "new migration-owned columns must be excluded explicitly while all prior fields are compared");
+  assert.ok(integration.includes('test("proof deletion outbox column migration preserves all pre-existing legacy rows"'),
+    "PRT-002 must be exercised against a pre-existing table without next_attempt_at");
+  assert.ok(integration.includes('await client.query(PAYLOADS["PRT-002"]);'),
+    "the proof deletion outbox column migration must be replayed more than once");
   for (const name of ["pricingBefore", "paymentBefore", "providerBefore", "topupBefore"]) {
     assert.ok(integration.includes("const " + name + " = await client.query"),
       "full seed-row snapshot must be captured for " + name);
