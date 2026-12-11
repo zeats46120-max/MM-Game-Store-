@@ -70,3 +70,27 @@ test("postcondition matrix remains explicitly provisional and forbids deriving r
   assert.match(matrix, /boundary smoke assertions, not complete intermediate catalog snapshots/i);
   assert.match(matrix, /Do not generate checksums, assign released migration IDs, connect to staging\/production/i);
 });
+
+
+test("PostgreSQL replay boundary assertions terminate exactly at each of the 21 candidate-unit fixture boundaries", () => {
+  const fs = require("node:fs");
+  const integration = fs.readFileSync(
+    path.join(ROOT, "tests/startup-fixture-replay.postgres.integration.test.js"),
+    "utf8"
+  );
+  const matrixRows = tableRows(matrix, "## Candidate per-unit postconditions", "## Cross-unit and global postconditions");
+  const expectedBoundaries = matrixRows.map(line => {
+    const cells = line.split("|").map(cell => cell.trim());
+    const ids = expandIds(cells[2]);
+    assert.ok(ids.length > 0, "each candidate unit must contain fixture IDs");
+    return ids[ids.length - 1];
+  });
+  const actualBoundaries = [...integration.matchAll(/after:\s*"((?:WEB|OUT|PWI|WAL|PRT|ORF)-\\d{3})"/g)]
+    .map(match => match[1]);
+
+  assert.equal(expectedBoundaries.length, 21);
+  assert.equal(actualBoundaries.length, 21);
+  assert.equal(new Set(actualBoundaries).size, 21, "replay boundary IDs must be unique");
+  assert.deepEqual(actualBoundaries, expectedBoundaries,
+    "every disposable-PostgreSQL smoke assertion must run after the final fixture in its exact candidate unit");
+});
