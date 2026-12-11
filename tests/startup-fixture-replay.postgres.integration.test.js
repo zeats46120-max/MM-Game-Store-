@@ -350,6 +350,19 @@ async function assertCandidateUnitBoundary(client, schema, boundary, unitIndex) 
       "SELECT payment_method FROM wallet_payment_settings ORDER BY payment_method"
     );
     assert.deepEqual(result.rows.map(row => row.payment_method), ["KBZPay", "WavePay"]);
+    const deposits = await client.query(
+      "SELECT customer_id,amount,payment_method,proof_file,status,reviewed_at,rejection_reason " +
+      "FROM wallet_deposits ORDER BY id"
+    );
+    assert.deepEqual(deposits.rows, [{
+      customer_id: 1,
+      amount: "25000",
+      payment_method: "KBZPay",
+      proof_file: "legacy-proof/ref-1",
+      status: "Approved",
+      reviewed_at: null,
+      rejection_reason: null
+    }], "wallet deposit row and review state must survive the status-check replacement");
   } else if (boundary.data === "refund-ledger") {
     const result = await client.query(
       "SELECT order_id,customer_id,amount,wallet_transaction_id FROM order_refund_ledger"
@@ -594,6 +607,12 @@ test("each of the 21 provisional candidate units rolls back atomically and retri
           if (fixtureId === "WAL-003") {
             await client.query("INSERT INTO wallets(customer_id,balance) VALUES (1,777777)");
           }
+          if (fixtureId === "WAL-004") {
+            await client.query(
+              "INSERT INTO wallet_deposits(customer_id,amount,payment_method,proof_file,status) " +
+              "VALUES (1,25000,'KBZPay','legacy-proof/ref-1','Approved')"
+            );
+          }
           if (fixtureId === "WAL-007") {
             await client.query(
               "INSERT INTO wallet_transactions(customer_id,transaction_type,amount,reference_id,description) " +
@@ -703,6 +722,12 @@ test("all 70 captured startup SQL payloads replay in the audited interleaving on
       }
       if (fixtureId === "WAL-003") {
         await client.query("INSERT INTO wallets(customer_id,balance) VALUES (1,777777)");
+      }
+      if (fixtureId === "WAL-004") {
+        await client.query(
+          "INSERT INTO wallet_deposits(customer_id,amount,payment_method,proof_file,status) " +
+          "VALUES (1,25000,'KBZPay','legacy-proof/ref-1','Approved')"
+        );
       }
       if (fixtureId === "WAL-007") {
         await client.query(
