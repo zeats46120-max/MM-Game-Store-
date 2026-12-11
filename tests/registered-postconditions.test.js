@@ -82,7 +82,7 @@ test("registered catalog query parameters reject malformed identifiers and inval
     ["relation-shape-v1", ["public", "packages", "DELETE", "p"]],
     ["column-definition-v1", ["public", "packages", "id;DROP", "bigint", true, "", "", null, null, null, null, null]],
     ["constraint-definition-v1", ["public", "packages", "x", "z", "x", true, false, false, false]],
-    ["index-definition-v1", ["public", "packages", "x", "x", true, true, true, true, true, false, false]],
+    ["index-definition-v1", ["public", "packages", "x", "x", true, true, true, true, 1, false, false]],
     ["owned-sequence-definition-v1", ["public", "packages", "id", "seq", "bigint", "1", "1", "1", "2", "1", false, "x"]],
     ["startup-data-invariants-v1", ["pg_catalog"]]
   ];
