@@ -37,7 +37,7 @@ function sortCatalogRelations(catalog) {
 const CANDIDATE_UNIT_BOUNDARIES = Object.freeze([
   { after: "WEB-002", tables: ["customer_daily_visits"], indexes: ["customer_daily_visits_date_idx"] },
   { after: "WEB-004", tables: ["store_settings"], data: "pricing" },
-  { after: "WEB-007", columns: [["packages", "price_usd", "numeric", "NO", 18, 6]], data: "package-price" },
+  { after: "WEB-007", columns: [["packages", "price_usd", "numeric", "YES", 18, 6]], data: "package-price" },
   { after: "WEB-010", tables: ["supplier_providers", "supplier_game_mappings", "supplier_package_mappings"] },
   { after: "WEB-012", tables: ["supplier_catalog_games"], indexes: ["supplier_catalog_games_code_unique"] },
   { after: "WEB-014", tables: ["supplier_catalog_packages"], indexes: ["supplier_catalog_packages_code_unique"] },
