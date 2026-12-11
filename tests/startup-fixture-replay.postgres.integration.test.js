@@ -1724,6 +1724,59 @@ test("supplier order attempt migration preserves legacy rows and permits ordered
   }
 });
 
+test("proof deletion outbox column migration preserves all pre-existing legacy rows", {
+  skip: !connectionString && "TEST_DATABASE_URL is required"
+}, async () => {
+  const pool = new Pool({ connectionString, max: 1 });
+  const client = await pool.connect();
+  const schema = "startup_proof_outbox_legacy_" + crypto.randomBytes(6).toString("hex");
+  try {
+    await client.query("BEGIN");
+    await client.query('CREATE SCHEMA "' + schema + '"');
+    await client.query('SET LOCAL search_path TO "' + schema + '"');
+    // Model a pre-existing version of the table without next_attempt_at.
+    // PRT-001's CREATE TABLE IF NOT EXISTS must leave this relation intact.
+    await client.query(
+      "CREATE TABLE proof_deletion_outbox (" +
+      "id BIGSERIAL PRIMARY KEY, " +
+      "source_table TEXT NOT NULL CHECK(source_table IN ('orders','wallet_deposits')), " +
+      "source_record_id BIGINT NOT NULL, storage_ref TEXT NOT NULL, " +
+      "attempts INTEGER NOT NULL DEFAULT 0 CHECK(attempts >= 0), " +
+      "last_error_code TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), " +
+      "UNIQUE(source_table,source_record_id,storage_ref))"
+    );
+    await client.query(
+      "INSERT INTO proof_deletion_outbox(source_table,source_record_id,storage_ref,attempts,last_error_code) " +
+      "VALUES ('orders',101,'legacy/order/101',2,'temporary-error')," +
+      "('wallet_deposits',202,'legacy/deposit/202',0,NULL)"
+    );
+    const before = await client.query(
+      "SELECT jsonb_agg(to_jsonb(row_data) ORDER BY id) AS rows FROM proof_deletion_outbox AS row_data"
+    );
+
+    await client.query(PAYLOADS["PRT-001"]);
+    await client.query(PAYLOADS["PRT-002"]);
+    await client.query(PAYLOADS["PRT-002"]);
+
+    const after = await client.query(
+      "SELECT jsonb_agg(to_jsonb(row_data) - 'next_attempt_at' ORDER BY id) AS rows " +
+      "FROM proof_deletion_outbox AS row_data"
+    );
+    assert.deepEqual(after.rows[0].rows, before.rows[0].rows,
+      "PRT-001/PRT-002 must preserve every original row and column in the legacy outbox");
+    const due = await client.query(
+      "SELECT COUNT(*)::int AS total, COUNT(next_attempt_at)::int AS scheduled " +
+      "FROM proof_deletion_outbox"
+    );
+    assert.deepEqual(due.rows[0], { total: 2, scheduled: 2 },
+      "the newly added retry timestamp must be populated for every preserved row");
+  } finally {
+    await client.query("ROLLBACK").catch(() => {});
+    client.release();
+    await pool.end();
+  }
+});
+
 test("all 21 candidate boundaries have complete frozen projected catalog snapshots", () => {
   assert.equal(CANDIDATE_UNIT_BOUNDARIES.length, 21);
   let previousRelations = new Set();
