@@ -195,3 +195,7 @@ A follow-up contract review found that the first callback guard only required `q
 The helper, inline WEB, and session-store callbacks now require both `query()` and `release()` before issuing any SQL. A checked-out `pg` PoolClient exposes `release()`; a `pg.Pool` does not. The callbacks validate but never invoke `release()`, and transaction ownership remains with the caller. Unit tests explicitly pass pool-shaped objects and verify rejection occurs before the first query. The helper Proxy test tracks the `release` capability and confirms it is never called; inline/session tests use a throwing release stub to enforce the same property.
 
 This narrows the accidental Pool-vs-PoolClient misuse path; it is not a cryptographic or nominal type proof. A custom wrapper can still expose both methods while delegating incorrectly, so callers must continue to pass the actual checked-out client from the runner. The callbacks remain unwired to production startup.
+
+### Failure-position regression coverage
+
+The helper callback unit suite now injects a rejection at every statement position in all five helper callback groups, including the wallet advisory-lock statement, and verifies that no later statement is issued. The session-store callback also has a second-statement failure test. These are fail-fast callback tests; PostgreSQL rollback behavior remains separately exercised by the disposable-database integration test, which currently injects failures in proof-retention and refund-ledger groups.
