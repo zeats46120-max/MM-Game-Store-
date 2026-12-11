@@ -5,8 +5,7 @@ const assert = require("node:assert/strict");
 const registeredPostconditions = require("../src/db/migrations/registered-postconditions");
 const {
   POSTCONDITION_QUERY_REGISTRY,
-  resolveRegisteredPostconditions,
-  executeRegisteredPostconditions
+  resolveRegisteredPostconditions
 } = registeredPostconditions;
 
 function probeWithParams(queryId, params) {
@@ -27,7 +26,6 @@ test("module exports no registry-construction or registry-replacement API", () =
     [
       "POSTCONDITION_QUERY_REGISTRY",
       "REGISTRY_FORMAT",
-      "executeRegisteredPostconditions",
       "resolveRegisteredPostconditions"
     ].sort()
   );
@@ -196,40 +194,4 @@ test("registered probes resolve to fixed SQL and retain only validated parameter
   );
 });
 
-test("registered postconditions reject Pool-shaped clients before issuing SQL", async () => {
-  let queryCalls = 0;
-  const poolLike = {
-    async query() { queryCalls += 1; return { fields: [], rows: [] }; }
-  };
-  await assert.rejects(
-    executeRegisteredPostconditions(
-      poolLike,
-      Object.freeze([probe("relation-present-v1", ["public", "packages"])])
-    ),
-    /checked-out PostgreSQL client/
-  );
-  assert.equal(queryCalls, 0);
-});
 
-test("registered postconditions execute only module-owned SQL and require a boolean true result", async () => {
-  const events = [];
-  const client = {
-    release() {},
-    async query(sql, params) {
-      events.push({ sql, params });
-      return {
-        fields: [{ name: "ok", dataTypeID: 16 }],
-        rows: [{ ok: true }]
-      };
-    }
-  };
-  const ok = await executeRegisteredPostconditions(
-    client,
-    Object.freeze([probe("relation-present-v1", ["public", "packages"])])
-  );
-  assert.equal(ok, true);
-  assert.deepEqual(events, [{
-    sql: POSTCONDITION_QUERY_REGISTRY["relation-present-v1"].query,
-    params: ["public", "packages"]
-  }]);
-});
