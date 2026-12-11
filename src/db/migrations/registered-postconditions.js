@@ -1,12 +1,10 @@
 "use strict";
 
 const { assertReadOnlyQuery } = require("./read-only-client");
-const { freezePostconditions } = require("./postconditions");
+const { freezePostconditions, executePostconditions } = require("./postconditions");
 
 const QUERY_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const REGISTRY_FORMAT = "mmgs-code-owned-postcondition-registry-v1";
-const MAX_QUERY_DEFINITIONS = 256;
-const MAX_QUERY_BYTES = 16 * 1024;
 
 function createPostconditionQueryRegistry(definitions) {
   if (!definitions || typeof definitions !== "object" || Array.isArray(definitions) ||
@@ -14,8 +12,7 @@ function createPostconditionQueryRegistry(definitions) {
     throw new TypeError("Postcondition query registry must be a plain code-owned object");
   }
   const keys = Reflect.ownKeys(definitions);
-  if (keys.length < 1 || keys.length > MAX_QUERY_DEFINITIONS ||
-      keys.some(key => typeof key !== "string" || !QUERY_ID_PATTERN.test(key))) {
+  if (keys.length < 1 || keys.some(key => typeof key !== "string" || !QUERY_ID_PATTERN.test(key))) {
     throw new TypeError("Postcondition query registry must contain stable query IDs only");
   }
   const registry = Object.create(null);
@@ -23,7 +20,7 @@ function createPostconditionQueryRegistry(definitions) {
     const descriptor = Object.getOwnPropertyDescriptor(definitions, queryId);
     if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value") ||
         descriptor.enumerable !== true || typeof descriptor.value !== "string" ||
-        !descriptor.value.trim() || Buffer.byteLength(descriptor.value, "utf8") > MAX_QUERY_BYTES) {
+        !descriptor.value.trim()) {
       throw new TypeError("Postcondition registry entries must be own SQL string values");
     }
     assertReadOnlyQuery(descriptor.value);
@@ -37,10 +34,22 @@ function createPostconditionQueryRegistry(definitions) {
   return Object.freeze(registry);
 }
 
-function resolveRegisteredPostconditions(probes, registry) {
-  if (!registry || typeof registry !== "object" || Object.getPrototypeOf(registry) !== null ||
-      !Object.isFrozen(registry)) {
-    throw new TypeError("A frozen code-owned postcondition query registry is required");
+// This registry is deliberately constructed inside the trusted module and is
+// not replaceable by manifest data or caller-supplied definitions.
+const POSTCONDITION_QUERY_REGISTRY = createPostconditionQueryRegistry({
+  "relation-present-v1": [
+    "SELECT EXISTS (",
+    "SELECT 1 FROM pg_catalog.pg_class AS c",
+    "JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace",
+    "WHERE n.nspname = $1 AND c.relname = $2",
+    "AND c.relkind IN ('r', 'p', 'v', 'm', 'f')",
+    ") AS ok"
+  ].join(" ")
+});
+
+function resolveRegisteredPostconditions(probes, registry = POSTCONDITION_QUERY_REGISTRY) {
+  if (registry !== POSTCONDITION_QUERY_REGISTRY) {
+    throw new TypeError("Only the module-owned postcondition query registry is permitted");
   }
   if (!Array.isArray(probes) || probes.length < 1 || !Object.isFrozen(probes)) {
     throw new TypeError("Registered postconditions must be a non-empty frozen array");
@@ -72,13 +81,10 @@ function resolveRegisteredPostconditions(probes, registry) {
       }
     }
     if (typeof probe.queryId !== "string" ||
-        !Object.prototype.hasOwnProperty.call(registry, probe.queryId)) {
+        !Object.prototype.hasOwnProperty.call(POSTCONDITION_QUERY_REGISTRY, probe.queryId)) {
       throw new TypeError("POSTCONDITION_QUERY_ID_UNKNOWN");
     }
-    const definition = registry[probe.queryId];
-    if (!definition || typeof definition.query !== "string") {
-      throw new TypeError("POSTCONDITION_QUERY_REGISTRY_INVALID");
-    }
+    const definition = POSTCONDITION_QUERY_REGISTRY[probe.queryId];
     resolved.push(Object.freeze({
       id: probe.id,
       query: definition.query,
@@ -88,17 +94,17 @@ function resolveRegisteredPostconditions(probes, registry) {
   return freezePostconditions(resolved);
 }
 
-async function executeRegisteredPostconditions(client, probes, registry) {
+async function executeRegisteredPostconditions(client, probes) {
   if (!client || typeof client.query !== "function" || typeof client.release !== "function") {
     throw new TypeError("A checked-out PostgreSQL client with query() and release() is required");
   }
-  const resolved = resolveRegisteredPostconditions(probes, registry);
-  return require("./postconditions").executePostconditions(client, resolved);
+  const resolved = resolveRegisteredPostconditions(probes);
+  return executePostconditions(client, resolved);
 }
 
 module.exports = Object.freeze({
   REGISTRY_FORMAT,
-  createPostconditionQueryRegistry,
+  POSTCONDITION_QUERY_REGISTRY,
   resolveRegisteredPostconditions,
   executeRegisteredPostconditions
 });
