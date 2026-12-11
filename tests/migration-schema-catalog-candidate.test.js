@@ -58,7 +58,7 @@ test("machine-readable schema candidate covers every frozen fixture exactly once
   assert.deepEqual([...candidate.executionOrder].sort(), fixtures.map(item => item.id).sort());
   const position = id => candidate.executionOrder.indexOf(id);
   assert.ok(position("OUT-001") < position("WEB-035"));
-  assert.ok(position("WEB-038") < position("PWI-001"));
+  assert.ok(position("PWI-002") < position("WEB-038"));
   assert.ok(position("PWI-002") < position("WEB-039"));
   assert.ok(position("WEB-039") < position("WAL-001"));
   assert.ok(position("WAL-016") < position("PRT-001"));
@@ -145,8 +145,8 @@ test("candidate execution order is frozen to reviewed startup and helper order",
   assert.deepEqual(candidate.executionOrder, [
     ...Array.from({ length: 34 }, (_, i) => "WEB-" + String(i + 1).padStart(3, "0")),
     "OUT-001", "OUT-002", "OUT-003",
-    "WEB-035", "WEB-036", "WEB-037", "WEB-038",
-    "PWI-001", "PWI-002",
+    "WEB-035", "WEB-036", "WEB-037",
+    "PWI-001", "PWI-002", "WEB-038",
     "WEB-039",
     ...Array.from({ length: 16 }, (_, i) => "WAL-" + String(i + 1).padStart(3, "0")),
     ...Array.from({ length: 5 }, (_, i) => "PRT-" + String(i + 1).padStart(3, "0")),
