@@ -14,7 +14,9 @@ function makeMigration(version, name, payloads = ["CREATE TABLE sample (id INTEG
     name,
     transactional,
     payloads: Object.freeze([...payloads]),
-    verify: async () => true
+    postconditions: Object.freeze([
+      Object.freeze({ id: "schema-probe", query: "SELECT true AS ok", params: Object.freeze([]) })
+    ])
   };
   return Object.freeze({
     ...migration,
@@ -27,7 +29,10 @@ test("migration checksum is deterministic and covers version, name, transaction 
     version: 1,
     name: "sample-schema",
     transactional: true,
-    payloads: ["CREATE TABLE sample (id INTEGER)"]
+    payloads: ["CREATE TABLE sample (id INTEGER)"],
+    postconditions: Object.freeze([
+      Object.freeze({ id: "schema-probe", query: "SELECT true AS ok", params: Object.freeze([]) })
+    ])
   };
   const checksum = computeMigrationChecksum(base);
   assert.equal(checksum, computeMigrationChecksum(base));
@@ -38,6 +43,12 @@ test("migration checksum is deterministic and covers version, name, transaction 
   assert.notEqual(checksum, computeMigrationChecksum({
     ...base,
     payloads: ["CREATE TABLE sample (id INTEGER);"]
+  }));
+  assert.notEqual(checksum, computeMigrationChecksum({
+    ...base,
+    postconditions: Object.freeze([
+      Object.freeze({ id: "schema-probe", query: "SELECT false AS ok", params: Object.freeze([]) })
+    ])
   }));
   assert.equal(canonicalMigrationBytes(base).toString("utf8").includes("mmgs-migration-checksum-v1"), true);
 });
@@ -80,7 +91,7 @@ test("manifest validator rejects duplicate IDs/names and non-ascending versions"
   assert.throws(() => validateMigrationManifest(Object.freeze([descending, makeMigration(2, "sample-old")])), /ascending version order/);
 });
 
-test("manifest validator rejects checksum drift, missing callbacks, and malformed fields", () => {
+test("manifest validator rejects checksum drift, missing declarative probes, and malformed fields", () => {
   const valid = makeMigration(1, "sample-schema");
   const drifted = Object.freeze({ ...valid, payloads: Object.freeze(["DROP TABLE sample"]) });
   assert.throws(() => validateMigrationManifest(Object.freeze([drifted])), /checksum does not match/);
@@ -112,11 +123,11 @@ test("manifest validator rejects checksum drift, missing callbacks, and malforme
   }), /non-empty array of SQL strings/);
 });
 
-test("manifest validator rejects unchecksummed apply callbacks and unknown descriptor fields", () => {
+test("manifest validator rejects executable callbacks and unknown descriptor fields", () => {
   const valid = makeMigration(1, "sample-schema");
-  const unchecksummedUp = Object.freeze({ ...valid, up: async () => {} });
+  const executableCallback = Object.freeze({ ...valid, verify: async () => true });
   assert.throws(
-    () => validateMigrationManifest(Object.freeze([unchecksummedUp])),
+    () => validateMigrationManifest(Object.freeze([executableCallback])),
     /unsupported field/
   );
 });
@@ -148,7 +159,9 @@ test("manifest validation rejects accessor-backed descriptor fields", () => {
     name: "accessor-schema",
     transactional: true,
     payloads: Object.freeze(["SELECT 1"]),
-    verify: async () => true
+    postconditions: Object.freeze([
+      Object.freeze({ id: "schema-probe", query: "SELECT true AS ok", params: Object.freeze([]) })
+    ])
   };
   Object.defineProperty(descriptor, "version", {
     enumerable: true,
@@ -180,13 +193,13 @@ test("manifest validation rejects a non-enumerable postcondition callback", () =
     payloads: valid.payloads,
     checksum: valid.checksum
   };
-  Object.defineProperty(descriptor, "verify", {
-    value: valid.verify,
+  Object.defineProperty(descriptor, "postconditions", {
+    value: valid.postconditions,
     enumerable: false
   });
   Object.freeze(descriptor);
   assert.throws(
     () => validateMigrationManifest(Object.freeze([descriptor])),
-    /postcondition callback is required/
+    /own enumerable data properties/
   );
 });
