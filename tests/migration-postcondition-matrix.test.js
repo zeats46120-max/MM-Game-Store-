@@ -85,7 +85,7 @@ test("PostgreSQL replay boundary assertions terminate exactly at each of the 21 
     assert.ok(ids.length > 0, "each candidate unit must contain fixture IDs");
     return ids[ids.length - 1];
   });
-  const actualBoundaries = [...integration.matchAll(/after:\s*"((?:WEB|OUT|PWI|WAL|PRT|ORF)-\\d{3})"/g)]
+  const actualBoundaries = [...integration.matchAll(/after:\s*"((?:WEB|OUT|PWI|WAL|PRT|ORF)-\d{3})"/g)]
     .map(match => match[1]);
 
   assert.equal(expectedBoundaries.length, 21);
