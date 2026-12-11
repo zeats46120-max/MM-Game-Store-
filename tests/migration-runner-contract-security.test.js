@@ -40,6 +40,17 @@ test("migration verifier identity is data-only, checksummed, and shared by apply
   assert.ok(review.includes("The candidate SQL wrapper is a conservative text filter only"));
   assert.ok(contract.includes("MIGRATION-POSTCONDITION-PRIVILEGE-BOUNDARY.md"));
   assert.ok(privilegeBoundary.includes("NOT IMPLEMENTED — release blocker"));
+  assert.ok(privilegeBoundary.includes("Additional prerequisite: code-owned postcondition query registry"));
+  assert.ok(privilegeBoundary.includes("baseline-relations-v1"));
+  assert.ok(privilegeBoundary.includes("catalog-relations-v1"));
+  assert.ok(privilegeBoundary.includes("catalog-columns-v1"));
+  assert.ok(privilegeBoundary.includes("catalog-sequences-v1"));
+  assert.ok(privilegeBoundary.includes("catalog-constraints-v1"));
+  assert.ok(privilegeBoundary.includes("catalog-indexes-v1"));
+  assert.ok(privilegeBoundary.includes("startup-data-invariants-v1"));
+  assert.ok(privilegeBoundary.includes("manifest probe's query field with a stable queryId"));
+  assert.ok(privilegeBoundary.includes("RLS state and policies"));
+  assert.ok(privilegeBoundary.includes("Current status:** NOT IMPLEMENTED"));
   assert.ok(privilegeBoundary.includes("SET LOCAL ROLE"));
   assert.ok(privilegeBoundary.includes("RESET ROLE"));
   assert.ok(privilegeBoundary.includes("SECURITY DEFINER"));
