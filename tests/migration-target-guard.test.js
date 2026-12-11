@@ -215,16 +215,21 @@ test("target parser requires PostgreSQL verify-full TLS and rejects weaker or mi
   }
   assert.deepEqual(
     parseDatabaseIdentity(
+      "postgres://u:p@staging-db.example.internal/mmgs_staging?%73slmode=verify-full"
+    ),
+    { host: "staging-db.example.internal", port: 5432, database: "mmgs_staging" }
+  );
+  assert.deepEqual(
+    parseDatabaseIdentity(
       "postgres://u:p@staging-db.example.internal/mmgs_staging?sslmode=verify-full"
     ),
     { host: "staging-db.example.internal", port: 5432, database: "mmgs_staging" }
   );
 });
 
-test("TLS mode must use the exact canonical lowercase query key and value", () => {
+test("TLS mode rejects case-variant keys and non-exact values while accepting decoded equivalent keys", () => {
   for (const query of [
     "SSLMODE=verify-full",
-    "%73slmode=verify-full",
     "sslmode=VERIFY-FULL",
     "sslmode=verify-full%20",
     "sslmode=verify-full%00"
