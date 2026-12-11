@@ -5,6 +5,8 @@ const { freezePostconditions } = require("./postconditions");
 
 const QUERY_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const REGISTRY_FORMAT = "mmgs-code-owned-postcondition-registry-v1";
+const MAX_QUERY_DEFINITIONS = 256;
+const MAX_QUERY_BYTES = 16 * 1024;
 
 function createPostconditionQueryRegistry(definitions) {
   if (!definitions || typeof definitions !== "object" || Array.isArray(definitions) ||
@@ -12,7 +14,8 @@ function createPostconditionQueryRegistry(definitions) {
     throw new TypeError("Postcondition query registry must be a plain code-owned object");
   }
   const keys = Reflect.ownKeys(definitions);
-  if (keys.length < 1 || keys.some(key => typeof key !== "string" || !QUERY_ID_PATTERN.test(key))) {
+  if (keys.length < 1 || keys.length > MAX_QUERY_DEFINITIONS ||
+      keys.some(key => typeof key !== "string" || !QUERY_ID_PATTERN.test(key))) {
     throw new TypeError("Postcondition query registry must contain stable query IDs only");
   }
   const registry = Object.create(null);
@@ -20,7 +23,7 @@ function createPostconditionQueryRegistry(definitions) {
     const descriptor = Object.getOwnPropertyDescriptor(definitions, queryId);
     if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value") ||
         descriptor.enumerable !== true || typeof descriptor.value !== "string" ||
-        !descriptor.value.trim()) {
+        !descriptor.value.trim() || Buffer.byteLength(descriptor.value, "utf8") > MAX_QUERY_BYTES) {
       throw new TypeError("Postcondition registry entries must be own SQL string values");
     }
     assertReadOnlyQuery(descriptor.value);
