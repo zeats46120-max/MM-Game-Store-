@@ -10,22 +10,30 @@ function runMigrations(options) {
 }
 
 function makeMigration(version, name, sql, options = {}) {
+  const postconditions = Object.freeze([
+    Object.freeze({
+      id: "schema-probe",
+      query: options.verifySql || (
+        !Object.prototype.hasOwnProperty.call(options, "verifyResult") || options.verifyResult === true
+          ? "SELECT true AS ok"
+          : "SELECT false AS ok"
+      ),
+      params: Object.freeze([])
+    })
+  ]);
   const fields = {
     version,
     name,
     transactional: options.transactional !== false,
-    payloads: Object.freeze(["EXECUTE " + sql])
+    payloads: Object.freeze(["EXECUTE " + sql]),
+    postconditions
   };
-  return Object.freeze({
-    ...fields,
-    checksum: computeMigrationChecksum(fields),
-    ...(options.omitVerify ? {} : { verify: async client => {
-      await client.query(options.verifySql || "SELECT 1");
-      return Object.prototype.hasOwnProperty.call(options, "verifyResult")
-        ? options.verifyResult
-        : true;
-    } })
-  });
+  const checksum = computeMigrationChecksum(fields);
+  if (options.omitPostconditions) {
+    const { postconditions: ignored, ...withoutPostconditions } = fields;
+    return Object.freeze({ ...withoutPostconditions, checksum });
+  }
+  return Object.freeze({ ...fields, checksum });
 }
 
 class FakeClient {
@@ -84,6 +92,12 @@ class FakeClient {
       if (this.snapshot) this.ledger = this.snapshot;
       this.snapshot = null;
       return { rows: [] };
+    }
+    if (normalized === "SELECT true AS ok" || normalized === "SELECT false AS ok") {
+      return {
+        fields: [{ name: "ok", dataTypeID: 16 }],
+        rows: [{ ok: normalized === "SELECT true AS ok" }]
+      };
     }
     if (normalized.startsWith('INSERT INTO "public"."mmgs_schema_migrations"')) {
       if (this.options.failLedgerInsert) throw new Error("injected ledger insert failure");
@@ -199,7 +213,6 @@ test("failed migration rolls back and retry applies exactly once", async () => {
 test("migration postcondition must return literal true or the transaction rolls back", async () => {
   for (const verifyResult of [false, undefined, null, 1, "true", {}]) {
     const migration = makeMigration(1, "verified-schema", "SCHEMA", {
-      verify: true,
       verifyResult
     });
     const client = new FakeClient();
@@ -259,11 +272,11 @@ test("runner rejects ledger gaps, unknown versions, and checksum drift before ex
 });
 
 test("runner refuses a migration without a schema postcondition before any SQL is applied", async () => {
-  const migration = makeMigration(1, "unverified-schema", "UNVERIFIED", { omitVerify: true });
+  const migration = makeMigration(1, "unverified-schema", "UNVERIFIED", { omitPostconditions: true });
   const client = new FakeClient();
   await assert.rejects(
     runMigrations({ pool: makePool(client), manifest: Object.freeze([migration]), mode: "apply", lockKey: LOCK_KEY_FOR_TESTS_ONLY }),
-    /postcondition callback is required/
+    /own enumerable data properties/
   );
   assert.equal(client.events.length, 0);
 });
