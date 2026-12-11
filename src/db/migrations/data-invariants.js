@@ -3,7 +3,7 @@
 const { validateSchema } = require("./runner");
 
 const DATA_INVARIANT_QUERY_TEMPLATE = [
-  "SELECT pg_catalog.to_regnamespace($1) IS NOT NULL AS expected_schema,",
+  "SELECT pg_catalog.to_regnamespace($1) IS NOT NULL AND pg_catalog.current_schema()::text = $1 AS expected_schema,",
   "  (SELECT COUNT(*) = 2 FROM __TARGET_SCHEMA__.store_settings",
   "   WHERE key IN ('usd_mmk_rate', 'profit_margin_percent')) AS pricing_settings_present,",
   "  (SELECT COUNT(*) = 3 FROM __TARGET_SCHEMA__.supplier_providers",
