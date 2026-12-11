@@ -58,6 +58,79 @@ const CANDIDATE_UNIT_BOUNDARIES = Object.freeze([
   { after: "WEB-042", tables: ["game_topup_settings"], columns: [["game_topup_settings", "server_input_type"], ["game_topup_settings", "server_options"], ["game_topup_settings", "server_label"]], data: "topup" }
 ]);
 
+function splitSqlStatements(sql) {
+  assert.equal(typeof sql, "string");
+  const statements = [];
+  let start = 0;
+  let state = "normal";
+  let dollarTag = null;
+  let blockDepth = 0;
+
+  for (let index = 0; index < sql.length; index += 1) {
+    const char = sql[index];
+    const next = sql[index + 1];
+
+    if (state === "single") {
+      if (char === "'" && next === "'") { index += 1; continue; }
+      if (char === "\\") { index += 1; continue; }
+      if (char === "'") state = "normal";
+      continue;
+    }
+    if (state === "double") {
+      if (char === '"' && next === '"') { index += 1; continue; }
+      if (char === '"') state = "normal";
+      continue;
+    }
+    if (state === "line-comment") {
+      if (char === "\n") state = "normal";
+      continue;
+    }
+    if (state === "block-comment") {
+      if (char === "/" && next === "*") { blockDepth += 1; index += 1; continue; }
+      if (char === "*" && next === "/") {
+        blockDepth -= 1; index += 1;
+        if (blockDepth === 0) state = "normal";
+      }
+      continue;
+    }
+    if (state === "dollar") {
+      if (sql.startsWith(dollarTag, index)) {
+        index += dollarTag.length - 1;
+        state = "normal";
+        dollarTag = null;
+      }
+      continue;
+    }
+
+    if (char === "'") { state = "single"; continue; }
+    if (char === '"') { state = "double"; continue; }
+    if (char === "-" && next === "-") { state = "line-comment"; index += 1; continue; }
+    if (char === "/" && next === "*") {
+      state = "block-comment"; blockDepth = 1; index += 1; continue;
+    }
+    if (char === "$") {
+      const match = /^\$[A-Za-z_][A-Za-z0-9_]*\$|^\$\$/.exec(sql.slice(index));
+      if (match) {
+        dollarTag = match[0];
+        state = "dollar";
+        index += dollarTag.length - 1;
+        continue;
+      }
+    }
+    if (char === ";") {
+      const statement = sql.slice(start, index).trim();
+      if (statement) statements.push(statement);
+      start = index + 1;
+    }
+  }
+
+  assert.ok(state === "normal" || state === "line-comment",
+    "fixture SQL must not contain an unterminated quoted/comment region");
+  const tail = sql.slice(start).trim();
+  if (tail) statements.push(tail);
+  return statements;
+}
+
 async function assertCandidateUnitBoundary(client, schema, boundary) {
   if (boundary.tables?.length) {
     const result = await client.query(
@@ -228,7 +301,7 @@ test("each of the 21 provisional candidate units rolls back atomically and retri
     await client.query("INSERT INTO games(id) VALUES (1)");
     await client.query("INSERT INTO packages(id,price) VALUES (1,6000)");
 
-    let injectedFixtureFailures = 0;
+    let injectedStatementFailures = 0;
     for (let index = 0; index < CANDIDATE_UNIT_FIXTURE_GROUPS.length; index += 1) {
       const ids = CANDIDATE_UNIT_FIXTURE_GROUPS[index];
       const boundary = CANDIDATE_UNIT_BOUNDARIES[index];
@@ -236,19 +309,27 @@ test("each of the 21 provisional candidate units rolls back atomically and retri
       assert.equal(ids[ids.length - 1], boundary.after,
         "candidate unit fixture group must end at its declared boundary");
 
-      const applyGroup = async (lastFixtureIndex = ids.length - 1) => {
+      const applyGroup = async (throughFixture = ids.length - 1, throughStatement = Infinity) => {
         if (ids[0] === "WAL-001") {
           await client.query("SELECT pg_advisory_xact_lock(74125,1)");
         }
-        for (let fixtureIndex = 0; fixtureIndex <= lastFixtureIndex; fixtureIndex += 1) {
+        for (let fixtureIndex = 0; fixtureIndex <= throughFixture; fixtureIndex += 1) {
           const fixtureId = ids[fixtureIndex];
           const sql = PAYLOADS[fixtureId];
           assert.equal(typeof sql, "string", "missing candidate payload " + fixtureId);
-          await client.query(sql);
+          const statements = splitSqlStatements(sql);
+          const lastStatement = fixtureIndex === throughFixture
+            ? Math.min(throughStatement, statements.length - 1)
+            : statements.length - 1;
+          for (let statementIndex = 0; statementIndex <= lastStatement; statementIndex += 1) {
+            await client.query(statements[statementIndex]);
+          }
+          if (fixtureIndex === throughFixture && lastStatement < statements.length - 1) break;
           if (fixtureId === "WAL-003") {
             await client.query("INSERT INTO wallets(customer_id,balance) VALUES (1,777777)");
           }
-          if (fixtureId === "WAL-007") {            await client.query(
+          if (fixtureId === "WAL-007") {
+            await client.query(
               "INSERT INTO wallet_transactions(customer_id,transaction_type,amount,reference_id,description) " +
               "VALUES (1,'REFUND',12345,'ORDER_REFUND:1','candidate rollback fixture')"
             );
@@ -256,25 +337,29 @@ test("each of the 21 provisional candidate units rolls back atomically and retri
         }
       };
 
-      // Inject a failure after every fixture payload in this candidate unit.
-      // Each prefix runs in its own transaction, so rollback must erase all
-      // preceding DDL/DML in that unit before the next prefix is attempted.
-      for (let failureIndex = 0; failureIndex < ids.length; failureIndex += 1) {
-        await client.query("BEGIN");
-        await client.query('SET LOCAL search_path TO "' + schema + '"');
-        await applyGroup(failureIndex);
-        await assert.rejects(client.query("SELECT 1 / 0"), /division by zero/i);
-        await client.query("ROLLBACK");
+      // Inject a failure after every individual SQL statement in every fixture
+      // payload. The lexer respects quoted strings, comments and dollar-quoted
+      // procedural bodies, so embedded semicolons are not split.
+      for (let fixtureIndex = 0; fixtureIndex < ids.length; fixtureIndex += 1) {
+        const statements = splitSqlStatements(PAYLOADS[ids[fixtureIndex]]);
+        assert.ok(statements.length > 0, "fixture must contain executable SQL: " + ids[fixtureIndex]);
+        for (let statementIndex = 0; statementIndex < statements.length; statementIndex += 1) {
+          await client.query("BEGIN");
+          await client.query('SET LOCAL search_path TO "' + schema + '"');
+          await applyGroup(fixtureIndex, statementIndex);
+          await assert.rejects(client.query("SELECT 1 / 0"), /division by zero/i);
+          await client.query("ROLLBACK");
 
-        const afterRollback = await client.query(probe);
-        assert.equal(afterRollback.rows[0].absent, true,
-          "candidate unit ending " + boundary.after + " must leave no partial effects " +
-          "when failure is injected after " + ids[failureIndex]);
-        injectedFixtureFailures += 1;
+          const afterRollback = await client.query(probe);
+          assert.equal(afterRollback.rows[0].absent, true,
+            "candidate unit ending " + boundary.after + " must leave no partial effects " +
+            "when failure is injected after " + ids[fixtureIndex] + " SQL statement " + (statementIndex + 1));
+          injectedStatementFailures += 1;
+        }
       }
 
-      // After all fixture-level failure points have rolled back, replay the
-      // complete candidate unit and require its boundary postcondition.
+      // Retry the exact complete candidate unit after every statement-level
+      // failure point has rolled back, then verify the candidate boundary.
       await client.query("BEGIN");
       await client.query('SET LOCAL search_path TO "' + schema + '"');
       await applyGroup();
@@ -282,8 +367,11 @@ test("each of the 21 provisional candidate units rolls back atomically and retri
 
       await assertCandidateUnitBoundary(client, schema, boundary);
     }
-    assert.equal(injectedFixtureFailures, 70,
-      "every one of the 70 captured fixture payload positions must receive an injected failure");
+    const expectedStatementFailures = CANDIDATE_UNIT_FIXTURE_GROUPS.flat()
+      .reduce((count, fixtureId) => count + splitSqlStatements(PAYLOADS[fixtureId]).length, 0);
+    assert.ok(expectedStatementFailures >= 70);
+    assert.equal(injectedStatementFailures, expectedStatementFailures,
+      "every individual SQL statement in all 70 captured fixture payloads must receive an injected failure");
   } finally {
     await client.query('DROP SCHEMA IF EXISTS "' + schema + '" CASCADE').catch(() => {});
     client.release();
@@ -497,8 +585,7 @@ test("all 70 captured startup SQL payloads replay in the audited interleaving on
     ), true);
 
     await client.query("UPDATE packages SET price_usd = NULL WHERE id = 1");
-    assert.equal(await verifyStartupSchemaCatalogCandidate(readonlyCatalogClient, schema), false,
-      "missing package USD price must fail data readiness");
+    assert.equal(await verifyStartupSchemaCatalogCandidate(readonlyCatalogClient, schema), false,      "missing package USD price must fail data readiness");
     await client.query("UPDATE packages SET price_usd = 1.000000 WHERE id = 1");
     await client.query("DELETE FROM wallet_payment_settings WHERE payment_method = 'KBZPay'");
     assert.equal(await verifyStartupSchemaCatalogCandidate(readonlyCatalogClient, schema), false,
@@ -747,8 +834,7 @@ test("package USD price type-conversion failure rolls back and can be retried sa
       data_type: "numeric",
       numeric_precision: 30,
       numeric_scale: 8
-    }], "failed conversion must roll back the column type change");
-    let rows = await client.query(
+    }], "failed conversion must roll back the column type change");    let rows = await client.query(
       "SELECT id,price_usd::text AS price_usd FROM packages ORDER BY id"    );
     assert.deepEqual(rows.rows, [
       { id: 1, price_usd: "123.45678901" },
