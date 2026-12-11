@@ -197,3 +197,15 @@ The isolated resolver module now has seven fixed boolean query IDs of its own (s
 Each query is a module-owned static SELECT; the manifest can provide only `{ id, queryId, params }`. Per-query parameter validation rejects malformed/system schemas, unsafe relation identifiers, invalid catalog flags, and incorrect arity. Parameter arrays are snapshotted through own data-property descriptors so accessor-backed values are rejected without invoking getters. The PostgreSQL 16 integration test now builds an isolated schema and executes all seven query IDs.
 
 **Still not integrated:** `manifest-utils.js` continues to checksum and validate `{ id, query, params }`; `runner.js` and `readiness.js` still execute the old query-string engine. The registry currently covers broad catalog/data invariants but does not yet represent a frozen, reviewed per-migration expected-state manifest. No apply-time arbitrary SQL removal or privilege boundary is claimed.
+
+
+## Registered manifest checksum v3 candidate — 2026-12-11
+
+Added a parallel, non-production manifest API in `manifest-utils.js`:
+
+- `mmgs-migration-checksum-v3` binds the registry format identifier, migration metadata, exact SQL payload bytes, and ordered `[id, queryId, params]` tuples. The SQL template itself is not copied into the manifest checksum tuple; it is selected by the immutable code-owned registry format.
+- `validateRegisteredMigrationManifest` checks frozen manifest/descriptor/payload/probe data, ascending unique versions/names, known query IDs and typed parameters, and checksum equality.
+- `parseRegisteredMigrationManifestJson` applies the bounded canonical UTF-8 JSON parser and deep-freezes the parsed data before validation.
+- Unit tests cover query-ID/parameter checksum drift, unknown IDs, SQL smuggling, descriptor extras, payload drift, canonical byte enforcement, invalid UTF-8, and deep-freezing.
+
+**Still a separate candidate API:** the existing `validateMigrationManifest`, `parseMigrationManifestJson`, and production candidate `runMigrations` remain v2/query-string based. No runner/readiness callsite consumes v3 yet; no checked-in approved v3 manifest exists. This is a format prototype and test coverage, not a completed migration cutover or privilege boundary.
