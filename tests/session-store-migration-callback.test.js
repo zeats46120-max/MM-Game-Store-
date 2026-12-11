@@ -7,6 +7,7 @@ const { applySessionStoreSchema } = require("../src/db/migrations/session-store-
 test("session store schema callback provisions the adapter-compatible table and expiry index", async () => {
   const calls = [];
   await applySessionStoreSchema({
+    release() {},
     async query(sql) {
       calls.push(sql);
       return { rowCount: 0, rows: [] };
@@ -27,6 +28,7 @@ test("session store schema callback provisions the adapter-compatible table and 
 test("session store callback stops on a failed schema statement", async () => {
   let calls = 0;
   await assert.rejects(applySessionStoreSchema({
+    release() {},
     async query() {
       calls += 1;
       throw new Error("session DDL rejected");
@@ -38,6 +40,19 @@ test("session store callback stops on a failed schema statement", async () => {
 test("session store callback requires a caller-owned query client", async () => {
   await assert.rejects(applySessionStoreSchema(null), {
     name: "TypeError",
-    message: "A caller-owned PostgreSQL transaction client is required"
+    message: "A checked-out PostgreSQL client with query() and release() is required"
   });
+});
+
+test("session store callback rejects a pool object instead of a checked-out client", async () => {
+  let calls = 0;
+  await assert.rejects(applySessionStoreSchema({
+    async query() { calls += 1; },
+    connect() {},
+    end() {}
+  }), {
+    name: "TypeError",
+    message: "A checked-out PostgreSQL client with query() and release() is required"
+  });
+  assert.equal(calls, 0);
 });
