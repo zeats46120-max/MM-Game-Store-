@@ -185,6 +185,7 @@ async function executeRegisteredPostconditionsAsRole(client, probes, options) {
     if (switched) {
       try {
         await client.query("RESET ROLE");
+        await client.query('SET LOCAL search_path TO "' + schema + '", pg_temp');
         const restoredIdentity = await client.query(
           "SELECT pg_catalog.pg_backend_pid() AS backend_pid, session_user::text AS session_user, current_user::text AS current_user"
         );
