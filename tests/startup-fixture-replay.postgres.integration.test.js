@@ -717,3 +717,68 @@ test("legacy refund-ledger backfill is idempotent and never credits or rewrites 
     await pool.end();
   }
 });
+
+
+test("supplier order attempt migration preserves legacy rows and permits ordered retries", {
+  skip: !connectionString && "TEST_DATABASE_URL is required"
+}, async () => {
+  const pool = new Pool({ connectionString, max: 1 });
+  const client = await pool.connect();
+  const schema = "startup_supplier_attempts_" + crypto.randomBytes(6).toString("hex");
+  try {
+    await client.query("BEGIN");
+    await client.query('CREATE SCHEMA "' + schema + '"');
+    await client.query('SET LOCAL search_path TO "' + schema + '"');
+    await client.query("CREATE TABLE orders (id INTEGER PRIMARY KEY)");
+    await client.query(
+      "CREATE TABLE supplier_providers (id INTEGER PRIMARY KEY)"
+    );
+    await client.query("INSERT INTO orders(id) VALUES (50)");
+    await client.query("INSERT INTO supplier_providers(id) VALUES (7)");
+    await client.query(PAYLOADS["WEB-029"]);
+    await client.query(
+      "INSERT INTO supplier_orders(" +
+      "id,order_id,provider_id,idempotency_key,supplier_order_id,status,attempts,last_error" +
+      ") VALUES (90,50,7,'legacy-key-90','remote-90','Failed',2,'timeout')"
+    );
+
+    await client.query(PAYLOADS["WEB-030"]);
+    await client.query(PAYLOADS["WEB-031"]);
+    await client.query(PAYLOADS["WEB-032"]);
+    await client.query(PAYLOADS["WEB-033"]);
+    await client.query(PAYLOADS["WEB-034"]);
+
+    let legacy = await client.query(
+      "SELECT id,order_id,provider_id,idempotency_key,supplier_order_id,status," +
+      "attempts,last_error,attempt_number FROM supplier_orders ORDER BY id"
+    );
+    assert.deepEqual(legacy.rows, [{
+      id: 90,
+      order_id: 50,
+      provider_id: 7,
+      idempotency_key: "legacy-key-90",
+      supplier_order_id: "remote-90",
+      status: "Failed",
+      attempts: 2,
+      last_error: "timeout",
+      attempt_number: 1
+    }], "legacy supplier order must be retained as attempt one without rewriting state");
+
+    await client.query(
+      "INSERT INTO supplier_orders(order_id,provider_id,idempotency_key,status,attempt_number) " +
+      "VALUES (50,7,'retry-key-91','Pending',2)"
+    );
+    await assert.rejects(
+      client.query(
+        "INSERT INTO supplier_orders(order_id,provider_id,idempotency_key,status,attempt_number) " +
+        "VALUES (50,7,'duplicate-attempt-two','Pending',2)"
+      ),
+      /duplicate key value violates unique constraint/
+    );
+    await client.query("ROLLBACK");
+  } finally {
+    await client.query("ROLLBACK").catch(() => {});
+    client.release();
+    await pool.end();
+  }
+});
