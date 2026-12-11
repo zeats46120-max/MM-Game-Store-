@@ -389,3 +389,87 @@ test("all 70 captured startup SQL payloads replay in the audited interleaving on
     await pool.end();
   }
 });
+
+
+test("seed fixtures preserve existing operator pricing, supplier provider, payment and top-up configuration", {
+  skip: !connectionString && "TEST_DATABASE_URL is required"
+}, async () => {
+  const pool = new Pool({ connectionString, max: 1 });
+  const client = await pool.connect();
+  const schema = "startup_seed_preserve_" + crypto.randomBytes(6).toString("hex");
+  try {
+    await client.query("BEGIN");
+    await client.query('CREATE SCHEMA "' + schema + '"');
+    await client.query('SET LOCAL search_path TO "' + schema + '"');
+    await client.query("CREATE TABLE games (id INTEGER PRIMARY KEY)");
+    await client.query("INSERT INTO games(id) VALUES (1)");
+
+    // Create the exact supplier table from the captured historical fixture.
+    await client.query(PAYLOADS["WEB-008"]);
+    await client.query(
+      "INSERT INTO supplier_providers(code,name,base_url,enabled) " +
+      "VALUES ('PACKETUP','Operator PacketUP','https://operator.example',TRUE)"
+    );
+    await client.query(PAYLOADS["WEB-039"]);
+    let providers = await client.query(
+      "SELECT code,name,base_url,enabled FROM supplier_providers ORDER BY code"
+    );
+    assert.deepEqual(providers.rows, [
+      { code: "HEXZ", name: "Hexz Distribution", base_url: null, enabled: false },
+      { code: "IMOTOP", name: "iMo Top", base_url: null, enabled: false },
+      { code: "PACKETUP", name: "Operator PacketUP", base_url: "https://operator.example", enabled: true }
+    ], "WEB-039 must not overwrite existing supplier credentials or enabled state");
+
+    // Build the exact top-up table and additive columns before preserving a
+    // pre-existing operator configuration across the seed fixture.
+    await client.query(PAYLOADS["WEB-040"]);
+    await client.query(PAYLOADS["WEB-041"]);
+    await client.query(
+      "INSERT INTO game_topup_settings(" +
+      "game_id,player_id_required,server_id_required,account_verification_enabled," +
+      "server_input_type,server_options,server_label" +
+      ") VALUES (1,FALSE,TRUE,TRUE,'select','[\"Asia\",\"EU\"]'::jsonb,'Region')"
+    );
+    await client.query(PAYLOADS["WEB-042"]);
+    let settings = await client.query(
+      "SELECT game_id,player_id_required,server_id_required,account_verification_enabled," +
+      "server_input_type,server_options,server_label " +
+      "FROM game_topup_settings ORDER BY game_id"
+    );
+    assert.deepEqual(settings.rows, [{
+      game_id: 1,
+      player_id_required: false,
+      server_id_required: true,
+      account_verification_enabled: true,
+      server_input_type: "select",
+      server_options: ["Asia", "EU"],
+      server_label: "Region"
+    }], "WEB-042 must preserve existing per-game top-up configuration");
+
+    // Replaying both seed fixtures must remain idempotent and non-destructive.
+    await client.query(PAYLOADS["WEB-039"]);
+    await client.query(PAYLOADS["WEB-042"]);
+    providers = await client.query(
+      "SELECT code,name,base_url,enabled FROM supplier_providers ORDER BY code"
+    );
+    assert.equal(providers.rows.find(row => row.code === "PACKETUP").base_url,
+      "https://operator.example");
+    assert.equal(providers.rows.find(row => row.code === "PACKETUP").enabled, true);
+    settings = await client.query(
+      "SELECT player_id_required,server_id_required,account_verification_enabled," +
+      "server_input_type,server_options,server_label FROM game_topup_settings WHERE game_id=1"
+    );
+    assert.deepEqual(settings.rows[0], {
+      player_id_required: false,
+      server_id_required: true,
+      account_verification_enabled: true,
+      server_input_type: "select",
+      server_options: ["Asia", "EU"],
+      server_label: "Region"
+    });
+  } finally {
+    await client.query("ROLLBACK").catch(() => {});
+    client.release();
+    await pool.end();
+  }
+});
