@@ -216,3 +216,10 @@ Added a parallel, non-production manifest API in `manifest-utils.js`:
 `runner.js` now exports `runRegisteredMigrations(options)` alongside the legacy v2 `runMigrations(options)`. The registered path validates the v3 manifest before opening a connection and injects the fixed-query executor into the same lock/ledger/transaction engine. It executes no manifest SQL text for postconditions. Tests cover successful fixed-query execution, rejection of legacy SQL-string manifests before connecting, and rollback/no-ledger on a false registered probe.
 
 The legacy v2 runner remains available and still executes arbitrary manifest query strings through the lexical read-only wrapper. Readiness has not yet been converted to v3. Neither path is wired to application startup; the registered path is an isolated candidate API only.
+
+
+## Registered readiness API — isolated candidate path
+
+`readiness.js` now also exports `verifyRegisteredReadiness(options)`. It validates the v3 manifest, requires a dedicated checked-out client, verifies `transaction_read_only=true` before ledger/schema probes, reads the ledger on that same session, and runs the registered fixed-query executor on the same checked-out client. The executor itself wraps SQL in the conservative read-only query client. Tests cover a successful ready result, writable-session rejection before ledger access, and a false fixed probe.
+
+The legacy `verifyReadiness` API remains v2/query-string based. No production `/ready` route or application startup uses the new v3 verifier; role/ACL and connected-target identity enforcement remain release blockers.
