@@ -322,7 +322,7 @@ test("projected intermediate catalog snapshots preserve later fixture boundaries
 async function captureExistingRows(client, table, excludedColumns = []) {
   const allowedTables = new Set([
     "store_package_price_history", "supplier_game_mappings", "supplier_package_mappings",
-    "wallet_deposits", "wallet_transactions", "wallet_withdrawals"
+    "wallet_deposits", "wallet_transactions", "wallet_withdrawals", "game_topup_settings"
   ]);
   if (!allowedTables.has(table)) throw new Error("Unreviewed row snapshot table: " + table);
   const result = await client.query(
@@ -341,7 +341,8 @@ async function assertExistingRowsUnchanged(client, snapshots, context) {
         ? ["supplier_catalog_game_id"]
         : table === "supplier_package_mappings"
           ? ["supplier_catalog_package_id"]
-          : table === "wallet_withdrawals" ? ["request_key"] : [];
+          : table === "wallet_withdrawals" ? ["request_key"]
+            : table === "game_topup_settings" ? ["server_input_type", "server_options", "server_label"] : [];
     const actual = await captureExistingRows(client, table, excludedColumns);
     assert.deepEqual(actual, snapshot, context + " must preserve every original column and row in " + table);
   }
