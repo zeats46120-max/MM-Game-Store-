@@ -93,6 +93,14 @@ function parseDatabaseIdentity(databaseUrl) {
   // that cannot redirect the target or override URL credentials.
   validateUriParameters(parsed);
 
+  // A hostname/database allowlist is not sufficient if the connection can
+  // silently disable TLS or skip peer-name verification. Require the strongest
+  // libpq mode in the URL; the eventual connected-peer identity check remains
+  // a separate mandatory control before any lock or DDL.
+  if (parsed.searchParams.get("sslmode") !== "verify-full") {
+    throw new Error("MIGRATION_DATABASE_TLS_VERIFY_FULL_REQUIRED");
+  }
+
   let database;
   try {
     database = decodeURIComponent(parsed.pathname.slice(1));
