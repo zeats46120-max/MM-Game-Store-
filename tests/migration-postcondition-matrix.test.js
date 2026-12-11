@@ -151,4 +151,6 @@ test("candidate rollback integration injects failure after every SQL statement b
   assert.ok(integration.includes("injectedStatementFailures += 1"));
   assert.ok(integration.includes("assert.equal(injectedStatementFailures, expectedStatementFailures"),
     "the PostgreSQL test must prove every individual SQL statement was injected");
+  assert.ok(integration.includes("exactly the cumulative migration-owned relation inventory"),
+    "each of the 21 intermediate boundaries must match the exact cumulative table set");
 });
