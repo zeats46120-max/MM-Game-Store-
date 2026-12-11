@@ -54,17 +54,19 @@ test("PostgreSQL keeps bigint and two-integer advisory key spaces distinct", {
   }
 });
 
-function migration(version, name, sql, verify) {
+function migration(version, name, sql, query = "SELECT true AS ok", params = []) {
   const fields = {
     version,
     name,
     transactional: true,
-    payloads: Object.freeze(Array.isArray(sql) ? [...sql] : [sql])
+    payloads: Object.freeze(Array.isArray(sql) ? [...sql] : [sql]),
+    postconditions: Object.freeze([
+      Object.freeze({ id: "schema-probe", query, params: Object.freeze([...params]) })
+    ])
   };
   return Object.freeze({
     ...fields,
-    checksum: computeMigrationChecksum(fields),
-    verify
+    checksum: computeMigrationChecksum(fields)
   });
 }
 
@@ -102,10 +104,7 @@ test("migration search path resolves PostgreSQL built-ins before same-named obje
       1,
       "search-path-builtin-precedence",
       "CREATE TABLE search_path_probe AS SELECT lower('ABC') AS value",
-      async client => {
-        const result = await client.query("SELECT value = 'abc' AS valid FROM search_path_probe");
-        return result.rows[0]?.valid === true;
-      }
+      "SELECT value = 'abc' AS ok FROM search_path_probe"
     );
     const result = await runMigrations({
       pool,
@@ -153,11 +152,7 @@ test("transactional migration runner applies once, verifies, and records atomica
       1,
       "runner-sample-table",
       "CREATE TABLE runner_sample(id INTEGER PRIMARY KEY)",
-      async client => {
-        const result = await client.query("SELECT to_regclass('runner_sample') IS NOT NULL AS present");
-        if (result.rows[0].present !== true) throw new Error("sample table postcondition failed");
-        return true;
-      }
+      "SELECT to_regclass('runner_sample') IS NOT NULL AS ok"
     );
     const manifest = Object.freeze([item]);
 
@@ -228,10 +223,7 @@ test("runner ignores a shadow ledger earlier in search_path and applies only to 
       1,
       "isolated-target",
       "CREATE TABLE isolated_target(id INTEGER PRIMARY KEY)",
-      async client => {
-        const result = await client.query("SELECT to_regclass('isolated_target') = to_regclass('" + target + ".isolated_target') AS present");
-        return result.rows[0].present === true;
-      }
+      "SELECT to_regclass('isolated_target') = to_regclass('" + target + ".isolated_target') AS ok"
     );
     const result = await runMigrations({
       pool,
@@ -286,7 +278,7 @@ test("migration failure rolls back schema and ledger together, then retry succee
       1,
       "rollback-sample-table",
       ["CREATE TABLE rollback_sample(id INTEGER)", "SELECT 1 / 0"],
-      async () => true
+      "SELECT true AS ok"
     );
     const manifest = Object.freeze([failing]);
     await assert.rejects(
@@ -310,11 +302,7 @@ test("migration failure rolls back schema and ledger together, then retry succee
       1,
       "rollback-sample-table",
       "CREATE TABLE rollback_sample(id INTEGER)",
-      async client => {
-        const result = await client.query("SELECT to_regclass('rollback_sample') IS NOT NULL AS present");
-        if (!result.rows[0].present) throw new Error("retry postcondition failed");
-        return true;
-      }
+      "SELECT to_regclass('rollback_sample') IS NOT NULL AS ok"
     );
     const result = await runMigrations({
       pool,
@@ -348,29 +336,25 @@ test("postcondition verifier failure rolls back migration DDL and ledger, then r
   }
 
   try {
+    const toggle = await pool.connect();
+    try {
+      await toggle.query('CREATE TABLE "' + schema + '".verification_toggle (ok BOOLEAN NOT NULL)');
+      await toggle.query('INSERT INTO "' + schema + '".verification_toggle(ok) VALUES (false)');
+    } finally {
+      toggle.release();
+    }
     await setSearchPath(pool, schema);
-    let rejectFirstVerification = true;
     const item = migration(
       1,
       "verify-rollback-sample",
       "CREATE TABLE verify_rollback_sample(id INTEGER PRIMARY KEY)",
-      async client => {
-        const result = await client.query(
-          "SELECT to_regclass('verify_rollback_sample') IS NOT NULL AS present"
-        );
-        if (result.rows[0].present !== true) return false;
-        if (rejectFirstVerification) {
-          rejectFirstVerification = false;
-          throw new Error("injected postcondition verifier failure");
-        }
-        return true;
-      }
+      'SELECT ok FROM "' + schema + '".verification_toggle'
     );
     const manifest = Object.freeze([item]);
 
     await assert.rejects(
       runMigrations({ pool, manifest, mode: "apply", lockKey: LOCK_KEY_FOR_TESTS_ONLY, schema }),
-      /injected postcondition verifier failure/
+      /MIGRATION_SCHEMA_VERIFICATION_FAILED/
     );
 
     const check = await pool.connect();
@@ -384,6 +368,12 @@ test("postcondition verifier failure rolls back migration DDL and ledger, then r
       check.release();
     }
 
+    const enableProbe = await pool.connect();
+    try {
+      await enableProbe.query('UPDATE "' + schema + '".verification_toggle SET ok = true');
+    } finally {
+      enableProbe.release();
+    }
     const retry = await runMigrations({
       pool, manifest, mode: "apply", lockKey: LOCK_KEY_FOR_TESTS_ONLY, schema
     });
@@ -444,12 +434,7 @@ test("PostgreSQL ledger insert failure rolls back migration DDL and retry succee
       1,
       "ledger-atomicity-sample",
       "CREATE TABLE ledger_atomicity_sample(id INTEGER PRIMARY KEY)",
-      async client => {
-        const result = await client.query(
-          "SELECT to_regclass('ledger_atomicity_sample') IS NOT NULL AS present"
-        );
-        return result.rows[0].present === true;
-      }
+      "SELECT to_regclass('ledger_atomicity_sample') IS NOT NULL AS ok"
     );
     const manifest = Object.freeze([item]);
 
@@ -517,11 +502,7 @@ test("two independent runner pools serialize on the same session lock", {
       "CREATE TABLE serialized_sample(id INTEGER PRIMARY KEY)",
       "INSERT INTO serialized_sample(id) VALUES (1)"
     ],
-    async client => {
-      const result = await client.query("SELECT to_regclass('serialized_sample') IS NOT NULL AS present");
-      if (!result.rows[0].present) throw new Error("serialized migration postcondition failed");
-      return true;
-    }
+    "SELECT to_regclass('serialized_sample') IS NOT NULL AS ok"
   );
   const manifest = Object.freeze([item]);
 
