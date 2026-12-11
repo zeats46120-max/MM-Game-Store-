@@ -391,7 +391,7 @@ test("all 70 captured startup SQL payloads replay in the audited interleaving on
 });
 
 
-test("seed fixtures preserve existing operator pricing, supplier provider, payment and top-up configuration", {
+test("seed fixtures preserve existing pricing, payment, supplier provider and top-up configuration", {
   skip: !connectionString && "TEST_DATABASE_URL is required"
 }, async () => {
   const pool = new Pool({ connectionString, max: 1 });
@@ -403,6 +403,37 @@ test("seed fixtures preserve existing operator pricing, supplier provider, payme
     await client.query('SET LOCAL search_path TO "' + schema + '"');
     await client.query("CREATE TABLE games (id INTEGER PRIMARY KEY)");
     await client.query("INSERT INTO games(id) VALUES (1)");
+
+    // WEB-004 must not overwrite operator-controlled pricing settings.
+    await client.query(PAYLOADS["WEB-003"]);
+    await client.query(
+      "INSERT INTO store_settings(key,value) VALUES " +
+      "('usd_mmk_rate',6500),('profit_margin_percent',7.5)"
+    );
+    await client.query(PAYLOADS["WEB-004"]);
+    let pricing = await client.query(
+      "SELECT key,value::text AS value FROM store_settings ORDER BY key"
+    );
+    assert.deepEqual(pricing.rows, [
+      { key: "profit_margin_percent", value: "7.5000" },
+      { key: "usd_mmk_rate", value: "6500.0000" }
+    ], "WEB-004 must preserve existing operator pricing values");
+
+    // WAL-002 must preserve existing payment account details.
+    await client.query(PAYLOADS["WAL-001"]);
+    await client.query(
+      "INSERT INTO wallet_payment_settings(payment_method,account_name,phone_number) " +
+      "VALUES ('KBZPay','Operator Account','09-123456789')"
+    );
+    await client.query(PAYLOADS["WAL-002"]);
+    let paymentSettings = await client.query(
+      "SELECT payment_method,account_name,phone_number " +
+      "FROM wallet_payment_settings ORDER BY payment_method"
+    );
+    assert.deepEqual(paymentSettings.rows, [
+      { payment_method: "KBZPay", account_name: "Operator Account", phone_number: "09-123456789" },
+      { payment_method: "WavePay", account_name: "", phone_number: "" }
+    ], "WAL-002 must preserve existing payment account configuration");
 
     // Create the exact supplier table from the captured historical fixture.
     await client.query(PAYLOADS["WEB-008"]);
