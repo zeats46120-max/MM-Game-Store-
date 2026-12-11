@@ -107,7 +107,7 @@ class RegisteredRunnerClient {
         can_truncate: false,
         can_reference: false,
         can_trigger: false
-      })) };
+      })).concat(this.options.partitionRows || []) };
     }
     if (normalized.startsWith("SET LOCAL ROLE ")) {
       this.probeRoleActive = true;
@@ -325,6 +325,40 @@ test("registered runner rolls back before probing when the probe role can reach 
   assert.equal(client.probeRoleActive, false);
   assert.equal(client.events.some(event => event.sql.startsWith("SET LOCAL ROLE")), false);
   assert.equal(client.events.some(event => event.sql === "ROLLBACK"), true);
+});
+
+test("registered runner rejects unsafe inherited partition relations before switching roles", async () => {
+  const client = new RegisteredRunnerClient({
+    partitionRows: [{
+      relation_schema: "public",
+      relname: "packages_foreign_partition",
+      relkind: "f",
+      relpersistence: "p",
+      is_owner: false,
+      rls_enabled: false,
+      rls_forced: false,
+      can_select: true,
+      can_insert: false,
+      can_update: false,
+      can_delete: false,
+      can_truncate: false,
+      can_reference: false,
+      can_trigger: false
+    }]
+  });
+  await assert.rejects(
+    runRegisteredMigrations({
+      pool: makePool(client),
+      manifest: Object.freeze([makeMigration()]),
+      mode: "apply",
+      schema: "public",
+      probeRole: "mmgs_probe",
+      lockKey: LOCK_KEY_FOR_TESTS_ONLY
+    }),
+    /POSTCONDITION_PROBE_RELATION_PRIVILEGE_BOUNDARY_FAILED/
+  );
+  assert.equal(client.ledger.length, 0);
+  assert.equal(client.events.some(event => event.sql.startsWith("SET LOCAL ROLE")), false);
 });
 
 test("registered runner rolls back when probe role has a mutating table privilege", async () => {
