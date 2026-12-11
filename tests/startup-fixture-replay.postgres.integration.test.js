@@ -1347,13 +1347,21 @@ test("seed fixtures preserve existing pricing, payment, supplier provider and to
     // Build the exact top-up table and additive columns before preserving a
     // pre-existing operator configuration across the seed fixture.
     await client.query(PAYLOADS["WEB-040"]);
-    await client.query(PAYLOADS["WEB-041"]);
     await client.query(
       "INSERT INTO game_topup_settings(" +
-      "game_id,player_id_required,server_id_required,account_verification_enabled," +
-      "server_input_type,server_options,server_label" +
-      ") VALUES (1,FALSE,TRUE,TRUE,'select','[\"Asia\",\"EU\"]'::jsonb,'Region')"
+      "game_id,player_id_required,server_id_required,account_verification_enabled" +
+      ") VALUES (1,FALSE,TRUE,TRUE)"
     );
+    const topupOriginal = await client.query(
+      "SELECT to_jsonb(row_data) AS row FROM game_topup_settings AS row_data WHERE game_id=1"
+    );
+    await client.query(PAYLOADS["WEB-041"]);
+    const topupAfterAlter = await client.query(
+      "SELECT to_jsonb(row_data) - ARRAY['server_input_type','server_options','server_label']::text[] AS row " +
+      "FROM game_topup_settings AS row_data WHERE game_id=1"
+    );
+    assert.deepEqual(topupAfterAlter.rows[0].row, topupOriginal.rows[0].row,
+      "WEB-041 must preserve every original column on a pre-existing top-up row");
     const topupBefore = await client.query(
       "SELECT to_jsonb(row_data) AS row FROM game_topup_settings AS row_data WHERE game_id=1"
     );
