@@ -130,10 +130,11 @@ test("PostgreSQL 16 proves PUBLIC TEMP and SECURITY DEFINER execution can exceed
     assert.equal(inheritedTemp.rows[0].temp_via_public, true,
       "revoking TEMP directly from the role must not hide the inherited PUBLIC grant");
 
+    const executorConnection = new URL(connectionString);
+    executorConnection.username = executor;
+    executorConnection.password = executorPassword;
     runnerPool = new Pool({
-      connectionString,
-      user: executor,
-      password: executorPassword,
+      connectionString: executorConnection.toString(),
       max: 1
     });
     runner = await runnerPool.connect();
