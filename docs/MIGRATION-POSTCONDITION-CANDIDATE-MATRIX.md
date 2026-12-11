@@ -100,3 +100,9 @@ This is a complete inventory of direct row-changing SQL in the 70 captured start
 The disposable-PostgreSQL 70-fixture replay now seeds a representative pre-existing row in `store_package_price_history` immediately after WEB-017 creates the relation and before WEB-019/WEB-020 alter it. At the WEB-020 boundary, the test checks the original package reference/title, game name, old/new USD and MMK prices, and old/new supplier-cost values are unchanged. It also checks that WEB-019's added `change_source` receives its expected default (`supplier_auto`) and `old_package_title` remains NULL, while WEB-020 has relaxed the two supplier-cost columns to nullable without rewriting the seeded values.
 
 This adds an actual before/after row-preservation assertion for that schema-evolution path. It does not convert the broader matrix into a complete snapshot of every pre-existing row in every application table; the remaining focused evidence and gaps above still apply.
+
+## Existing supplier mapping preservation — 2026-12-11
+
+The disposable-PostgreSQL candidate-unit replay now seeds one pre-existing PACKETUP provider, one supplier-game mapping, and one supplier-package mapping immediately after WEB-010. The subsequent WEB-023/WEB-024 changes (relaxing `supplier_game_code` nullability and adding the catalog-game reference) are checked at WEB-025; the original provider/game/code/active fields remain unchanged and the new catalog reference is NULL. The subsequent WEB-026/WEB-027 changes receive the equivalent assertion at WEB-028 for the supplier-package mapping.
+
+The full 70-fixture replay uses the same pre-existing PACKETUP provider values, so WEB-039's `ON CONFLICT(code) DO NOTHING` path is exercised against an existing operator-defined name and base URL rather than only a clean insert. This is a focused synthetic preservation case, not a snapshot of every existing supplier mapping or provider row in a live database.
