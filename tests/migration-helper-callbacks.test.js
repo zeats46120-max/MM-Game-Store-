@@ -2,6 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { Pool } = require("pg");
 const fixtures = require("./fixtures/startup-helper-sql.json");
 const callbacks = require("../src/db/migrations/legacy-helper-callbacks");
 
@@ -207,5 +208,19 @@ test("every helper callback stops at each possible failed statement position", a
       }), new RegExp("injected failure at statement " + failAt));
       assert.equal(calls, failAt, item.name + " must stop immediately at failed statement " + failAt);
     }
+  }
+});
+
+test("actual pg.Pool objects are rejected before they can dispatch per-query connections", async () => {
+  const pool = new Pool({ connectionString: "postgres://unused.invalid/unused" });
+  try {
+    for (const item of cases) {
+      await assert.rejects(item.run(pool), {
+        name: "TypeError",
+        message: "A checked-out PostgreSQL client with query() and release() is required"
+      });
+    }
+  } finally {
+    await pool.end();
   }
 });
