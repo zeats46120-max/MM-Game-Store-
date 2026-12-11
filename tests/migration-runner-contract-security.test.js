@@ -62,6 +62,8 @@ test("migration verifier identity is data-only, checksummed, and shared by apply
   assert.ok(review.includes("apply-time registry/DSL remains NOT IMPLEMENTED"));
   assert.ok(registeredPostconditions.includes("POSTCONDITION_QUERY_ID_UNKNOWN"));
   assert.ok(registeredPostconditions.includes("probe.queryId"));
+  assert.ok(registeredPostconditions.includes('typeof client.release !== "function"'));
+  assert.ok(registeredPostconditionsTests.includes("reject Pool-shaped registered postcondition clients"));
   assert.ok(registeredPostconditionsTests.includes("manifest probes cannot smuggle SQL alongside a query ID"));
   assert.ok(registeredPostconditionsTests.includes("execute only the code-owned SQL"));
   assert.ok(review.includes("Registered postcondition resolver prototype — review required"));
