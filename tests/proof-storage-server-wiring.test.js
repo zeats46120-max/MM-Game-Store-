@@ -34,7 +34,8 @@ test("deposit upload validates the actual image signature before storage and per
   assert.match(upload, /proofInsertCompleted = true/);
   assert.match(upload, /proofInsertStarted && !proofInsertCompleted/);
   assert.match(upload, /object preserved for reconciliation/);
-  assert.match(server, /createDepositProofUploadHandler/);
+  assert.match(server, /const \{createDepositProofUploadHandler\}=require\("\.\/proof-storage\/deposit-upload"\)/);
+  assert.match(server, /app\.post\("\/api\/customer\/wallet\/deposits",customer,uploadProof,createDepositProofUploadHandler\(/);
 });
 
 test("both private proof routes retain admin-or-owner authorization before the shared storage read", () => {
