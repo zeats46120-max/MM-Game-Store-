@@ -279,6 +279,22 @@ test("registered readiness fails closed when the session is not read-only or a f
     probeRole: "mmgs_probe"
   });
   assert.equal(failedProbe.code, "SCHEMA_PROBE_FAILED");
+
+  const unsafeRoleClient = new RegisteredRunnerClient({ securityDefiner: true });
+  unsafeRoleClient.ledger.push({
+    version: migration.version,
+    name: migration.name,
+    checksum: migration.checksum,
+    execution_ms: 1
+  });
+  const unsafeRole = await verifyRegisteredReadiness({
+    client: unsafeRoleClient,
+    manifest: Object.freeze([migration]),
+    schema: "public",
+    probeRole: "mmgs_probe"
+  });
+  assert.equal(unsafeRole.code, "POSTCONDITION_PROBE_ROLE_PRIVILEGE_BOUNDARY_FAILED");
+  assert.equal(unsafeRoleClient.events.some(event => event.sql.startsWith("SET LOCAL ROLE")), false);
 });
 
 test("registered runner rolls back before probing when the probe role can reach a SECURITY DEFINER function", async () => {
