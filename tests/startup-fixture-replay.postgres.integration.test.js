@@ -8,6 +8,7 @@ const PAYLOADS = require("../src/db/migrations/legacy-sql-payloads");
 const { applySessionStoreSchema } = require("../src/db/migrations/session-store-callback");
 const { CATALOG_QUERIES, verifySchemaCatalog } = require("../src/db/migrations/catalog-probes");
 const { createReadOnlyClient } = require("../src/db/migrations/readiness");
+const { verifyStartupDataInvariants } = require("../src/db/migrations/data-invariants");
 const {
   EXPECTED_STARTUP_SCHEMA_CATALOG_CANDIDATE,
   verifyStartupSchemaCatalogCandidate
@@ -695,6 +696,19 @@ test("all 70 captured startup SQL payloads replay in the audited interleaving on
       .filter(name => name !== "customers" && name !== "orders" && name !== "games" && name !== "packages")
       .sort();
     assert.deepEqual(actualRelations, expectedRelations);
+
+    assert.equal(
+      await verifyStartupDataInvariants(client, schema),
+      true,
+      "data invariants must pass when the explicit schema is the active search_path schema"
+    );
+    await client.query("SET LOCAL search_path TO public");
+    assert.equal(
+      await verifyStartupDataInvariants(client, schema),
+      false,
+      "data invariants must fail when the requested schema exists but is not active"
+    );
+    await client.query('SET LOCAL search_path TO "' + schema + '"');
 
     await applySessionStoreSchema(client);
 
