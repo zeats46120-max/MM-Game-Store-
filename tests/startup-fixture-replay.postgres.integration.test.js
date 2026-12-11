@@ -387,8 +387,8 @@ async function assertCandidateUnitBoundary(client, schema, boundary, unitIndex, 
       "SELECT COUNT(*)::int AS total, COUNT(price_usd)::int AS populated, " +
       "MIN(price_usd)::numeric(18,6)::text AS sample FROM packages"
     );
-    assert.equal(result.rows[0].total, 1);
-    assert.equal(result.rows[0].populated, 1);
+    assert.equal(result.rows[0].total, 2);
+    assert.equal(result.rows[0].populated, 2);
     assert.equal(result.rows[0].sample, "1.000000");
   } else if (boundary.data === "game-mapping-preservation") {
     const result = await client.query(
