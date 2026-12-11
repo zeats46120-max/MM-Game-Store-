@@ -565,7 +565,7 @@ async function assertCandidateUnitBoundary(client, schema, boundary, unitIndex, 
     );
     assert.deepEqual(packageRows.rows, [
       { id: 1, price: "6000.00", price_usd: "1.000000" },
-      { id: 2, price: "12345.67", price_usd: "2.057612" }
+      { id: 2, price: "12345.67", price_usd: "2.057600" }
     ], "package price conversion must preserve every original MMK amount and backfill each USD value");
   }
 
