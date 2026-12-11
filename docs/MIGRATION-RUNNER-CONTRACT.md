@@ -493,3 +493,8 @@ This audit is a documentation and test-gap checkpoint. It does not claim that th
 - Readiness requires a checked-out dedicated PostgreSQL client (`query()` plus `release()`), not a `pg.Pool` object whose separate `query()` calls could use different backend sessions. It confirms `transaction_read_only = true` before ledger/schema probes, uses the same client for all checks, and leaves release/ownership to its caller. It does not apply migrations or write the ledger.
 - The old callback-based fixture design has been removed from the candidate runner and the unit/disposable-PostgreSQL migration fixtures. Caller-owned callbacks in legacy helper modules are separate historical SQL extraction artifacts and are not per-migration verifier callbacks.
 - This is still a candidate runner only. The released manifest artifact, production loading callsite, connected target identity proof, startup wiring, and independent review remain outstanding. No migration may be frozen or applied.
+
+
+## Connected target identity — release blocker
+
+The URL parser validates an expected host/port/database fingerprint and requires sslmode=verify-full, but it does not authenticate the negotiated TLS peer or the connected PostgreSQL database, role, major version, or provider project/branch. The actual pg.Pool configuration and TLS socket must be verified on the checked-out connection before advisory-lock acquisition or DDL. See [MIGRATION-CONNECTED-TARGET-IDENTITY.md](./MIGRATION-CONNECTED-TARGET-IDENTITY.md) for the two-stage pre-connect/connected-peer contract, node-postgres SSL precedence cautions, provider identity requirements, and disposable-only negative tests. This remains NOT IMPLEMENTED; the URL parser is not connected-server authentication.
