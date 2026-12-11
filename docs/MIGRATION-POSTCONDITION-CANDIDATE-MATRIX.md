@@ -106,3 +106,9 @@ This adds an actual before/after row-preservation assertion for that schema-evol
 The disposable-PostgreSQL candidate-unit replay now seeds one pre-existing PACKETUP provider, one supplier-game mapping, and one supplier-package mapping immediately after WEB-010. The subsequent WEB-023/WEB-024 changes (relaxing `supplier_game_code` nullability and adding the catalog-game reference) are checked at WEB-025; the original provider/game/code/active fields remain unchanged and the new catalog reference is NULL. The subsequent WEB-026/WEB-027 changes receive the equivalent assertion at WEB-028 for the supplier-package mapping.
 
 The full 70-fixture replay uses the same pre-existing PACKETUP provider values, so WEB-039's `ON CONFLICT(code) DO NOTHING` path is exercised against an existing operator-defined name and base URL rather than only a clean insert. This is a focused synthetic preservation case, not a snapshot of every existing supplier mapping or provider row in a live database.
+
+## Existing wallet-deposit preservation — 2026-12-11
+
+The disposable-PostgreSQL candidate-unit replay now seeds an existing approved KBZPay deposit immediately after WAL-004 creates `wallet_deposits`, before WAL-005/WAL-006 drop and recreate the status check constraint. At the WAL-016 boundary, the test verifies customer, amount, payment method, proof reference, status, reviewed timestamp, and rejection reason are unchanged. The row uses an existing status (`Approved`) accepted by both the original and replacement constraints.
+
+This supplements the existing wallet transaction/refund-ledger and wallet balance preservation assertions. It remains a representative synthetic row, not a complete snapshot of live wallet deposit history.
