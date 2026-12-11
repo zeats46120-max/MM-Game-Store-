@@ -681,7 +681,7 @@ test("fixed startup probe registry executes all seven reviewed queries against a
 
 test("registered postcondition catalog and data probes execute on PostgreSQL 16 against an isolated schema", {
   skip: !connectionString && "TEST_DATABASE_URL is required"
-}, async () => {
+}, async t => {
   const pool = new Pool({ connectionString, max: 1 });
   const suffix = crypto.randomBytes(6).toString("hex");
   const schema = "registered_catalog_" + suffix;
@@ -693,6 +693,11 @@ test("registered postcondition catalog and data probes execute on PostgreSQL 16 
   try {
     const { executeRegisteredPostconditionsAsRole } =
       require("../src/db/migrations/probe-role-guard");
+    const superuser = await client.query("SELECT rolsuper FROM pg_catalog.pg_roles WHERE rolname = session_user");
+    if (superuser.rows[0]?.rolsuper !== true) {
+      t.skip("TEST_DATABASE_URL must connect as a disposable PostgreSQL 16 superuser");
+      return;
+    }
     await client.query("CREATE ROLE " + probeId + " NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT");
     roleCreated = true;
     await client.query("GRANT " + probeId + " TO CURRENT_USER WITH INHERIT FALSE, SET TRUE");
