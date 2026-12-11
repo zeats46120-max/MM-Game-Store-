@@ -234,7 +234,7 @@ Added `src/db/migrations/probe-role-guard.js` and wired the registered v3 runner
 - probe role has schema USAGE but not CREATE, no database CREATE, and does not own the target schema, relations, functions, or types;
 - no executable SECURITY DEFINER function is reachable by the probe role anywhere in the database;
 - no target-schema RLS is enabled and no same-name temporary relation can shadow a required relation;
-- every relation required by the fixed probes is a persistent/unlogged ordinary or partitioned table, not owned by the probe role, has SELECT, and has no INSERT/UPDATE/DELETE/TRUNCATE/REFERENCES/TRIGGER privileges.
+- every relation required by the fixed probes and every inherited/partition descendant is in the target schema, a persistent/unlogged ordinary or partitioned table, not owned by the probe role, has SELECT, and has no INSERT/UPDATE/DELETE/TRUNCATE/REFERENCES/TRIGGER privileges.
 
 The guard then uses `SET LOCAL ROLE`, verifies `session_user/current_user` and `pg_backend_pid()` before and after the switch, runs only fixed registry SQL, executes `RESET ROLE`, and verifies the same backend/executor identity is restored before the runner inserts the migration ledger row. Any failed preflight, switch, probe, or reset causes the migration transaction to roll back. The raw query executor is no longer exported from the registry module; runner/readiness reach it only through the role guard.
 
@@ -244,3 +244,6 @@ Unit tests prove the runner rolls back before probing when a PUBLIC-executable S
 
 
 The startup-data invariant registry query explicitly qualifies equality operators as `OPERATOR(pg_catalog.=)` for schema checks, seed-key comparisons, and game/settings joins. This prevents a custom operator in the target schema from being selected for those comparisons. The probe role still must pass the object/ACL/RLS/SECURITY DEFINER preflight; operator qualification is additional hardening, not a substitute for that boundary.
+
+
+The relation privilege audit follows `pg_inherits` recursively. Foreign-table partitions, descendants outside the target schema, RLS-enabled descendants, ownership by the probe role, or mutation grants on any descendant cause preflight rejection before `SET LOCAL ROLE`. A unit regression covers a foreign-table descendant.
