@@ -19,6 +19,7 @@ const {validateOrderIdempotencyKey,createOrderRequestHash}=require("./customer-o
 const {runProofRetentionMigration,scheduleDepositProofCleanup,enqueueProofStorageOrphan}=require("./wallet-proof-retention");
 const {createS3ProofStorageFromEnv}=require("./proof-storage/s3");
 const {createProofStorageRuntime}=require("./proof-storage/runtime");
+const {createDepositProofUploadHandler}=require("./proof-storage/deposit-upload");
 const {registerPrivateProofDownloadRoutes}=require("./proof-storage/routes");
 const {detectProofImage}=require("./proof-storage/validation");
 const {installGracefulShutdown}=require("./graceful-shutdown");
