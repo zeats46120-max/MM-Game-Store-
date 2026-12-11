@@ -91,7 +91,7 @@ class RegisteredRunnerClient {
         temp_name_collision: false
       }] };
     }
-    if (normalized.startsWith("SELECT c.relname, c.relkind")) {
+    if (normalized.startsWith("WITH RECURSIVE target_relations AS")) {
       return { rows: params[2].map(relname => ({
         relation_schema: params[0],
         relname,
