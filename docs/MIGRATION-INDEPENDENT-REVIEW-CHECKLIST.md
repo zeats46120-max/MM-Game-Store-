@@ -110,3 +110,10 @@ Do not:
 ## Registered postcondition resolver prototype — review required
 
 `src/db/migrations/registered-postconditions.js` is a separate candidate resolver for exact `{id, queryId, params}` probes. It rejects unknown IDs and any extra SQL property, resolves only static SQL from a code-owned registry, and requires a checked-out query/release client rather than a Pool-shaped object, and constrains relation-probe parameters to safe non-system PostgreSQL identifiers. Its unit tests do not prove the migration runner uses it. Confirm the API, source-owned registry authority, canonical checksum transition, and full per-unit probe coverage before replacing the legacy manifest SQL path. Until the runner is wired and PostgreSQL privilege/target-identity tests pass, this is not a release gate closure.
+
+
+## Expanded query registry — candidate coverage only
+
+The separate registered resolver now has fixed query IDs for relation kind/persistence, full column metadata, constraint definition/flags, index definition/flags, owned sequence metadata, and startup data invariants. Unit tests cover ID inventory, static SQL resolution, parameter arity/types/identifier restrictions, and accessor rejection. A disposable PostgreSQL 16 test executes all seven IDs against a synthetic schema.
+
+This is still not the runner's active path: the manifest/checksum schema remains query-string based, and runner/readiness do not call the resolver. The per-migration expected-state matrix must be translated into a reviewed checked-in artifact, then checksum semantics and apply/readiness integration must be separately reviewed. Role privilege and connected-target identity gates remain mandatory blockers.
