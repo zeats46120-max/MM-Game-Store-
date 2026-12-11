@@ -292,12 +292,12 @@ test("projected intermediate catalog snapshots preserve later fixture boundaries
 });
 
 async function assertCandidateUnitBoundary(client, schema, boundary, unitIndex) {
-  const expectedCatalog = expectedCatalogAtBoundary(unitIndex);
-  const relationNames = expectedCatalog.relations.map(relation => relation.name);
-  const actualCatalog = await readCatalogSnapshot(client, schema, relationNames);
+  const projectedCatalog = expectedCatalogAtBoundary(unitIndex);
+  const projectedRelationNames = projectedCatalog.relations.map(relation => relation.name);
+  const actualBoundaryCatalog = await readCatalogSnapshot(client, schema, projectedRelationNames);
   assert.deepEqual(
-    sortCatalogRelations(actualCatalog),
-    sortCatalogRelations(expectedCatalog),
+    sortCatalogRelations(actualBoundaryCatalog),
+    sortCatalogRelations(projectedCatalog),
     "candidate boundary " + boundary.after +
       " must match the complete projected PostgreSQL catalog (relations, columns, sequences, constraints, indexes, collations)"
   );
