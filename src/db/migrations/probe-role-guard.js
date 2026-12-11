@@ -168,9 +168,10 @@ async function executeRegisteredPostconditionsAsRole(client, probes, options) {
     await client.query("SET LOCAL ROLE " + quotedRole);
     switched = true;
     const switchedIdentity = await client.query(
-      "SELECT pg_catalog.pg_backend_pid() AS backend_pid, session_user::text AS session_user, current_user::text AS current_user"
+      "SELECT pg_catalog.pg_backend_pid() AS backend_pid, pg_catalog.current_schema()::text AS current_schema, session_user::text AS session_user, current_user::text AS current_user"
     );
     if (switchedIdentity.rows?.length !== 1 ||
+        switchedIdentity.rows[0].current_schema !== schema ||
         switchedIdentity.rows[0].session_user !== executor.sessionUser ||
         switchedIdentity.rows[0].current_user !== probeRole ||
         switchedIdentity.rows[0].backend_pid !== executor.backendPid) {
@@ -188,6 +189,7 @@ async function executeRegisteredPostconditionsAsRole(client, probes, options) {
           "SELECT pg_catalog.pg_backend_pid() AS backend_pid, session_user::text AS session_user, current_user::text AS current_user"
         );
         if (restoredIdentity.rows?.length !== 1 ||
+            restoredIdentity.rows[0].current_schema !== schema ||
             restoredIdentity.rows[0].session_user !== executor.sessionUser ||
             restoredIdentity.rows[0].current_user !== executor.sessionUser ||
             restoredIdentity.rows[0].backend_pid !== executor.backendPid) {
