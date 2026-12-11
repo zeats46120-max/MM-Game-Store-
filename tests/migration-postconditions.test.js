@@ -122,6 +122,21 @@ test("postcondition validation rejects malformed, mutable, duplicate, and access
   assert.throws(() => validatePostconditions(sparse), /dense/);
 });
 
+test("engine validates every probe before issuing the first database query", async () => {
+  let calls = 0;
+  const invalidLaterProbe = probe("invalid-later", "DELETE FROM protected_table");
+  await assert.rejects(
+    executePostconditions({
+      async query() {
+        calls += 1;
+        return pgBoolean(true);
+      }
+    }, probes(probe("valid-first"), invalidLaterProbe)),
+    /READINESS_QUERY_NOT_READ_ONLY/
+  );
+  assert.equal(calls, 0);
+});
+
 test("postcondition engine accepts exactly one PostgreSQL boolean true result", async () => {
   const calls = [];
   const client = {
