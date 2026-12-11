@@ -83,6 +83,9 @@ test("migration verifier identity is data-only, checksummed, and shared by apply
   assert.ok(probeRoleGuardSource.includes("function executeRegisteredPostconditionsAsRole(client, probes, options)"));
   assert.ok(probeRoleGuardSource.includes("PROBE_ROLE_AUDIT_SQL"));
   assert.ok(probeRoleGuardSource.includes("PROBE_RELATION_PRIVILEGE_SQL"));
+  assert.ok(probeRoleGuardSource.includes("WITH RECURSIVE target_relations AS"));
+  assert.ok(probeRoleGuardSource.includes("relation_schema !== schema"));
+  assert.ok(registeredRunnerTests.includes("registered runner rejects unsafe inherited partition relations before switching roles"));
   assert.ok(probeRoleGuardSource.includes("executable_security_definer"));
   assert.ok(probeRoleGuardSource.includes("has_table_privilege"));
   assert.ok(probeRoleGuardSource.includes("SET LOCAL ROLE"));
