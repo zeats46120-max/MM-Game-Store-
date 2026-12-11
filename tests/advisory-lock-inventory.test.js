@@ -126,8 +126,8 @@ test("proposed migration lock namespace remains unused by reviewed production so
     const source = fs.readFileSync(file.absolute, "utf8");
     assert.doesNotMatch(
       source,
-      /\bpg_(?:try_)?advisory_(?:xact_)?(?:lock|unlock)(?:_shared)?\s*\(\s*74126\s*,\s*1\b/i,
-      "proposed migration lock pair (74126, 1) must not be claimed by " + file.relative
+      /\bpg_(?:try_)?advisory_(?:xact_)?(?:lock|unlock)(?:_shared)?\s*\(\s*74126\s*,/i,
+      "proposed migration lock namespace 74126 must remain unclaimed by " + file.relative
     );
   }
 });
