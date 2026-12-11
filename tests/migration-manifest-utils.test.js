@@ -50,7 +50,7 @@ test("migration checksum is deterministic and covers version, name, transaction 
       Object.freeze({ id: "schema-probe", query: "SELECT false AS ok", params: Object.freeze([]) })
     ])
   }));
-  assert.equal(canonicalMigrationBytes(base).toString("utf8").includes("mmgs-migration-checksum-v1"), true);
+  assert.equal(canonicalMigrationBytes(base).toString("utf8").includes("mmgs-migration-checksum-v2"), true);
 });
 
 test("manifest validator accepts frozen, ordered descriptors with matching checksums", () => {
@@ -70,13 +70,8 @@ test("manifest validator rejects mutable manifests and descriptors", () => {
     name: "sample-schema",
     transactional: true,
     payloads: mutablePayloads,
-    checksum: computeMigrationChecksum({
-      version: 1,
-      name: "sample-schema",
-      transactional: true,
-      payloads: mutablePayloads
-    }),
-    verify: valid.verify
+    postconditions: valid.postconditions,
+    checksum: valid.checksum
   });
   assert.throws(() => validateMigrationManifest(Object.freeze([mutableDescriptor])), /payload arrays must be frozen/);
 });
@@ -184,7 +179,7 @@ test("manifest validation rejects sparse frozen manifest arrays", () => {
 });
 
 
-test("manifest validation rejects a non-enumerable postcondition callback", () => {
+test("manifest validation rejects a non-enumerable postconditions descriptor", () => {
   const valid = makeMigration(1, "non-enumerable-verifier");
   const descriptor = {
     version: valid.version,
