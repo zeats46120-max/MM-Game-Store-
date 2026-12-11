@@ -283,21 +283,23 @@ test("all 21 candidate rollback probes are unique, single-statement read-only ab
     "the successful retry must satisfy its candidate boundary assertion");
 });
 
-test("candidate rollback integration injects failure after every fixture payload before exact-unit retry", () => {
+test("candidate rollback integration injects failure after every SQL statement before exact-unit retry", () => {
   const integration = fs.readFileSync(
     path.join(ROOT, "tests/startup-fixture-replay.postgres.integration.test.js"),
     "utf8"
   );
+  assert.match(integration, /function splitSqlStatements\\(sql\\)/,
+    "fixture payloads must be split without breaking quoted or dollar-quoted bodies");
   assert.match(integration,
-    /for \(let failureIndex = 0; failureIndex < ids\.length; failureIndex \+= 1\)/,
-    "each fixture position in every candidate unit must be a failure-injection boundary");
-  assert.match(integration, /await applyGroup\(failureIndex\)/,
-    "the test must execute each candidate-unit prefix before injecting failure");
-  assert.match(integration, /when failure is injected after " \+ ids\[failureIndex\]/,
-    "failure diagnostics must identify the exact fixture payload");
-  assert.match(integration, /await applyGroup\(\);\s*await client\.query\("COMMIT"\)/,
+    /for \\(let statementIndex = 0; statementIndex < statements\\.length; statementIndex \\+= 1\\)/,
+    "every SQL statement in every fixture payload must be a failure-injection boundary");
+  assert.match(integration, /await applyGroup\\(fixtureIndex, statementIndex\\)/,
+    "the test must execute each candidate-unit statement prefix before injecting failure");
+  assert.match(integration, /SQL statement " \\+ \\(statementIndex \\+ 1\\)/,
+    "failure diagnostics must identify the exact statement position");
+  assert.match(integration, /await applyGroup\\(\\);\\s*await client\\.query\\("COMMIT"\\)/,
     "the complete candidate unit must be replayed and committed after all injected rollbacks");
-  assert.match(integration, /injectedFixtureFailures \+= 1/);
-  assert.match(integration, /assert\.equal\(injectedFixtureFailures, 70/,
-    "the PostgreSQL test must prove all 70 captured fixture failure points actually ran");
+  assert.match(integration, /injectedStatementFailures \\+= 1/);
+  assert.match(integration, /assert\\.equal\\(injectedStatementFailures, expectedStatementFailures/,
+    "the PostgreSQL test must prove every individual SQL statement was injected");
 });
