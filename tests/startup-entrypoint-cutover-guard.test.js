@@ -74,7 +74,7 @@ test("cutover guard documents the prerequisite instead of treating current start
     "utf8"
   );
   assert.match(contract, /NOT READY FOR CUTOVER/);
-  assert.match(contract, /pg_catalog.*target schema/s);
+  assert.match(contract, /implicitly searches `pg_catalog` before the configured path/);
   assert.match(contract, /shadow function/i);
   assert.match(contract, /immutable 21-unit manifest/i);
   assert.match(contract, /independent review/i);
