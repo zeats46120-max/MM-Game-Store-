@@ -47,10 +47,7 @@ const POSTCONDITION_QUERY_REGISTRY = createPostconditionQueryRegistry({
   ].join(" ")
 });
 
-function resolveRegisteredPostconditions(probes, registry = POSTCONDITION_QUERY_REGISTRY) {
-  if (registry !== POSTCONDITION_QUERY_REGISTRY) {
-    throw new TypeError("Only the module-owned postcondition query registry is permitted");
-  }
+function resolveRegisteredPostconditions(probes) {
   if (!Array.isArray(probes) || probes.length < 1 || !Object.isFrozen(probes)) {
     throw new TypeError("Registered postconditions must be a non-empty frozen array");
   }
@@ -85,6 +82,15 @@ function resolveRegisteredPostconditions(probes, registry = POSTCONDITION_QUERY_
       throw new TypeError("POSTCONDITION_QUERY_ID_UNKNOWN");
     }
     const definition = POSTCONDITION_QUERY_REGISTRY[probe.queryId];
+    if (probe.queryId === "relation-present-v1" &&
+        (!Array.isArray(probe.params) || probe.params.length !== 2 ||
+         typeof probe.params[0] !== "string" ||
+         !/^[a-z_][a-z0-9_]{0,62}$/.test(probe.params[0]) ||
+         probe.params[0].startsWith("pg_") || probe.params[0] === "information_schema" ||
+         typeof probe.params[1] !== "string" ||
+         !/^[a-z_][a-z0-9_]{0,62}$/.test(probe.params[1]))) {
+      throw new TypeError("POSTCONDITION_RELATION_PARAMS_INVALID");
+    }
     resolved.push(Object.freeze({
       id: probe.id,
       query: definition.query,
