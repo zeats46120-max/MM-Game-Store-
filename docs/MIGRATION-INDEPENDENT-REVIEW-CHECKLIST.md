@@ -4,6 +4,10 @@ Date: 2026-12-11
 
 Status: review protocol only. This document does not approve a manifest freeze, migration apply, startup cutover, merge, or deployment.
 
+## Postcondition privilege boundary
+
+The candidate SQL wrapper is a conservative text filter only. The apply runner currently executes probes on the migration DDL role, and readiness does not inspect role grants. Do not mark this item complete until the apply path establishes a separately reviewed read-only privilege boundary and readiness verifies the expected non-superuser/non-owner role, with no write grants, no BYPASSRLS, and no unreviewed SECURITY DEFINER function path. Exercise the privilege boundary against disposable PostgreSQL, including attempted side-effect functions and object privilege changes.
+
 ## Review objective
 
 A reviewer who did not author the candidate implementation must be able to reproduce the evidence from the exact PR head, challenge the assumptions, and record explicit PASS / FAIL / NOT REVIEWED outcomes. A green CI run is necessary but is not an independent review.
