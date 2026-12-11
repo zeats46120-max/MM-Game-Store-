@@ -50,7 +50,19 @@ test("target parser rejects unknown and credential-override query parameters", (
     "password=secret",
     "passfile=%2Ftmp%2Fpgpass",
     "options=-csearch_path%3Dpublic",
-    "unknown_option=value"
+    "unknown_option=value",
+    "sslrootcert=%2Ftmp%2Funtrusted-ca.pem",
+    "sslcert=%2Ftmp%2Fclient.crt",
+    "sslkey=%2Ftmp%2Fclient.key",
+    "sslpassword=secret",
+    "sslcrl=%2Ftmp%2Frevoked.crl",
+    "sslcrldir=%2Ftmp%2Fcrls",
+    "ssl_min_protocol_version=TLSv1.2",
+    "ssl_max_protocol_version=TLSv1.3",
+    "sslsni=0",
+    "gssencmode=prefer",
+    "krbsrvname=postgres",
+    "gsslib=gssapi"
   ]) {
     assert.throws(
       () => parseDatabaseIdentity(
