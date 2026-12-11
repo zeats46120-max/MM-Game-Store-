@@ -228,6 +228,7 @@ test("each of the 21 provisional candidate units rolls back atomically and retri
     await client.query("INSERT INTO games(id) VALUES (1)");
     await client.query("INSERT INTO packages(id,price) VALUES (1,6000)");
 
+    let injectedFixtureFailures = 0;
     for (let index = 0; index < CANDIDATE_UNIT_FIXTURE_GROUPS.length; index += 1) {
       const ids = CANDIDATE_UNIT_FIXTURE_GROUPS[index];
       const boundary = CANDIDATE_UNIT_BOUNDARIES[index];
@@ -247,8 +248,7 @@ test("each of the 21 provisional candidate units rolls back atomically and retri
           if (fixtureId === "WAL-003") {
             await client.query("INSERT INTO wallets(customer_id,balance) VALUES (1,777777)");
           }
-          if (fixtureId === "WAL-007") {
-            await client.query(
+          if (fixtureId === "WAL-007") {            await client.query(
               "INSERT INTO wallet_transactions(customer_id,transaction_type,amount,reference_id,description) " +
               "VALUES (1,'REFUND',12345,'ORDER_REFUND:1','candidate rollback fixture')"
             );
@@ -270,6 +270,7 @@ test("each of the 21 provisional candidate units rolls back atomically and retri
         assert.equal(afterRollback.rows[0].absent, true,
           "candidate unit ending " + boundary.after + " must leave no partial effects " +
           "when failure is injected after " + ids[failureIndex]);
+        injectedFixtureFailures += 1;
       }
 
       // After all fixture-level failure points have rolled back, replay the
@@ -281,6 +282,8 @@ test("each of the 21 provisional candidate units rolls back atomically and retri
 
       await assertCandidateUnitBoundary(client, schema, boundary);
     }
+    assert.equal(injectedFixtureFailures, 70,
+      "every one of the 70 captured fixture payload positions must receive an injected failure");
   } finally {
     await client.query('DROP SCHEMA IF EXISTS "' + schema + '" CASCADE').catch(() => {});
     client.release();
@@ -497,7 +500,6 @@ test("all 70 captured startup SQL payloads replay in the audited interleaving on
     assert.equal(await verifyStartupSchemaCatalogCandidate(readonlyCatalogClient, schema), false,
       "missing package USD price must fail data readiness");
     await client.query("UPDATE packages SET price_usd = 1.000000 WHERE id = 1");
-
     await client.query("DELETE FROM wallet_payment_settings WHERE payment_method = 'KBZPay'");
     assert.equal(await verifyStartupSchemaCatalogCandidate(readonlyCatalogClient, schema), false,
       "missing payment method seed must fail data readiness");
@@ -747,8 +749,7 @@ test("package USD price type-conversion failure rolls back and can be retried sa
       numeric_scale: 8
     }], "failed conversion must roll back the column type change");
     let rows = await client.query(
-      "SELECT id,price_usd::text AS price_usd FROM packages ORDER BY id"
-    );
+      "SELECT id,price_usd::text AS price_usd FROM packages ORDER BY id"    );
     assert.deepEqual(rows.rows, [
       { id: 1, price_usd: "123.45678901" },
       { id: 2, price_usd: "99999999999999999999.00000000" }
