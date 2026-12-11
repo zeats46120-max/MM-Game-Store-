@@ -174,7 +174,7 @@ The existing `baseline-probes.js`, `catalog-probes.js`, and `data-invariants.js`
 
 A separate candidate module, `src/db/migrations/registered-postconditions.js`, now provides a strict code-owned query-ID resolver:
 
-- The module constructs and exports one frozen registry internally; callers and manifest data cannot supply or replace registry definitions. The initial fixed entry is `relation-present-v1`, a parameterized catalog lookup using only PostgreSQL catalog relations; it rejects system schemas and malformed schema/relation identifiers.
+- The module constructs and exports one frozen registry internally; callers and manifest data cannot supply or replace registry definitions. The exported API intentionally omits registry construction/replacement functions, and a test pins the exact export surface. The initial fixed entry is `relation-present-v1`, a parameterized catalog lookup using only PostgreSQL catalog relations; it rejects system schemas and malformed schema/relation identifiers.
 - Manifest-side probe shape is exactly `{ id, queryId, params }`; arbitrary `query` text or unknown IDs are rejected before the database client is queried.
 - Resolver execution requires a checked-out client exposing both `query()` and `release()`, rejecting Pool-shaped clients before any SQL.
 - The resolver substitutes the fixed code-owned SQL for each query ID, then delegates result validation and execution to the existing boolean postcondition engine.
