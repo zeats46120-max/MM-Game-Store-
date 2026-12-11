@@ -25,6 +25,7 @@ const registeredRunnerTests = read("tests/registered-migration-runner.test.js");
 const readinessSource = read("src/db/migrations/readiness.js");
 const postconditionsTests = read("tests/migration-postconditions.test.js");
 const privilegeBoundaryIntegration = read("tests/migration-privilege-boundary.postgres.integration.test.js");
+const registeredCatalogIntegration = read("tests/migration-runner.postgres.integration.test.js");
 
 test("migration verifier identity is data-only, checksummed, and shared by apply/readiness", () => {
   assert.ok(contract.includes("Verifier identity — candidate implementation updated; release freeze still blocked"));
@@ -89,6 +90,7 @@ test("migration verifier identity is data-only, checksummed, and shared by apply
   assert.ok(registeredRunnerTests.includes("registered runner rolls back before probing when the probe role can reach a SECURITY DEFINER function"));
   assert.ok(registeredRunnerTests.includes("registered runner rolls back when probe role has a mutating table privilege"));
   assert.ok(privilegeBoundaryIntegration.includes("registered postcondition probes switch to a restricted role and reject PUBLIC SECURITY DEFINER access"));
+  assert.ok(registeredCatalogIntegration.includes("executeRegisteredPostconditionsAsRole(client, probes, { schema, probeRole })"));
 
   assert.ok(registeredPostconditionsTests.includes("fixed catalog and startup data query IDs resolve only to module-owned SELECT templates"));
   assert.ok(manifestSource.includes("mmgs-migration-checksum-v3"));
