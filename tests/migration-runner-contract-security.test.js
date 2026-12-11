@@ -16,6 +16,7 @@ const manifestSource = read("src/db/migrations/manifest-utils.js");
 const runnerSource = read("src/db/migrations/runner.js");
 const readinessSource = read("src/db/migrations/readiness.js");
 const postconditionsTests = read("tests/migration-postconditions.test.js");
+const privilegeBoundaryIntegration = read("tests/migration-privilege-boundary.postgres.integration.test.js");
 
 test("migration verifier identity is data-only, checksummed, and shared by apply/readiness", () => {
   assert.ok(contract.includes("Verifier identity — candidate implementation updated; release freeze still blocked"));
@@ -45,6 +46,12 @@ test("migration verifier identity is data-only, checksummed, and shared by apply
   assert.ok(privilegeBoundary.includes("same backend PID"));
   assert.ok(privilegeBoundary.includes("never use staging or production"));
   assert.ok(privilegeBoundary.includes("direct `REVOKE TEMP FROM probe_role` cannot cancel a grant inherited through `PUBLIC`"));
+  assert.ok(privilegeBoundaryIntegration.includes("has_database_privilege"));
+  assert.ok(privilegeBoundaryIntegration.includes("has_function_privilege"));
+  assert.ok(privilegeBoundaryIntegration.includes("SECURITY DEFINER"));
+  assert.ok(privilegeBoundaryIntegration.includes("SET LOCAL ROLE"));
+  assert.ok(privilegeBoundaryIntegration.includes("revoking TEMP directly from the role must not hide the inherited PUBLIC grant"));
+  assert.ok(privilegeBoundaryIntegration.includes("a PUBLIC-executable SECURITY DEFINER function changed a table despite the probe role having only SELECT"));
   assert.ok(runnerSource.includes("executePostconditions(client, migration.postconditions)"));
   assert.ok(readinessSource.includes("executePostconditions(readonlyClient, migration.postconditions)"));
   assert.ok(readinessSource.includes("READINESS_DEDICATED_CLIENT_REQUIRED"));
