@@ -1,7 +1,7 @@
 name: PostgreSQL transaction tests
 on:
   pull_request:
-    branches: [main, supplier/packetup-client-current-main]
+    branches: [main, supplier/packetup-client-current-main, feat/r2-proof-storage-implementation]
   push:
     branches: [main]
   workflow_dispatch:

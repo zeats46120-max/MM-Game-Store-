@@ -9,6 +9,8 @@ const {
   cleanupExpiredDepositProofs,
   cleanupExpiredOrderProofs,
   drainProofDeletionOutbox,
+  enqueueProofStorageOrphan,
+  drainProofStorageOrphanOutbox,
   runProofRetentionMigration
 } = require("../wallet-proof-retention");
 
@@ -98,6 +100,8 @@ test("retention migration creates the durable deletion outbox and index", async 
   assert.match(pool.calls[0].sql, /CREATE TABLE IF NOT EXISTS proof_deletion_outbox/);
   assert.match(pool.calls[1].sql, /ADD COLUMN IF NOT EXISTS next_attempt_at/);
   assert.match(pool.calls[2].sql, /CREATE INDEX IF NOT EXISTS proof_deletion_outbox_created_idx/);
+  assert.match(pool.calls[3].sql, /CREATE TABLE IF NOT EXISTS proof_storage_orphan_outbox/);
+  assert.match(pool.calls[4].sql, /CREATE INDEX IF NOT EXISTS proof_storage_orphan_outbox_created_idx/);
 });
 
 test("15-day deposit retention commits deletion intents before unlinking and preserves ledger rows", async () => {
@@ -228,8 +232,90 @@ test("outbox retry treats an already-unlinked file as success after a crash", as
 });
 
 
+test("S3 proof references are deleted through the injected private storage provider", async () => {
+  const objectKey = "proofs/v1/" + "b".repeat(48) + ".png";
+  const reference = "s3:v1:" + objectKey;
+  const pool = fakePool([{ id: 201, proof_file: reference }]);
+  const deleted = [];
+  const storage = {
+    async delete(input) { deleted.push(input.key); }
+  };
+  const result = await cleanupExpiredDepositProofs(pool, "/unused", { storage });
+  assert.deepEqual(result, { removed: 1, queued: 1, failed: 0 });
+  assert.deepEqual(deleted, [objectKey]);
+  assert.equal(pool.outbox.length, 0);
+  assert.ok(pool.calls.some(call =>
+    call.sql.startsWith("INSERT INTO proof_deletion_outbox") &&
+    call.values[2] === reference
+  ));
+});
+
+test("S3 outbox references remain queued when the provider is not configured", async () => {
+  const reference = "s3:v1:proofs/v1/" + "c".repeat(48) + ".webp";
+  const pool = fakePool([{ id: 202, proof_file: reference }]);
+  const result = await cleanupExpiredOrderProofs(pool, "/unused", {
+    logger: { error() {} }
+  });
+  assert.deepEqual(result, { removed: 0, queued: 1, failed: 1 });
+  assert.equal(pool.outbox.length, 1);
+  assert.equal(pool.outbox[0].storage_ref, reference);
+  assert.equal(pool.outbox[0].last_error_code, "STORAGE_UNAVAILABLE");
+});
+
+test("malformed versioned storage references are retained and never treated as local paths", async () => {
+  const pool = fakePool([{ id: 203, proof_file: "s3:v2:proofs/v1/" + "d".repeat(48) + ".jpg" }]);
+  await assert.rejects(
+    cleanupExpiredDepositProofs(pool, "/unused"),
+    { code: "UNSAFE_REFERENCE" }
+  );
+  assert.equal(pool.outbox.length, 0);
+  assert.equal(pool.pending.length, 1);
+  assert.ok(pool.calls.some(call => call.sql === "ROLLBACK"));
+});
+
+
+test("S3 provider timeout keeps the outbox intent for a later idempotent retry", async () => {
+  const objectKey = "proofs/v1/" + "e".repeat(48) + ".jpg";
+  const pool = fakePool([]);
+  pool.outbox.push({
+    id: 301,
+    source_table: "wallet_deposits",
+    source_record_id: 301,
+    storage_ref: "s3:v1:" + objectKey,
+    attempts: 0,
+    retry: false
+  });
+  const failedStorage = {
+    async delete() {
+      const error = new Error("provider timeout");
+      error.code = "ETIMEDOUT";
+      throw error;
+    }
+  };
+  const first = await drainProofDeletionOutbox(pool, "/unused", {
+    storage: failedStorage,
+    logger: { error() {} }
+  });
+  assert.deepEqual(first, { deleted: 0, failed: 1, processed: 1 });
+  assert.equal(pool.outbox.length, 1);
+  assert.equal(pool.outbox[0].attempts, 1);
+  assert.equal(pool.outbox[0].last_error_code, "ETIMEDOUT");
+
+  // Simulate the retry becoming due after the worker/process has restarted.
+  pool.outbox[0].retry = false;
+  const retriedKeys = [];
+  const second = await drainProofDeletionOutbox(pool, "/unused", {
+    storage: { async delete(input) { retriedKeys.push(input.key); } }
+  });
+  assert.deepEqual(second, { deleted: 1, failed: 0, processed: 1 });
+  assert.deepEqual(retriedKeys, [objectKey]);
+  assert.equal(pool.outbox.length, 0);
+});
+
+
 const crypto = require("node:crypto");
 const { Pool } = require("pg");
+const { lockProofStorageReference } = require("../proof-storage/reference-lock");
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 if (!databaseUrl) {
@@ -281,12 +367,175 @@ if (!databaseUrl) {
 
   test("PostgreSQL proof outbox migration is repeatable and has retry metadata", async () => {
     const columns = await appPool.query(
-      "SELECT column_name FROM information_schema.columns WHERE table_schema=$1 AND table_name='proof_deletion_outbox'",
+      "SELECT table_name,column_name FROM information_schema.columns WHERE table_schema=$1 AND table_name IN ('proof_deletion_outbox','proof_storage_orphan_outbox')",
       [schema]
     );
-    const names = columns.rows.map(row => row.column_name);
+    const names = new Map();
+    for (const row of columns.rows) {
+      if (!names.has(row.table_name)) names.set(row.table_name, new Set());
+      names.get(row.table_name).add(row.column_name);
+    }
     for (const required of ["source_table", "source_record_id", "storage_ref", "attempts", "last_error_code", "next_attempt_at"]) {
-      assert.ok(names.includes(required), "missing outbox column " + required);
+      assert.ok(names.get("proof_deletion_outbox")?.has(required), "missing deletion outbox column " + required);
+    }
+    for (const required of ["storage_ref", "attempts", "last_error_code", "next_attempt_at"]) {
+      assert.ok(names.get("proof_storage_orphan_outbox")?.has(required), "missing orphan outbox column " + required);
+    }
+  });
+
+  test("PostgreSQL persists failed S3 orphan deletes and drains them on retry", async () => {
+    const objectKey = "proofs/v1/" + "f".repeat(48) + ".jpg";
+    const reference = "s3:v1:" + objectKey;
+    await enqueueProofStorageOrphan(appPool, reference);
+    const first = await drainProofStorageOrphanOutbox(appPool, {
+      storage: {
+        async delete() {
+          const error = new Error("simulated provider timeout");
+          error.code = "ETIMEDOUT";
+          throw error;
+        }
+      },
+      logger: { error() {} }
+    });
+    assert.deepEqual(first, { deleted: 0, failed: 1, protected: 0, processed: 1 });
+    const pending = await appPool.query(
+      "SELECT storage_ref,attempts,last_error_code FROM proof_storage_orphan_outbox"
+    );
+    assert.equal(pending.rows[0].storage_ref, reference);
+    assert.equal(pending.rows[0].attempts, 1);
+    assert.equal(pending.rows[0].last_error_code, "ETIMEDOUT");
+
+    await appPool.query("UPDATE proof_storage_orphan_outbox SET next_attempt_at=NOW()");
+    const deleted = [];
+    const retried = await drainProofStorageOrphanOutbox(appPool, {
+      storage: { async delete(input) { deleted.push(input.key); } }
+    });
+    assert.deepEqual(retried, { deleted: 1, failed: 0, protected: 0, processed: 1 });
+    assert.deepEqual(deleted, [objectKey]);
+    const remaining = await appPool.query("SELECT count(*)::int AS count FROM proof_storage_orphan_outbox");
+    assert.equal(remaining.rows[0].count, 0);
+  });
+
+  test("PostgreSQL orphan retry protects an object that is now referenced by a proof row", async () => {
+    const objectKey = "proofs/v1/" + "9".repeat(48) + ".webp";
+    const reference = "s3:v1:" + objectKey;
+    await appPool.query(
+      "INSERT INTO orders(proof_file,status,created_at) VALUES($1,'Completed',NOW())",
+      [reference]
+    );
+    await enqueueProofStorageOrphan(appPool, reference);
+    const deleted = [];
+    const result = await drainProofStorageOrphanOutbox(appPool, {
+      storage: { async delete(input) { deleted.push(input.key); } }
+    });
+    assert.deepEqual(result, { deleted: 0, failed: 0, protected: 1, processed: 1 });
+    assert.deepEqual(deleted, []);
+    const source = await appPool.query("SELECT proof_file FROM orders WHERE proof_file=$1", [reference]);
+    assert.equal(source.rowCount, 1);
+    const remaining = await appPool.query("SELECT count(*)::int AS count FROM proof_storage_orphan_outbox");
+    assert.equal(remaining.rows[0].count, 0);
+  });
+
+  test("PostgreSQL orphan retry also protects an object referenced by a wallet deposit", async () => {
+    const objectKey = "proofs/v1/" + "8".repeat(48) + ".png";
+    const reference = "s3:v1:" + objectKey;
+    await appPool.query(
+      "INSERT INTO wallet_deposits(proof_file,status,created_at) VALUES($1,'Completed',NOW())",
+      [reference]
+    );
+    await enqueueProofStorageOrphan(appPool, reference);
+    const deleted = [];
+    const result = await drainProofStorageOrphanOutbox(appPool, {
+      storage: { async delete(input) { deleted.push(input.key); } }
+    });
+    assert.deepEqual(result, { deleted: 0, failed: 0, protected: 1, processed: 1 });
+    assert.deepEqual(deleted, []);
+    const source = await appPool.query(
+      "SELECT proof_file FROM wallet_deposits WHERE proof_file=$1",
+      [reference]
+    );
+    assert.equal(source.rowCount, 1);
+    const remaining = await appPool.query(
+      "SELECT count(*)::int AS count FROM proof_storage_orphan_outbox"
+    );
+    assert.equal(remaining.rows[0].count, 0);
+  });
+
+  test("PostgreSQL serializes a proof writer that acquires the shared lock before orphan cleanup", async () => {
+    const objectKey = "proofs/v1/" + "a".repeat(48) + ".jpg";
+    const reference = "s3:v1:" + objectKey;
+    await enqueueProofStorageOrphan(appPool, reference);
+    const writer = await appPool.connect();
+    let deleted = 0;
+    try {
+      await writer.query("BEGIN");
+      await lockProofStorageReference(writer, reference);
+      const draining = drainProofStorageOrphanOutbox(appPool, {
+        storage: { async delete() { deleted++; } }
+      });
+      // Let the drainer reach the shared advisory lock and wait behind writer.
+      await new Promise(resolve => setTimeout(resolve, 50));
+      await writer.query(
+        "INSERT INTO orders(proof_file,status,created_at) VALUES($1,'Completed',NOW())",
+        [reference]
+      );
+      await writer.query("COMMIT");
+      const result = await draining;
+      assert.deepEqual(result, { deleted: 0, failed: 0, protected: 1, processed: 1 });
+      assert.equal(deleted, 0);
+      const linked = await appPool.query("SELECT count(*)::int AS count FROM orders WHERE proof_file=$1", [reference]);
+      assert.equal(linked.rows[0].count, 1);
+    } finally {
+      try { await writer.query("ROLLBACK"); } catch (_) {}
+      writer.release();
+    }
+  });
+
+  test("PostgreSQL prevents a writer from linking an object after orphan cleanup wins the shared lock", async () => {
+    const objectKey = "proofs/v1/" + "b".repeat(48) + ".png";
+    const reference = "s3:v1:" + objectKey;
+    await enqueueProofStorageOrphan(appPool, reference);
+    let beginDelete;
+    let finishDelete;
+    const deleteStarted = new Promise(resolve => { beginDelete = resolve; });
+    const allowDeleteToFinish = new Promise(resolve => { finishDelete = resolve; });
+    let objectExists = true;
+    const draining = drainProofStorageOrphanOutbox(appPool, {
+      storage: {
+        async delete() {
+          beginDelete();
+          await allowDeleteToFinish;
+          objectExists = false;
+        }
+      }
+    });
+    await deleteStarted;
+    const writer = await appPool.connect();
+    let linked = false;
+    try {
+      await writer.query("BEGIN");
+      const lockWait = lockProofStorageReference(writer, reference);
+      await new Promise(resolve => setTimeout(resolve, 50));
+      finishDelete();
+      await draining;
+      await lockWait;
+      // The production deposit writer performs HEAD after acquiring this lock.
+      if (objectExists) {
+        await writer.query(
+          "INSERT INTO wallet_deposits(proof_file,status,created_at) VALUES($1,'Completed',NOW())",
+          [reference]
+        );
+        linked = true;
+      } else {
+        await writer.query("ROLLBACK");
+      }
+      if (linked) await writer.query("COMMIT");
+      assert.equal(linked, false);
+      const source = await appPool.query("SELECT count(*)::int AS count FROM wallet_deposits WHERE proof_file=$1", [reference]);
+      assert.equal(source.rows[0].count, 0);
+    } finally {
+      try { await writer.query("ROLLBACK"); } catch (_) {}
+      writer.release();
     }
   });
 

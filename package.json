@@ -6,7 +6,10 @@
     "start": "node server.pg.js",
     "test": "node --test",
     "smoke:health": "node scripts/health-smoke-check.js",
-    "start:supplier-worker": "node supplier-worker.pg.js"
+    "start:supplier-worker": "node supplier-worker.pg.js",
+    "proofs:inventory": "node scripts/proof-storage-inventory.js",
+    "proofs:migrate": "node scripts/proof-storage-migrate.js",
+    "proofs:reconcile": "node scripts/proof-storage-reconcile.js"
   },
   "engines": {
     "node": ">=20"
@@ -20,6 +23,8 @@
     "express-session": "^1.18.1",
     "helmet": "^8.0.0",
     "multer": "^1.4.5-lts.1",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "@aws-sdk/client-s3": "^3.0.0",
+    "@smithy/node-http-handler": "^4.14.2"
   }
 }
