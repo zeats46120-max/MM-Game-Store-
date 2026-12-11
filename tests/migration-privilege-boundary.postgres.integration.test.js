@@ -190,7 +190,7 @@ test("PostgreSQL 16 proves PUBLIC TEMP and SECURITY DEFINER execution can exceed
     await admin.query(
       "UPDATE " + schemaId + ".protected_rows SET touched = FALSE WHERE id = 1"
     );
-    await admin.query("GRANT CREATE ON SCHEMA " + schemaId + " TO " + executorId);
+    await admin.query("GRANT USAGE, CREATE ON SCHEMA " + schemaId + " TO " + executorId);
     runnerPool = new Pool({
       connectionString: (() => {
         const url = new URL(connectionString);
