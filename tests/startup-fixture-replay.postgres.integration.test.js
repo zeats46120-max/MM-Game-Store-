@@ -670,9 +670,10 @@ test("legacy refund-ledger backfill is idempotent and never credits or rewrites 
       "(10,1,'REFUND',300,'ORDER_REFUND:100')," +
       "(11,1,'REFUND',300,'ORDER_REFUND:100')," +
       "(12,2,'REFUND',450,'ORDER_REFUND:200')," +
-      "(13,2,'REFUND',999,'ORDER_REFUND:999')," +
-      "(14,2,'PURCHASE',200,'ORDER_REFUND:200')," +
-      "(15,2,'REFUND',100,'ORDER_REFUND:not-a-number')"
+      "(13,2,'REFUND',600,'ORDER_REFUND:200')," +
+      "(14,2,'REFUND',999,'ORDER_REFUND:999')," +
+      "(15,2,'PURCHASE',200,'ORDER_REFUND:200')," +
+      "(16,2,'REFUND',100,'ORDER_REFUND:not-a-number')"
     );
 
     await client.query(PAYLOADS["ORF-001"]);
