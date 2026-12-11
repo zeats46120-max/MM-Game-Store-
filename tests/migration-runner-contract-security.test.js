@@ -52,6 +52,14 @@ test("migration verifier identity is data-only, checksummed, and shared by apply
   assert.ok(privilegeBoundary.includes("manifest probe's query field with a stable queryId"));
   assert.ok(privilegeBoundary.includes("RLS state and policies"));
   assert.ok(privilegeBoundary.includes("Current status:** NOT IMPLEMENTED"));
+  assert.ok(privilegeBoundary.includes("Additional PostgreSQL 16 evidence: SET LOCAL ROLE is not a sufficient sandbox"));
+  const privilegeProof = read("tests/migration-privilege-boundary.postgres.integration.test.js");
+  assert.ok(privilegeProof.includes("SET LOCAL ROLE " + probeId));
+  assert.ok(privilegeProof.includes("ROLLBACK TO SAVEPOINT direct_write_denied"));
+  assert.ok(privilegeProof.includes("SELECT " + schemaId + ".security_definer_touch() AS ok"));
+  assert.ok(privilegeProof.includes("RESET ROLE"));
+  assert.ok(privilegeProof.includes("effective_role: executor"));
+  assert.ok(privilegeProof.includes("touched: true"));
   assert.ok(privilegeBoundary.includes("SET LOCAL ROLE"));
   assert.ok(privilegeBoundary.includes("RESET ROLE"));
   assert.ok(privilegeBoundary.includes("SECURITY DEFINER"));
