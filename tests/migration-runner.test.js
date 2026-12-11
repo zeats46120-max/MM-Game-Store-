@@ -138,7 +138,7 @@ test("runner serializes apply, commits each migration with its ledger row, and r
   const client = new FakeClient();
   const pool = makePool(client);
   const manifest = Object.freeze([
-    makeMigration(1, "first-schema", "FIRST", { verify: true }),
+    makeMigration(1, "first-schema", "FIRST"),
     makeMigration(2, "second-schema", "SECOND")
   ]);
 
