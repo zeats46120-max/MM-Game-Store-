@@ -1,7 +1,5 @@
 "use strict";
 
-const { validateSchema } = require("./runner");
-
 const {
   DATA_INVARIANT_QUERY_TEMPLATE,
   getStartupProbeDefinition
