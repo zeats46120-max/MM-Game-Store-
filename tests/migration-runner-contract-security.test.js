@@ -46,6 +46,7 @@ test("target allowlisting is not treated as connected-server authentication", ()
   assert.ok(targetGuardTests.includes('"sslrootcert=%2Ftmp%2Funtrusted-ca.pem"'));
   assert.ok(targetGuardTests.includes('"gssencmode=prefer"'));
   assert.ok(contract.includes("Isolated prototype status (not runner-integrated)"));
+  assert.ok(contract.includes("It provides `freezePostconditions()` to copy parsed JSON into a newly frozen data-only structure"));
   assert.ok(contract.includes("The current runner still requires executable `verify(client)` callbacks"));
   assert.ok(postconditionsSource.includes("mmgs-postcondition-engine-v1"));
   assert.ok(postconditionsSource.includes("createReadOnlyClient(client)"));
