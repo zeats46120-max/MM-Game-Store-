@@ -21,22 +21,39 @@ function assertPool(pool) {
 }
 
 function validateLockKey(lockKey) {
-  if (!Array.isArray(lockKey) || lockKey.length !== 2 ||
-      lockKey.some(value => !Number.isInteger(value) || value < -2147483648 || value > 2147483647)) {
-    throw new TypeError("An explicitly reviewed two-integer migration lock key is required");
+  if (!Array.isArray(lockKey) || Object.getPrototypeOf(lockKey) !== Array.prototype ||
+      lockKey.length !== 2 || !Object.isFrozen(lockKey)) {
+    throw new TypeError("An explicitly reviewed frozen two-integer migration lock key is required");
   }
+
+  const keys = Reflect.ownKeys(lockKey);
+  if (keys.length !== 3 || !keys.includes("0") || !keys.includes("1") || !keys.includes("length")) {
+    throw new TypeError("Migration lock key must be a dense two-element array without extra properties");
+  }
+
+  const values = [];
+  for (let index = 0; index < 2; index += 1) {
+    const descriptor = Object.getOwnPropertyDescriptor(lockKey, String(index));
+    if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value") ||
+        descriptor.enumerable !== true || !Number.isInteger(descriptor.value) ||
+        descriptor.value < -2147483648 || descriptor.value > 2147483647) {
+      throw new TypeError("Migration lock key must contain two own integer data properties");
+    }
+    values.push(descriptor.value);
+  }
+  return Object.freeze(values);
 }
 
 async function acquireMigrationLock(client, lockKey) {
-  validateLockKey(lockKey);
-  await client.query("SELECT pg_advisory_lock($1::integer, $2::integer)", lockKey);
+  const key = validateLockKey(lockKey);
+  await client.query("SELECT pg_advisory_lock($1::integer, $2::integer)", key);
 }
 
 async function releaseMigrationLock(client, lockKey) {
-  validateLockKey(lockKey);
+  const key = validateLockKey(lockKey);
   const result = await client.query(
     "SELECT pg_advisory_unlock($1::integer, $2::integer) AS unlocked",
-    lockKey
+    key
   );
   if (!result.rows || result.rows[0]?.unlocked !== true) {
     throw new Error("Migration session lock ownership was not confirmed during release");
@@ -164,7 +181,7 @@ async function runMigrations(options) {
   if (!["apply", "report", "status"].includes(mode)) {
     throw new TypeError("Migration mode must be apply, report, or status");
   }
-  if (mode === "apply") validateLockKey(lockKey);
+  const reviewedLockKey = mode === "apply" ? validateLockKey(lockKey) : null;
 
   const client = await pool.connect();
   let lockHeld = false;
@@ -175,7 +192,7 @@ async function runMigrations(options) {
   try {
     if (mode === "apply") {
       lockAttempted = true;
-      await acquireMigrationLock(client, lockKey);
+      await acquireMigrationLock(client, reviewedLockKey);
       lockHeld = true;
       await ensureLedger(client, schema);
     }
@@ -208,7 +225,7 @@ async function runMigrations(options) {
   } finally {
     if (lockHeld) {
       try {
-        await releaseMigrationLock(client, lockKey);
+        await releaseMigrationLock(client, reviewedLockKey);
       } catch (error) {
         releaseError = error;
       }
