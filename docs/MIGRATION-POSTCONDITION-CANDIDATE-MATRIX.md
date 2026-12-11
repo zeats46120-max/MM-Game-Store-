@@ -147,3 +147,8 @@ The full-row snapshots cover:
 - Full JSONB rows for existing pricing settings, KBZPay payment account, PACKETUP provider configuration, and per-game top-up settings across their insert-on-conflict seed fixtures, including repeat replay.
 
 The snapshots are synthetic disposable-PostgreSQL fixtures and cover all rows present in those test tables, not every possible production row or unknown live schema. The source-level regression test asserts the full-row snapshot coverage. This code change has not yet received a completed exact-head CI run; previous green CI results do not validate it. Independent review and live-schema preflight remain separate no-go gates. The exact code head for this expansion is `857a9cf648256098a5431b4dec741aae1670f468`.
+Follow-up coverage for two previously underrepresented additive-column paths:
+- WEB-040–WEB-042 now seed two legacy `game_topup_settings` rows after table creation but before WEB-041 adds `server_input_type`, `server_options`, and `server_label`. The replay snapshots every old column/row, verifies the added defaults, then checks WEB-042 leaves all pre-existing rows intact.
+- A separate PostgreSQL integration test models a pre-existing `proof_deletion_outbox` relation without `next_attempt_at`, inserts two legacy rows, executes PRT-001 and PRT-002 twice, and compares every original column/row while requiring the new retry timestamp to be populated.
+
+These are still synthetic compatibility cases. They do not establish that a live database has the expected historical table shape or that every live row satisfies all future constraints.
