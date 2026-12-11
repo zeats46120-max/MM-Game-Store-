@@ -93,6 +93,7 @@ class RegisteredRunnerClient {
     }
     if (normalized.startsWith("SELECT c.relname, c.relkind")) {
       return { rows: params[2].map(relname => ({
+        relation_schema: params[0],
         relname,
         relkind: "r",
         relpersistence: "p",
