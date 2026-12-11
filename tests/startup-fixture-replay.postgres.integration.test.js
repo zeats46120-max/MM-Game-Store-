@@ -199,13 +199,16 @@ function expectedCatalogAtBoundary(unitIndex) {
   return deepFreeze({ relations });
 }
 
-const BASELINE_DATA_TABLES = Object.freeze(["customers", "orders", "games"]);
+// price_usd is intentionally excluded because WEB-005..WEB-007 add it as
+// migration output; all pre-existing package fields (including MMK price)
+// remain part of the immutable baseline snapshot.
+const BASELINE_DATA_TABLES = Object.freeze(["customers", "orders", "games", "packages"]);
 
 async function captureBaselineData(client) {
   const snapshot = {};
   for (const table of BASELINE_DATA_TABLES) {
     const result = await client.query(
-      "SELECT COALESCE(jsonb_agg(to_jsonb(snapshot_row) ORDER BY snapshot_row.id), '[]'::jsonb) AS rows " +
+      "SELECT COALESCE(jsonb_agg((to_jsonb(snapshot_row) - 'price_usd') ORDER BY snapshot_row.id), '[]'::jsonb) AS rows " +
       "FROM " + table + " AS snapshot_row"
     );
     snapshot[table] = result.rows[0].rows;
@@ -216,7 +219,7 @@ async function captureBaselineData(client) {
 async function assertBaselineDataUnchanged(client, snapshot, label) {
   for (const table of BASELINE_DATA_TABLES) {
     const result = await client.query(
-      "SELECT COALESCE(jsonb_agg(to_jsonb(snapshot_row) ORDER BY snapshot_row.id), '[]'::jsonb) AS rows " +
+      "SELECT COALESCE(jsonb_agg((to_jsonb(snapshot_row) - 'price_usd') ORDER BY snapshot_row.id), '[]'::jsonb) AS rows " +
       "FROM " + table + " AS snapshot_row"
     );
     assert.deepEqual(result.rows[0].rows, snapshot[table],
