@@ -154,6 +154,38 @@ test("readiness requires an explicit probe for every manifest migration", async 
   });
 });
 
+test("readiness detects accessor-backed missing probes without invoking getters or connecting", async () => {
+  const valid = makeMigration(1, "accessor-probe");
+  let getterCalled = false;
+  const descriptor = {
+    version: valid.version,
+    name: valid.name,
+    transactional: valid.transactional,
+    payloads: valid.payloads,
+    checksum: valid.checksum
+  };
+  Object.defineProperty(descriptor, "postconditions", {
+    enumerable: true,
+    get() {
+      getterCalled = true;
+      throw new Error("postconditions getter must not run");
+    }
+  });
+  Object.freeze(descriptor);
+  const client = new ReadinessClient();
+  const result = await verifyReadiness({
+    client,
+    manifest: Object.freeze([descriptor])
+  });
+  assert.deepEqual(result, {
+    ready: false,
+    code: "READINESS_PROBE_MISSING",
+    migrationVersion: 1
+  });
+  assert.equal(getterCalled, false);
+  assert.equal(client.calls.length, 0);
+});
+
 test("readiness query wrapper rejects mutation, transaction, lock, sequence, and multi-statement SQL", () => {
   for (const sql of [
     "INSERT INTO sample VALUES(1)",
