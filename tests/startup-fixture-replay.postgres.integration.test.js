@@ -1579,6 +1579,9 @@ test("supplier order attempt migration preserves legacy rows and permits ordered
       "id,order_id,provider_id,idempotency_key,supplier_order_id,status,attempts,last_error" +
       ") VALUES (90,50,7,'legacy-key-90','remote-90','Failed',2,'timeout')"
     );
+    const originalLegacyRows = await client.query(
+      "SELECT to_jsonb(row_data) AS row FROM supplier_orders AS row_data ORDER BY id"
+    );
 
     await client.query(PAYLOADS["WEB-030"]);
     await client.query(PAYLOADS["WEB-031"]);
@@ -1601,6 +1604,15 @@ test("supplier order attempt migration preserves legacy rows and permits ordered
       last_error: "timeout",
       attempt_number: 1
     }], "legacy supplier order must be retained as attempt one without rewriting state");
+    const preservedLegacyRows = await client.query(
+      "SELECT to_jsonb(row_data) - 'attempt_number' AS row " +
+      "FROM supplier_orders AS row_data ORDER BY id"
+    );
+    assert.deepEqual(
+      preservedLegacyRows.rows.map(item => item.row),
+      originalLegacyRows.rows.map(item => item.row),
+      "all original supplier-order columns and rows must remain byte-for-byte equivalent as JSON values"
+    );
 
     await client.query(
       "INSERT INTO supplier_orders(order_id,provider_id,idempotency_key,status,attempt_number) " +
