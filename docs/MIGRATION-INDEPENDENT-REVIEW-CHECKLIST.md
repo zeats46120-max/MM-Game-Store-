@@ -75,7 +75,7 @@ Never describe a skipped disposable-PostgreSQL test as passed.
 ## Additional security review blockers
 
 - Verify-code identity: prefer replacing executable per-migration callbacks with data-only, checksummed static SELECT postconditions executed by one fixed reviewed engine. Checksum query bytes, canonical parameters, and expected results; reject dynamic dependencies and malformed descriptors. If an executable artifact is unavoidable, verify and execute the same complete dependency-closed byte buffer with no dynamic loading or ambient mutable inputs. Test that every verifier-behavior change changes the released identity. This is a design proposal, not implemented behavior.
-- Connected target identity: URL fingerprint comparison is pre-connect hostname/port/database text only; it does not pin DNS resolution or authenticate the server/database reached. Define and test a post-TLS connected-server identity check before any lock or DDL.
+- Connected target identity: URL fingerprint comparison is pre-connect hostname/port/database text only, and the current parser does not constrain the `sslmode` value. Require verified TLS peer/hostname identity, provider-specific cluster/branch identity where available, connected database/role/version checks on the same connection, and a documented DNS/load-balancing policy before lock or DDL. Test every mismatch and missing-evidence path fail closed.
 
 ## Mandatory no-go conditions
 
