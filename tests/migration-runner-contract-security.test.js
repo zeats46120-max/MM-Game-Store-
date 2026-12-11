@@ -17,13 +17,13 @@ test("manifest freeze is blocked until verifier implementation identity is cover
   assert.ok(contract.includes("executed from the same already-verified byte buffer"));
   assert.ok(review.includes("data-only, checksummed static SELECT postconditions"));
   assert.ok(review.includes("Verify-code identity"));
-  assert.ok(review.includes("Test that every verifier-behavior change changes the released migration identity"));
+  assert.ok(review.includes("Test that every verifier-behavior change changes the released identity"));
 });
 
 test("target allowlisting is not treated as connected-server authentication", () => {
   assert.ok(contract.includes("does not resolve DNS, pin the resulting address, or authenticate the connected server's database identity"));
   assert.ok(contract.includes("connected database identity must be checked before acquiring the migration lock or issuing DDL"));
-  assert.ok(contract.includes("does not validate its value"));
+  assert.ok(contract.includes("without validating its value"));
   assert.ok(contract.includes("equivalent to PostgreSQL `sslmode=verify-full`"));
   assert.ok(contract.includes("before advisory-lock acquisition and before any DDL"));
   assert.ok(review.includes("current parser does not constrain the `sslmode` value"));
