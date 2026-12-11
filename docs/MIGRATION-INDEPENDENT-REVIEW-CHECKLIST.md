@@ -129,3 +129,6 @@ This is still not the runner's active path: the manifest/checksum schema remains
 
 
 - Restricted role guard candidate: independently review role attributes/membership (including PostgreSQL 16 SET option), effective schema/table grants, object ownership, RLS, temporary relation shadowing, and all executable SECURITY DEFINER functions. Confirm `SET LOCAL ROLE`/`RESET ROLE` use the same backend PID and transaction and that reset is verified before ledger insertion. PostgreSQL 16 disposable integration covers a successful restricted role plus rejection when a PUBLIC SECURITY DEFINER function becomes executable. This applies only to the registered v3 candidate; legacy v2 remains unguarded.
+
+
+- Verify the role preflight recursively audits every `pg_inherits` descendant, including foreign partitions, cross-schema partitions, RLS, ownership and effective privileges; a root-table-only audit is insufficient.
