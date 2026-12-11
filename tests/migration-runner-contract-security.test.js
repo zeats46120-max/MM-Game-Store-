@@ -125,6 +125,10 @@ test("migration verifier identity is data-only, checksummed, and shared by apply
   assert.ok(privilegeBoundaryIntegration.includes("ledger_count: 1"));
   assert.ok(runnerSource.includes("executeProbes(client, migration.postconditions)"));
   assert.ok(runnerSource.includes("function runRegisteredMigrations(options)"));
+  assert.ok(readinessSource.includes("function verifyRegisteredReadiness(options)"));
+  assert.ok(readinessSource.includes("validateRegisteredMigrationManifest"));
+  assert.ok(registeredRunnerTests.includes("registered readiness uses the v3 manifest and the same checked-out read-only client"));
+  assert.ok(registeredRunnerTests.includes("registered readiness fails closed when the session is not read-only or a fixed probe fails"));
   assert.ok(runnerSource.includes("validateRegisteredMigrationManifest"));
   assert.ok(registeredRunnerTests.includes("registered runner validates v3 manifest before connect and executes only fixed registry SQL"));
   assert.ok(registeredRunnerTests.includes("registered runner rolls back and withholds the ledger row when a fixed probe is false"));
