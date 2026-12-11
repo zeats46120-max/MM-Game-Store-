@@ -8,6 +8,7 @@ const path = require("node:path");
 const root = path.join(__dirname, "..");
 const contract = fs.readFileSync(path.join(root, "docs", "MIGRATION-RUNNER-CONTRACT.md"), "utf8");
 const review = fs.readFileSync(path.join(root, "docs", "MIGRATION-INDEPENDENT-REVIEW-CHECKLIST.md"), "utf8");
+const targetGuardTests = fs.readFileSync(path.join(root, "tests", "migration-target-guard.test.js"), "utf8");
 
 test("manifest freeze is blocked until verifier implementation identity is covered", () => {
   assert.ok(contract.includes("does **not** cover the executable `verify(client)` callback"));
@@ -35,4 +36,7 @@ test("target allowlisting is not treated as connected-server authentication", ()
   assert.ok(review.includes("Connected target identity"));
   assert.ok(contract.includes("requires an explicit `sslmode=verify-full` URL parameter"));
   assert.ok(contract.includes("does not prove the actual pool/socket used that URL unchanged"));
+  assert.ok(contract.includes("rejects URL-level TLS/GSS overrides"));
+  assert.ok(targetGuardTests.includes('"sslrootcert=%2Ftmp%2Funtrusted-ca.pem"'));
+  assert.ok(targetGuardTests.includes('"gssencmode=prefer"'));
 });
