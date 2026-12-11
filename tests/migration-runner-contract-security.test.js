@@ -29,6 +29,7 @@ test("migration verifier identity is data-only, checksummed, and shared by apply
   assert.ok(manifestSource.includes("validatePostconditions(migration.postconditions)"));
   assert.ok(manifestSource.includes("mmgs-migration-checksum-v2"));
   assert.ok(manifestSource.includes("function parseMigrationManifestJson(bytes)"));
+  assert.ok(manifestSource.includes("const sourceBytes = Buffer.from(bytes)"));
   assert.ok(manifestSource.includes("MIGRATION_MANIFEST_JSON_NOT_CANONICAL"));
   assert.ok(manifestSource.includes("deepFreezeJson(parsed)"));
   assert.ok(contract.includes("no production startup/CLI callsite uses this parser"));
