@@ -4,6 +4,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const crypto = require("node:crypto");
 const { Pool } = require("pg");
+const { computeMigrationChecksum } = require("../src/db/migrations/manifest-utils");
+const { runMigrations } = require("../src/db/migrations/runner");
 
 const connectionString = process.env.TEST_DATABASE_URL;
 
@@ -182,6 +184,65 @@ test("PostgreSQL 16 proves PUBLIC TEMP and SECURITY DEFINER execution can exceed
     );
     assert.equal(changed.rows[0].touched, true,
       "a PUBLIC-executable SECURITY DEFINER function changed a table despite the probe role having only SELECT");
+
+    // Prove the current candidate runner has not yet installed this role switch:
+    // its SELECT postcondition runs as the same executor role that performed DDL.
+    await admin.query(
+      "UPDATE " + schemaId + ".protected_rows SET touched = FALSE WHERE id = 1"
+    );
+    await admin.query("GRANT CREATE ON SCHEMA " + schemaId + " TO " + executorId);
+    runnerPool = new Pool({
+      connectionString: (() => {
+        const url = new URL(connectionString);
+        url.username = executor;
+        url.password = executorPassword;
+        return url.toString();
+      })(),
+      max: 1
+    });
+
+    const fields = {
+      version: 1,
+      name: "security-definer-probe-escape",
+      transactional: true,
+      payloads: Object.freeze([
+        "CREATE TABLE runner_probe_created(id INTEGER PRIMARY KEY)"
+      ]),
+      postconditions: Object.freeze([
+        Object.freeze({
+          id: "invoke-security-definer",
+          query: "SELECT " + schemaId + ".security_definer_touch() AS ok",
+          params: Object.freeze([])
+        })
+      ])
+    };
+    const migration = Object.freeze({
+      ...fields,
+      checksum: computeMigrationChecksum(fields)
+    });
+    const applied = await runMigrations({
+      pool: runnerPool,
+      manifest: Object.freeze([migration]),
+      mode: "apply",
+      lockKey: Object.freeze([2147483000, 2147483001]),
+      schema
+    });
+    assert.equal(applied.appliedNow.length, 1);
+
+    const runnerEscape = await admin.query(
+      "SELECT touched, " +
+      "(SELECT COUNT(*)::int FROM " + schemaId + ".mmgs_schema_migrations) AS ledger_count, " +
+      "to_regclass($1) IS NOT NULL AS migration_table_present " +
+      "FROM " + schemaId + ".protected_rows WHERE id = 1",
+      [schema + ".runner_probe_created"]
+    );
+    assert.deepEqual(runnerEscape.rows[0], {
+      touched: true,
+      ledger_count: 1,
+      migration_table_present: true
+    });
+    await runnerPool.end();
+    runnerPool = null;
   } finally {
     if (runner && transactionOpen) {
       try { await runner.query("ROLLBACK"); } catch {}
