@@ -486,9 +486,11 @@ function buildCandidateUnitRollbackProbe(boundary) {
   }
 
   if (boundary.data === "providers") {
-    // supplier_providers is introduced in an earlier candidate unit, so its
-    // placeholder seed rows can be probed independently of table existence.
-    checks.push("NOT EXISTS (SELECT 1 FROM supplier_providers)");
+    // Preserve an existing PACKETUP row while ensuring this unit's two new
+    // placeholder rows are rolled back when the candidate unit fails.
+    checks.push(
+      "NOT EXISTS (SELECT 1 FROM supplier_providers WHERE code IN ('HEXZ','IMOTOP'))"
+    );
   }
 
   assert.ok(checks.length > 0, "every candidate boundary needs rollback absence checks");
