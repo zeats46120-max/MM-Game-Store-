@@ -51,7 +51,8 @@ function validateLocalProofReference(value, table, id) {
  */
 async function drainProofDeletionOutbox(pool, uploadDir, {
   batchSize = CLEANUP_BATCH_SIZE,
-  logger = console
+  logger = console,
+  storage = null
 } = {}) {
   if (!Number.isSafeInteger(batchSize) || batchSize < 1 || batchSize > 1000) {
     throw new TypeError("Invalid outbox batch size");
@@ -81,13 +82,17 @@ async function drainProofDeletionOutbox(pool, uploadDir, {
             error.code = "UNSAFE_REFERENCE";
             throw error;
           }
-          const filename = validateLocalProofReference(
-            row.storage_ref, row.source_table, row.source_record_id
-          );
-          try {
-            await fs.promises.unlink(path.join(uploadDir, filename));
-          } catch (error) {
-            if (error.code !== "ENOENT") throw error;
+          if (storage) {
+            await storage.deleteReference(row.storage_ref);
+          } else {
+            const filename = validateLocalProofReference(
+              row.storage_ref, row.source_table, row.source_record_id
+            );
+            try {
+              await fs.promises.unlink(path.join(uploadDir, filename));
+            } catch (error) {
+              if (error.code !== "ENOENT") throw error;
+            }
           }
 
           await client.query("DELETE FROM proof_deletion_outbox WHERE id=$1", [row.id]);
