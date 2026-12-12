@@ -95,3 +95,41 @@ test("invalid allowlist entries are ignored and do not grant access", () => {
   assert.equal(result.status, 403);
   assert.equal(result.nextCalled, false);
 });
+
+test("authorization fails closed for truthy non-boolean flags and malformed allowlists", () => {
+  for (const enabled of ["true", 1, "1", null]) {
+    const guard = createAmiAdminGuard({
+      enabled,
+      allowedUsernames: ["Amiga"]
+    });
+    const result = invoke(guard, { admin: true, adminUsername: "Amiga" });
+    assert.equal(result.status, 404);
+    assert.equal(result.nextCalled, false);
+  }
+
+  const guard = createAmiAdminGuard({
+    enabled: true,
+    allowedUsernames: "Amiga"
+  });
+  const result = invoke(guard, { admin: true, adminUsername: "Amiga" });
+  assert.equal(result.status, 403);
+  assert.equal(result.nextCalled, false);
+});
+
+test("admin session flag and allowlisted username must match exactly", () => {
+  const guard = createAmiAdminGuard({
+    enabled: true,
+    allowedUsernames: ["Amiga"]
+  });
+
+  for (const session of [
+    { admin: 1, adminUsername: "Amiga" },
+    { admin: "true", adminUsername: "Amiga" },
+    { admin: true, adminUsername: "amiga" },
+    { admin: true, adminUsername: " Amiga " }
+  ]) {
+    const result = invoke(guard, session);
+    assert.equal(result.status, session.admin === true ? 403 : 401);
+    assert.equal(result.nextCalled, false);
+  }
+});
