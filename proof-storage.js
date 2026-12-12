@@ -10,8 +10,8 @@ const MIME_EXTENSIONS = Object.freeze({
   "image/png": ".png",
   "image/webp": ".webp"
 });
-const LOCAL_REFERENCE = /^[a-f0-9]{48}\\.(?:jpg|png|webp)$/;
-const OBJECT_KEY = /^proofs\\/v1\\/[a-f0-9]{48}\\.(?:jpg|png|webp)$/;
+const LOCAL_REFERENCE = /^[a-f0-9]{48}\.(?:jpg|png|webp)$/;
+const OBJECT_KEY = /^proofs\/v1\/[a-f0-9]{48}\.(?:jpg|png|webp)$/;
 const S3_REFERENCE_PREFIX = "s3:v1:";
 
 function proofError(message, code) {
