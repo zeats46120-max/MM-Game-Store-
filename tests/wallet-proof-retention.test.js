@@ -228,6 +228,39 @@ test("outbox retry treats an already-unlinked file as success after a crash", as
 });
 
 
+test("R2 proof references are accepted by retention and deleted through the selected storage adapter", async () => {
+  const reference = "s3:v1:proofs/v1/" + "f".repeat(48) + ".jpg";
+  const pool = fakePool([{ id: 205, proof_file: reference }]);
+  const deleted = [];
+  const storage = {
+    async deleteReference(value) { deleted.push(value); }
+  };
+  const result = await cleanupExpiredDepositProofs(pool, "/unused-local-dir", { storage });
+  assert.deepEqual(result, { removed: 1, queued: 1, failed: 0 });
+  assert.deepEqual(deleted, [reference]);
+  assert.equal(pool.outbox.length, 0);
+});
+
+test("failed object-storage deletion remains in the durable outbox for retry", async () => {
+  const reference = "s3:v1:proofs/v1/" + "9".repeat(48) + ".png";
+  const pool = fakePool([{ id: 206, proof_file: reference }]);
+  const storage = {
+    async deleteReference() {
+      const error = new Error("provider timeout");
+      error.code = "ETIMEDOUT";
+      throw error;
+    }
+  };
+  const result = await cleanupExpiredOrderProofs(pool, "/unused-local-dir", {
+    storage, logger: { error() {} }
+  });
+  assert.deepEqual(result, { removed: 0, queued: 1, failed: 1 });
+  assert.equal(pool.outbox.length, 1);
+  assert.equal(pool.outbox[0].storage_ref, reference);
+  assert.equal(pool.outbox[0].attempts, 1);
+});
+
+
 const crypto = require("node:crypto");
 const { Pool } = require("pg");
 
