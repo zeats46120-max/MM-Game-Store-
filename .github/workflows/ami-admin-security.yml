@@ -3,10 +3,6 @@ name: AMI Admin security tests
 on:
   pull_request:
     branches: [main]
-    paths:
-      - "ami-admin-security.js"
-      - "tests/ami-admin-security.test.js"
-      - ".github/workflows/ami-admin-security.yml"
   push:
     branches: [feat/ami-admin-control-center-foundation]
   workflow_dispatch:
