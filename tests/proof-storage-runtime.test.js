@@ -51,3 +51,27 @@ test("explicit S3 mode rejects non-HTTPS endpoints before SDK construction", () 
     error => error.code === "PROOF_STORAGE_CONFIG_INVALID"
   );
 });
+
+test("explicit S3 mode rejects endpoint paths, credentials, query strings, and fragments", () => {
+  const base = {
+    PROOF_STORAGE_DRIVER: "s3",
+    PROOF_S3_REGION: "auto",
+    PROOF_S3_BUCKET: "private-proofs",
+    PROOF_S3_ACCESS_KEY_ID: "test-key",
+    PROOF_S3_SECRET_ACCESS_KEY: "test-secret"
+  };
+  for (const endpoint of [
+    "https://user:pass@r2.example.invalid",
+    "https://r2.example.invalid/base-path",
+    "https://r2.example.invalid?redirect=1",
+    "https://r2.example.invalid#fragment"
+  ]) {
+    assert.throws(
+      () => createProofStorageRuntime({
+        uploadDir: os.tmpdir(),
+        env: { ...base, PROOF_S3_ENDPOINT: endpoint }
+      }),
+      error => error.code === "PROOF_STORAGE_CONFIG_INVALID"
+    );
+  }
+});
