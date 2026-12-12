@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { createAmiAdminGuard } = require("../ami-admin-security");
+const { createAmiAdminGuard, createAmiAdminGuardFromEnv } = require("../ami-admin-security");
 
 function invoke(guard, session) {
   const result = { status: null, body: null, nextCalled: false };
@@ -130,6 +130,49 @@ test("admin session flag and allowlisted username must match exactly", () => {
   ]) {
     const result = invoke(guard, session);
     assert.equal(result.status, session.admin === true ? 403 : 401);
+    assert.equal(result.nextCalled, false);
+  }
+});
+
+test("environment configuration keeps AMI disabled unless explicitly enabled", () => {
+  for (const env of [
+    {},
+    { AMI_ADMIN_ENABLED: "TRUE", AMI_ADMIN_USERNAMES: "Amiga" },
+    { AMI_ADMIN_ENABLED: "1", AMI_ADMIN_USERNAMES: "Amiga" },
+    { AMI_ADMIN_ENABLED: "true" }
+  ]) {
+    const result = invoke(createAmiAdminGuardFromEnv(env), {
+      admin: true,
+      adminUsername: "Amiga"
+    });
+    assert.equal(result.status, 404);
+    assert.equal(result.nextCalled, false);
+  }
+});
+
+test("environment configuration grants only exact usernames from the explicit allowlist", () => {
+  const guard = createAmiAdminGuardFromEnv({
+    AMI_ADMIN_ENABLED: "true",
+    AMI_ADMIN_USERNAMES: "OtherAdmin, Amiga "
+  });
+
+  const allowed = invoke(guard, { admin: true, adminUsername: "Amiga" });
+  assert.equal(allowed.status, null);
+  assert.equal(allowed.nextCalled, true);
+
+  const rejected = invoke(guard, { admin: true, adminUsername: "amiga" });
+  assert.equal(rejected.status, 403);
+  assert.equal(rejected.nextCalled, false);
+});
+
+test("environment configuration rejects absent or malformed allowlist values", () => {
+  for (const AMI_ADMIN_USERNAMES of [undefined, "", 123, null]) {
+    const guard = createAmiAdminGuardFromEnv({
+      AMI_ADMIN_ENABLED: "true",
+      AMI_ADMIN_USERNAMES
+    });
+    const result = invoke(guard, { admin: true, adminUsername: "Amiga" });
+    assert.equal(result.status, 403);
     assert.equal(result.nextCalled, false);
   }
 });
