@@ -14,18 +14,18 @@ A checked item means evidence has been collected, not merely that code exists.
 ## Payment-proof storage (launch blocker)
 
 See [private proof storage migration plan](private-proof-storage-migration.md) for the verified current implementation, adapter contract, rollout gates, retention behavior, and rollback procedure.
-- [x] Select Cloudflare R2 and create the private `mm-game-store-private-proofs` bucket; a scoped API token has also been generated. Application adapter, Render secrets, upload/download integration, and migration remain pending.
+- [x] Select Cloudflare R2 and create the private `mm-game-store-private-proofs` bucket; a scoped API token has also been generated. Keep the token private; it is not configured in the app.
 - [ ] Add credentials only as Render environment secrets; never commit credentials or put them in client-side code.
-- [ ] Implement server-side upload, authenticated download proxy, and deletion against object storage before switching production uploads.
+- [x] Implement server-side wallet-deposit upload, authenticated wallet-deposit/order download proxy, and storage-router deletion. Real R2 connectivity and production switching remain pending.
 - [ ] Preserve current authorization: admins may review proofs; customers may access only their own order/deposit proofs.
 - [ ] Keep objects private (no public ACLs or public bucket); do not return permanent public object URLs.
 - [ ] Validate actual file signatures (JPEG/PNG/WebP), enforce the 5 MiB limit, generate opaque random object keys, and set safe response headers.
 - [ ] Support both order payment proofs and wallet-deposit proofs; do not migrate only one proof route.
 - [ ] Keep the 15-day retention policy for reviewed wallet deposits and non-Pending order proofs; exclude Pending records from both cleanup paths. Deposit age is measured from review time (falling back to creation time); order age is measured from order creation.
 - [x] Implement the PostgreSQL deletion outbox for the current local-file backend: commit the deletion intent and clear the reference transactionally, then unlink with retry handling.
-- [x] Add initial provider-neutral local/S3 adapter contracts, strict versioned object references, and injected backend dispatch for outbox deletion; unit tests cover S3 dispatch and retry after a provider delete failure.
-- [ ] Add the AWS SDK dependency and secure R2 client configuration; wire both proof routes and the cleanup scheduler to the storage router. Add bounded provider timeouts and a claim/lease worker design before enabling remote deletes.
-- [ ] Fault-test provider timeout, process restart/recovery, authenticated upload/download, and staging rollback before switching storage.
+- [x] Add local/S3 adapter contracts, strict versioned object references, legacy extensionless proof compatibility, and backend dispatch for outbox deletion; unit tests cover local/S3 operations and retry behavior.
+- [x] Add AWS SDK dependencies, HTTPS-only fail-closed R2 runtime configuration, bounded provider timeouts, route/scheduler wiring, and a committed 15-minute outbox claim lease. R2 credentials are not configured.
+- [ ] Add real-R2 provider timeout/restart fault tests, full authenticated-route integration tests, and staging rollback verification before switching storage.
 - [ ] Plan and verify a one-time migration for any existing proof files before enabling object-storage-only reads.
 - [ ] Test upload, owner/admin authorization, cross-customer denial, missing objects, provider timeouts, cleanup retries, and redeploy persistence in staging.
 
