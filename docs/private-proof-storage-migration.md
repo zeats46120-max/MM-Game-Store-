@@ -19,13 +19,16 @@ The current main-branch source has a private order-proof **download** endpoint, 
 - Do not add or advertise a new order screenshot upload flow as part of the R2 migration unless a separate product requirement is approved.
 - Inventory order proof references before migration; an empty inventory is valid and should be reported as such.
 
-### Cleanup transaction crash window — rollout blocker
+### Cleanup transaction crash window — status corrected on migration branch
 
-The current local cleanup sequence is: begin transaction, select and lock one eligible row, unlink the local file, update `proof_file`, then commit. If the unlink succeeds but the database update or COMMIT fails (including a process crash before commit), PostgreSQL can roll back while the original file is already gone. The row can then retain a reference to a missing file. Existing tests cover file deletion failures and earlier committed batches, but do not cover an UPDATE/COMMIT failure after a successful unlink.
+The paragraph above describes the earlier main-branch implementation observed before the migration-branch outbox work. It is superseded by the implementation verified on `migration/github-main-20261213` on 2026-12-13:
 
-Before enabling R2-backed retention, replace this with a recoverable deletion protocol. Preferred design: a durable deletion outbox/tombstone committed with the cleared reference, followed by an idempotent backend delete worker and retry state; alternatively, use a carefully designed quarantine/restore protocol with crash recovery. Add fault-injection tests for update failure, commit failure, process restart/recovery, provider timeout, and repeated deletion. A failed or uncertain provider delete must never silently lose the only database reference needed to retry.
+- The source proof reference is cleared and the durable deletion intent is inserted in the same PostgreSQL transaction.
+- Local file unlink happens only after that transaction commits.
+- Failed unlinks retain retry metadata; retry after an unlink-before-outbox-delete crash treats the missing local file as success.
+- Unit and PostgreSQL integration tests cover failed reference updates, failed deletes, and retry after an already-completed unlink.
 
-This is a code-level rollout blocker, not merely a documentation concern. Keep production storage mode unchanged until the implementation and tests prove recovery.
+Therefore, the local-backend unlink-before-commit crash window is closed on this branch. The remaining R2-specific blockers are backend-aware outbox dispatch, provider timeout/restart/retry tests, and the upload/download adapter integration described below. Do not enable R2 mode or change production storage until those gates pass.
 
 ## Migration branch implementation status (2026-12-13)
 
