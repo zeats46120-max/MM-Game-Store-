@@ -27,6 +27,19 @@ Before enabling R2-backed retention, replace this with a recoverable deletion pr
 
 This is a code-level rollout blocker, not merely a documentation concern. Keep production storage mode unchanged until the implementation and tests prove recovery.
 
+## Migration branch implementation status (2026-12-13)
+
+The migration branch now implements a durable PostgreSQL deletion outbox for the existing local-file backend:
+
+- Expired proof references are inserted into `proof_deletion_outbox` and cleared from the source row in the same database transaction.
+- The file is unlinked only after that transaction commits.
+- If unlink fails, the outbox item remains with retry metadata. If the process stops after unlink but before removing the outbox item, a retry treats the already-absent file as success.
+- The branch includes unit and PostgreSQL integration coverage for transactional enqueue, failed reference updates, failed deletes, and retry after an already-completed unlink.
+
+This closes the previously documented unlink-before-database-commit crash window for the local backend. It does **not** implement R2 deletion or prove provider-timeout/restart behavior for an object-storage backend. The outbox worker must be extended to dispatch by storage reference/backend before R2 mode can be enabled.
+
+Owner setup update: the private bucket `mm-game-store-private-proofs` has been created in Cloudflare R2 and a scoped R2 API token has been generated. Keep its credentials private; never put them in GitLab or chat. Bucket creation does not mean the application is connected.
+
 ## Non-negotiable invariants
 
 1. Both order and wallet-deposit proof routes must use the same private storage abstraction. Do not migrate only one route.

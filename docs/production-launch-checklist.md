@@ -14,7 +14,7 @@ A checked item means evidence has been collected, not merely that code exists.
 ## Payment-proof storage (launch blocker)
 
 See [private proof storage migration plan](private-proof-storage-migration.md) for the verified current implementation, adapter contract, rollout gates, retention behavior, and rollback procedure.
-- [x] Select Cloudflare R2 as the private, durable object-storage provider (owner-selected 2026-12-09); bucket creation and scoped token generation remain pending.
+- [x] Select Cloudflare R2 and create the private `mm-game-store-private-proofs` bucket; a scoped API token has also been generated. Application adapter, Render secrets, upload/download integration, and migration remain pending.
 - [ ] Add credentials only as Render environment secrets; never commit credentials or put them in client-side code.
 - [ ] Implement server-side upload, authenticated download proxy, and deletion against object storage before switching production uploads.
 - [ ] Preserve current authorization: admins may review proofs; customers may access only their own order/deposit proofs.
@@ -22,7 +22,7 @@ See [private proof storage migration plan](private-proof-storage-migration.md) f
 - [ ] Validate actual file signatures (JPEG/PNG/WebP), enforce the 5 MiB limit, generate opaque random object keys, and set safe response headers.
 - [ ] Support both order payment proofs and wallet-deposit proofs; do not migrate only one proof route.
 - [ ] Keep the 15-day retention policy for reviewed wallet deposits and non-Pending order proofs; exclude Pending records from both cleanup paths. Deposit age is measured from review time (falling back to creation time); order age is measured from order creation.
-- [ ] Make cleanup idempotent and retryable; do not clear a database reference until object deletion has succeeded or the object is confirmed absent.
+- [x] Implement the PostgreSQL deletion outbox for the current local-file backend: commit the deletion intent and clear the reference transactionally, then unlink with retry handling. [ ] Extend and fault-test the worker for R2 object deletion, provider timeouts, and restart recovery before switching storage.
 - [ ] Plan and verify a one-time migration for any existing proof files before enabling object-storage-only reads.
 - [ ] Test upload, owner/admin authorization, cross-customer denial, missing objects, provider timeouts, cleanup retries, and redeploy persistence in staging.
 
