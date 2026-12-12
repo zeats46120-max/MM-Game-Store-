@@ -1,0 +1,72 @@
+stages:
+  - test
+
+default:
+  image: node:22-bookworm
+  cache:
+    key:
+      files:
+        - package-lock.json
+    paths:
+      - .npm/
+
+website-syntax:
+  stage: test
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH'
+  script:
+    - npm ci --cache .npm --prefer-offline
+    - node --check server.pg.js
+    - node --check scripts/health-smoke-check.js
+    - node --check supplier-outbox-worker.js
+    - node --check order-refunds.js
+    - node --check supplier-worker.pg.js
+    - node --check referral-rewards.js
+    - node --check suppliers/packetup-client.js
+    - node --check suppliers/packetup-webhook.js
+    - node --check suppliers/packetup-webhook-processor.js
+    - node --check suppliers/packetup-webhook-inbox.js
+    - npm test
+    - |
+      node <<'NODE'
+      const fs = require('node:fs');
+      const vm = require('node:vm');
+      for (const file of ['public/index.html', 'public/admin.html']) {
+        const html = fs.readFileSync(file, 'utf8');
+        const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
+        if (!scripts.length) throw new Error('No inline scripts found in ' + file);
+        scripts.forEach((match, index) => {
+          new vm.Script(match[1], { filename: file + '#script-' + (index + 1) });
+        });
+        console.log('Syntax OK: ' + file + ' (' + scripts.length + ' script block(s))');
+      }
+      NODE
+
+postgres-integration:
+  stage: test
+  services:
+    - name: postgres:16
+      alias: postgres
+  variables:
+    POSTGRES_USER: mmgs_test
+    POSTGRES_PASSWORD: mmgs_test_password
+    POSTGRES_DB: mmgs_test
+    TEST_DATABASE_URL: postgresql://mmgs_test:mmgs_test_password@postgres:5432/mmgs_test
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH'
+  script:
+    - npm ci --cache .npm --prefer-offline
+    - node --test tests/postgres-transactions.test.js
+    - node --test tests/wallet-withdrawals.api.test.js
+    - node --test tests/wallet-deposits.api.test.js
+    - node --test tests/wallet-migrations.integration.test.js
+    - node --test tests/wallet-proof-retention.test.js
+    - node --test tests/customer-order-idempotency.integration.test.js
+    - node --test tests/order-refund-ledger.integration.test.js
+    - node --test tests/supplier-failure-refund.integration.test.js
+    - node --test tests/packetup-webhook-processor-postgres.integration.test.js
+    - node --test tests/packetup-webhook-inbox-postgres.integration.test.js
+    - node --test tests/supplier-outbox-postgres.integration.test.js
+    - node --test tests/session-auth.integration.test.js
