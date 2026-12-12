@@ -60,6 +60,28 @@ test("local proof storage writes private opaque files and supports get, head, an
   }
 });
 
+test("legacy extensionless Multer proof filenames remain readable and deletable", async () => {
+  const uploadDir = await fs.mkdtemp(path.join(os.tmpdir(), "mmgs-proof-legacy-"));
+  const legacyName = "f".repeat(48);
+  try {
+    await fs.writeFile(path.join(uploadDir, legacyName), jpeg, { mode: 0o600 });
+    const storage = createLocalProofStorage({ uploadDir });
+    assert.deepEqual(parseProofReference(legacyName), { driver: "local", key: legacyName });
+    const head = await storage.head(legacyName);
+    assert.equal(head.exists, true);
+    assert.equal(head.contentType, "image/jpeg");
+    const proof = await storage.get(legacyName);
+    assert.equal(proof.contentType, "image/jpeg");
+    const chunks = [];
+    for await (const chunk of proof.body) chunks.push(chunk);
+    assert.deepEqual(Buffer.concat(chunks), jpeg);
+    await storage.deleteReference(legacyName);
+    await assert.rejects(fs.access(path.join(uploadDir, legacyName)));
+  } finally {
+    await fs.rm(uploadDir, { recursive: true, force: true });
+  }
+});
+
 test("local proof storage rejects mismatched signatures, spoofed sizes, and unsafe references", async () => {
   const uploadDir = await fs.mkdtemp(path.join(os.tmpdir(), "mmgs-proof-storage-"));
   try {
