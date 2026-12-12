@@ -65,6 +65,11 @@ function fakePool(rows, { failReferenceUpdate = false } = {}) {
         const row = outbox.find(item => !item.retry);
         return { rows: row ? [row] : [], rowCount: row ? 1 : 0 };
       }
+      if (query.startsWith("UPDATE proof_deletion_outbox SET next_attempt_at=")) {
+        const row = outbox.find(item => String(item.id) === String(values[0]));
+        if (row) row.retry = true;
+        return { rowCount: row ? 1 : 0, rows: [] };
+      }
       if (query.startsWith("DELETE FROM proof_deletion_outbox")) {
         const index = outbox.findIndex(row => String(row.id) === String(values[0]));
         if (index >= 0) outbox.splice(index, 1);
@@ -88,7 +93,21 @@ function fakePool(rows, { failReferenceUpdate = false } = {}) {
     pending,
     outbox,
     async connect() { return client; },
-    async query(sql) { calls.push({ sql: String(sql).trim(), values: [] }); return { rowCount: 1, rows: [] }; }
+    async query(sql, values = []) {
+      const query = String(sql).trim();
+      calls.push({ sql: query, values });
+      if (query.startsWith("DELETE FROM proof_deletion_outbox")) {
+        const index = outbox.findIndex(row => String(row.id) === String(values[0]) && row.storage_ref === values[1]);
+        if (index >= 0) outbox.splice(index, 1);
+        return { rowCount: index >= 0 ? 1 : 0, rows: [] };
+      }
+      if (query.startsWith("UPDATE proof_deletion_outbox SET attempts=")) {
+        const row = outbox.find(item => String(item.id) === String(values[0]));
+        if (row) { row.attempts++; row.last_error_code = values[1]; row.retry = true; }
+        return { rowCount: row ? 1 : 0, rows: [] };
+      }
+      return { rowCount: 1, rows: [] };
+    }
   };
 }
 

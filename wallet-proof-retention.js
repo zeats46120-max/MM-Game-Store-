@@ -73,70 +73,68 @@ async function drainProofDeletionOutbox(pool, uploadDir, {
   if (!Number.isSafeInteger(batchSize) || batchSize < 1 || batchSize > 1000) {
     throw new TypeError("Invalid outbox batch size");
   }
-
-  const client = await pool.connect();
   let deleted = 0;
   let failed = 0;
   let processed = 0;
-  try {
-    while (processed < batchSize) {
+  while (processed < batchSize) {
+    const client = await pool.connect();
+    let row = null;
+    try {
       await client.query("BEGIN");
-      try {
-        const result = await client.query(
-          "SELECT id,source_table,source_record_id,storage_ref " +
-          "FROM proof_deletion_outbox WHERE next_attempt_at <= NOW() ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED"
-        );
-        if (!result.rowCount) {
-          await client.query("COMMIT");
-          break;
-        }
-
-        const row = result.rows[0];
-        try {
-          if (!ALLOWED_TABLES.has(row.source_table)) {
-            const error = new Error("Invalid proof deletion source table");
-            error.code = "UNSAFE_REFERENCE";
-            throw error;
-          }
-          if (storage) {
-            await storage.deleteReference(row.storage_ref);
-          } else {
-            const filename = validateLocalProofReference(
-              row.storage_ref, row.source_table, row.source_record_id
-            );
-            try {
-              await fs.promises.unlink(path.join(uploadDir, filename));
-            } catch (error) {
-              if (error.code !== "ENOENT") throw error;
-            }
-          }
-
-          await client.query("DELETE FROM proof_deletion_outbox WHERE id=$1", [row.id]);
-          await client.query("COMMIT");
-          deleted++;
-        } catch (error) {
-          const code = String(error.code || "DELETE_FAILED").slice(0, 64);
-          await client.query(
-            "UPDATE proof_deletion_outbox SET attempts=attempts+1,last_error_code=$2,next_attempt_at=NOW()+INTERVAL '15 minutes' WHERE id=$1",
-            [row.id, code]
-          );
-          await client.query("COMMIT");
-          failed++;
-          logger.error?.("Proof deletion deferred for retry:", {
-            source: row.source_table,
-            errorCode: code
-          });
-        }
-        processed++;
-      } catch (error) {
-        try { await client.query("ROLLBACK"); } catch (_) {}
+      const result = await client.query(
+        "SELECT id,source_table,source_record_id,storage_ref " +
+        "FROM proof_deletion_outbox WHERE next_attempt_at <= NOW() ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED"
+      );
+      if (!result.rowCount) {
+        await client.query("COMMIT");
+        break;
+      }
+      row = result.rows[0];
+      await client.query(
+        "UPDATE proof_deletion_outbox SET next_attempt_at=NOW()+make_interval(mins => 15) WHERE id=$1",
+        [row.id]
+      );
+      await client.query("COMMIT");
+    } catch (error) {
+      try { await client.query("ROLLBACK"); } catch (_) {}
+      throw error;
+    } finally {
+      client.release();
+    }
+    if (!row) break;
+    try {
+      if (!ALLOWED_TABLES.has(row.source_table)) {
+        const error = new Error("Invalid proof deletion source table");
+        error.code = "UNSAFE_REFERENCE";
         throw error;
       }
+      if (storage) {
+        await storage.deleteReference(row.storage_ref);
+      } else {
+        const filename = validateLocalProofReference(row.storage_ref, row.source_table, row.source_record_id);
+        try { await fs.promises.unlink(path.join(uploadDir, filename)); }
+        catch (error) { if (error.code !== "ENOENT") throw error; }
+      }
+      await pool.query("DELETE FROM proof_deletion_outbox WHERE id=$1 AND storage_ref=$2", [row.id, row.storage_ref]);
+      deleted++;
+    } catch (error) {
+      const code = String(error.code || "DELETE_FAILED").slice(0, 64);
+      try {
+        await pool.query(
+          "UPDATE proof_deletion_outbox SET attempts=attempts+1,last_error_code=$2,next_attempt_at=NOW()+make_interval(mins => 15) WHERE id=$1",
+          [row.id, code]
+        );
+      } catch (updateError) {
+        logger.error?.("Proof deletion retry metadata update failed:", {
+          source: row.source_table, errorCode: String(updateError.code || "OUTBOX_UPDATE_FAILED").slice(0, 64)
+        });
+      }
+      failed++;
+      logger.error?.("Proof deletion deferred for retry:", { source: row.source_table, errorCode: code });
     }
-    return { deleted, failed, processed };
-  } finally {
-    client.release();
+    processed++;
   }
+  return { deleted, failed, processed };
 }
 
 async function cleanupExpiredProofRows(pool, uploadDir, {
