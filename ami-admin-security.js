@@ -40,10 +40,14 @@ function createAmiAdminGuard({ enabled = false, allowedUsernames = [] } = {}) {
  * AMI_ADMIN_USERNAMES is a comma-separated exact-match allowlist.
  */
 function createAmiAdminGuardFromEnv(env = process.env) {
-  const enabled = env && env.AMI_ADMIN_ENABLED === "true";
   const allowedUsernames = env && typeof env.AMI_ADMIN_USERNAMES === "string"
     ? env.AMI_ADMIN_USERNAMES.split(",").map(value => value.trim()).filter(Boolean)
     : [];
+  const enabled = Boolean(
+    env &&
+    env.AMI_ADMIN_ENABLED === "true" &&
+    allowedUsernames.length > 0
+  );
 
   return createAmiAdminGuard({ enabled, allowedUsernames });
 }
