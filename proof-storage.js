@@ -82,27 +82,31 @@ function createLocalProofStorage({ uploadDir }) {
     },
     async get(reference) {
       const filePath = localPath(reference);
-      let stat;
-      try { stat = await fs.promises.stat(filePath); }
+      let body;
+      try { body = await fs.promises.readFile(filePath); }
       catch (error) {
         if (error.code === "ENOENT") throw proofError("Proof not found", "PROOF_NOT_FOUND");
         throw error;
       }
-      if (!stat.isFile()) throw proofError("Proof not found", "PROOF_NOT_FOUND");
-      const extension = path.extname(filePath).toLowerCase();
-      const contentType = Object.keys(MIME_EXTENSIONS).find(type => MIME_EXTENSIONS[type] === extension);
-      if (!contentType) throw proofError("Unsupported stored proof type", "UNSAFE_REFERENCE");
-      return { body: fs.createReadStream(filePath), contentType, contentLength: stat.size };
+      if (!body.length || body.length > MAX_PROOF_BYTES) {
+        throw proofError("Stored proof size is invalid", "INVALID_STORED_SIZE");
+      }
+      // Historical Multer uploads used 48-hex filenames without extensions.
+      // Detect their actual image type rather than guessing from the filename.
+      const contentType = detectProofType(body);
+      if (!contentType) throw proofError("Stored proof signature is invalid", "INVALID_STORED_METADATA");
+      return { body: require("node:stream").Readable.from(body), contentType, contentLength: body.length };
     },
     async head(reference) {
       const filePath = localPath(reference);
-      let stat;
-      try { stat = await fs.promises.stat(filePath); }
+      let body;
+      try { body = await fs.promises.readFile(filePath); }
       catch (error) {
         if (error.code === "ENOENT") return { exists: false };
         throw error;
       }
-      return { exists: stat.isFile(), contentLength: stat.size };
+      const contentType = detectProofType(body);
+      return { exists: Boolean(contentType), contentLength: body.length, contentType };
     },
     async delete(reference) {
       const filePath = localPath(reference);
