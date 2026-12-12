@@ -1,0 +1,28 @@
+name: AMI Admin security tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feat/ami-admin-control-center-foundation]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ami-admin-security:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check authorization module syntax
+        run: node --check ami-admin-security.js
+      - name: Check authorization test syntax
+        run: node --check tests/ami-admin-security.test.js
+      - name: Run focused authorization tests
+        run: node --test tests/ami-admin-security.test.js
