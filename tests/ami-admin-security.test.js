@@ -71,7 +71,7 @@ test("enabled guard rejects missing or non-string usernames", () => {
   });
   for (const adminUsername of [undefined, null, "", 123]) {
     const result = invoke(guard, { admin: true, adminUsername });
-    assert.equal(result.status, 403);
+    assert.equal(result.status, 404);
     assert.equal(result.nextCalled, false);
   }
 });
