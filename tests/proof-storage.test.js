@@ -46,7 +46,7 @@ test("local proof storage writes private opaque files and supports get, head, an
     });
     assert.match(saved.reference, /^[a-f0-9]{48}\.jpg$/);
     assert.equal((await fs.stat(path.join(uploadDir, saved.reference))).mode & 0o777, 0o600);
-    assert.deepEqual(await storage.head(saved.reference), { exists: true, contentLength: jpeg.length });
+    assert.deepEqual(await storage.head(saved.reference), { exists: true, contentLength: jpeg.length, contentType: "image/jpeg" });
     const result = await storage.get(saved.reference);
     assert.equal(result.contentType, "image/jpeg");
     const chunks = [];
