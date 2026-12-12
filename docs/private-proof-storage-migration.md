@@ -39,7 +39,15 @@ The migration branch now implements a durable PostgreSQL deletion outbox for the
 - If unlink fails, the outbox item remains with retry metadata. If the process stops after unlink but before removing the outbox item, a retry treats the already-absent file as success.
 - The branch includes unit and PostgreSQL integration coverage for transactional enqueue, failed reference updates, failed deletes, and retry after an already-completed unlink.
 
-This closes the previously documented unlink-before-database-commit crash window for the local backend. It does **not** implement R2 deletion or prove provider-timeout/restart behavior for an object-storage backend. The outbox worker must be extended to dispatch by storage reference/backend before R2 mode can be enabled.
+This closes the previously documented unlink-before-database-commit crash window for the local backend.
+
+The migration branch now also contains an initial provider-neutral adapter layer:
+
+- Strictly parses legacy local references and versioned `s3:v1:proofs/v1/<random-key>` references; arbitrary URLs, traversal, malformed prefixes, and unexpected extensions are rejected.
+- Provides local and S3-compatible adapter contracts for private put/get/head/delete operations. The S3 adapter receives an injected SDK client/command set, so the repository does not yet include or load an AWS SDK dependency.
+- Allows the retention outbox to dispatch deletion through an injected storage router. Unit tests cover S3 reference dispatch and a failed provider delete remaining retryable.
+
+This is groundwork, not an application integration. `server.pg.js` still uses Multer/local files for uploads and local `sendFile` for downloads; the adapters are not wired into those routes, the scheduler is not configured with a storage router, and no R2 credentials or SDK client are loaded. The current outbox worker also performs the backend delete while holding its PostgreSQL row transaction/lock; before production use, add bounded SDK timeouts and a claim/lease design so a slow provider cannot hold a database transaction open indefinitely. Provider timeout/restart recovery, authenticated route integration, existing-file migration, and staging rollback remain unproven. Do not enable R2 mode.
 
 Owner setup update: the private bucket `mm-game-store-private-proofs` has been created in Cloudflare R2 and a scoped R2 API token has been generated. Keep its credentials private; never put them in GitLab or chat. Bucket creation does not mean the application is connected.
 

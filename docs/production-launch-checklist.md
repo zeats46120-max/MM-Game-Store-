@@ -22,7 +22,10 @@ See [private proof storage migration plan](private-proof-storage-migration.md) f
 - [ ] Validate actual file signatures (JPEG/PNG/WebP), enforce the 5 MiB limit, generate opaque random object keys, and set safe response headers.
 - [ ] Support both order payment proofs and wallet-deposit proofs; do not migrate only one proof route.
 - [ ] Keep the 15-day retention policy for reviewed wallet deposits and non-Pending order proofs; exclude Pending records from both cleanup paths. Deposit age is measured from review time (falling back to creation time); order age is measured from order creation.
-- [x] Implement the PostgreSQL deletion outbox for the current local-file backend: commit the deletion intent and clear the reference transactionally, then unlink with retry handling. [ ] Extend and fault-test the worker for R2 object deletion, provider timeouts, and restart recovery before switching storage.
+- [x] Implement the PostgreSQL deletion outbox for the current local-file backend: commit the deletion intent and clear the reference transactionally, then unlink with retry handling.
+- [x] Add initial provider-neutral local/S3 adapter contracts, strict versioned object references, and injected backend dispatch for outbox deletion; unit tests cover S3 dispatch and retry after a provider delete failure.
+- [ ] Add the AWS SDK dependency and secure R2 client configuration; wire both proof routes and the cleanup scheduler to the storage router. Add bounded provider timeouts and a claim/lease worker design before enabling remote deletes.
+- [ ] Fault-test provider timeout, process restart/recovery, authenticated upload/download, and staging rollback before switching storage.
 - [ ] Plan and verify a one-time migration for any existing proof files before enabling object-storage-only reads.
 - [ ] Test upload, owner/admin authorization, cross-customer denial, missing objects, provider timeouts, cleanup retries, and redeploy persistence in staging.
 
