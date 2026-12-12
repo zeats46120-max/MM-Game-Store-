@@ -62,9 +62,8 @@ function validateProofReference(value, table, id) {
 }
 
 /**
- * Drain durable deletion intents. The outbox row remains until unlink succeeds
- * or the file is already absent. A crash after unlink is safe: the retry sees
- * ENOENT and removes the same outbox row.
+ * Drain durable deletion intents. The outbox row remains until the selected
+ * backend confirms deletion. Local ENOENT is treated as successful deletion.
  */
 async function drainProofDeletionOutbox(pool, uploadDir, {
   batchSize = CLEANUP_BATCH_SIZE,
@@ -144,7 +143,8 @@ async function cleanupExpiredProofRows(pool, uploadDir, {
   table,
   ageExpression,
   batchSize = CLEANUP_BATCH_SIZE,
-  logger = console
+  logger = console,
+  storage = null
 }) {
   if (!ALLOWED_TABLES.has(table)) throw new TypeError("Invalid proof table");
   if (!Number.isSafeInteger(batchSize) || batchSize < 1 || batchSize > 1000) {
