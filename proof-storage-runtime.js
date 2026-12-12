@@ -24,8 +24,9 @@ function createProofStorageRuntime({ uploadDir, env = process.env }) {
   let parsedEndpoint;
   try { parsedEndpoint = new URL(endpoint); } catch (_) {}
   if (!parsedEndpoint || parsedEndpoint.protocol !== "https:" ||
-      !parsedEndpoint.hostname || !bucket || !region ||
-      !accessKeyId || !secretAccessKey) {
+      !parsedEndpoint.hostname || parsedEndpoint.username || parsedEndpoint.password ||
+      parsedEndpoint.pathname !== "/" || parsedEndpoint.search || parsedEndpoint.hash ||
+      !bucket || !region || !accessKeyId || !secretAccessKey) {
     const error = new Error("S3 proof storage configuration is incomplete or invalid");
     error.code = "PROOF_STORAGE_CONFIG_INVALID";
     throw error;
