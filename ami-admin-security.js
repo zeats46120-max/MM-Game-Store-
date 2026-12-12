@@ -34,4 +34,18 @@ function createAmiAdminGuard({ enabled = false, allowedUsernames = [] } = {}) {
   };
 }
 
-module.exports = { createAmiAdminGuard };
+/**
+ * Build the guard from explicit environment configuration.
+ * AMI_ADMIN_ENABLED must be exactly "true".
+ * AMI_ADMIN_USERNAMES is a comma-separated exact-match allowlist.
+ */
+function createAmiAdminGuardFromEnv(env = process.env) {
+  const enabled = env && env.AMI_ADMIN_ENABLED === "true";
+  const allowedUsernames = env && typeof env.AMI_ADMIN_USERNAMES === "string"
+    ? env.AMI_ADMIN_USERNAMES.split(",").map(value => value.trim()).filter(Boolean)
+    : [];
+
+  return createAmiAdminGuard({ enabled, allowedUsernames });
+}
+
+module.exports = { createAmiAdminGuard, createAmiAdminGuardFromEnv };
