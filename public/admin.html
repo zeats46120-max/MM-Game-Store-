@@ -2283,13 +2283,13 @@ let ownerControlRefreshTimer=null;
 let ownerControlConnecting=false;
 async function connectOwnerControlCenter(){
  if(ownerControlConnecting)return;
- ownerControlConnecting=true;
  const button=$('ownerBridgeConnect');
  const status=$('ownerServerStatus');
  const message=$('ownerBridgeMessage');
  const queue=$('ownerApprovalQueue');
  const recovery=$('ownerRecoveryHistory');
  if(!button||!status||!message||!queue||!recovery)return;
+ ownerControlConnecting=true;
  button.disabled=true;
  status.textContent='Connecting…';
  message.textContent='Admin Session နှင့် Local Bridge ကို စစ်ဆေးနေသည်…';
