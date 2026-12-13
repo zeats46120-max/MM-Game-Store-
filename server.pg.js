@@ -3128,7 +3128,28 @@ app.get("/admin",(q,s)=>{
   s.sendFile(path.join(__dirname,"public","admin.html"));
 });
 
+async function runBaseSchemaMigration(){
+  const sql=fs.readFileSync(
+    path.join(__dirname,"migrations","0001_base_schema.sql"),
+    "utf8"
+  );
+  const client=await pool.connect();
+  try{
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(74123, 1)");
+    await client.query(sql);
+    await client.query("COMMIT");
+    console.log("BASE DATABASE SCHEMA: READY");
+  }catch(e){
+    await client.query("ROLLBACK").catch(()=>{});
+    throw e;
+  }finally{
+    client.release();
+  }
+}
+
 async function start(){
+  await runBaseSchemaMigration();
   await pool.query("SELECT 1");
 
   await pool.query(`
