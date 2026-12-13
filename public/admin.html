@@ -560,10 +560,10 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
  </div>
  <div class="owner-tab-panel hidden" id="ownerTabApprovals">
   <article class="owner-app-card">
-   <div class="owner-card-heading"><span class="owner-card-icon">📥</span><div><h3>Approval Queue</h3><p>Owner approval request များကို ဖတ်ရှုစစ်ဆေးရန်</p></div></div>
+   <div class="owner-card-heading"><span class="owner-card-icon">📥</span><div><h3>Approval Queue</h3><p>Owner approval request များကို ရွေးချယ်ကြည့်ရှုစစ်ဆေးရန်</p></div></div>
    <div id="ownerApprovalQueue" class="owner-data-list empty-status">ချိတ်ဆက်ပြီးမှ Request များကို ဖတ်ရှုနိုင်ပါမည်။</div>
-   <div class="owner-disabled-actions"><button type="button" disabled>Approve · Disabled</button><button type="button" disabled>Reject · Disabled</button></div>
-   <small class="owner-readonly-hint">ဤ UI သည် Read-only ဖြစ်သည်။ Approve / Reject မလုပ်နိုင်ပါ။</small>
+   <a class="owner-connect-button" href="http://127.0.0.1:41738/" target="_blank" rel="noopener noreferrer" style="display:block;text-align:center;text-decoration:none">Open Secure Local Approval Inbox <span>→</span></a>
+   <small class="owner-readonly-hint">Local Inbox ကိုဖွင့်ပြီး Termux မှာပြထားတဲ့ Access Code ဖြင့် အတည်ပြုပါ။ Request တစ်ခုချင်းစီကိုသာ Approve / Reject လုပ်နိုင်ပါသည်။</small>
   </article>
  </div>
  <div class="owner-tab-panel hidden" id="ownerTabHistory">
@@ -2312,7 +2312,7 @@ async function connectOwnerControlCenter(){
   const cp=checkpointData.checkpoint;
   const rec=recoveryData.recoveryRecord;
   recovery.innerHTML='<p>Checkpoint v'+esc(cp.version)+' · Sequence '+esc(cp.sequence)+'</p><p>Digest: <code>'+esc(cp.digest)+'</code></p>'+(rec?'<p>နောက်ဆုံး consumed Approval: '+esc(rec.approvalId)+'</p><p>ယခင် Sequence: '+esc(rec.previousCheckpoint.sequence)+' → လက်ရှိ Sequence: '+esc(rec.checkpoint.sequence)+'</p>':'<p>Recovery Record မရှိသေးပါ။ (ပုံမှန်အခြေအနေ)</p>')+(approvalData.truncated?'<p>နောက်ဆုံး Request ၅၀ ခုသာ ပြထားသည်။</p>':'');
-  message.textContent='Owner Server ချိတ်ဆက်မှု အောင်မြင်သည်။ ဤစာမျက်နှာသည် Read-only ဖြစ်ပြီး Approve/Reject မလုပ်နိုင်ပါ။';
+  message.textContent='Owner Server ချိတ်ဆက်မှု အောင်မြင်သည်။ Request များကို ဒီစာမျက်နှာတွင်ဖတ်ရှုပြီး Local Approval Inbox မှသာ Owner Access Code ဖြင့် ဆုံးဖြတ်ပါ။';
  }catch(error){
   status.textContent='Not Connected';
   status.style.color='var(--gold)';
