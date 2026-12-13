@@ -29,3 +29,13 @@ test("admin wallet contains a withdrawal review queue",()=>{
  assert.match(html,/id="adminWalletWithdrawals"/);
  assert.match(html,/reviewWalletWithdrawal/);
 });
+
+test("canceling withdrawal confirmation does not leave submit disabled",()=>{
+ const html=fs.readFileSync(path.join(__dirname,"..","public/index.html"),"utf8");
+ const start=html.indexOf("$('walletWithdrawForm').onsubmit");
+ const end=html.indexOf("\n\n\ndocument.querySelectorAll('[data-wallet-amount]')",start);
+ assert.ok(start>=0&&end>start,"expected withdrawal submit handler");
+ const handler=html.slice(start,end);
+ assert.ok(handler.indexOf("if(!confirm(")<handler.indexOf("submitButton.disabled=true"),
+   "confirmation must happen before disabling the submit button");
+});
