@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
+const { compensateProofUpload, ORPHAN_PROOF_RECORD_ID } = require("../proof-upload-compensation");
 const {
   cleanupExpiredDepositProofs,
   cleanupExpiredOrderProofs,
@@ -329,6 +330,44 @@ if (!databaseUrl) {
       finally { await adminPool.end(); }
     }
     if (integrationDir) await fs.rm(integrationDir, { recursive: true, force: true });
+  });
+
+  test("PostgreSQL drains an orphan proof compensation intent using the reserved sentinel", async () => {
+    const reference = "s3:v1:proofs/v1/" + "c".repeat(48) + ".jpg";
+    const failedStorage = {
+      async deleteReference() {
+        const error = new Error("injected provider timeout");
+        error.code = "ETIMEDOUT";
+        throw error;
+      }
+    };
+    const queued = await compensateProofUpload({
+      storage: failedStorage,
+      pool: appPool,
+      reference,
+      logger: { error() {} }
+    });
+    assert.deepEqual(queued, { status: "queued" });
+
+    const inserted = await appPool.query(
+      "SELECT source_table,source_record_id,storage_ref FROM proof_deletion_outbox WHERE storage_ref=$1",
+      [reference]
+    );
+    assert.equal(inserted.rowCount, 1);
+    assert.equal(inserted.rows[0].source_table, "wallet_deposits");
+    assert.equal(String(inserted.rows[0].source_record_id), String(ORPHAN_PROOF_RECORD_ID));
+
+    const deleted = [];
+    const drained = await drainProofDeletionOutbox(appPool, integrationDir, {
+      storage: { async deleteReference(value) { deleted.push(value); } }
+    });
+    assert.deepEqual(drained, { deleted: 1, failed: 0, processed: 1 });
+    assert.deepEqual(deleted, [reference]);
+    const remaining = await appPool.query(
+      "SELECT count(*)::int AS count FROM proof_deletion_outbox WHERE storage_ref=$1",
+      [reference]
+    );
+    assert.equal(remaining.rows[0].count, 0);
   });
 
   test("PostgreSQL proof outbox migration is repeatable and has retry metadata", async () => {
