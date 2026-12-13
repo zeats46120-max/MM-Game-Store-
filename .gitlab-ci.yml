@@ -49,7 +49,6 @@ postgres-integration:
   stage: test
   services:
     - name: postgres:16
-      alias: postgres
   variables:
     POSTGRES_USER: mmgs_test
     POSTGRES_PASSWORD: mmgs_test_password
