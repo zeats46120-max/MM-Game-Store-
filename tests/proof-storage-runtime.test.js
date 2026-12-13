@@ -8,7 +8,8 @@ const { createProofStorageRuntime } = require("../proof-storage-runtime");
 
 test("proof storage runtime defaults to local without loading the S3 SDK", () => {
   const runtime = createProofStorageRuntime({
-    uploadDir: path.join(os.tmpdir(), "mmgs-proof-runtime")
+    uploadDir: path.join(os.tmpdir(), "mmgs-proof-runtime"),
+    env: {}
   });
   assert.equal(runtime.driver, "local");
   assert.equal(runtime.storage.driver, "local");
