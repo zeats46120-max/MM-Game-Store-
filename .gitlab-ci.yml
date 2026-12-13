@@ -90,3 +90,9 @@ proof-deletion-outbox-postgres-test:
   script:
     - npm ci
     - node --test tests/proof-deletion-outbox.test.js
+
+wallet-finance-unit-tests:
+  stage: test
+  script:
+    - npm ci
+    - npm run test:wallet-finance
