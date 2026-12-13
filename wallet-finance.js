@@ -84,7 +84,7 @@ async function reviewWithdrawal(pool,{withdrawalId,status,rejectionReason="",rev
 async function creditReferralRewards(client,{depositId,customerId,depositAmount}) {
   const chain=await client.query(
     `WITH RECURSIVE referral_chain(customer_id,level,path) AS (
-       SELECT referred_by_customer_id,1,ARRAY[customer_id,referred_by_customer_id]
+       SELECT referred_by_customer_id,1,ARRAY[id,referred_by_customer_id]
        FROM customers WHERE id=$1 AND referred_by_customer_id IS NOT NULL
        UNION ALL
        SELECT c.referred_by_customer_id,rc.level+1,rc.path||c.referred_by_customer_id

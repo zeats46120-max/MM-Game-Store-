@@ -128,3 +128,12 @@ test("referral rewards skip an ancestor if that deposit reward reference already
  assert.equal(credited[0][2],"REFERRAL:88:L2:12");
  assert.equal(credited[0][1],"300");
 });
+
+
+test("referral recursive CTE seeds its cycle path from the customers primary key",async()=>{
+  const {creditReferralRewards}=require("../wallet-finance");
+  let sql="";
+  await creditReferralRewards({query:async statement=>{sql=String(statement);return {rowCount:0,rows:[]};}},{depositId:1,customerId:2,depositAmount:"10000"});
+  assert.ok(sql.includes("ARRAY[id,referred_by_customer_id]"));
+  assert.ok(!sql.includes("ARRAY[customer_id,referred_by_customer_id]"));
+});
