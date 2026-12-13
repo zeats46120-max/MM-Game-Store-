@@ -1117,7 +1117,7 @@ app.patch("/api/admin/wallet/withdrawals/:id",admin,async(q,s)=>{
     return s.status(400).json({error:"Reject လုပ်ရသည့်အကြောင်းရင်း ထည့်ပါ။"});
   }
   try{
-    const result=await reviewWithdrawal(pool,{withdrawalId:id,status,rejectionReason:reason,reviewedBy:"admin"});
+    const result=await reviewWithdrawal(pool,{withdrawalId:id,status,rejectionReason:reason,reviewedBy:String(q.session.adminUsername||"admin").slice(0,64)});
     s.json({ok:true,...result});
   }catch(e){
     if(e.code==="WITHDRAWAL_NOT_FOUND")return s.status(404).json({error:"Withdrawal မတွေ့ပါ။"});

@@ -1843,8 +1843,11 @@ function updateWithdrawalFeePreview(){
 $('#walletWithdrawForm [name="amount"]').addEventListener('input',updateWithdrawalFeePreview);
 $('walletWithdrawForm').onsubmit=async event=>{
  event.preventDefault();
- const form=event.target,amount=Number(form.elements.amount.value);
+ const form=event.target,submitButton=form.querySelector('button[type="submit"]'),amount=Number(form.elements.amount.value);
  if(!Number.isSafeInteger(amount)||amount<1){$('withdrawalMessage').textContent='မှန်ကန်သော ပမာဏထည့်ပါ။';return;}
+ if(submitButton.disabled)return;
+ submitButton.disabled=true;
+ submitButton.textContent='တင်နေပါသည်…';
  const fee=Number((BigInt(String(form.elements.amount.value))*5n+99n)/100n);
  if(!confirm('ထုတ်ယူမည့်ပမာဏ '+amount.toLocaleString()+' MMK + Fee '+fee.toLocaleString()+' MMK = စုစုပေါင်း '+(amount+fee).toLocaleString()+' MMK ကို Wallet မှ ယာယီထိန်းမည်။ ဆက်လုပ်မလား?'))return;
  try{
@@ -1854,7 +1857,7 @@ $('walletWithdrawForm').onsubmit=async event=>{
   if(!response.ok)throw Error(data.error||'Withdrawal request မအောင်မြင်ပါ။');
   $('withdrawalMessage').textContent='Withdrawal #'+data.withdrawalId+' တင်ပြီးပါပြီ။ Admin စစ်ဆေးရန် စောင့်ပါ။';
   form.reset();updateWithdrawalFeePreview();await loadWallet();
- }catch(error){$('withdrawalMessage').textContent=error.message;}
+ }catch(error){$('withdrawalMessage').textContent=error.message;}finally{submitButton.disabled=false;submitButton.textContent='SUBMIT WITHDRAWAL / ငွေထုတ်တင်မည်';}
 };
 
 
