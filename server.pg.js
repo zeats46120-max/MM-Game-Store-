@@ -10,6 +10,7 @@ const fs=require("fs");
 const crypto=require("crypto");
 const {Pool}=require("pg");
 const {createProofStorageRuntime}=require("./proof-storage-runtime");
+const {compensateProofUpload}=require("./proof-upload-compensation");
 const {detectProofType}=require("./proof-storage");
 const {registerWalletWithdrawalRoutes}=require("./wallet-withdrawals");
 const {registerWalletDepositRoutes}=require("./wallet-deposits");
@@ -864,10 +865,9 @@ app.post("/api/customer/wallet/deposits",customer,uploadProof,async(q,s)=>{
   }catch(e){
     await discardUpload(q.file);
     if(proofReference){
-      try{await proofStorage.deleteReference(proofReference);}
-      catch(cleanupError){
-        console.error("Proof upload compensation deferred:",cleanupError.code||"DELETE_FAILED");
-      }
+      await compensateProofUpload({
+        storage:proofStorage,pool,reference:proofReference,logger:console
+      });
     }
     console.error("Deposit request failed:",e.code||e.message);
     s.status(500).json({error:"Deposit request failed"});
