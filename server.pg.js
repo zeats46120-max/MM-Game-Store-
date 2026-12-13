@@ -11,6 +11,8 @@ const path=require("path");
 const fs=require("fs");
 const crypto=require("crypto");
 const {Pool}=require("pg");
+const { createProofStorageRuntime }=require("./proof-storage-runtime");
+const { ensureProofDeletionOutboxSchema, processProofDeletionBatch }=require("./proof-deletion-outbox");
 
 if(!process.env.DATABASE_URL||!process.env.SESSION_SECRET){
   throw new Error("DATABASE_URL or SESSION_SECRET missing in .env");
@@ -3152,7 +3154,32 @@ async function runBaseSchemaMigration(){
 
 async function start(){
   await runBaseSchemaMigration();
+  await ensureProofDeletionOutboxSchema(pool);
   await pool.query("SELECT 1");
+
+  const proofStorageRuntime=createProofStorageRuntime({uploadDir});
+  let proofDeletionWorkerRunning=false;
+  const runProofDeletionWorker=async()=>{
+    if(proofDeletionWorkerRunning)return;
+    proofDeletionWorkerRunning=true;
+    try{
+      await processProofDeletionBatch({
+        pool,
+        storage:proofStorageRuntime.storage,
+        batchSize:10,
+        leaseSeconds:600,
+        maxAttempts:12
+      });
+    }catch(e){
+      const code=String(e?.code||"WORKER_FAILED").replace(/[^A-Za-z0-9_.-]/g,"_").slice(0,64);
+      console.error("Proof deletion worker failed:",code);
+    }finally{
+      proofDeletionWorkerRunning=false;
+    }
+  };
+  const proofDeletionWorkerTimer=setInterval(runProofDeletionWorker,60000);
+  proofDeletionWorkerTimer.unref();
+  await runProofDeletionWorker();
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS customer_daily_visits (

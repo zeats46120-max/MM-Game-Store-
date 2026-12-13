@@ -14,6 +14,7 @@ test("PostgreSQL outbox persists, claims, completes and dead-letters deletion jo
   const pool = new Pool({ connectionString, max: 2 });
   const suffix = require("node:crypto").randomBytes(24).toString("hex");
   const reference = "s3:v1:proofs/v1/" + suffix + ".jpg";
+  const deadRef = "s3:v1:proofs/v1/" + require("node:crypto").randomBytes(24).toString("hex") + ".png";
   try {
     await ensureProofDeletionOutboxSchema(pool);
     const inserted = await pool.query(
@@ -41,7 +42,6 @@ test("PostgreSQL outbox persists, claims, completes and dead-letters deletion jo
     assert.equal(Number(row.rows[0].attempts), 1);
     assert.ok(row.rows[0].completed_at);
 
-    const deadRef = "s3:v1:proofs/v1/" + require("node:crypto").randomBytes(24).toString("hex") + ".png";
     await pool.query(
       "INSERT INTO proof_deletion_outbox(source_table,source_record_id,storage_ref) VALUES('wallet_deposits',-1,$1)",
       [deadRef]
@@ -63,7 +63,7 @@ test("PostgreSQL outbox persists, claims, completes and dead-letters deletion jo
     assert.equal(JSON.stringify(dead.rows[0]).includes("provider response"), false);
   } finally {
     await pool.query("DELETE FROM proof_deletion_outbox WHERE storage_ref = ANY($1::text[])", [
-      [reference, "s3:v1:proofs/v1/" + suffix + ".png"]
+      [reference, deadRef]
     ]).catch(() => {});
     await pool.end();
   }
