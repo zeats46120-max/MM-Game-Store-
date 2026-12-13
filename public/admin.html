@@ -2300,8 +2300,12 @@ async function connectOwnerControlCenter(){
   const pending=requests.filter(item=>item.status==='pending').length;
   status.textContent='Connected · Read-only';
   status.style.color='var(--cyan)';
+  $('ownerHeroState').textContent='Connected';
+  $('ownerOverviewConnection').textContent='Connected · Read-only';
   $('ownerPendingCount').textContent=String(pending);
   $('ownerHistoryCount').textContent=String(approvalData.total);
+  $('ownerOverviewPending').textContent=String(pending)+' Pending';
+  $('ownerOverviewHistory').textContent=String(approvalData.total)+' Records';
   if(requests.length){
    queue.innerHTML=requests.map(item=>'<div class="item" style="margin:8px 0;padding:12px;border:1px solid var(--line);border-radius:10px"><strong>'+esc(item.action||'Owner Request')+'</strong><p style="margin:6px 0">'+esc(item.scope||'')+'</p><small>'+esc(item.status||'unknown')+' · '+esc(item.createdAt||'')+'</small></div>').join('');
   }else queue.textContent='Approval Request မရှိသေးပါ။';
@@ -2312,6 +2316,8 @@ async function connectOwnerControlCenter(){
  }catch(error){
   status.textContent='Not Connected';
   status.style.color='var(--gold)';
+  $('ownerHeroState').textContent='Not Connected';
+  $('ownerOverviewConnection').textContent='Not Connected';
   message.textContent=error.message||'Owner Server ချိတ်ဆက်မှု မအောင်မြင်ပါ။';
  }finally{
   button.disabled=false;
