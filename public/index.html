@@ -1329,7 +1329,7 @@ body:not(.light-theme) #walletSection #refreshWallet{
 <p class="note">Deposit နှင့် Referral Bonus လက်ကျန်ကို ထုတ်ယူနိုင်ပါသည်။ Withdrawal Fee 5% ကို သီးခြားတွက်ပြီး တင်သည့်အချိန်တွင် စုစုပေါင်းကို ယာယီထိန်းထားပါမည်။ Reject ဖြစ်ပါက ထိန်းထားသောငွေအပြည့် ပြန်ဝင်ပါမည်။</p>
 <form id="walletWithdrawForm">
 <label>ထုတ်ယူမည့်ပမာဏ (MMK)</label>
-<input name="amount" type="number" min="1" step="1" required placeholder="ဥပမာ - 10000">
+<input name="amount" type="number" min="5000" max="1000000" step="1" required placeholder="5,000 မှ 1,000,000 MMK">
 <div id="withdrawFeePreview" class="note" aria-live="polite">Fee 5%: 0 MMK · စုစုပေါင်းထိန်းမည့်ငွေ: 0 MMK</div>
 <label>ငွေလက်ခံမည့် ဖုန်းနံပါတ်</label>
 <input name="phone_number" type="tel" maxlength="30" required placeholder="KBZPay / WavePay ဖုန်းနံပါတ်">
@@ -1848,7 +1848,7 @@ $('walletWithdrawForm').onsubmit=async event=>{
  event.preventDefault();
   const form=event.target,submitButton=form.querySelector('button[type="submit"]');
   const rawAmount=String(form.elements.amount.value);
-  if(!/^[1-9][0-9]{0,11}$/.test(rawAmount)){$('withdrawalMessage').textContent='မှန်ကန်သော ပမာဏထည့်ပါ။';return;}
+  if(!/^[1-9][0-9]{0,6}$/.test(rawAmount)||BigInt(rawAmount)<5000n||BigInt(rawAmount)>1000000n){$('withdrawalMessage').textContent='ငွေထုတ်ပမာဏကို 5,000 မှ 1,000,000 MMK အတွင်း ထည့်ပါ။';return;}
   if(submitButton.disabled)return;
   const amountBigInt=BigInt(rawAmount),feeBigInt=(amountBigInt*5n+99n)/100n,totalBigInt=amountBigInt+feeBigInt;
   const amount=Number(amountBigInt),fee=Number(feeBigInt),total=Number(totalBigInt);

@@ -8,6 +8,9 @@ function calculateWithdrawal(amountInput) {
     const error=new Error("INVALID_WITHDRAWAL_AMOUNT"); error.code="INVALID_WITHDRAWAL_AMOUNT"; throw error;
   }
   const amount=BigInt(raw);
+  if(amount<5000n||amount>1000000n) {
+    const error=new Error("WITHDRAWAL_AMOUNT_OUT_OF_RANGE"); error.code="WITHDRAWAL_AMOUNT_OUT_OF_RANGE"; throw error;
+  }
   const fee=(amount*5n+99n)/100n;
   return {amount:amount.toString(),feeAmount:fee.toString(),heldAmount:(amount+fee).toString()};
 }

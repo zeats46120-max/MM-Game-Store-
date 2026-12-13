@@ -24,6 +24,12 @@ test("customer wallet contains the withdrawal form and fee breakdown",()=>{
  assert.match(html,/Level 1 — 1% · Level 2 — 0\.3% · Level 3 — 0\.15% · Level 4 — 0\.05%/);
 });
 
+test("withdrawal form enforces the 5,000 to 1,000,000 MMK range",()=>{
+ const html=fs.readFileSync(path.join(__dirname,"..","public/index.html"),"utf8");
+ assert.match(html,/<input name="amount" type="number" min="5000" max="1000000" step="1"/);
+ assert.match(html,/BigInt\(rawAmount\)<5000n\|\|BigInt\(rawAmount\)>1000000n/);
+});
+
 test("admin wallet contains a withdrawal review queue",()=>{
  const html=fs.readFileSync(path.join(__dirname,"..","public/admin.html"),"utf8");
  assert.match(html,/id="adminWalletWithdrawals"/);

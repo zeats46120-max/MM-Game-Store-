@@ -16,6 +16,17 @@ test("withdrawal fee rounds up to a whole MMK without undercharging",()=>{
   assert.deepEqual(calculateWithdrawal("10001"),{amount:"10001",feeAmount:"501",heldAmount:"10502"});
 });
 
+test("withdrawal accepts the inclusive 5,000 to 1,000,000 MMK limits",()=>{
+  assert.equal(calculateWithdrawal("5000").amount,"5000");
+  assert.equal(calculateWithdrawal("1000000").amount,"1000000");
+});
+
+test("withdrawal rejects amounts below 5,000 or above 1,000,000 MMK",()=>{
+  for(const value of ["4999","1000001"]) {
+    assert.throws(()=>calculateWithdrawal(value),e=>e.code==="WITHDRAWAL_AMOUNT_OUT_OF_RANGE");
+  }
+});
+
 test("withdrawal rejects zero, negative, fractional, unsafe and malformed amounts",()=>{
   for(const value of ["0","-1","1.5","abc","01","1000000000000",""]) {
     assert.throws(()=>calculateWithdrawal(value),e=>e.code==="INVALID_WITHDRAWAL_AMOUNT");

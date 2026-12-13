@@ -787,7 +787,7 @@ app.post("/api/customer/wallet/withdrawals",customer,customerLimiter,async(q,s)=
   const amount=String(q.body.amount??"");
   const phone=String(q.body.phone_number??"").trim();
   const account=String(q.body.account_name??"").trim();
-  if(!/^[1-9][0-9]{0,11}$/.test(amount)||!phone||phone.length>30||!/^[+0-9() -]{5,30}$/.test(phone)||!account||account.length>100){
+  if(!/^[1-9][0-9]{0,6}$/.test(amount)||BigInt(amount)<5000n||BigInt(amount)>1000000n||!phone||phone.length>30||!/^[+0-9() -]{5,30}$/.test(phone)||!account||account.length>100){
     return s.status(400).json({error:"ငွေထုတ်ပမာဏ၊ ဖုန်းနံပါတ် သို့မဟုတ် အကောင့်အမည် မမှန်ပါ။"});
   }
   try{
