@@ -175,3 +175,36 @@ test("storage router dispatches legacy and object references without exposing pr
   await storage.deleteReference(objectRef);
   assert.deepEqual(calls, [["local", localRef], ["s3", objectRef]]);
 });
+
+
+test("S3 proof downloads reject oversized, truncated, and signature-mismatched objects", async () => {
+  class PutObjectCommand { constructor(input) { this.input = input; } }
+  class GetObjectCommand { constructor(input) { this.input = input; } }
+  class HeadObjectCommand { constructor(input) { this.input = input; } }
+  class DeleteObjectCommand { constructor(input) { this.input = input; } }
+  const commands = { PutObjectCommand, GetObjectCommand, HeadObjectCommand, DeleteObjectCommand };
+  const reference = "s3:v1:proofs/v1/" + "f".repeat(48) + ".jpg";
+
+  async function makeStorage(result) {
+    return createS3ProofStorage({
+      client: { async send() { return result; } },
+      commands,
+      bucket: "private-proof-test"
+    });
+  }
+
+  const oversized = await makeStorage({
+    Body: jpeg, ContentType: "image/jpeg", ContentLength: 5 * 1024 * 1024 + 1
+  });
+  await assert.rejects(oversized.get(reference), { code: "INVALID_STORED_SIZE" });
+
+  const truncated = await makeStorage({
+    Body: jpeg, ContentType: "image/jpeg", ContentLength: jpeg.length + 1
+  });
+  await assert.rejects(truncated.get(reference), { code: "INVALID_STORED_SIZE" });
+
+  const spoofed = await makeStorage({
+    Body: Buffer.from("not a jpeg"), ContentType: "image/jpeg", ContentLength: 10
+  });
+  await assert.rejects(spoofed.get(reference), { code: "INVALID_STORED_METADATA" });
+});
