@@ -13,9 +13,8 @@ const crypto=require("crypto");
 const {Pool}=require("pg");
 const { createProofStorageRuntime }=require("./proof-storage-runtime");
 const { ensureProofDeletionOutboxSchema, ensureProofRetentionSchema, enqueueExpiredProofDeletions, processProofDeletionBatch }=require("./proof-deletion-outbox");
-const { findAuthorizedProofReference, streamPrivateProof }=require("./proof-http");
-const { compensateProofUpload }=require("./proof-upload-compensation");
-const { detectProofType }=require("./proof-storage");
+const { registerPrivateProofRoutes }=require("./proof-routes");
+const { createWalletDepositUploadHandler }=require("./proof-upload-handler");
 
 if(!process.env.DATABASE_URL||!process.env.SESSION_SECRET){
   throw new Error("DATABASE_URL or SESSION_SECRET missing in .env");
@@ -34,6 +33,7 @@ const pool=new Pool({
 const uploadDir=path.join(__dirname,"uploads");
 fs.mkdirSync(uploadDir,{recursive:true});
 let proofStorage=null;
+registerPrivateProofRoutes(app,{pool,getStorage:()=>proofStorage,logger:console});
 
 pool.on("error",e=>console.error("PostgreSQL pool error:",e.message));
 
@@ -700,29 +700,7 @@ app.get("/api/customer/rankings",customer,async(q,s)=>{
 });
 
 // Private payment proof access: admin or owning customer only
-app.get("/api/orders/:id/proof",async(q,s)=>{
-  try{
-    const id=Number(q.params.id);
-    if(!Number.isSafeInteger(id)||id<1){
-      return s.status(400).json({error:"Invalid order ID"});
-    }
-    const reference=await findAuthorizedProofReference({
-      pool,table:"orders",id,session:q.session
-    });
-    if(!proofStorage)throw new Error("Proof storage is not ready");
-    await streamPrivateProof(s,proofStorage,reference);
-  }catch(e){
-    const status=e.status||(
-      e.code==="PROOF_NOT_FOUND"||e.code==="PROOF_RESPONSE_INVALID"||
-      e.code==="INVALID_STORED_SIZE"||e.code==="INVALID_STORED_METADATA"?404:
-      e.code==="STORAGE_NOT_CONFIGURED"?503:500
-    );
-    if(!s.headersSent)s.status(status).json({
-      error:status===401?"Login လုပ်ပါ။":status===404?"Screenshot မတွေ့ပါ။":"Screenshot load failed"
-    });
-    if(status>=500)console.error("Order proof load failed:",String(e.code||"PROOF_LOAD_FAILED").slice(0,64));
-  }
-});
+
 
 // Secure payment proof upload
 function uploadProof(q,s,n){
@@ -739,11 +717,7 @@ function uploadProof(q,s,n){
   });
 }
 
-async function discardUpload(file){
-  if(file?.path){
-    try{await fs.promises.unlink(file.path);}catch(e){}
-  }
-}
+
 
 
 // Customer can view payment account details after login
@@ -808,91 +782,15 @@ app.get("/api/customer/wallet/transactions",customer,async(q,s)=>{
 });
 
 // Submit wallet deposit request
-app.post("/api/customer/wallet/deposits",customer,uploadProof,async(q,s)=>{
-  let storedReference=null;
-  let recordCreated=false;
-  try{
-    if(!q.file){
-      return s.status(400).json({error:"ငွေလွှဲ Screenshot တင်ပေးပါ။"});
-    }
-
-    const amount=Number(q.body.amount);
-    const payment=String(q.body.payment||"");
-    if(!Number.isSafeInteger(amount)||amount<5000||amount>1000000){
-      await discardUpload(q.file);
-      return s.status(400).json({error:"ငွေဖြည့်ပမာဏသည် 5,000 မှ 1,000,000 MMK အတွင်း ဖြစ်ရပါမည်။"});
-    }
-    if(!["KBZPay","WavePay"].includes(payment)){
-      await discardUpload(q.file);
-      return s.status(400).json({error:"KBZPay သို့မဟုတ် WavePay ရွေးပါ။"});
-    }
-    if(!proofStorage)throw new Error("Proof storage is not ready");
-
-    const body=await fs.promises.readFile(q.file.path);
-    const contentType=detectProofType(body);
-    if(!contentType){
-      await discardUpload(q.file);
-      return s.status(400).json({error:"JPG, PNG သို့မဟုတ် WEBP ပုံအစစ်ကိုသာ တင်နိုင်ပါတယ်။"});
-    }
-
-    const stored=await proofStorage.put({
-      body,contentType,contentLength:body.length
-    });
-    storedReference=String(stored.reference);
-    await discardUpload(q.file);
-
-    await pool.query(
-      "INSERT INTO wallets(customer_id) VALUES($1) ON CONFLICT(customer_id) DO NOTHING",
-      [q.session.customerId]
-    );
-
-    const r=await pool.query(
-      `INSERT INTO wallet_deposits(customer_id,amount,payment_method,proof_file)
-       VALUES($1,$2,$3,$4) RETURNING id`,
-      [q.session.customerId,amount,payment,storedReference]
-    );
-    recordCreated=true;
-    s.json({ok:true,depositId:r.rows[0].id});
-  }catch(e){
-    await discardUpload(q.file);
-    if(storedReference&&!recordCreated){
-      const compensation=await compensateProofUpload({
-        storage:proofStorage,pool,reference:storedReference,
-        logger:{error(message,details){console.error(message,details);}}
-      });
-      if(compensation.status==="deferred"){
-        console.error("PROOF_CLEANUP_DEFERRED",{source:"wallet_deposits"});
-      }
-    }
-    console.error(e);
-    if(!s.headersSent)s.status(500).json({error:"Deposit request failed"});
-  }
-});
+app.post(
+  "/api/customer/wallet/deposits",
+  customer,
+  uploadProof,
+  createWalletDepositUploadHandler({ pool, getStorage: () => proofStorage, logger: console })
+);
 
 // Private wallet deposit screenshot
-app.get("/api/wallet/deposits/:id/proof",async(q,s)=>{
-  try{
-    const id=Number(q.params.id);
-    if(!Number.isSafeInteger(id)||id<1){
-      return s.status(400).json({error:"Invalid deposit ID"});
-    }
-    const reference=await findAuthorizedProofReference({
-      pool,table:"wallet_deposits",id,session:q.session
-    });
-    if(!proofStorage)throw new Error("Proof storage is not ready");
-    await streamPrivateProof(s,proofStorage,reference);
-  }catch(e){
-    const status=e.status||(
-      e.code==="PROOF_NOT_FOUND"||e.code==="PROOF_RESPONSE_INVALID"||
-      e.code==="INVALID_STORED_SIZE"||e.code==="INVALID_STORED_METADATA"?404:
-      e.code==="STORAGE_NOT_CONFIGURED"?503:500
-    );
-    if(!s.headersSent)s.status(status).json({
-      error:status===401?"Login လုပ်ပါ။":status===404?"Screenshot မတွေ့ပါ။":"Screenshot load failed"
-    });
-    if(status>=500)console.error("Wallet proof load failed:",String(e.code||"PROOF_LOAD_FAILED").slice(0,64));
-  }
-});
+
 
 // Place order
 app.post("/api/orders",customer,async(q,s)=>{
