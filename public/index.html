@@ -1324,6 +1324,23 @@ body:not(.light-theme) #walletSection #refreshWallet{
 <input name="proof" type="file" accept="image/jpeg,image/png,image/webp" required>
 <button type="submit">SUBMIT DEPOSIT / ငွေဖြည့်တင်မည်</button>
 </form>
+<div class="wallet-withdraw-panel" style="margin:18px 0;padding:16px;border:1px solid #c8def5;border-radius:12px;background:#f8fbff">
+<h4>Wallet Withdraw / ငွေထုတ်ရန်</h4>
+<p class="note">Deposit နှင့် Referral Bonus လက်ကျန်ကို ထုတ်ယူနိုင်ပါသည်။ Withdrawal Fee 5% ကို သီးခြားတွက်ပြီး တင်သည့်အချိန်တွင် စုစုပေါင်းကို ယာယီထိန်းထားပါမည်။ Reject ဖြစ်ပါက ထိန်းထားသောငွေအပြည့် ပြန်ဝင်ပါမည်။</p>
+<form id="walletWithdrawForm">
+<label>ထုတ်ယူမည့်ပမာဏ (MMK)</label>
+<input name="amount" type="number" min="1" step="1" required placeholder="ဥပမာ - 10000">
+<div id="withdrawFeePreview" class="note" aria-live="polite">Fee 5%: 0 MMK · စုစုပေါင်းထိန်းမည့်ငွေ: 0 MMK</div>
+<label>ငွေလက်ခံမည့် ဖုန်းနံပါတ်</label>
+<input name="phone_number" type="tel" maxlength="30" required placeholder="KBZPay / WavePay ဖုန်းနံပါတ်">
+<label>ငွေလက်ခံအကောင့်အမည်</label>
+<input name="account_name" maxlength="100" required placeholder="အကောင့်ပိုင်ရှင်အမည်">
+<button type="submit">SUBMIT WITHDRAWAL / ငွေထုတ်တင်မည်</button>
+</form>
+<div id="withdrawalMessage" role="status" style="margin-top:8px"></div>
+<h4>Withdrawal History / ငွေထုတ်မှတ်တမ်း</h4>
+<div id="walletWithdrawals" class="note">Loading...</div>
+</div>
 <div id="walletMessage" role="status" style="margin-top:10px"></div>
 <h4>Deposit History / ငွေဖြည့်မှတ်တမ်း</h4>
 <div id="walletDeposits" class="note">Loading...</div>
@@ -1757,16 +1774,17 @@ function renderWalletPaymentDetails(){
 
 async function loadWallet(){
   try{
-    const [br,dr,tr]=await Promise.all([
+    const [br,dr,tr,wr]=await Promise.all([
       fetch('/api/customer/wallet',{cache:'no-store'}),
       fetch('/api/customer/wallet/deposits',{cache:'no-store'}),
       fetch('/api/customer/wallet/transactions',{cache:'no-store'}),
+      fetch('/api/customer/wallet/withdrawals',{cache:'no-store'}),
       fetch('/api/customer/wallet/payment-settings',{cache:'no-store'})
     ]);
-    const [b,d,t,p]=await Promise.all([br.json(),dr.json(),tr.json(),fetch("/api/customer/wallet/payment-settings",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("Payment settings load failed");return r.json()})]);
+    const [b,d,t,w,p]=await Promise.all([br.json(),dr.json(),tr.json(),wr.json(),fetch("/api/customer/wallet/payment-settings",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("Payment settings load failed");return r.json()})]);
     walletPaymentSettings=p;
     renderWalletPaymentDetails();
-    if(!br.ok||!dr.ok||!tr.ok)
+    if(!br.ok||!dr.ok||!tr.ok||!wr.ok)
       throw Error(b.error||d.error||t.error||'Wallet load failed');
 
     $('walletBalance').textContent=Number(b.balance).toLocaleString()+' MMK';
@@ -1799,6 +1817,15 @@ async function loadWallet(){
     },
       'Transaction မရှိသေးပါ။'
     );
+    resetRecordPage('walletWithdrawals',w);
+    renderRecordPage('walletWithdrawals',w,item=>
+      '<div class="order-card record-reveal"><b>Withdrawal #'+Number(item.id)+'</b> — '+Number(item.amount).toLocaleString()+' MMK<br>'+
+      'Fee: '+Number(item.fee_amount).toLocaleString()+' MMK · Held: '+Number(item.held_amount).toLocaleString()+' MMK<br>'+
+      esc(item.phone_number)+' · '+esc(item.account_name)+'<br>Status: <b>'+esc(item.status)+'</b>'+
+      (item.rejection_reason?'<br>အကြောင်းရင်း: '+esc(item.rejection_reason):'')+
+      '<br><small>'+new Date(item.created_at).toLocaleString()+'</small></div>',
+      'Withdrawal မှတ်တမ်း မရှိသေးပါ။'
+    );
   }catch(e){
     $('walletBalance').textContent='မရရှိနိုင်ပါ';
     $('walletDeposits').textContent=e.message;
@@ -1806,6 +1833,30 @@ async function loadWallet(){
 }
 
 $('refreshWallet').onclick=loadWallet;
+function updateWithdrawalFeePreview(){
+ const raw=$('#walletWithdrawForm [name="amount"]').value;
+ const amount=Number(raw);
+ if(!Number.isSafeInteger(amount)||amount<1){$('withdrawFeePreview').textContent='Fee 5%: 0 MMK · စုစုပေါင်းထိန်းမည့်ငွေ: 0 MMK';return;}
+ const fee=Math.ceil(amount*0.05);
+ $('withdrawFeePreview').textContent='Fee 5%: '+fee.toLocaleString()+' MMK · စုစုပေါင်းထိန်းမည့်ငွေ: '+(amount+fee).toLocaleString()+' MMK';
+}
+$('#walletWithdrawForm [name="amount"]').addEventListener('input',updateWithdrawalFeePreview);
+$('walletWithdrawForm').onsubmit=async event=>{
+ event.preventDefault();
+ const form=event.target,amount=Number(form.elements.amount.value);
+ if(!Number.isSafeInteger(amount)||amount<1){$('withdrawalMessage').textContent='မှန်ကန်သော ပမာဏထည့်ပါ။';return;}
+ const fee=Math.ceil(amount*0.05);
+ if(!confirm('ထုတ်ယူမည့်ပမာဏ '+amount.toLocaleString()+' MMK + Fee '+fee.toLocaleString()+' MMK = စုစုပေါင်း '+(amount+fee).toLocaleString()+' MMK ကို Wallet မှ ယာယီထိန်းမည်။ ဆက်လုပ်မလား?'))return;
+ try{
+  await ensureCsrfToken();
+  const response=await fetch('/api/customer/wallet/withdrawals',{method:'POST',headers:{'x-csrf-token':csrfToken},body:new URLSearchParams(new FormData(form))});
+  const data=await response.json();
+  if(!response.ok)throw Error(data.error||'Withdrawal request မအောင်မြင်ပါ။');
+  $('withdrawalMessage').textContent='Withdrawal #'+data.withdrawalId+' တင်ပြီးပါပြီ။ Admin စစ်ဆေးရန် စောင့်ပါ။';
+  form.reset();updateWithdrawalFeePreview();await loadWallet();
+ }catch(error){$('withdrawalMessage').textContent=error.message;}
+};
+
 
 
 document.querySelectorAll('[data-wallet-amount]').forEach(btn=>{
