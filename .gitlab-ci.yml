@@ -23,4 +23,4 @@ proof-storage-unit-tests:
   stage: test
   script:
     - npm ci
-    - node --test tests/proof-storage.test.js tests/proof-storage-runtime.test.js tests/proof-upload-compensation.test.js
+    - node --test tests/proof-storage.test.js tests/proof-storage-runtime.test.js tests/proof-upload-compensation.test.js tests/proof-storage-fixes.test.js
