@@ -3157,7 +3157,10 @@ async function start(){
   await ensureProofDeletionOutboxSchema(pool);
   await pool.query("SELECT 1");
 
-  const proofStorageRuntime=createProofStorageRuntime({uploadDir});
+  const proofStorageRuntime=createProofStorageRuntime({
+    uploadDir,
+    env:{...process.env,PROOF_STORAGE_DRIVER:"local"}
+  });
   let proofDeletionWorkerRunning=false;
   const runProofDeletionWorker=async()=>{
     if(proofDeletionWorkerRunning)return;
