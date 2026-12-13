@@ -154,7 +154,7 @@ A storage outage must fail the upload clearly. It must not create a database row
 
 - Preserve the wallet-deposit policy: delete proof objects 15 days after review for Completed/Approved/Rejected deposits; Pending deposits are excluded. Deposit age uses `COALESCE(reviewed_at, created_at)`.
 - Preserve the owner-approved order-proof policy: delete proof objects 15 days after `orders.created_at` for non-Pending orders; Pending orders are excluded.
-- For both record types, delete from the selected backend first and clear only the corresponding `proof_file` reference after confirmed deletion or provider-confirmed absence. A provider timeout or deletion error must leave the database reference intact for retry.
+- For both record types, insert a durable deletion-outbox intent and clear only the corresponding `proof_file` reference in the same database transaction. Delete from the selected backend after commit. A provider timeout or deletion error must leave the outbox intent and retry metadata intact; do not discard the intent until deletion succeeds or the provider confirms the object is absent.
 - Proof cleanup must not delete order, deposit, wallet, transaction, or refund records and must not change balances or statuses.
 - Add metrics/counters for deleted, missing, retried, and failed objects without logging keys or customer identifiers.
 - Add a dry-run mode and a bounded orphan scan before enabling automatic cleanup.
@@ -178,7 +178,7 @@ A storage outage must fail the upload clearly. It must not create a database row
 - Admin can read both proof types; customer can read only their own; another customer and logged-out visitor are denied.
 - Object key traversal, malformed prefixes, unexpected extensions, and arbitrary URL values are rejected.
 - Missing object, timeout, throttling, provider 5xx, and deletion failure behavior.
-- Repeated delete is safe; a failed delete never clears the database reference.
+- Repeated delete is safe. If backend deletion fails after the transaction commits, the source reference may already be cleared, but the durable outbox intent and retry metadata must remain until deletion succeeds or the provider confirms the object is absent.
 - Pending deposits and Pending orders are never removed; reviewed deposits become eligible 15 days after review (falling back to creation time), and non-Pending order proofs become eligible 15 days after order creation.
 - Cleanup changes only proof files and their matching database references; order/deposit/wallet/transaction records and balances remain unchanged.
 - Redeploy/restart does not lose newly uploaded proofs; reads continue through the private application proxy.
