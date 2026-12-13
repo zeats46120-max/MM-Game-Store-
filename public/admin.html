@@ -357,6 +357,7 @@ a{color:var(--cyan)}small{color:var(--muted)}
  <button class="nav-item" onclick="showAdminPage('customers',this)">👥 Customers</button>
  <button class="nav-item" onclick="showAdminPage('orders',this)">📦 Orders</button>
  <button class="nav-item" onclick="showAdminPage('reports',this)">📊 Sales Reports</button>
+ <button class="nav-item" onclick="showAdminPage('owner-control',this)">🛡️ Owner Control Center</button>
  <div class="sidebar-footer">MM GAME STORE<br><small>Admin Panel</small></div>
 </aside>
 <div class="admin-main">
@@ -455,6 +456,41 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
    <button type="submit">Profit Margin သိမ်းမည်</button>
   </form>
   <small id="profitMarginMessage">လက်ရှိ Margin ကို ဖတ်နေသည်...</small>
+ </div>
+</section>
+
+<section class="card admin-page hidden" id="ownerControlPage">
+ <div class="page-heading"><div><small>AMI SECURITY · OWNER APPROVALS</small><h2>🛡️ Owner Control Center</h2><p>AMI အတွက် အရေးကြီးလုပ်ဆောင်ချက်များကို Owner ကသာ အတည်ပြုနိုင်ရန်</p></div></div>
+ <div class="stats-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+  <div class="stat-card pending"><span>Owner Server Connection</span><h2 style="color:var(--gold)">Not Connected</h2><small>Local Termux bridge မချိတ်ဆက်ရသေးပါ</small></div>
+  <div class="stat-card"><span>Pending Approvals</span><h2>—</h2><small>လုံခြုံသော local bridge လိုအပ်သည်</small></div>
+  <div class="stat-card"><span>Approval History</span><h2>—</h2><small>လက်ရှိတွင် ဖတ်ရှု၍မရသေးပါ</small></div>
+ </div>
+ <div class="item" style="background:#0d1c2d;border:1px solid var(--line);border-radius:13px;padding:17px">
+  <h3 style="color:var(--gold)">🔒 Owner Server ချိတ်ဆက်မှု မရသေးပါ</h3>
+  <p>MM Game Store Admin သည် Render ပေါ်တွင်ရှိပြီး AMI Owner Server သည် သင့်ဖုန်း Termux ထဲတွင် လည်ပတ်နေပါသည်။ ထို့ကြောင့် ဤစာမျက်နှာမှ approval data ကို တိုက်ရိုက်မဖတ်နိုင်သေးပါ။</p>
+  <p>အချက်အလက် မရသေးသည့်အခါ Pending အရေအတွက် သို့မဟုတ် Approval History ကို ခန့်မှန်းပြသမည်မဟုတ်ပါ။</p>
+ </div>
+ <div class="item" style="background:#0d1c2d;border:1px solid var(--line);border-radius:13px;padding:17px">
+  <h3>📥 Approval Queue</h3>
+  <div class="empty-status">Owner Server မှ လုံခြုံစွာ ချိတ်ဆက်ပြီးမှ Pending Requests များကို ပြသပါမည်။</div>
+  <div class="row" style="margin-top:12px">
+   <button type="button" disabled title="Owner authentication bridge မတည်ဆောက်ရသေးပါ">Approve — Disabled</button>
+   <button type="button" class="danger" disabled title="Owner authentication bridge မတည်ဆောက်ရသေးပါ">Reject — Disabled</button>
+  </div>
+ </div>
+ <div class="item" style="background:#0d1c2d;border:1px solid var(--line);border-radius:13px;padding:17px">
+  <h3>📜 Approval & Recovery History</h3>
+  <div class="empty-status">Checkpoint နှင့် Recovery Record များကို local Owner Server bridge အတည်ပြုပြီးမှ ဖတ်ရှုနိုင်ပါမည်။</div>
+ </div>
+ <div class="item" style="background:#10283b;border:1px solid #285174;border-radius:13px;padding:17px">
+  <h3 style="color:var(--cyan)">လုံခြုံရေးစည်းမျဉ်းများ</h3>
+  <ul style="color:var(--muted);line-height:1.8;padding-left:20px">
+   <li>Owner approval သည် Ed25519 challenge signature ဖြင့်သာ အတည်ပြုရမည်။</li>
+   <li>Challenge နှင့် approval session များသည် တစ်ကြိမ်သာ အသုံးပြုနိုင်ရမည်။</li>
+   <li>Approval token သည် အချိန်ကန့်သတ်ချက်ရှိပြီး checkpoint/recovery record ဖြင့် စစ်ဆေးရမည်။</li>
+   <li>Wallet, refund, supplier, payment နှင့် deployment လုပ်ဆောင်ချက်များကို UI မှ တိုက်ရိုက်မလုပ်ဆောင်ရ။</li>
+  </ul>
  </div>
 </section>
 
@@ -1153,7 +1189,8 @@ function showAdminPage(name,button,fromPop=false){
   wallet:'walletPage',
   customers:'customersPage',
   orders:'ordersPage',
-  reports:'reportsPage'
+  reports:'reportsPage',
+  'owner-control':'ownerControlPage'
  };
  document.querySelectorAll('.admin-page').forEach(el=>el.classList.add('hidden'));
  const target=$(pages[name]);
