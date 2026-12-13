@@ -6,7 +6,7 @@
     "start": "node server.pg.js",
     "test:db-schema": "node --test tests/base-schema.test.js",
     "test:health": "node --test tests/health-endpoint.test.js",
-    "test:wallet-finance": "node --test tests/wallet-finance.test.js tests/wallet-ui-syntax.test.js"
+    "test:wallet-finance": "node --test tests/wallet-finance.test.js tests/wallet-ui-syntax.test.js tests/wallet-finance-postgres.test.js"
   },
   "engines": {
     "node": ">=20"
