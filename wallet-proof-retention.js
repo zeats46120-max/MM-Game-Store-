@@ -34,15 +34,15 @@ async function runProofRetentionMigration(pool) {
 }
 
 function validateLocalProofReference(value, table, id) {
-  const filename = String(value || "");
-  if (!filename || path.basename(filename) !== filename ||
-      filename.includes("\\") || filename.includes("\0") ||
-      filename === "." || filename === "..") {
+  try {
+    const parsed = parseProofReference(String(value || ""));
+    if (parsed.driver !== "local") throw new Error("Wrong proof backend");
+    return parsed.key;
+  } catch (_) {
     const error = new Error("Unsafe " + table + " proof reference for record " + id);
     error.code = "UNSAFE_REFERENCE";
     throw error;
   }
-  return filename;
 }
 
 function validateProofReference(value, table, id) {
