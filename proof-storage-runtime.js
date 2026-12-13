@@ -60,7 +60,7 @@ function createProofStorageRuntime({ uploadDir, env = process.env }) {
 
   return {
     driver,
-    storage: createProofStorageRouter({ local, s3 }),
+    storage: createProofStorageRouter({ local, s3, writeDriver: driver }),
     close() { client.destroy(); }
   };
 }
