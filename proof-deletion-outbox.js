@@ -111,14 +111,14 @@ async function processProofDeletionBatch(options) {
          updated_at=NOW()
      FROM candidates
      WHERE jobs.id=candidates.id
-     RETURNING jobs.id,jobs.storage_ref,jobs.attempts`,
+     RETURNING jobs.id,jobs.source_table,jobs.source_record_id,jobs.storage_ref,jobs.attempts`,
     [batchSize, leaseSeconds]
   );
 
   const result = { claimed: claimed.rowCount, completed: 0, cancelled: 0, retried: 0, dead: 0 };
   for (const job of claimed.rows) {
     try {
-      if (job.source_record_id !== -1) {
+      if (String(job.source_record_id) !== "-1") {
         const table = job.source_table === "orders" ? "orders" :
           job.source_table === "wallet_deposits" ? "wallet_deposits" : null;
         if (!table) throw new Error("INVALID_OUTBOX_SOURCE");
