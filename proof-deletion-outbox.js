@@ -117,14 +117,19 @@ async function processProofDeletionBatch(options) {
 
   const result = { claimed: claimed.rowCount, completed: 0, cancelled: 0, retried: 0, dead: 0 };
   for (const job of claimed.rows) {
+    let client;
     try {
+      client = await pool.connect();
+      await client.query("BEGIN");
       if (String(job.source_record_id) !== "-1") {
         const table = job.source_table === "orders" ? "orders" :
           job.source_table === "wallet_deposits" ? "wallet_deposits" : null;
         if (!table) throw new Error("INVALID_OUTBOX_SOURCE");
-        const source = await pool.query(
+        // Hold the source row lock until deletion is committed. A concurrent
+        // status change cannot turn a Pending record into a deletion race.
+        const source = await client.query(
           `SELECT status,proof_file,proof_retention_at
-           FROM ${table} WHERE id=$1`,
+           FROM ${table} WHERE id=$1 FOR UPDATE`,
           [job.source_record_id]
         );
         const row = source.rows[0];
@@ -135,26 +140,30 @@ async function processProofDeletionBatch(options) {
           new Date(row.proof_retention_at).getTime() <= Date.now() - 15 * 24 * 60 * 60 * 1000
         );
         if (!stillEligible) {
-          await pool.query(
+          await client.query(
             `UPDATE proof_deletion_outbox
              SET status='cancelled',locked_until=NULL,updated_at=NOW()
              WHERE id=$1 AND status='processing'`,
             [job.id]
           );
+          await client.query("COMMIT");
           result.cancelled += 1;
           continue;
         }
       }
+
       await storage.deleteReference(job.storage_ref);
-      await pool.query(
+      await client.query(
         `UPDATE proof_deletion_outbox
          SET status='completed',locked_until=NULL,completed_at=NOW(),
              updated_at=NOW(),last_error_code=NULL
          WHERE id=$1 AND status='processing'`,
         [job.id]
       );
+      await client.query("COMMIT");
       result.completed += 1;
     } catch (error) {
+      if (client) await client.query("ROLLBACK").catch(() => {});
       const code = String(error?.code || "DELETE_FAILED")
         .replace(/[^A-Za-z0-9_.-]/g, "_").slice(0, 64);
       const updated = await pool.query(
@@ -172,6 +181,8 @@ async function processProofDeletionBatch(options) {
       );
       if (updated.rows[0]?.status === "dead") result.dead += 1;
       else result.retried += 1;
+    } finally {
+      client?.release();
     }
   }
   return result;
