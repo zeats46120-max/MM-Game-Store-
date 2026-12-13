@@ -17,6 +17,8 @@ if(!process.env.DATABASE_URL||!process.env.SESSION_SECRET){
 }
 
 const app=express();
+const { registerHealthRoute }=require("./health-endpoint");
+registerHealthRoute(app);
 app.set("trust proxy",1);
 const pool=new Pool({
   connectionString:process.env.DATABASE_URL,
