@@ -13,6 +13,9 @@ const crypto=require("crypto");
 const {Pool}=require("pg");
 const { createProofStorageRuntime }=require("./proof-storage-runtime");
 const { ensureProofDeletionOutboxSchema, processProofDeletionBatch }=require("./proof-deletion-outbox");
+const { findAuthorizedProofReference, streamPrivateProof }=require("./proof-http");
+const { compensateProofUpload }=require("./proof-upload-compensation");
+const { detectProofType }=require("./proof-storage");
 
 if(!process.env.DATABASE_URL||!process.env.SESSION_SECRET){
   throw new Error("DATABASE_URL or SESSION_SECRET missing in .env");
@@ -30,6 +33,7 @@ const pool=new Pool({
 });
 const uploadDir=path.join(__dirname,"uploads");
 fs.mkdirSync(uploadDir,{recursive:true});
+let proofStorage=null;
 
 pool.on("error",e=>console.error("PostgreSQL pool error:",e.message));
 
@@ -702,54 +706,21 @@ app.get("/api/orders/:id/proof",async(q,s)=>{
     if(!Number.isSafeInteger(id)||id<1){
       return s.status(400).json({error:"Invalid order ID"});
     }
-
-    let r;
-    if(q.session?.admin){
-      r=await pool.query(
-        "SELECT proof_file FROM orders WHERE id=$1",
-        [id]
-      );
-    }else if(q.session?.customerId){
-      r=await pool.query(
-        "SELECT proof_file FROM orders WHERE id=$1 AND customer_id=$2",
-        [id,q.session.customerId]
-      );
-    }else{
-      return s.status(401).json({error:"Login လုပ်ပါ။"});
-    }
-
-    if(!r.rowCount||!r.rows[0].proof_file){
-      return s.status(404).json({error:"Screenshot မတွေ့ပါ။"});
-    }
-
-    const filename=String(r.rows[0].proof_file);
-    if(path.basename(filename)!==filename){
-      return s.status(404).json({error:"Screenshot မတွေ့ပါ။"});
-    }
-
-    const ext=path.extname(filename).toLowerCase();
-    const types={
-      ".jpg":"image/jpeg",
-      ".jpeg":"image/jpeg",
-      ".png":"image/png",
-      ".webp":"image/webp"
-    };
-    if(!types[ext]){
-      return s.status(404).json({error:"Invalid image type"});
-    }
-
-    s.set("Content-Type",types[ext]);
-    s.set("X-Content-Type-Options","nosniff");
-    s.set("Cache-Control","private, no-store");
-    s.sendFile(path.join(uploadDir,filename),err=>{
-      if(err&&!s.headersSent){
-        s.status(err.statusCode===404?404:500)
-          .json({error:"Screenshot ဖွင့်မရပါ။"});
-      }
+    const reference=await findAuthorizedProofReference({
+      pool,table:"orders",id,session:q.session
     });
+    if(!proofStorage)throw new Error("Proof storage is not ready");
+    await streamPrivateProof(s,proofStorage,reference);
   }catch(e){
-    console.error(e);
-    if(!s.headersSent)s.status(500).json({error:"Screenshot load failed"});
+    const status=e.status||(
+      e.code==="PROOF_NOT_FOUND"||e.code==="PROOF_RESPONSE_INVALID"||
+      e.code==="INVALID_STORED_SIZE"||e.code==="INVALID_STORED_METADATA"?404:
+      e.code==="STORAGE_NOT_CONFIGURED"?503:500
+    );
+    if(!s.headersSent)s.status(status).json({
+      error:status===401?"Login လုပ်ပါ။":status===404?"Screenshot မတွေ့ပါ။":"Screenshot load failed"
+    });
+    if(status>=500)console.error("Order proof load failed:",String(e.code||"PROOF_LOAD_FAILED").slice(0,64));
   }
 });
 
@@ -838,7 +809,8 @@ app.get("/api/customer/wallet/transactions",customer,async(q,s)=>{
 
 // Submit wallet deposit request
 app.post("/api/customer/wallet/deposits",customer,uploadProof,async(q,s)=>{
-  let savedFile=null;
+  let storedReference=null;
+  let recordCreated=false;
   try{
     if(!q.file){
       return s.status(400).json({error:"ငွေလွှဲ Screenshot တင်ပေးပါ။"});
@@ -854,24 +826,20 @@ app.post("/api/customer/wallet/deposits",customer,uploadProof,async(q,s)=>{
       await discardUpload(q.file);
       return s.status(400).json({error:"KBZPay သို့မဟုတ် WavePay ရွေးပါ။"});
     }
+    if(!proofStorage)throw new Error("Proof storage is not ready");
 
-    const head=await fs.promises.readFile(q.file.path);
-    let ext="";
-    if(head.length>=3&&head[0]===0xff&&head[1]===0xd8&&head[2]===0xff) ext="jpg";
-    else if(head.length>=8&&head.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))) ext="png";
-    else if(head.length>=12&&head.toString("ascii",0,4)==="RIFF"&&head.toString("ascii",8,12)==="WEBP") ext="webp";
-
-    if(!ext){
+    const body=await fs.promises.readFile(q.file.path);
+    const contentType=detectProofType(body);
+    if(!contentType){
       await discardUpload(q.file);
       return s.status(400).json({error:"JPG, PNG သို့မဟုတ် WEBP ပုံအစစ်ကိုသာ တင်နိုင်ပါတယ်။"});
     }
 
-    const safeName=q.file.filename+"."+ext;
-    const safePath=path.join(uploadDir,safeName);
-    await fs.promises.rename(q.file.path,safePath);
-    q.file.filename=safeName;
-    q.file.path=safePath;
-    savedFile=q.file;
+    const stored=await proofStorage.put({
+      body,contentType,contentLength:body.length
+    });
+    storedReference=String(stored.reference);
+    await discardUpload(q.file);
 
     await pool.query(
       "INSERT INTO wallets(customer_id) VALUES($1) ON CONFLICT(customer_id) DO NOTHING",
@@ -881,13 +849,23 @@ app.post("/api/customer/wallet/deposits",customer,uploadProof,async(q,s)=>{
     const r=await pool.query(
       `INSERT INTO wallet_deposits(customer_id,amount,payment_method,proof_file)
        VALUES($1,$2,$3,$4) RETURNING id`,
-      [q.session.customerId,amount,payment,safeName]
+      [q.session.customerId,amount,payment,storedReference]
     );
+    recordCreated=true;
     s.json({ok:true,depositId:r.rows[0].id});
   }catch(e){
-    await discardUpload(savedFile||q.file);
+    await discardUpload(q.file);
+    if(storedReference&&!recordCreated){
+      const compensation=await compensateProofUpload({
+        storage:proofStorage,pool,reference:storedReference,
+        logger:{error(message,details){console.error(message,details);}}
+      });
+      if(compensation.status==="deferred"){
+        console.error("PROOF_CLEANUP_DEFERRED",{source:"wallet_deposits"});
+      }
+    }
     console.error(e);
-    s.status(500).json({error:"Deposit request failed"});
+    if(!s.headersSent)s.status(500).json({error:"Deposit request failed"});
   }
 });
 
@@ -898,32 +876,21 @@ app.get("/api/wallet/deposits/:id/proof",async(q,s)=>{
     if(!Number.isSafeInteger(id)||id<1){
       return s.status(400).json({error:"Invalid deposit ID"});
     }
-    let r;
-    if(q.session?.admin){
-      r=await pool.query("SELECT proof_file FROM wallet_deposits WHERE id=$1",[id]);
-    }else if(q.session?.customerId){
-      r=await pool.query(
-        "SELECT proof_file FROM wallet_deposits WHERE id=$1 AND customer_id=$2",
-        [id,q.session.customerId]
-      );
-    }else{
-      return s.status(401).json({error:"Login လုပ်ပါ။"});
-    }
-    if(!r.rowCount)return s.status(404).json({error:"Screenshot မတွေ့ပါ။"});
-    const filename=String(r.rows[0].proof_file);
-    if(path.basename(filename)!==filename)return s.status(404).end();
-    const ext=path.extname(filename).toLowerCase();
-    const types={".jpg":"image/jpeg",".jpeg":"image/jpeg",".png":"image/png",".webp":"image/webp"};
-    if(!types[ext])return s.status(404).end();
-    s.set("Content-Type",types[ext]);
-    s.set("X-Content-Type-Options","nosniff");
-    s.set("Cache-Control","private, no-store");
-    s.sendFile(path.join(uploadDir,filename),err=>{
-      if(err&&!s.headersSent)s.status(404).json({error:"Screenshot မဖွင့်နိုင်ပါ။"});
+    const reference=await findAuthorizedProofReference({
+      pool,table:"wallet_deposits",id,session:q.session
     });
+    if(!proofStorage)throw new Error("Proof storage is not ready");
+    await streamPrivateProof(s,proofStorage,reference);
   }catch(e){
-    console.error(e);
-    if(!s.headersSent)s.status(500).json({error:"Screenshot load failed"});
+    const status=e.status||(
+      e.code==="PROOF_NOT_FOUND"||e.code==="PROOF_RESPONSE_INVALID"||
+      e.code==="INVALID_STORED_SIZE"||e.code==="INVALID_STORED_METADATA"?404:
+      e.code==="STORAGE_NOT_CONFIGURED"?503:500
+    );
+    if(!s.headersSent)s.status(status).json({
+      error:status===401?"Login လုပ်ပါ။":status===404?"Screenshot မတွေ့ပါ။":"Screenshot load failed"
+    });
+    if(status>=500)console.error("Wallet proof load failed:",String(e.code||"PROOF_LOAD_FAILED").slice(0,64));
   }
 });
 
@@ -3161,6 +3128,7 @@ async function start(){
     uploadDir,
     env:{...process.env,PROOF_STORAGE_DRIVER:"local"}
   });
+  proofStorage=proofStorageRuntime.storage;
   let proofDeletionWorkerRunning=false;
   const runProofDeletionWorker=async()=>{
     if(proofDeletionWorkerRunning)return;
