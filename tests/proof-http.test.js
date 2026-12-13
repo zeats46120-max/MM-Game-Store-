@@ -60,7 +60,7 @@ test("private proof stream sets strict private headers and streams the validated
   const body = Buffer.from("verified-image-bytes");
   await streamPrivateProof(
     response,
-    { async get() { return { body: Readable.from(body), contentType: "image/jpeg", contentLength: body.length }; } },
+    { async get() { return { body: Readable.from([body]), contentType: "image/jpeg", contentLength: body.length }; } },
     "legacy-proof.jpg"
   );
   assert.deepEqual(Buffer.concat(chunks), body);
@@ -77,7 +77,7 @@ test("private proof stream refuses invalid metadata before writing headers", asy
   await assert.rejects(
     streamPrivateProof(
       response,
-      { async get() { return { body: Readable.from("x"), contentType: "text/html", contentLength: 1 }; } },
+      { async get() { return { body: Readable.from([Buffer.from("x")]), contentType: "text/html", contentLength: 1 }; } },
       "bad-ref"
     ),
     error => error.code === "PROOF_RESPONSE_INVALID"

@@ -99,7 +99,7 @@ function createLocalProofStorage({ uploadDir }) {
       // Detect their actual image type rather than guessing from the filename.
       const contentType = detectProofType(body);
       if (!contentType) throw proofError("Stored proof signature is invalid", "INVALID_STORED_METADATA");
-      return { body: require("node:stream").Readable.from(body), contentType, contentLength: body.length };
+      return { body: require("node:stream").Readable.from([body]), contentType, contentLength: body.length };
     },
     async head(reference) {
       const filePath = localPath(reference);
@@ -208,7 +208,7 @@ function createS3ProofStorage({ client, commands, bucket, randomBytes = crypto.r
           throw proofError("Stored proof signature is invalid", "INVALID_STORED_METADATA");
         }
         return {
-          body: require("node:stream").Readable.from(body),
+          body: require("node:stream").Readable.from([body]),
           contentType: expectedType,
           contentLength: total
         };
