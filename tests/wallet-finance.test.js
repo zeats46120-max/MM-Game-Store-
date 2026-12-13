@@ -21,3 +21,60 @@ test("withdrawal rejects zero, negative, fractional, unsafe and malformed amount
     assert.throws(()=>calculateWithdrawal(value),e=>e.code==="INVALID_WITHDRAWAL_AMOUNT");
   }
 });
+
+function mockPool({balance="20000",withdrawal={id:"7",customer_id:4,amount:"10000",fee_amount:"500",held_amount:"10500",status:"Pending"}}={}){
+ const calls=[];
+ const client={
+  async query(sql,values=[]){
+   const q=String(sql).replace(/\\s+/g," ").trim();calls.push({q,values});
+   if(q==="BEGIN"||q==="COMMIT"||q==="ROLLBACK")return {rowCount:0,rows:[]};
+   if(q.startsWith("INSERT INTO wallets"))return {rowCount:1,rows:[]};
+   if(q.startsWith("SELECT balance FROM wallets"))return {rowCount:1,rows:[{balance}]};
+   if(q.startsWith("UPDATE wallets SET balance=balance-"))return BigInt(balance)>=BigInt(values[0])?{rowCount:1,rows:[{balance:String(BigInt(balance)-BigInt(values[0]))}]}:{rowCount:0,rows:[]};
+   if(q.startsWith("INSERT INTO wallet_withdrawals"))return {rowCount:1,rows:[{id:7,amount:values[1],fee_amount:values[2],held_amount:values[3],status:"Pending"}]};
+   if(q.startsWith("INSERT INTO wallet_transactions"))return {rowCount:1,rows:[]};
+   if(q.startsWith("SELECT * FROM wallet_withdrawals"))return withdrawal?{rowCount:1,rows:[withdrawal]}:{rowCount:0,rows:[]};
+   if(q.startsWith("UPDATE wallets SET balance=balance+"))return {rowCount:1,rows:[]};
+   if(q.startsWith("UPDATE wallet_withdrawals SET status="))return {rowCount:1,rows:[{id:7,status:values[0],amount:"10000",fee_amount:"500",held_amount:"10500"}]};
+   throw new Error("Unexpected SQL: "+q);
+  },
+  release(){calls.push({q:"RELEASE",values:[]});}
+ };
+ return {calls,connect:async()=>client};
+}
+
+test("withdrawal request atomically holds requested amount plus fee",async()=>{
+ const {createWithdrawalRequest}=require("../wallet-finance");
+ const pool=mockPool({balance:"20000"});
+ const result=await createWithdrawalRequest(pool,{customerId:4,amount:"10000",phoneNumber:"0912345678",accountName:"Test Account"});
+ assert.deepEqual(result,{withdrawalId:7,amount:"10000",feeAmount:"500",heldAmount:"10500",balance:"9500"});
+ assert.ok(pool.calls.some(x=>x.q.startsWith("UPDATE wallets SET balance=balance-")&&x.values[0]==="10500"));
+ assert.ok(pool.calls.some(x=>x.q.startsWith("INSERT INTO wallet_transactions")&&x.values[1]==="10500"));
+ assert.equal(pool.calls.at(-2).q,"COMMIT");
+});
+
+test("insufficient withdrawal balance rolls back before creating a request",async()=>{
+ const {createWithdrawalRequest}=require("../wallet-finance");
+ const pool=mockPool({balance:"10499"});
+ await assert.rejects(createWithdrawalRequest(pool,{customerId:4,amount:"10000",phoneNumber:"0912345678",accountName:"Test"}),e=>e.code==="INSUFFICIENT_BALANCE");
+ assert.ok(pool.calls.some(x=>x.q==="ROLLBACK"));
+ assert.equal(pool.calls.some(x=>x.q.startsWith("INSERT INTO wallet_withdrawals")),false);
+});
+
+test("rejected withdrawal refunds the entire held amount including fee",async()=>{
+ const {reviewWithdrawal}=require("../wallet-finance");
+ const pool=mockPool();
+ const result=await reviewWithdrawal(pool,{withdrawalId:7,status:"Rejected",rejectionReason:"Account mismatch"});
+ assert.equal(result.status,"Rejected");
+ assert.ok(pool.calls.some(x=>x.q.startsWith("UPDATE wallets SET balance=balance+")&&x.values[0]==="10500"));
+ assert.ok(pool.calls.some(x=>x.q.startsWith("INSERT INTO wallet_transactions")&&x.values[1]==="10500"&&x.values[2]==="WITHDRAWAL_REFUND:7"));
+});
+
+test("completed withdrawal is final and does not refund held balance",async()=>{
+ const {reviewWithdrawal}=require("../wallet-finance");
+ const pool=mockPool();
+ const result=await reviewWithdrawal(pool,{withdrawalId:7,status:"Completed"});
+ assert.equal(result.status,"Completed");
+ assert.equal(pool.calls.some(x=>x.q.startsWith("UPDATE wallets SET balance=balance+")),false);
+ assert.equal(pool.calls.some(x=>x.q.includes("WITHDRAWAL_REFUND")),false);
+});
