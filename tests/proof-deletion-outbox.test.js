@@ -75,6 +75,16 @@ test("PostgreSQL retention queues only finalized proofs after 15 days and revali
     pendingId = pending.rows[0].id;
 
     await ensureProofRetentionSchema(pool);
+    // Existing records without a trustworthy finalization timestamp get a
+    // fresh 15-day window; set these fixtures to aged timestamps explicitly.
+    await pool.query(
+      "UPDATE orders SET proof_retention_at=NOW()-INTERVAL '16 days' WHERE id=$1",
+      [orderId]
+    );
+    await pool.query(
+      "UPDATE wallet_deposits SET proof_retention_at=NOW()-INTERVAL '16 days' WHERE id=$1",
+      [depositId]
+    );
     assert.equal(await enqueueExpiredProofDeletions(pool), 2);
 
     const queued = await pool.query(

@@ -6,13 +6,13 @@ ALTER TABLE wallet_deposits
 -- Preserve existing final records conservatively: their original creation or
 -- review time starts the 15-day retention window.
 UPDATE orders
-SET proof_retention_at = COALESCE(proof_retention_at, created_at)
+SET proof_retention_at = COALESCE(proof_retention_at, NOW())
 WHERE status IN ('Completed','Rejected')
   AND proof_file IS NOT NULL
   AND proof_retention_at IS NULL;
 
 UPDATE wallet_deposits
-SET proof_retention_at = COALESCE(proof_retention_at, reviewed_at, created_at)
+SET proof_retention_at = COALESCE(proof_retention_at, reviewed_at, NOW())
 WHERE status IN ('Completed','Rejected')
   AND proof_file IS NOT NULL
   AND proof_retention_at IS NULL;
