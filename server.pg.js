@@ -15,6 +15,7 @@ const { createProofStorageRuntime }=require("./proof-storage-runtime");
 const { ensureProofDeletionOutboxSchema, ensureProofRetentionSchema, enqueueExpiredProofDeletions, processProofDeletionBatch }=require("./proof-deletion-outbox");
 const { registerPrivateProofRoutes }=require("./proof-routes");
 const { createWalletDepositUploadHandler }=require("./proof-upload-handler");
+const { calculateWithdrawal, createWithdrawalRequest, reviewWithdrawal, creditReferralRewards }=require("./wallet-finance");
 
 if(!process.env.DATABASE_URL||!process.env.SESSION_SECRET){
   throw new Error("DATABASE_URL or SESSION_SECRET missing in .env");
@@ -768,6 +769,42 @@ app.get("/api/customer/wallet/deposits",customer,async(q,s)=>{
   }
 });
 
+// Customer withdrawal history and request. Fee is calculated on the server.
+app.get("/api/customer/wallet/withdrawals",customer,async(q,s)=>{
+  try{
+    const result=await pool.query(
+      `SELECT id,amount,fee_amount,held_amount,phone_number,account_name,status,rejection_reason,created_at,reviewed_at
+       FROM wallet_withdrawals WHERE customer_id=$1 ORDER BY id DESC`,
+      [q.session.customerId]
+    );
+    s.json(result.rows);
+  }catch(e){
+    console.error("Customer withdrawals load failed:",e);
+    s.status(500).json({error:"Withdrawal history load failed"});
+  }
+});
+app.post("/api/customer/wallet/withdrawals",customer,customerLimiter,async(q,s)=>{
+  const amount=String(q.body.amount??"");
+  const phone=String(q.body.phone_number??"").trim();
+  const account=String(q.body.account_name??"").trim();
+  if(!/^[1-9][0-9]{0,11}$/.test(amount)||!phone||phone.length>30||!/^[+0-9() -]{5,30}$/.test(phone)||!account||account.length>100){
+    return s.status(400).json({error:"ငွေထုတ်ပမာဏ၊ ဖုန်းနံပါတ် သို့မဟုတ် အကောင့်အမည် မမှန်ပါ။"});
+  }
+  try{
+    const result=await createWithdrawalRequest(pool,{
+      customerId:q.session.customerId,
+      amount,
+      phoneNumber:phone,
+      accountName:account
+    });
+    s.status(201).json({ok:true,...result});
+  }catch(e){
+    if(e.code==="INSUFFICIENT_BALANCE")return s.status(400).json({error:"Wallet လက်ကျန်ငွေ မလုံလောက်ပါ။"});
+    console.error("Withdrawal request failed:",e.code||e.message);
+    s.status(500).json({error:"Withdrawal request တင်မရပါ။"});
+  }
+});
+
 // Customer wallet transaction history
 app.get("/api/customer/wallet/transactions",customer,async(q,s)=>{
   try{
@@ -1054,6 +1091,42 @@ app.get("/api/admin/wallet/transactions",admin,async(q,s)=>{
   }
 });
 
+// Admin withdrawal queue and one-time review.
+app.get("/api/admin/wallet/withdrawals",admin,async(q,s)=>{
+  try{
+    const result=await pool.query(
+      `SELECT w.id,w.customer_id,c.username,c.email,w.amount,w.fee_amount,w.held_amount,
+              w.phone_number,w.account_name,w.status,w.rejection_reason,w.created_at,w.reviewed_at
+       FROM wallet_withdrawals w JOIN customers c ON c.id=w.customer_id
+       ORDER BY CASE WHEN w.status='Pending' THEN 0 ELSE 1 END,w.id DESC`
+    );
+    s.json(result.rows);
+  }catch(e){
+    console.error("Admin withdrawals load failed:",e);
+    s.status(500).json({error:"Withdrawal queue load failed"});
+  }
+});
+app.patch("/api/admin/wallet/withdrawals/:id",admin,async(q,s)=>{
+  const id=Number(q.params.id);
+  const status=String(q.body.status||"");
+  const reason=String(q.body.rejection_reason||"").trim().slice(0,300);
+  if(!Number.isSafeInteger(id)||id<1||!["Completed","Rejected"].includes(status)){
+    return s.status(400).json({error:"Withdrawal အချက်အလက် မမှန်ပါ။"});
+  }
+  if(status==="Rejected"&&!reason){
+    return s.status(400).json({error:"Reject လုပ်ရသည့်အကြောင်းရင်း ထည့်ပါ။"});
+  }
+  try{
+    const result=await reviewWithdrawal(pool,{withdrawalId:id,status,rejectionReason:reason,reviewedBy:"admin"});
+    s.json({ok:true,...result});
+  }catch(e){
+    if(e.code==="WITHDRAWAL_NOT_FOUND")return s.status(404).json({error:"Withdrawal မတွေ့ပါ။"});
+    if(e.code==="WITHDRAWAL_ALREADY_REVIEWED")return s.status(409).json({error:"ဒီ Withdrawal ကို စစ်ဆေးပြီးသားဖြစ်ပါတယ်။"});
+    console.error("Withdrawal review failed:",e.code||e.message);
+    s.status(500).json({error:"Withdrawal review မအောင်မြင်ပါ။"});
+  }
+});
+
 // Admin wallet deposit management
 app.get("/api/admin/wallet/deposits",admin,async(q,s)=>{
   try{
@@ -1111,59 +1184,8 @@ app.patch("/api/admin/wallet/deposits/:id",admin,async(q,s)=>{
         [d.rows[0].customer_id,id,d.rows[0].amount,String(id),"Admin completed wallet deposit"]
       );
 
-      // Referral rewards: direct referrer 1%, second-level referrer 0.5%.
-      // Only the actual completed deposit is used as the reward basis.
-      const depositor=await client.query(
-        "SELECT referred_by_customer_id FROM customers WHERE id=$1",
-        [d.rows[0].customer_id]
-      );
-      const directId=depositor.rows[0]?.referred_by_customer_id||null;
-
-      if(directId){
-        const directBonus=BigInt(String(d.rows[0].amount))/100n;
-        if(directBonus>0n){
-          await client.query(
-            "INSERT INTO wallets(customer_id) VALUES($1) ON CONFLICT(customer_id) DO NOTHING",
-            [directId]
-          );
-          await client.query(
-            "UPDATE wallets SET balance=balance+$1,updated_at=NOW() WHERE customer_id=$2",
-            [directBonus.toString(),directId]
-          );
-          await client.query(
-            `INSERT INTO wallet_transactions
-             (customer_id,transaction_type,amount,reference_id,description)
-             VALUES($1,'REFERRAL_BONUS',$2,$3,$4)`,
-            [directId,directBonus.toString(),`REFERRAL:${id}:L1:${directId}`,`Refer Bonus 1% from deposit #${id}`]
-          );
-        }
-
-        const second=await client.query(
-          "SELECT referred_by_customer_id FROM customers WHERE id=$1",
-          [directId]
-        );
-        const secondId=second.rows[0]?.referred_by_customer_id||null;
-
-        if(secondId && secondId!==directId && secondId!==d.rows[0].customer_id){
-          const secondBonus=BigInt(String(d.rows[0].amount))/200n;
-          if(secondBonus>0n){
-            await client.query(
-              "INSERT INTO wallets(customer_id) VALUES($1) ON CONFLICT(customer_id) DO NOTHING",
-              [secondId]
-            );
-            await client.query(
-              "UPDATE wallets SET balance=balance+$1,updated_at=NOW() WHERE customer_id=$2",
-              [secondBonus.toString(),secondId]
-            );
-            await client.query(
-              `INSERT INTO wallet_transactions
-               (customer_id,transaction_type,amount,reference_id,description)
-               VALUES($1,'REFERRAL_BONUS',$2,$3,$4)`,
-              [secondId,secondBonus.toString(),`REFERRAL:${id}:L2:${secondId}`,`Refer Bonus 0.5% from deposit #${id}`]
-            );
-          }
-        }
-      }
+      // Four-level rewards are credited only for a completed deposit.
+      await creditReferralRewards(client,{depositId:id,customerId:d.rows[0].customer_id,depositAmount:d.rows[0].amount});
     }
 
     await client.query(
@@ -3419,6 +3441,36 @@ async function start(){
     ON wallet_transactions(customer_id, id DESC)
   `);
 
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS wallet_withdrawals (
+      id BIGSERIAL PRIMARY KEY,
+      customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+      amount BIGINT NOT NULL CHECK(amount > 0),
+      fee_amount BIGINT NOT NULL CHECK(fee_amount >= 0),
+      held_amount BIGINT NOT NULL CHECK(held_amount = amount + fee_amount),
+      phone_number TEXT NOT NULL,
+      account_name TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'Pending' CHECK(status IN ('Pending','Completed','Rejected')),
+      rejection_reason TEXT,
+      reviewed_by TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      reviewed_at TIMESTAMPTZ
+    )
+  `);
+  await pool.query(`
+    CREATE INDEX IF NOT EXISTS wallet_withdrawals_customer_idx
+    ON wallet_withdrawals(customer_id,id DESC)
+  `);
+  await pool.query(`
+    ALTER TABLE wallet_transactions
+    DROP CONSTRAINT IF EXISTS wallet_transactions_transaction_type_check
+  `);
+  await pool.query(`
+    ALTER TABLE wallet_transactions
+    ADD CONSTRAINT wallet_transactions_transaction_type_check
+    CHECK(transaction_type IN ('DEPOSIT','PURCHASE','REFUND','ADJUSTMENT','REFERRAL_BONUS','WITHDRAWAL','WITHDRAWAL_REFUND'))
+  `);
 
   // Per-game player/server ID and account verification preferences.
   await pool.query(`
