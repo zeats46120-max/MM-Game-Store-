@@ -49,3 +49,23 @@ multer-v2-application-regression:
     - npm run test:health
     - node --test tests/proof-storage.test.js tests/proof-storage-runtime.test.js tests/proof-upload-compensation.test.js tests/proof-storage-fixes.test.js
     - sh scripts/ci-startup-smoke.sh
+
+multer-v2-lockfile-candidate:
+  stage: test
+  services:
+    - postgres:16-alpine
+  variables:
+    POSTGRES_DB: mm_game_store_multer_v2_lock_test
+    POSTGRES_USER: postgres
+    POSTGRES_PASSWORD: postgres
+    DATABASE_URL: postgresql://postgres:postgres@postgres:5432/mm_game_store_multer_v2_lock_test
+    SESSION_SECRET: ci-only-session-secret-not-for-production
+  script:
+    - npm pkg set 'dependencies.multer=^2.5.0'
+    - npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+    - npm ci
+    - npm run test:db-schema
+    - npm run test:health
+    - node --test tests/proof-storage.test.js tests/proof-storage-runtime.test.js tests/proof-upload-compensation.test.js tests/proof-storage-fixes.test.js tests/multer-v2-compat.test.js
+    - sh scripts/ci-startup-smoke.sh
+    - node -e 'const fs=require("fs"); for (const [label,file] of [["PACKAGE_JSON_B64","package.json"],["PACKAGE_LOCK_B64","package-lock.json"]]) { const s=fs.readFileSync(file).toString("base64"); console.log(label+"_BEGIN"); for(let i=0;i<s.length;i+=3000) console.log(label+":"+s.slice(i,i+3000)); console.log(label+"_END"); }'
