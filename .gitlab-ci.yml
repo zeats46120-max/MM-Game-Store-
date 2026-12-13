@@ -6,13 +6,14 @@ stages:
 base-schema-test:
   stage: test
   services:
-    - name: postgres:16-alpine
-      alias: postgres
+    - postgres:16-alpine
   variables:
     POSTGRES_DB: mm_game_store_test
     POSTGRES_USER: postgres
     POSTGRES_PASSWORD: postgres
     DATABASE_URL: postgresql://postgres:postgres@postgres:5432/mm_game_store_test
+    SESSION_SECRET: ci-only-session-secret-not-for-production
   script:
     - npm ci
     - npm run test:db-schema
+    - sh scripts/ci-startup-smoke.sh
