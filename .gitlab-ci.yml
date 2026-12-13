@@ -23,7 +23,7 @@ proof-storage-unit-tests:
   stage: test
   script:
     - npm ci
-    - node --test tests/proof-storage.test.js tests/proof-storage-runtime.test.js tests/proof-upload-compensation.test.js tests/proof-storage-fixes.test.js tests/proof-http.test.js tests/proof-route-integration.test.js tests/proof-route-integration.test.js
+    - node --test tests/proof-storage.test.js tests/proof-storage-runtime.test.js tests/proof-upload-compensation.test.js tests/proof-storage-fixes.test.js tests/proof-http.test.js tests/proof-route-integration.test.js
 
 multer-v2-compatibility:
   stage: test
@@ -47,7 +47,7 @@ multer-v2-application-regression:
     - npm install --no-save --package-lock=false multer@2.5.0
     - npm run test:db-schema
     - npm run test:health
-    - node --test tests/proof-storage.test.js tests/proof-storage-runtime.test.js tests/proof-upload-compensation.test.js tests/proof-storage-fixes.test.js tests/proof-http.test.js
+    - node --test tests/proof-storage.test.js tests/proof-storage-runtime.test.js tests/proof-upload-compensation.test.js tests/proof-storage-fixes.test.js tests/proof-http.test.js tests/proof-route-integration.test.js
     - sh scripts/ci-startup-smoke.sh
 
 multer-v2-lockfile-candidate:
@@ -66,7 +66,7 @@ multer-v2-lockfile-candidate:
     - npm ci
     - npm run test:db-schema
     - npm run test:health
-    - node --test tests/proof-storage.test.js tests/proof-storage-runtime.test.js tests/proof-upload-compensation.test.js tests/proof-storage-fixes.test.js tests/multer-v2-compat.test.js tests/proof-http.test.js
+    - node --test tests/proof-storage.test.js tests/proof-storage-runtime.test.js tests/proof-upload-compensation.test.js tests/proof-storage-fixes.test.js tests/multer-v2-compat.test.js tests/proof-http.test.js tests/proof-route-integration.test.js
     - sh scripts/ci-startup-smoke.sh
     - node -e 'const fs=require("fs"); for (const [label,file] of [["PACKAGE_JSON_B64","package.json"],["PACKAGE_LOCK_B64","package-lock.json"]]) { const s=fs.readFileSync(file).toString("base64"); console.log(label+"_BEGIN"); for(let i=0;i<s.length;i+=3000) console.log(label+":"+s.slice(i,i+3000)); console.log(label+"_END"); }'
 
