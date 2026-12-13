@@ -52,3 +52,13 @@ test("withdrawal fee validates decimal digit strings before converting to BigInt
  assert.ok(html.includes("if(!/^[1-9][0-9]{0,11}$/.test(raw))"));
  assert.ok(html.includes("if(!/^[1-9][0-9]{0,11}$/.test(rawAmount))"));
 });
+
+
+test("withdrawal submit handler asks for confirmation only once",()=>{
+ const html=fs.readFileSync(path.join(__dirname,"..","public/index.html"),"utf8");
+ const start=html.indexOf("$('walletWithdrawForm').onsubmit");
+ const end=html.indexOf("\n};",start);
+ assert.ok(start>=0&&end>start);
+ const handler=html.slice(start,end);
+ assert.equal((handler.match(/if\(!confirm\(/g)||[]).length,1);
+});

@@ -1854,7 +1854,6 @@ $('walletWithdrawForm').onsubmit=async event=>{
   const amount=Number(amountBigInt),fee=Number(feeBigInt),total=Number(totalBigInt);
   if(!Number.isSafeInteger(amount)||!Number.isSafeInteger(total)){$('withdrawalMessage').textContent='ငွေပမာဏ အလွန်များနေပါသည်။';return;}
   if(!confirm('ထုတ်ယူမည့်ပမာဏ '+amount.toLocaleString()+' MMK + Fee '+fee.toLocaleString()+' MMK = စုစုပေါင်း '+total.toLocaleString()+' MMK ကို Wallet မှ ယာယီထိန်းမည်။ ဆက်လုပ်မလား?'))return;
- if(!confirm('ထုတ်ယူမည့်ပမာဏ '+amount.toLocaleString()+' MMK + Fee '+fee.toLocaleString()+' MMK = စုစုပေါင်း '+(amount+fee).toLocaleString()+' MMK ကို Wallet မှ ယာယီထိန်းမည်။ ဆက်လုပ်မလား?'))return;
  submitButton.disabled=true;
  submitButton.textContent='တင်နေပါသည်…';
  try{
