@@ -187,3 +187,14 @@ A storage outage must fail the upload clearly. It must not create a database row
 ## Rollout gate
 
 The production switch is blocked until all tests above pass, existing files are migrated and verified, the provider and budget are chosen, secrets are installed securely, and a rollback drill is recorded. Supplier workers, payment processing, wallet logic, and customer order/refund behavior are outside this change and must remain unchanged.
+
+
+## Staging inventory evidence (2026-12-13)
+
+A read-only query against the Render-managed `mm-game-store-staging-db` confirmed that both `orders.proof_file` and `wallet_deposits.proof_file` exist, and that both tables currently have zero non-empty proof references (zero Pending and zero non-Pending rows with references). This is staging-only evidence and is not a substitute for production inventory.
+
+The production database is hosted separately on Neon and is not available through the connected Render Postgres query. Production proof inventory therefore remains an explicit migration blocker until an owner-approved, read-only Neon inventory check is performed.
+
+At this check, the staging Render service still has no configured health-check path. Configure `/health` in the staging service settings and perform an external HTTP smoke check before any staging rollout that depends on Render health checks.
+
+No production database was queried or changed. No proof objects were migrated, and R2 remains disabled.
