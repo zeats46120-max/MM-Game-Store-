@@ -46,7 +46,7 @@ test("PostgreSQL retention queues only finalized proofs after 15 days and revali
     const customer = await pool.query(
       `INSERT INTO customers(username,email,password_hash,referral_code)
        VALUES($1,$2,'test-hash',$3) RETURNING id`,
-      ["retention-" + suffix, customerEmail, "RET" + suffix.toUpperCase()]
+      ["rt-" + suffix, customerEmail, "RET" + suffix.toUpperCase()]
     );
     customerId = customer.rows[0].id;
 
