@@ -21,7 +21,7 @@ test("PacketUP completed and failed webhooks update attempts and queue safely", 
     await pool.query("CREATE TABLE supplier_providers (id SERIAL PRIMARY KEY,code TEXT NOT NULL UNIQUE)");
     await pool.query("CREATE TABLE supplier_orders (id SERIAL PRIMARY KEY,order_id INTEGER NOT NULL,provider_id INTEGER NOT NULL,idempotency_key TEXT NOT NULL UNIQUE,supplier_order_id TEXT,status TEXT NOT NULL,completed_at TIMESTAMPTZ,last_error TEXT,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
     await pool.query("CREATE TABLE supplier_order_outbox (id SERIAL PRIMARY KEY,order_id INTEGER NOT NULL UNIQUE,status TEXT NOT NULL,available_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),lease_owner TEXT,lease_expires_at TIMESTAMPTZ,supplier_order_id TEXT,last_error TEXT,completed_at TIMESTAMPTZ,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
-    await pool.query("CREATE TABLE supplier_webhook_events (event_id TEXT PRIMARY KEY,event_type TEXT NOT NULL,payload JSONB NOT NULL,status TEXT NOT NULL,attempts INTEGER NOT NULL DEFAULT 0,received_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),processed_at TIMESTAMPTZ,last_error TEXT)");
+    await pool.query("CREATE TABLE supplier_webhook_events (event_id TEXT PRIMARY KEY,event_type TEXT NOT NULL,payload JSONB NOT NULL,status TEXT NOT NULL,attempts INTEGER NOT NULL DEFAULT 0,available_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),received_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),processed_at TIMESTAMPTZ,last_error TEXT)");
     const provider = await pool.query("INSERT INTO supplier_providers(code) VALUES('PACKETUP') RETURNING id");
     const providerId = provider.rows[0].id;
 
@@ -50,6 +50,22 @@ test("PacketUP completed and failed webhooks update attempts and queue safely", 
     assert.equal(failed.rows[0].attempt_status,"Failed");
     assert.equal(failed.rows[0].outbox_status,"Pending");
     assert.equal(failed.rows[0].event_status,"Processed");
+
+    await pool.query("INSERT INTO supplier_webhook_events(event_id,event_type,payload,status) VALUES($1,'order.completed',$2::jsonb,'Pending')",
+      ["evt-retry",JSON.stringify({id:"evt-retry",type:"order.completed",data:{order_id:"pkt-missing",reference:"missing-key"}})]);
+    await pool.query("ALTER TABLE supplier_order_outbox RENAME TO supplier_order_outbox_unavailable");
+    for (let attempt = 1; attempt <= 5; attempt += 1) {
+      if (attempt > 1) {
+        await pool.query("UPDATE supplier_webhook_events SET available_at=NOW() WHERE event_id='evt-retry'");
+      }
+      await assert.rejects(processNextPacketUpWebhookEvent(pool));
+    }
+    const quarantined = await pool.query(
+      "SELECT status,attempts,processed_at FROM supplier_webhook_events WHERE event_id='evt-retry'"
+    );
+    assert.equal(quarantined.rows[0].status,"Failed");
+    assert.equal(quarantined.rows[0].attempts,5);
+    assert.ok(quarantined.rows[0].processed_at);
   } finally {
     if (pool) await pool.end();
     try { await adminPool.query("DROP SCHEMA IF EXISTS " + schema + " CASCADE"); }

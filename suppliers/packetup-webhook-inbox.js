@@ -95,6 +95,15 @@ async function runPacketUpWebhookInboxMigration(pool) {
       ON supplier_webhook_events(received_at, event_id)
       WHERE status = 'Pending'
     `);
+    await client.query(`
+      ALTER TABLE supplier_webhook_events
+      ADD COLUMN IF NOT EXISTS available_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    `);
+    await client.query(`
+      CREATE INDEX IF NOT EXISTS supplier_webhook_events_available_idx
+      ON supplier_webhook_events(available_at, received_at, event_id)
+      WHERE status = 'Pending'
+    `);
     await client.query("COMMIT");
   } catch (error) {
     await client.query("ROLLBACK").catch(() => {});

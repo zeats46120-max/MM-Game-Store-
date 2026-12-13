@@ -103,3 +103,38 @@ test("empty webhook inbox returns idle", async () => {
   const { pool } = makePool([{ rowCount: 0, rows: [] }]);
   assert.deepEqual(await processNextPacketUpWebhookEvent(pool), { status: "idle" });
 });
+
+test("transient processor errors persist retry attempts and eventually quarantine", async () => {
+  const calls = [];
+  const client = {
+    async query(sql, params) {
+      const query = String(sql).trim();
+      calls.push({ query, params });
+      if (["BEGIN", "COMMIT", "ROLLBACK"].includes(query)) return { rowCount: 0, rows: [] };
+      if (query.includes("FROM supplier_webhook_events")) {
+        return { rowCount: 1, rows: [{ event_id: "evt-retry", event_type: "order.completed", payload: {
+          id: "evt-retry", type: "order.completed", data: { order_id: "pkt-42", reference: "mmgs-42-2" }
+        } }] };
+      }
+      if (query.includes("SET status='Processing'")) return { rowCount: 1, rows: [] };
+      if (query.includes("FROM supplier_orders so")) {
+        throw Object.assign(new Error("simulated database failure"), { code: "XX000" });
+      }
+      if (query.includes("SET attempts=attempts+1")) return { rowCount: 1, rows: [] };
+      throw new Error("Unexpected query: " + query);
+    },
+    release() {}
+  };
+  const pool = { async connect() { return client; } };
+
+  await assert.rejects(processNextPacketUpWebhookEvent(pool), /simulated database failure/);
+  const claim = calls.find(item => item.query.includes("FROM supplier_webhook_events"));
+  assert.match(claim.query, /available_at <= NOW\(\)/);
+  assert.match(claim.query, /ORDER BY available_at,received_at,event_id/);
+  const retry = calls.find(item => item.query.includes("SET attempts=attempts+1"));
+  assert.ok(retry);
+  assert.equal(retry.params[0], "evt-retry");
+  assert.equal(retry.params[1], 5);
+  assert.match(retry.query, /attempts\+1 >= \$2/);
+  assert.match(retry.query, /POWER\(2, attempts\)/);
+});

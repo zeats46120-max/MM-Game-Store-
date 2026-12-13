@@ -1,5 +1,7 @@
 "use strict";
 
+const MAX_PROCESSING_ATTEMPTS = 5;
+
 async function finishEvent(client, eventId, status, error = null) {
   await client.query(
     "UPDATE supplier_webhook_events SET status=$2,last_error=$3,updated_at=NOW(),processed_at=CASE WHEN $2 IN ('Processed','Failed') THEN NOW() ELSE processed_at END WHERE event_id=$1",
@@ -20,13 +22,14 @@ async function quarantine(client, match, reason) {
 
 async function processNextPacketUpWebhookEvent(pool) {
   const client = await pool.connect();
+  let claimedEventId = null;
   try {
     await client.query("BEGIN");
     const claimed = await client.query(`
       SELECT event_id,event_type,payload
       FROM supplier_webhook_events
-      WHERE status='Pending'
-      ORDER BY received_at,event_id
+      WHERE status='Pending' AND available_at <= NOW()
+      ORDER BY available_at,received_at,event_id
       FOR UPDATE SKIP LOCKED
       LIMIT 1
     `);
@@ -36,6 +39,7 @@ async function processNextPacketUpWebhookEvent(pool) {
     }
 
     const row = claimed.rows[0];
+    claimedEventId = row.event_id;
     await client.query(
       "UPDATE supplier_webhook_events SET status='Processing',attempts=attempts+1,updated_at=NOW() WHERE event_id=$1 AND status='Pending'",
       [row.event_id]
@@ -185,6 +189,21 @@ async function processNextPacketUpWebhookEvent(pool) {
     return { status: "failed", reason: "unsupported_event" };
   } catch (error) {
     await client.query("ROLLBACK").catch(() => {});
+    if (claimedEventId) {
+      const errorCode = error && typeof error.code === "string" &&
+        /^[A-Za-z0-9_]{1,40}$/.test(error.code) ? error.code : "PROCESSOR_ERROR";
+      await client.query(`
+        UPDATE supplier_webhook_events
+        SET attempts=attempts+1,
+            status=CASE WHEN attempts+1 >= $2 THEN 'Failed' ELSE 'Pending' END,
+            available_at=CASE WHEN attempts+1 >= $2 THEN available_at
+              ELSE NOW() + (LEAST(300, 5 * POWER(2, attempts)) * INTERVAL '1 second') END,
+            processed_at=CASE WHEN attempts+1 >= $2 THEN NOW() ELSE NULL END,
+            last_error=$3,
+            updated_at=NOW()
+        WHERE event_id=$1 AND status='Pending'
+      `, [claimedEventId, MAX_PROCESSING_ATTEMPTS, errorCode]).catch(() => {});
+    }
     throw error;
   } finally {
     client.release();

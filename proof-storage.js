@@ -99,14 +99,21 @@ function createLocalProofStorage({ uploadDir }) {
     },
     async head(reference) {
       const filePath = localPath(reference);
-      let body;
-      try { body = await fs.promises.readFile(filePath); }
+      let handle;
+      try { handle = await fs.promises.open(filePath, "r"); }
       catch (error) {
         if (error.code === "ENOENT") return { exists: false };
         throw error;
       }
-      const contentType = detectProofType(body);
-      return { exists: Boolean(contentType), contentLength: body.length, contentType };
+      try {
+        const stat = await handle.stat();
+        const header = Buffer.alloc(12);
+        const { bytesRead } = await handle.read(header, 0, header.length, 0);
+        const contentType = detectProofType(header.subarray(0, bytesRead));
+        return { exists: true, contentLength: stat.size, contentType };
+      } finally {
+        await handle.close();
+      }
     },
     async delete(reference) {
       const filePath = localPath(reference);

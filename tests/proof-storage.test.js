@@ -60,6 +60,20 @@ test("local proof storage writes private opaque files and supports get, head, an
   }
 });
 
+test("local proof head reports corrupt but present files as existing without reading the whole file", async () => {
+  const uploadDir = await fs.mkdtemp(path.join(os.tmpdir(), "mmgs-proof-head-"));
+  const corruptName = "e".repeat(48) + ".jpg";
+  try {
+    await fs.writeFile(path.join(uploadDir, corruptName), Buffer.from("not-an-image"), { mode: 0o600 });
+    const storage = createLocalProofStorage({ uploadDir });
+    assert.deepEqual(await storage.head(corruptName), {
+      exists: true, contentLength: 12, contentType: null
+    });
+  } finally {
+    await fs.rm(uploadDir, { recursive: true, force: true });
+  }
+});
+
 test("legacy extensionless Multer proof filenames remain readable and deletable", async () => {
   const uploadDir = await fs.mkdtemp(path.join(os.tmpdir(), "mmgs-proof-legacy-"));
   const legacyName = "f".repeat(48);
