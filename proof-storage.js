@@ -10,7 +10,7 @@ const MIME_EXTENSIONS = Object.freeze({
   "image/png": ".png",
   "image/webp": ".webp"
 });
-const LOCAL_REFERENCE = /^[a-f0-9]{48}(?:\.(?:jpg|png|webp))?$/;
+const LOCAL_REFERENCE = /^(?:[a-f0-9]{16,128}|[A-Za-z0-9_-]{1,128}\.(?:jpe?g|png|webp))$/i;
 const OBJECT_KEY = /^proofs\/v1\/[a-f0-9]{48}\.(?:jpg|png|webp)$/;
 const S3_REFERENCE_PREFIX = "s3:v1:";
 

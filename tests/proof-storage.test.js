@@ -30,6 +30,28 @@ test("proof references accept only strict legacy filenames and versioned object 
   }
 });
 
+test("legacy local references accept safe historical Multer basename variants", async () => {
+  const uploadDir = await fs.mkdtemp(path.join(os.tmpdir(), "mmgs-proof-legacy-variants-"));
+  const legacyName = "f".repeat(32) + ".jpeg";
+  try {
+    await fs.writeFile(path.join(uploadDir, legacyName), jpeg, { mode: 0o600 });
+    const storage = createLocalProofStorage({ uploadDir });
+    assert.deepEqual(parseProofReference(legacyName), { driver: "local", key: legacyName });
+    assert.deepEqual(await storage.head(legacyName), {
+      exists: true, contentLength: jpeg.length, contentType: "image/jpeg"
+    });
+    const proof = await storage.get(legacyName);
+    assert.equal(proof.contentType, "image/jpeg");
+    const chunks = [];
+    for await (const chunk of proof.body) chunks.push(chunk);
+    assert.deepEqual(Buffer.concat(chunks), jpeg);
+    await storage.deleteReference(legacyName);
+    await assert.rejects(fs.access(path.join(uploadDir, legacyName)));
+  } finally {
+    await fs.rm(uploadDir, { recursive: true, force: true });
+  }
+});
+
 test("signature detection recognizes only JPEG, PNG, and WebP headers", () => {
   assert.equal(detectProofType(jpeg), "image/jpeg");
   assert.equal(detectProofType(png), "image/png");
