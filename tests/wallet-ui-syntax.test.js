@@ -8,7 +8,7 @@ const vm=require("node:vm");
 for(const file of ["public/index.html","public/admin.html"]){
  test(file+" inline JavaScript parses without syntax errors",()=>{
   const html=fs.readFileSync(path.join(__dirname,"..",file),"utf8");
-  const scripts=[...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)];
+  const scripts=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)];
   assert.ok(scripts.length>0,"expected at least one inline script");
   for(let i=0;i<scripts.length;i++){
    const source=scripts[i][1].trim();
