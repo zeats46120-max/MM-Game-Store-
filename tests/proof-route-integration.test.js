@@ -223,3 +223,18 @@ test("failed immediate compensation is persisted to the deletion outbox", async 
     await fs.rm(uploadDir, { recursive: true, force: true });
   }
 });
+
+test("server registers private proof routes after session middleware and before API CSRF middleware", async () => {
+  const serverSource = await fs.readFile(path.join(__dirname, "..", "server.pg.js"), "utf8");
+  const sessionIndex = serverSource.indexOf("app.use(session({");
+  const proofRouteIndex = serverSource.indexOf("registerPrivateProofRoutes(app,");
+  const csrfIndex = serverSource.indexOf('app.use("/api",');
+
+  assert.notEqual(sessionIndex, -1, "express-session middleware must be present");
+  assert.notEqual(proofRouteIndex, -1, "private proof routes must be registered");
+  assert.notEqual(csrfIndex, -1, "API CSRF middleware must be present");
+  assert.ok(sessionIndex < proofRouteIndex, "session middleware must run before private proof routes");
+  assert.ok(proofRouteIndex < csrfIndex, "private GET proof routes must remain before API CSRF middleware");
+  assert.equal(serverSource.indexOf("registerPrivateProofRoutes(app,", proofRouteIndex + 1), -1,
+    "private proof routes must be registered exactly once");
+});
