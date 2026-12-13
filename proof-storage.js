@@ -82,14 +82,18 @@ function createLocalProofStorage({ uploadDir }) {
     },
     async get(reference) {
       const filePath = localPath(reference);
-      let body;
-      try { body = await fs.promises.readFile(filePath); }
+      let stat;
+      try { stat = await fs.promises.stat(filePath); }
       catch (error) {
         if (error.code === "ENOENT") throw proofError("Proof not found", "PROOF_NOT_FOUND");
         throw error;
       }
-      if (!body.length || body.length > MAX_PROOF_BYTES) {
+      if (!stat.isFile() || stat.size < 1 || stat.size > MAX_PROOF_BYTES) {
         throw proofError("Stored proof size is invalid", "INVALID_STORED_SIZE");
+      }
+      const body = await fs.promises.readFile(filePath);
+      if (body.length !== stat.size || body.length < 1 || body.length > MAX_PROOF_BYTES) {
+        throw proofError("Stored proof size changed or is invalid", "INVALID_STORED_SIZE");
       }
       // Historical Multer uploads used 48-hex filenames without extensions.
       // Detect their actual image type rather than guessing from the filename.
@@ -204,15 +208,23 @@ function createS3ProofStorage({ client, commands, bucket, randomBytes = crypto.r
   };
 }
 
-function createProofStorageRouter({ local, s3 }) {
+function createProofStorageRouter({ local, s3, writeDriver = "local" }) {
   if (!local) throw new TypeError("Local proof storage is required for legacy references");
+  if (writeDriver !== "local" && writeDriver !== "s3") {
+    throw proofError("Invalid proof storage write driver", "STORAGE_CONFIG_INVALID");
+  }
+  if (writeDriver === "s3" && !s3) {
+    throw proofError("Object proof storage is not configured", "STORAGE_NOT_CONFIGURED");
+  }
   function backend(reference) {
     const parsed = parseProofReference(reference);
     if (parsed.driver === "local") return local;
     if (!s3) throw proofError("Object proof storage is not configured", "STORAGE_NOT_CONFIGURED");
     return s3;
   }
+  const writeBackend = writeDriver === "s3" ? s3 : local;
   return {
+    async put(payload) { return writeBackend.put(payload); },
     async get(reference) { return backend(reference).get(reference); },
     async head(reference) { return backend(reference).head(reference); },
     async delete(reference) { return backend(reference).delete(reference); },
