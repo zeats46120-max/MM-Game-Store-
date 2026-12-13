@@ -93,6 +93,13 @@ proof-deletion-outbox-postgres-test:
 
 wallet-finance-unit-tests:
   stage: test
+  services:
+    - postgres:16-alpine
+  variables:
+    POSTGRES_DB: mm_game_store_wallet_test
+    POSTGRES_USER: postgres
+    POSTGRES_PASSWORD: postgres
+    DATABASE_URL: postgresql://postgres:postgres@postgres:5432/mm_game_store_wallet_test
   script:
     - npm ci
     - npm run test:wallet-finance
