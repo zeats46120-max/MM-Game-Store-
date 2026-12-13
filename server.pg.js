@@ -11,6 +11,10 @@ const path=require("path");
 const fs=require("fs");
 const crypto=require("crypto");
 const {Pool}=require("pg");
+const { createProofStorageRuntime }=require("./proof-storage-runtime");
+const { ensureProofDeletionOutboxSchema, ensureProofRetentionSchema, enqueueExpiredProofDeletions, processProofDeletionBatch }=require("./proof-deletion-outbox");
+const { registerPrivateProofRoutes }=require("./proof-routes");
+const { createWalletDepositUploadHandler }=require("./proof-upload-handler");
 
 if(!process.env.DATABASE_URL||!process.env.SESSION_SECRET){
   throw new Error("DATABASE_URL or SESSION_SECRET missing in .env");
@@ -28,6 +32,7 @@ const pool=new Pool({
 });
 const uploadDir=path.join(__dirname,"uploads");
 fs.mkdirSync(uploadDir,{recursive:true});
+let proofStorage=null;
 
 pool.on("error",e=>console.error("PostgreSQL pool error:",e.message));
 
@@ -48,6 +53,9 @@ app.use(session({
       maxAge:28800000
   }
 }));
+
+// Register authenticated proof routes only after express-session populates req.session.
+registerPrivateProofRoutes(app,{pool,getStorage:()=>proofStorage,logger:console});
 
 app.get("/api/csrf-token",(q,s)=>{
   if(!q.session.csrfToken){
@@ -694,62 +702,7 @@ app.get("/api/customer/rankings",customer,async(q,s)=>{
 });
 
 // Private payment proof access: admin or owning customer only
-app.get("/api/orders/:id/proof",async(q,s)=>{
-  try{
-    const id=Number(q.params.id);
-    if(!Number.isSafeInteger(id)||id<1){
-      return s.status(400).json({error:"Invalid order ID"});
-    }
 
-    let r;
-    if(q.session?.admin){
-      r=await pool.query(
-        "SELECT proof_file FROM orders WHERE id=$1",
-        [id]
-      );
-    }else if(q.session?.customerId){
-      r=await pool.query(
-        "SELECT proof_file FROM orders WHERE id=$1 AND customer_id=$2",
-        [id,q.session.customerId]
-      );
-    }else{
-      return s.status(401).json({error:"Login လုပ်ပါ။"});
-    }
-
-    if(!r.rowCount||!r.rows[0].proof_file){
-      return s.status(404).json({error:"Screenshot မတွေ့ပါ။"});
-    }
-
-    const filename=String(r.rows[0].proof_file);
-    if(path.basename(filename)!==filename){
-      return s.status(404).json({error:"Screenshot မတွေ့ပါ။"});
-    }
-
-    const ext=path.extname(filename).toLowerCase();
-    const types={
-      ".jpg":"image/jpeg",
-      ".jpeg":"image/jpeg",
-      ".png":"image/png",
-      ".webp":"image/webp"
-    };
-    if(!types[ext]){
-      return s.status(404).json({error:"Invalid image type"});
-    }
-
-    s.set("Content-Type",types[ext]);
-    s.set("X-Content-Type-Options","nosniff");
-    s.set("Cache-Control","private, no-store");
-    s.sendFile(path.join(uploadDir,filename),err=>{
-      if(err&&!s.headersSent){
-        s.status(err.statusCode===404?404:500)
-          .json({error:"Screenshot ဖွင့်မရပါ။"});
-      }
-    });
-  }catch(e){
-    console.error(e);
-    if(!s.headersSent)s.status(500).json({error:"Screenshot load failed"});
-  }
-});
 
 // Secure payment proof upload
 function uploadProof(q,s,n){
@@ -766,11 +719,7 @@ function uploadProof(q,s,n){
   });
 }
 
-async function discardUpload(file){
-  if(file?.path){
-    try{await fs.promises.unlink(file.path);}catch(e){}
-  }
-}
+
 
 
 // Customer can view payment account details after login
@@ -835,95 +784,15 @@ app.get("/api/customer/wallet/transactions",customer,async(q,s)=>{
 });
 
 // Submit wallet deposit request
-app.post("/api/customer/wallet/deposits",customer,uploadProof,async(q,s)=>{
-  let savedFile=null;
-  try{
-    if(!q.file){
-      return s.status(400).json({error:"ငွေလွှဲ Screenshot တင်ပေးပါ။"});
-    }
-
-    const amount=Number(q.body.amount);
-    const payment=String(q.body.payment||"");
-    if(!Number.isSafeInteger(amount)||amount<5000||amount>1000000){
-      await discardUpload(q.file);
-      return s.status(400).json({error:"ငွေဖြည့်ပမာဏသည် 5,000 မှ 1,000,000 MMK အတွင်း ဖြစ်ရပါမည်။"});
-    }
-    if(!["KBZPay","WavePay"].includes(payment)){
-      await discardUpload(q.file);
-      return s.status(400).json({error:"KBZPay သို့မဟုတ် WavePay ရွေးပါ။"});
-    }
-
-    const head=await fs.promises.readFile(q.file.path);
-    let ext="";
-    if(head.length>=3&&head[0]===0xff&&head[1]===0xd8&&head[2]===0xff) ext="jpg";
-    else if(head.length>=8&&head.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))) ext="png";
-    else if(head.length>=12&&head.toString("ascii",0,4)==="RIFF"&&head.toString("ascii",8,12)==="WEBP") ext="webp";
-
-    if(!ext){
-      await discardUpload(q.file);
-      return s.status(400).json({error:"JPG, PNG သို့မဟုတ် WEBP ပုံအစစ်ကိုသာ တင်နိုင်ပါတယ်။"});
-    }
-
-    const safeName=q.file.filename+"."+ext;
-    const safePath=path.join(uploadDir,safeName);
-    await fs.promises.rename(q.file.path,safePath);
-    q.file.filename=safeName;
-    q.file.path=safePath;
-    savedFile=q.file;
-
-    await pool.query(
-      "INSERT INTO wallets(customer_id) VALUES($1) ON CONFLICT(customer_id) DO NOTHING",
-      [q.session.customerId]
-    );
-
-    const r=await pool.query(
-      `INSERT INTO wallet_deposits(customer_id,amount,payment_method,proof_file)
-       VALUES($1,$2,$3,$4) RETURNING id`,
-      [q.session.customerId,amount,payment,safeName]
-    );
-    s.json({ok:true,depositId:r.rows[0].id});
-  }catch(e){
-    await discardUpload(savedFile||q.file);
-    console.error(e);
-    s.status(500).json({error:"Deposit request failed"});
-  }
-});
+app.post(
+  "/api/customer/wallet/deposits",
+  customer,
+  uploadProof,
+  createWalletDepositUploadHandler({ pool, getStorage: () => proofStorage, logger: console })
+);
 
 // Private wallet deposit screenshot
-app.get("/api/wallet/deposits/:id/proof",async(q,s)=>{
-  try{
-    const id=Number(q.params.id);
-    if(!Number.isSafeInteger(id)||id<1){
-      return s.status(400).json({error:"Invalid deposit ID"});
-    }
-    let r;
-    if(q.session?.admin){
-      r=await pool.query("SELECT proof_file FROM wallet_deposits WHERE id=$1",[id]);
-    }else if(q.session?.customerId){
-      r=await pool.query(
-        "SELECT proof_file FROM wallet_deposits WHERE id=$1 AND customer_id=$2",
-        [id,q.session.customerId]
-      );
-    }else{
-      return s.status(401).json({error:"Login လုပ်ပါ။"});
-    }
-    if(!r.rowCount)return s.status(404).json({error:"Screenshot မတွေ့ပါ။"});
-    const filename=String(r.rows[0].proof_file);
-    if(path.basename(filename)!==filename)return s.status(404).end();
-    const ext=path.extname(filename).toLowerCase();
-    const types={".jpg":"image/jpeg",".jpeg":"image/jpeg",".png":"image/png",".webp":"image/webp"};
-    if(!types[ext])return s.status(404).end();
-    s.set("Content-Type",types[ext]);
-    s.set("X-Content-Type-Options","nosniff");
-    s.set("Cache-Control","private, no-store");
-    s.sendFile(path.join(uploadDir,filename),err=>{
-      if(err&&!s.headersSent)s.status(404).json({error:"Screenshot မဖွင့်နိုင်ပါ။"});
-    });
-  }catch(e){
-    console.error(e);
-    if(!s.headersSent)s.status(500).json({error:"Screenshot load failed"});
-  }
-});
+
 
 // Place order
 app.post("/api/orders",customer,async(q,s)=>{
@@ -3152,7 +3021,10 @@ async function runBaseSchemaMigration(){
 
 async function start(){
   await runBaseSchemaMigration();
+  await ensureProofDeletionOutboxSchema(pool);
   await pool.query("SELECT 1");
+
+
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS customer_daily_visits (
@@ -3570,6 +3442,51 @@ async function start(){
     SELECT id FROM games
     ON CONFLICT(game_id) DO NOTHING
   `);
+
+  await ensureProofRetentionSchema(pool);
+  const proofStorageRuntime=createProofStorageRuntime({
+    uploadDir,
+    env:{...process.env,PROOF_STORAGE_DRIVER:"local"}
+  });
+  proofStorage=proofStorageRuntime.storage;
+  let proofDeletionWorkerRunning=false;
+  const runProofDeletionWorker=async()=>{
+    if(proofDeletionWorkerRunning)return;
+    proofDeletionWorkerRunning=true;
+    try{
+      await processProofDeletionBatch({
+        pool,
+        storage:proofStorageRuntime.storage,
+        batchSize:10,
+        leaseSeconds:600,
+        maxAttempts:12
+      });
+    }catch(e){
+      const code=String(e?.code||"WORKER_FAILED").replace(/[^A-Za-z0-9_.-]/g,"_").slice(0,64);
+      console.error("Proof deletion worker failed:",code);
+    }finally{
+      proofDeletionWorkerRunning=false;
+    }
+  };
+  let proofRetentionSweepRunning=false;
+  const runProofRetentionSweep=async()=>{
+    if(proofRetentionSweepRunning)return;
+    proofRetentionSweepRunning=true;
+    try{
+      await enqueueExpiredProofDeletions(pool);
+      await runProofDeletionWorker();
+    }catch(e){
+      const code=String(e?.code||"RETENTION_SWEEP_FAILED").replace(/[^A-Za-z0-9_.-]/g,"_").slice(0,64);
+      console.error("Proof retention sweep failed:",code);
+    }finally{
+      proofRetentionSweepRunning=false;
+    }
+  };
+  const proofDeletionWorkerTimer=setInterval(runProofDeletionWorker,60000);
+  proofDeletionWorkerTimer.unref();
+  const proofRetentionTimer=setInterval(runProofRetentionSweep,24*60*60*1000);
+  proofRetentionTimer.unref();
+  await runProofRetentionSweep();
 
   app.listen(Number(process.env.PORT||3000),()=>{
     console.log("MM GAME STORE PostgreSQL server ready at http://127.0.0.1:3000");
