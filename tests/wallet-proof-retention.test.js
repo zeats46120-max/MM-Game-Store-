@@ -183,6 +183,19 @@ test("15-day order retention queues and deletes proof files for non-pending orde
   }
 });
 
+test("local proof references must match the strict legacy basename allowlist", async () => {
+  const invalidReferences = ["bad name.jpg", "proof.svg", "proof.jpg?x=1", "bad:name.jpg"];
+  for (const reference of invalidReferences) {
+    const pool = fakePool([{ id: 98, proof_file: reference }]);
+    await assert.rejects(
+      cleanupExpiredDepositProofs(pool, "/unused-local-dir"),
+      /Unsafe wallet_deposits proof reference/
+    );
+    assert.equal(pool.outbox.length, 0);
+    assert.equal(pool.calls.filter(x => x.sql.startsWith("UPDATE wallet_deposits")).length, 0);
+  }
+});
+
 test("unsafe proof references abort before changing the source row or deleting a file", async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "mmgs-proof-retention-"));
   const pool = fakePool([{ id: 99, proof_file: "../outside.jpg" }]);
