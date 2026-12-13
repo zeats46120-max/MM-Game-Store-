@@ -1,28 +1,40 @@
 # Owner Control Center — Security and Integration Plan
 
-## Current UI state
+## Current implementation
 
-The MM Game Store Admin page contains an Owner Control Center scaffold. It deliberately displays the Owner Server as disconnected, uses unknown values instead of invented counts, and keeps Approve/Reject controls disabled.
+- The MM Game Store Admin contains an Owner Control Center page with an explicit Connect action.
+- The page checks the same-origin `/api/admin/me` session before attempting a local connection.
+- The browser reads only approval metadata, checkpoint metadata, and recovery metadata from `http://127.0.0.1:41737`.
+- The local Owner Server HTTP bridge binds to `127.0.0.1`, accepts only GET/OPTIONS, checks the exact Host and an HTTPS Origin allowlist, sets no-store headers, bounds responses, and rate-limits requests.
+- The bridge does not expose approve, reject, token, signature, private-key, or consume endpoints.
+- Approve/Reject controls remain disabled in the Admin UI.
 
-This is intentional. The Store Admin is hosted remotely, while AMI Owner Server currently exposes a protected Unix-domain socket inside the owner's Termux environment. A Render-hosted page cannot directly read that socket.
+The protected Unix-domain socket remains the authority for Owner Core. The HTTP bridge is a read-only local projection; it does not replace the socket or Owner authentication.
 
-## Required architecture before enabling actions
+## Local bridge configuration
 
-1. Keep the Owner Server Unix socket as the authority for approval state and decisions.
-2. Add a narrowly scoped local bridge on the owner's device, bound to loopback only. Do not expose the Owner Server socket or approval API publicly.
-3. Enforce strict origin/host checks, CSRF protection, bounded request/response sizes, rate limits, and no-store caching on the bridge.
-4. Read only the minimum approval metadata needed by the UI. Never expose private keys, signatures, session tokens, approved token payloads, customer data, or raw inbox storage.
-5. Keep approval/rejection behind the existing Ed25519 owner challenge-signature flow. Do not replace it with a browser boolean, ordinary admin session, or shared API key.
-6. Ensure each challenge/session is one-time, short-lived, replay-resistant, and bound to the exact request ID and action.
-7. Record every decision and expose only bounded audit/recovery metadata.
-8. Add integration tests for unauthorized origins, CSRF, replay, expired challenge, invalid signature, duplicate decisions, and disconnect/fail-closed behavior.
+- Default local port: `41737`.
+- Default allowed web origin: `https://mm-game-store.onrender.com`.
+- Additional HTTPS origins must be explicitly configured through `AMI_OWNER_BRIDGE_ALLOWED_ORIGINS` as a comma-separated allowlist.
+- Do not bind the bridge to `0.0.0.0`, a LAN address, or a public interface.
+- The Admin page omits credentials from cross-origin local fetches. It checks the Admin session separately on the same-origin server first.
+- Browser Private Network Access behavior and Android browser permission prompts must be verified on the actual device.
+
+## Remaining verification before use
+
+1. Sync the Owner Server feature branch into Termux and run the full local test suite.
+2. Start the Owner Server on the phone and verify the bridge is reachable only through loopback.
+3. Open the Admin page in the Android browser while logged in and test the explicit Connect action.
+4. Verify unauthorized origins, non-GET methods, incorrect Host headers, rate limits, bridge startup failure cleanup, and disconnect/fail-closed behavior.
+5. Confirm that no approval tokens, signatures, private keys, customer data, or raw inbox data are exposed.
+6. Only after read-only integration is verified, design a separate owner-signed approval UI using the existing Ed25519 challenge flow and explicit confirmation.
 
 ## Phased implementation
 
-- Phase A: UI scaffold only (this change).
-- Phase B: local read-only bridge and authenticated queue/history display.
-- Phase C: owner-signed approve/reject workflow with explicit confirmation and end-to-end tests.
-- Phase D: usability review on Android/Termux and controlled staging verification.
+- Phase A: UI scaffold — complete in the feature branch.
+- Phase B: read-only loopback bridge and Admin queue/history integration — implemented in feature branches; local Android/Termux verification remains.
+- Phase C: owner-signed approve/reject workflow — not implemented; controls remain disabled.
+- Phase D: Android/Termux usability review and controlled staging verification — pending.
 
 ## Safety boundaries
 
