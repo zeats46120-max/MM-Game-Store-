@@ -167,13 +167,50 @@ function createS3ProofStorage({ client, commands, bucket, randomBytes = crypto.r
         const result = await client.send(new commands.GetObjectCommand({ Bucket: bucket, Key: key }));
         const extension = path.extname(key).toLowerCase();
         const expectedType = Object.keys(MIME_EXTENSIONS).find(type => MIME_EXTENSIONS[type] === extension);
-        if (!expectedType || (result.ContentType && result.ContentType !== expectedType)) {
+        if (!expectedType || result.ContentType !== expectedType) {
           throw proofError("Stored proof metadata is invalid", "INVALID_STORED_METADATA");
         }
+        if (!Number.isSafeInteger(result.ContentLength) || result.ContentLength < 1 ||
+            result.ContentLength > MAX_PROOF_BYTES) {
+          throw proofError("Stored proof size is invalid", "INVALID_STORED_SIZE");
+        }
+
+        // Read at most the configured proof limit before returning any bytes to
+        // the HTTP layer. This prevents an oversized or truncated object from
+        // being streamed to an authenticated download response.
+        const chunks = [];
+        let total = 0;
+        if (Buffer.isBuffer(result.Body) || result.Body instanceof Uint8Array) {
+          const chunk = Buffer.from(result.Body);
+          total = chunk.length;
+          if (total > MAX_PROOF_BYTES) {
+            throw proofError("Stored proof exceeds the size limit", "INVALID_STORED_SIZE");
+          }
+          chunks.push(chunk);
+        } else if (result.Body && typeof result.Body[Symbol.asyncIterator] === "function") {
+          for await (const value of result.Body) {
+            const chunk = Buffer.isBuffer(value) ? value : Buffer.from(value);
+            total += chunk.length;
+            if (total > MAX_PROOF_BYTES) {
+              throw proofError("Stored proof exceeds the size limit", "INVALID_STORED_SIZE");
+            }
+            chunks.push(chunk);
+          }
+        } else {
+          throw proofError("Stored proof body is invalid", "INVALID_STORED_BODY");
+        }
+
+        if (total !== result.ContentLength) {
+          throw proofError("Stored proof length does not match metadata", "INVALID_STORED_SIZE");
+        }
+        const body = Buffer.concat(chunks, total);
+        if (detectProofType(body) !== expectedType) {
+          throw proofError("Stored proof signature is invalid", "INVALID_STORED_METADATA");
+        }
         return {
-          body: result.Body,
+          body: require("node:stream").Readable.from(body),
           contentType: expectedType,
-          contentLength: Number.isSafeInteger(result.ContentLength) ? result.ContentLength : undefined
+          contentLength: total
         };
       } catch (error) {
         if (error.code === "NoSuchKey" || error.name === "NoSuchKey" ||
