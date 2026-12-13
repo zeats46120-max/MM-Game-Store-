@@ -1785,7 +1785,7 @@ async function loadWallet(){
     walletPaymentSettings=p;
     renderWalletPaymentDetails();
     if(!br.ok||!dr.ok||!tr.ok||!wr.ok)
-      throw Error(b.error||d.error||t.error||'Wallet load failed');
+      throw Error(b.error||d.error||t.error||w.error||'Wallet load failed');
 
     $('walletBalance').textContent=Number(b.balance).toLocaleString()+' MMK';
 
@@ -1828,7 +1828,7 @@ async function loadWallet(){
     );
   }catch(e){
     $('walletBalance').textContent='မရရှိနိုင်ပါ';
-    $('walletDeposits').textContent=e.message;
+    $('walletMessage').textContent=e.message;
   }
 }
 
