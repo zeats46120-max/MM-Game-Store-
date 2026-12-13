@@ -1289,6 +1289,17 @@ function showAdminPage(name,button,fromPop=false){
  const target=$(pages[name]);
  if(target)target.classList.remove('hidden');
  loadAdminPageData(name);
+ if(name==='owner-control'){
+  connectOwnerControlCenter();
+  if(ownerControlRefreshTimer===null){
+   ownerControlRefreshTimer=setInterval(()=>{
+    if(currentAdminPage==='owner-control'&&!document.hidden)connectOwnerControlCenter();
+   },15000);
+  }
+ }else if(ownerControlRefreshTimer!==null){
+  clearInterval(ownerControlRefreshTimer);
+  ownerControlRefreshTimer=null;
+ }
  document.querySelectorAll('.nav-item').forEach(el=>el.classList.remove('active'));
  if(button)button.classList.add('active');
  else{
@@ -2268,7 +2279,11 @@ async function loadAdminOrders(){
  renderDashboardRecentOrders();
 }
 
+let ownerControlRefreshTimer=null;
+let ownerControlConnecting=false;
 async function connectOwnerControlCenter(){
+ if(ownerControlConnecting)return;
+ ownerControlConnecting=true;
  const button=$('ownerBridgeConnect');
  const status=$('ownerServerStatus');
  const message=$('ownerBridgeMessage');
@@ -2321,6 +2336,7 @@ async function connectOwnerControlCenter(){
   message.textContent=error.message||'Owner Server ချိတ်ဆက်မှု မအောင်မြင်ပါ။';
  }finally{
   button.disabled=false;
+  ownerControlConnecting=false;
  }
 }
 
