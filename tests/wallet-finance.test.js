@@ -61,6 +61,15 @@ test("insufficient withdrawal balance rolls back before creating a request",asyn
  assert.equal(pool.calls.some(x=>x.q.startsWith("INSERT INTO wallet_withdrawals")),false);
 });
 
+test("withdrawal review rejects any status other than Completed or Rejected before opening a DB connection",async()=>{
+ const {reviewWithdrawal}=require("../wallet-finance");
+ let connected=false;
+ const pool={connect:async()=>{connected=true;throw new Error("should not connect");}};
+ await assert.rejects(reviewWithdrawal(pool,{withdrawalId:7,status:"Pending"}),e=>e.code==="INVALID_WITHDRAWAL_STATUS");
+ await assert.rejects(reviewWithdrawal(pool,{withdrawalId:7,status:"Approved"}),e=>e.code==="INVALID_WITHDRAWAL_STATUS");
+ assert.equal(connected,false);
+});
+
 test("rejected withdrawal refunds the entire held amount including fee",async()=>{
  const {reviewWithdrawal}=require("../wallet-finance");
  const pool=mockPool();

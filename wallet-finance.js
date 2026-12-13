@@ -48,6 +48,9 @@ async function createWithdrawalRequest(pool,{customerId,amount,phoneNumber,accou
 }
 
 async function reviewWithdrawal(pool,{withdrawalId,status,rejectionReason="",reviewedBy="admin"}) {
+  if(!["Completed","Rejected"].includes(status)) {
+    const error=new Error("INVALID_WITHDRAWAL_STATUS"); error.code="INVALID_WITHDRAWAL_STATUS"; throw error;
+  }
   const client=await pool.connect();
   try {
     await client.query("BEGIN");
