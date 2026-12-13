@@ -69,3 +69,11 @@ multer-v2-lockfile-candidate:
     - node --test tests/proof-storage.test.js tests/proof-storage-runtime.test.js tests/proof-upload-compensation.test.js tests/proof-storage-fixes.test.js tests/multer-v2-compat.test.js
     - sh scripts/ci-startup-smoke.sh
     - node -e 'const fs=require("fs"); for (const [label,file] of [["PACKAGE_JSON_B64","package.json"],["PACKAGE_LOCK_B64","package-lock.json"]]) { const s=fs.readFileSync(file).toString("base64"); console.log(label+"_BEGIN"); for(let i=0;i<s.length;i+=3000) console.log(label+":"+s.slice(i,i+3000)); console.log(label+"_END"); }'
+
+s3-sdk-lockfile-candidate:
+  stage: test
+  script:
+    - npm install --save --no-audit --no-fund @aws-sdk/client-s3 @smithy/node-http-handler
+    - npm ci
+    - node --test tests/proof-storage.test.js tests/proof-storage-runtime.test.js tests/proof-upload-compensation.test.js tests/proof-storage-fixes.test.js
+    - node -e 'const fs=require("fs"); for (const [label,file] of [["PACKAGE_JSON_B64","package.json"],["PACKAGE_LOCK_B64","package-lock.json"]]) { const s=fs.readFileSync(file).toString("base64"); console.log(label+"_BEGIN"); for(let i=0;i<s.length;i+=3000) console.log(label+":"+s.slice(i,i+3000)); console.log(label+"_END"); }'
