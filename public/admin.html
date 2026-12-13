@@ -638,6 +638,8 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
    <option value="PURCHASE">Purchase</option>
    <option value="REFUND">Refund</option>
    <option value="ADJUSTMENT">Adjustment</option>
+   <option value="WITHDRAWAL">Withdrawal</option>
+   <option value="WITHDRAWAL_REFUND">Withdrawal Refund</option>
   </select>
   <div id="walletHistoryList">မှတ်တမ်းဖတ်ရှုနေပါသည်...</div>
   <div id="walletHistoryPagination" style="display:flex;align-items:center;justify-content:center;gap:12px;margin:14px 0">
@@ -1072,6 +1074,7 @@ async function loadWalletDeposits(){
  try{
   allWalletDeposits=await api('/api/admin/wallet/deposits');
   renderWalletDeposits();
+  await loadWalletWithdrawals();
  }catch(e){
   $('walletDeposits').textContent=e.message;
  }

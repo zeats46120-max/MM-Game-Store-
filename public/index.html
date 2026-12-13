@@ -1359,6 +1359,7 @@ body:not(.light-theme) #walletSection #refreshWallet{
     <h3>My Referral Code</h3>
     <strong id="referPageCode">—</strong>
     <p class="note">ဒီကုဒ်ကို မိတ်ဆွေများထံ မျှဝေပြီး ဖိတ်ခေါ်နိုင်ပါတယ်။</p>
+    <p class="note"><b>Referral Reward Levels:</b> Level 1 — 1% · Level 2 — 0.3% · Level 3 — 0.15% · Level 4 — 0.05%။ အပ်ငွေ Completed ဖြစ်ပြီးမှ Wallet ထဲသို့ ထည့်ပေးပါမည်။</p>
   </div>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0">
     <button type="button" data-ranking-period="daily">Daily</button>
@@ -1778,8 +1779,7 @@ async function loadWallet(){
       fetch('/api/customer/wallet',{cache:'no-store'}),
       fetch('/api/customer/wallet/deposits',{cache:'no-store'}),
       fetch('/api/customer/wallet/transactions',{cache:'no-store'}),
-      fetch('/api/customer/wallet/withdrawals',{cache:'no-store'}),
-      fetch('/api/customer/wallet/payment-settings',{cache:'no-store'})
+      fetch('/api/customer/wallet/withdrawals',{cache:'no-store'})
     ]);
     const [b,d,t,w,p]=await Promise.all([br.json(),dr.json(),tr.json(),wr.json(),fetch("/api/customer/wallet/payment-settings",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("Payment settings load failed");return r.json()})]);
     walletPaymentSettings=p;
@@ -1837,7 +1837,7 @@ function updateWithdrawalFeePreview(){
  const raw=$('#walletWithdrawForm [name="amount"]').value;
  const amount=Number(raw);
  if(!Number.isSafeInteger(amount)||amount<1){$('withdrawFeePreview').textContent='Fee 5%: 0 MMK · စုစုပေါင်းထိန်းမည့်ငွေ: 0 MMK';return;}
- const fee=Math.ceil(amount*0.05);
+ const fee=Number((BigInt(String(raw))*5n+99n)/100n);
  $('withdrawFeePreview').textContent='Fee 5%: '+fee.toLocaleString()+' MMK · စုစုပေါင်းထိန်းမည့်ငွေ: '+(amount+fee).toLocaleString()+' MMK';
 }
 $('#walletWithdrawForm [name="amount"]').addEventListener('input',updateWithdrawalFeePreview);
@@ -1845,7 +1845,7 @@ $('walletWithdrawForm').onsubmit=async event=>{
  event.preventDefault();
  const form=event.target,amount=Number(form.elements.amount.value);
  if(!Number.isSafeInteger(amount)||amount<1){$('withdrawalMessage').textContent='မှန်ကန်သော ပမာဏထည့်ပါ။';return;}
- const fee=Math.ceil(amount*0.05);
+ const fee=Number((BigInt(String(form.elements.amount.value))*5n+99n)/100n);
  if(!confirm('ထုတ်ယူမည့်ပမာဏ '+amount.toLocaleString()+' MMK + Fee '+fee.toLocaleString()+' MMK = စုစုပေါင်း '+(amount+fee).toLocaleString()+' MMK ကို Wallet မှ ယာယီထိန်းမည်။ ဆက်လုပ်မလား?'))return;
  try{
   await ensureCsrfToken();
