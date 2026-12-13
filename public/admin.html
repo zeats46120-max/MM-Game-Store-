@@ -332,6 +332,73 @@ a{color:var(--cyan)}small{color:var(--muted)}
 #amiChatFooter{padding:10px 13px;border-top:1px solid #4b315e;color:#bda5cc;font-size:11px}
 @media(max-width:480px){#amiCompanion{right:12px;bottom:12px}#amiChat{right:0;width:calc(100vw - 24px);height:min(440px,calc(100dvh - 100px))}}
 
+
+/* AMI Owner Control Center — mobile app layout */
+#ownerControlPage.owner-app{padding:0!important;background:linear-gradient(160deg,#0b1929,#07111f 68%)!important;border:1px solid #25435f!important;overflow:hidden}
+.owner-app-hero{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:22px 20px;background:radial-gradient(circle at 90% 0%,#1c789055,transparent 42%),linear-gradient(120deg,#143552,#10243a 72%,#101d30);border-bottom:1px solid #285174}
+.owner-app-brand{display:flex;align-items:center;gap:13px;min-width:0}
+.owner-app-icon{display:grid;place-items:center;width:54px;height:54px;flex:0 0 54px;border-radius:17px;background:#1a4561;border:1px solid #39718c;font-size:27px;box-shadow:0 5px 20px #0004}
+.owner-app-brand small{font-size:10px;letter-spacing:1.8px;color:#52dbea;font-weight:800}
+.owner-app-brand h2{margin:4px 0;font-size:clamp(20px,4vw,27px);color:#f1f7ff}
+.owner-app-brand p{margin:0;font-size:12px;color:#a9c0d7}
+.owner-live-pill{display:flex;align-items:center;gap:8px;white-space:nowrap;padding:8px 11px;border:1px solid #2e796c;background:#103b3a;border-radius:99px;color:#7de6c4;font-size:11px;font-weight:800}
+.owner-live-pill i{width:7px;height:7px;border-radius:50%;background:#42ddb0;box-shadow:0 0 10px #42ddb0}
+.owner-stat-grid{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:10px;padding:15px 16px 5px}
+.owner-stat{min-width:0;padding:14px 13px;background:linear-gradient(145deg,#142c43,#0c1b2b);border:1px solid #294762;border-radius:14px}
+.owner-stat span{display:block;color:#8daac4;font-size:9px;font-weight:800;letter-spacing:1.2px}
+.owner-stat strong{display:block;margin:8px 0 5px;color:#f2f8ff;font-size:clamp(18px,4vw,25px);overflow-wrap:anywhere}
+.owner-stat small{font-size:10px;color:#8ea8c0}
+.owner-connection strong{font-size:clamp(14px,3vw,20px);color:#f4c86e}
+.owner-app-tabs{position:sticky;top:0;z-index:5;display:flex;gap:7px;overflow-x:auto;padding:13px 16px 12px;background:#091726ee;border-bottom:1px solid #203a52;scrollbar-width:none}
+.owner-app-tabs::-webkit-scrollbar{display:none}
+.owner-app-tab{flex:1;min-width:max-content;margin:0;padding:11px 14px;border-radius:11px;background:#12283d;border:1px solid #29445e;color:#9eb5ca;font-size:12px;font-weight:800}
+.owner-app-tab.active{background:linear-gradient(120deg,#14527a,#123c5b);border-color:#27c8db;color:#e9fbff;box-shadow:inset 0 0 0 1px #27c8db22}
+.owner-tab-panel{padding:14px 16px 18px}
+.owner-tab-panel.hidden{display:none}
+.owner-app-card{margin:0 0 13px;padding:17px;background:linear-gradient(145deg,#11273b,#0b1a2a);border:1px solid #29445e;border-radius:16px;box-shadow:0 8px 22px #0002}
+.owner-card-heading{display:flex;align-items:center;gap:11px;margin-bottom:15px}
+.owner-card-icon{display:grid;place-items:center;width:42px;height:42px;flex:0 0 42px;border-radius:13px;background:#173c55;border:1px solid #2b5a77;font-size:20px}
+.owner-card-heading h3{margin:0 0 4px;font-size:15px;color:#eaf5ff}
+.owner-card-heading p{margin:0;font-size:11px;line-height:1.5;color:#91a9c0}
+.owner-connect-note{display:flex;gap:8px;align-items:center;padding:11px 12px;border-radius:10px;background:#102f36;color:#a7d9d2;font-size:11px}
+.owner-connect-note span{color:#50dfb5}
+.owner-connect-button{display:flex;justify-content:space-between;align-items:center;width:100%;margin:13px 0 7px;padding:15px 17px;border-radius:12px;background:linear-gradient(110deg,#087dba,#1265c7);border:1px solid #39b7e9;color:white;font-size:14px;box-shadow:0 6px 18px #0069aa33}
+.owner-connect-button:disabled{opacity:.65}
+.owner-status-message{margin:9px 0 0;padding:10px 12px;border-radius:10px;background:#0a1927;color:#a7bfd4;font-size:12px;line-height:1.6}
+.owner-overview-list{display:grid;gap:0}
+.owner-overview-list>div{display:flex;justify-content:space-between;gap:12px;padding:12px 2px;border-top:1px solid #223c54;font-size:12px}
+.owner-overview-list span{color:#91a9c0}
+.owner-overview-list b{color:#dceaf7;text-align:right}
+.owner-data-list{display:grid;gap:9px;text-align:left}
+.owner-data-list .item{margin:0!important;padding:13px!important;background:#0b1b2b!important;border:1px solid #29445e!important;border-radius:12px!important;overflow-wrap:anywhere}
+.owner-data-list .item p{font-size:12px;line-height:1.5}
+.owner-disabled-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:14px}
+.owner-disabled-actions button{width:100%;margin:0;background:#1b2b3b;border:1px solid #35495d;color:#8194a8;opacity:.75}
+.owner-readonly-hint{display:block;margin-top:11px;color:#e0b96c;font-size:11px}
+.owner-history-content{overflow-wrap:anywhere;text-align:left}
+.owner-history-content p{padding:10px 11px;margin:8px 0;background:#0b1b2b;border:1px solid #263f56;border-radius:10px;font-size:12px;line-height:1.6}
+.owner-history-content code{display:block;overflow-wrap:anywhere;word-break:break-all;color:#69d9e7;font-size:10px}
+.owner-security-list{display:grid;gap:9px}
+.owner-security-list>div{display:flex;gap:12px;align-items:flex-start;padding:12px;background:#0b1b2b;border:1px solid #263f56;border-radius:11px;color:#b7c9da;font-size:12px;line-height:1.6}
+.owner-security-list b{color:#42cbd9;font-size:11px}
+.owner-security-footer{margin-top:14px;padding:12px;border-radius:11px;background:#10332f;color:#73dfbd;text-align:center;font-size:11px;font-weight:800}
+@media(max-width:520px){
+ #ownerControlPage.owner-app{margin-left:-2px;margin-right:-2px;border-radius:15px}
+ .owner-app-hero{align-items:flex-start;padding:17px 14px}
+ .owner-app-icon{width:46px;height:46px;flex-basis:46px;border-radius:14px}
+ .owner-app-brand{gap:10px}
+ .owner-app-brand p{max-width:210px}
+ .owner-live-pill{padding:7px 9px;font-size:10px}
+ .owner-stat-grid{gap:7px;padding:12px 11px 4px}
+ .owner-stat{padding:12px 9px}
+ .owner-stat span{font-size:8px;letter-spacing:.7px}
+ .owner-stat small{font-size:9px}
+ .owner-app-tabs{padding:11px;gap:6px}
+ .owner-app-tab{padding:11px 12px;font-size:11px}
+ .owner-tab-panel{padding:11px}
+ .owner-app-card{padding:14px}
+}
+
 </style>
 </head>
 <body>
@@ -459,40 +526,64 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
  </div>
 </section>
 
-<section class="card admin-page hidden" id="ownerControlPage">
- <div class="page-heading"><div><small>AMI SECURITY · OWNER APPROVALS</small><h2>🛡️ Owner Control Center</h2><p>AMI အတွက် အရေးကြီးလုပ်ဆောင်ချက်များကို Owner ကသာ အတည်ပြုနိုင်ရန်</p></div></div>
- <div class="stats-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">
-  <div class="stat-card pending"><span>Owner Server Connection</span><h2 id="ownerServerStatus" style="color:var(--gold)">Not Connected</h2><small>ဖုန်း Termux Local Bridge</small></div>
-  <div class="stat-card"><span>Pending Approvals</span><h2 id="ownerPendingCount">—</h2><small>လက်ရှိစောင့်ဆိုင်းနေသော Request များ</small></div>
-  <div class="stat-card"><span>Approval History</span><h2 id="ownerHistoryCount">—</h2><small>ရရှိနိုင်သော နောက်ဆုံး Request များ</small></div>
+<section class="card admin-page hidden owner-app" id="ownerControlPage">
+ <div class="owner-app-hero">
+  <div class="owner-app-brand"><span class="owner-app-icon">🛡️</span><div><small>AMI SECURITY</small><h2>Owner Control</h2><p>AMI အတွက် Owner ထိန်းချုပ်မှုနှင့် လုံခြုံရေးအခြေအနေ</p></div></div>
+  <div class="owner-live-pill"><i></i><span id="ownerHeroState">Local Bridge</span></div>
  </div>
- <div class="item" style="background:#0d1c2d;border:1px solid var(--line);border-radius:13px;padding:17px">
-  <h3 style="color:var(--gold)">🔐 Local Owner Server ချိတ်ဆက်ရန်</h3>
-  <p>ဤခလုတ်ကိုနှိပ်မှသာ Admin Login အခြေအနေစစ်ပြီး သင့်ဖုန်း၏ 127.0.0.1 Read-only Bridge ကို ချိတ်ဆက်ပါမည်။ အင်တာနက်မှ Owner Server ကို တိုက်ရိုက်မဖွင့်ထားပါ။</p>
-  <button type="button" id="ownerBridgeConnect" onclick="connectOwnerControlCenter()">Connect Owner Server</button>
-  <p id="ownerBridgeMessage" role="status" aria-live="polite" style="margin-top:12px;color:var(--muted)">မချိတ်ဆက်ရသေးပါ။ Termux ထဲတွင် Owner Server လည်ပတ်နေရပါမည်။</p>
+ <div class="owner-stat-grid">
+  <article class="owner-stat owner-connection"><span>SERVER STATUS</span><strong id="ownerServerStatus">Not Connected</strong><small>Termux · 127.0.0.1</small></article>
+  <article class="owner-stat"><span>PENDING</span><strong id="ownerPendingCount">—</strong><small>စောင့်ဆိုင်းနေသော Request</small></article>
+  <article class="owner-stat"><span>HISTORY</span><strong id="ownerHistoryCount">—</strong><small>မှတ်တမ်းရရှိမှု</small></article>
  </div>
- <div class="item" style="background:#0d1c2d;border:1px solid var(--line);border-radius:13px;padding:17px">
-  <h3>📥 Approval Queue</h3>
-  <div id="ownerApprovalQueue" class="empty-status">ချိတ်ဆက်ပြီးမှ Request များကို ဖတ်ရှုနိုင်ပါမည်။</div>
-  <div class="row" style="margin-top:12px">
-   <button type="button" disabled title="Owner signature workflow မပြီးသေးပါ">Approve — Disabled</button>
-   <button type="button" class="danger" disabled title="Owner signature workflow မပြီးသေးပါ">Reject — Disabled</button>
-  </div>
+ <nav class="owner-app-tabs" aria-label="Owner Control sections">
+  <button type="button" class="owner-app-tab active" onclick="showOwnerTab('overview',this)">⌂ Overview</button>
+  <button type="button" class="owner-app-tab" onclick="showOwnerTab('approvals',this)">▤ Approvals</button>
+  <button type="button" class="owner-app-tab" onclick="showOwnerTab('history',this)">◷ History</button>
+  <button type="button" class="owner-app-tab" onclick="showOwnerTab('security',this)">♢ Security</button>
+ </nav>
+ <div class="owner-tab-panel" id="ownerTabOverview">
+  <article class="owner-app-card owner-connect-card">
+   <div class="owner-card-heading"><span class="owner-card-icon">🔐</span><div><h3>Owner Server ချိတ်ဆက်မှု</h3><p>သင့်ဖုန်း၏ Local Read-only Bridge ကိုသာ ချိတ်ဆက်ပါမည်။</p></div></div>
+   <div class="owner-connect-note"><span>●</span> အင်တာနက်မှ Owner Server ကို တိုက်ရိုက်ဖွင့်မထားပါ။</div>
+   <button type="button" class="owner-connect-button" id="ownerBridgeConnect" onclick="connectOwnerControlCenter()">Connect Owner Server <span>→</span></button>
+   <p id="ownerBridgeMessage" class="owner-status-message" role="status" aria-live="polite">မချိတ်ဆက်ရသေးပါ။ Termux ထဲတွင် Owner Server လည်ပတ်နေရပါမည်။</p>
+  </article>
+  <article class="owner-app-card">
+   <div class="owner-card-heading"><span class="owner-card-icon">⚡</span><div><h3>Quick Overview</h3><p>အရေးကြီးအခြေအနေများကို တစ်ချက်ကြည့်ပါ။</p></div></div>
+   <div class="owner-overview-list">
+    <div><span>Connection</span><b id="ownerOverviewConnection">Not Connected</b></div>
+    <div><span>Approval Queue</span><b id="ownerOverviewPending">— Pending</b></div>
+    <div><span>Approval History</span><b id="ownerOverviewHistory">— Records</b></div>
+   </div>
+  </article>
  </div>
- <div class="item" style="background:#0d1c2d;border:1px solid var(--line);border-radius:13px;padding:17px">
-  <h3>📜 Approval & Recovery History</h3>
-  <div id="ownerRecoveryHistory" class="empty-status">Checkpoint နှင့် Recovery Record ကို ချိတ်ဆက်ပြီးမှ ပြသပါမည်။</div>
+ <div class="owner-tab-panel hidden" id="ownerTabApprovals">
+  <article class="owner-app-card">
+   <div class="owner-card-heading"><span class="owner-card-icon">📥</span><div><h3>Approval Queue</h3><p>Owner approval request များကို ဖတ်ရှုစစ်ဆေးရန်</p></div></div>
+   <div id="ownerApprovalQueue" class="owner-data-list empty-status">ချိတ်ဆက်ပြီးမှ Request များကို ဖတ်ရှုနိုင်ပါမည်။</div>
+   <div class="owner-disabled-actions"><button type="button" disabled>Approve · Disabled</button><button type="button" disabled>Reject · Disabled</button></div>
+   <small class="owner-readonly-hint">ဤ UI သည် Read-only ဖြစ်သည်။ Approve / Reject မလုပ်နိုင်ပါ။</small>
+  </article>
  </div>
- <div class="item" style="background:#10283b;border:1px solid #285174;border-radius:13px;padding:17px">
-  <h3 style="color:var(--cyan)">လုံခြုံရေးစည်းမျဉ်းများ</h3>
-  <ul style="color:var(--muted);line-height:1.8;padding-left:20px">
-   <li>Admin Session အတည်ပြုပြီးမှ Local Bridge ကို ချိတ်ဆက်ရမည်။</li>
-   <li>Bridge သည် 127.0.0.1 ပေါ်တွင်သာ နားထောင်ပြီး GET/OPTIONS သာ လက်ခံသည်။</li>
-   <li>Owner approval သည် Ed25519 challenge signature ဖြင့်သာ အတည်ပြုရမည်။</li>
-   <li>ဤ UI တွင် Approve/Reject လုပ်ဆောင်ချက်များကို မဖွင့်ထားသေးပါ။</li>
-   <li>Wallet, refund, supplier, payment နှင့် deployment လုပ်ဆောင်ချက်များကို ဤ UI မှ တိုက်ရိုက်မလုပ်ဆောင်ရ။</li>
-  </ul>
+ <div class="owner-tab-panel hidden" id="ownerTabHistory">
+  <article class="owner-app-card">
+   <div class="owner-card-heading"><span class="owner-card-icon">📜</span><div><h3>Approval & Recovery History</h3><p>Checkpoint နှင့် Recovery အချက်အလက်များ</p></div></div>
+   <div id="ownerRecoveryHistory" class="owner-history-content empty-status">Checkpoint နှင့် Recovery Record ကို ချိတ်ဆက်ပြီးမှ ပြသပါမည်။</div>
+  </article>
+ </div>
+ <div class="owner-tab-panel hidden" id="ownerTabSecurity">
+  <article class="owner-app-card">
+   <div class="owner-card-heading"><span class="owner-card-icon">🔒</span><div><h3>Security & Permissions</h3><p>Owner Server ချိတ်ဆက်မှု၏ လုံခြုံရေးစည်းမျဉ်းများ</p></div></div>
+   <div class="owner-security-list">
+    <div><b>01</b><span>Admin Session အတည်ပြုပြီးမှ Local Bridge ကို ချိတ်ဆက်သည်။</span></div>
+    <div><b>02</b><span>Bridge သည် 127.0.0.1 ပေါ်တွင်သာ နားထောင်ပြီး GET / OPTIONS ကိုသာ လက်ခံသည်။</span></div>
+    <div><b>03</b><span>Owner approval သည် Ed25519 challenge signature ဖြင့်သာ အတည်ပြုရမည်။</span></div>
+    <div><b>04</b><span>ဤ UI တွင် Approve / Reject လုပ်ဆောင်ချက်များ ပိတ်ထားသည်။</span></div>
+    <div><b>05</b><span>Wallet, refund, supplier, payment နှင့် deployment လုပ်ဆောင်ချက်များကို ဤ UI မှ တိုက်ရိုက်မလုပ်ဆောင်ရ။</span></div>
+   </div>
+   <div class="owner-security-footer">🛡️ Protected · Local-only · Read-only</div>
+  </article>
  </div>
 </section>
 
@@ -2547,6 +2638,16 @@ $('msg').textContent='Session စစ်ဆေးမရပါ။ Login ပြန�
   if(Number.isFinite(left)&&Number.isFinite(top))setPosition(left,top);
  });
 })();
+
+
+function showOwnerTab(tab,button){
+ const ids={overview:'ownerTabOverview',approvals:'ownerTabApprovals',history:'ownerTabHistory',security:'ownerTabSecurity'};
+ Object.entries(ids).forEach(([key,id])=>{
+  const panel=document.getElementById(id);
+  if(panel)panel.classList.toggle('hidden',key!==tab);
+ });
+ document.querySelectorAll('.owner-app-tab').forEach(el=>el.classList.toggle('active',el===button));
+}
 
 </script>
 </body>
