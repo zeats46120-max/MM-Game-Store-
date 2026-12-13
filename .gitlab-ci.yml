@@ -16,4 +16,5 @@ base-schema-test:
   script:
     - npm ci
     - npm run test:db-schema
+    - npm run test:health
     - sh scripts/ci-startup-smoke.sh
