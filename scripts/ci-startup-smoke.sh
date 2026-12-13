@@ -1,4 +1,7 @@
-#!/usr/bin/env node
+#!/bin/sh
+set -eu
+
+node <<'NODE'
 "use strict";
 
 const { spawn } = require("node:child_process");
@@ -75,3 +78,4 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     }
   }
 })();
+NODE
