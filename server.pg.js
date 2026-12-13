@@ -33,7 +33,6 @@ const pool=new Pool({
 const uploadDir=path.join(__dirname,"uploads");
 fs.mkdirSync(uploadDir,{recursive:true});
 let proofStorage=null;
-registerPrivateProofRoutes(app,{pool,getStorage:()=>proofStorage,logger:console});
 
 pool.on("error",e=>console.error("PostgreSQL pool error:",e.message));
 
@@ -54,6 +53,9 @@ app.use(session({
       maxAge:28800000
   }
 }));
+
+// Register authenticated proof routes only after express-session populates req.session.
+registerPrivateProofRoutes(app,{pool,getStorage:()=>proofStorage,logger:console});
 
 app.get("/api/csrf-token",(q,s)=>{
   if(!q.session.csrfToken){
