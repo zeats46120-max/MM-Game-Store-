@@ -62,8 +62,8 @@ async function processProofDeletionBatch(options) {
        WHERE (status='pending' AND available_at <= NOW())
           OR (status='processing' AND locked_until <= NOW())
        ORDER BY available_at,id
-       FOR UPDATE SKIP LOCKED
        LIMIT $1
+       FOR UPDATE SKIP LOCKED
      )
      UPDATE proof_deletion_outbox AS jobs
      SET status='processing',
