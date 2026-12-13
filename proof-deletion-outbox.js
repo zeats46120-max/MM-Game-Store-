@@ -30,6 +30,45 @@ async function ensureProofDeletionOutboxSchema(pool) {
   }
 }
 
+async function ensureProofRetentionSchema(pool) {
+  const sql = fs.readFileSync(
+    path.join(__dirname, "migrations", "0003_proof_retention.sql"),
+    "utf8"
+  );
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(74125, 3)");
+    await client.query(sql);
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function enqueueExpiredProofDeletions(pool) {
+  if (!pool || typeof pool.query !== "function") throw new TypeError("A PostgreSQL pool is required");
+  const result = await pool.query(
+    `INSERT INTO proof_deletion_outbox(source_table,source_record_id,storage_ref)
+     SELECT 'orders',id,proof_file
+     FROM orders
+     WHERE status IN ('Completed','Rejected')
+       AND proof_file IS NOT NULL
+       AND proof_retention_at <= NOW() - INTERVAL '15 days'
+     UNION ALL
+     SELECT 'wallet_deposits',id,proof_file
+     FROM wallet_deposits
+     WHERE status IN ('Completed','Rejected')
+       AND proof_file IS NOT NULL
+       AND proof_retention_at <= NOW() - INTERVAL '15 days'
+     ON CONFLICT(source_table,source_record_id,storage_ref) DO NOTHING`
+  );
+  return result.rowCount;
+}
+
 async function processProofDeletionBatch(options) {
   const {
     pool, storage,
@@ -76,9 +115,36 @@ async function processProofDeletionBatch(options) {
     [batchSize, leaseSeconds]
   );
 
-  const result = { claimed: claimed.rowCount, completed: 0, retried: 0, dead: 0 };
+  const result = { claimed: claimed.rowCount, completed: 0, cancelled: 0, retried: 0, dead: 0 };
   for (const job of claimed.rows) {
     try {
+      if (job.source_record_id !== -1) {
+        const table = job.source_table === "orders" ? "orders" :
+          job.source_table === "wallet_deposits" ? "wallet_deposits" : null;
+        if (!table) throw new Error("INVALID_OUTBOX_SOURCE");
+        const source = await pool.query(
+          `SELECT status,proof_file,proof_retention_at
+           FROM ${table} WHERE id=$1`,
+          [job.source_record_id]
+        );
+        const row = source.rows[0];
+        const stillEligible = !row || (
+          ["Completed","Rejected"].includes(row.status) &&
+          row.proof_file === job.storage_ref &&
+          row.proof_retention_at &&
+          new Date(row.proof_retention_at).getTime() <= Date.now() - 15 * 24 * 60 * 60 * 1000
+        );
+        if (!stillEligible) {
+          await pool.query(
+            `UPDATE proof_deletion_outbox
+             SET status='cancelled',locked_until=NULL,updated_at=NOW()
+             WHERE id=$1 AND status='processing'`,
+            [job.id]
+          );
+          result.cancelled += 1;
+          continue;
+        }
+      }
       await storage.deleteReference(job.storage_ref);
       await pool.query(
         `UPDATE proof_deletion_outbox
@@ -111,4 +177,4 @@ async function processProofDeletionBatch(options) {
   return result;
 }
 
-module.exports = { DEFAULTS, ensureProofDeletionOutboxSchema, processProofDeletionBatch };
+module.exports = { DEFAULTS, ensureProofDeletionOutboxSchema, ensureProofRetentionSchema, enqueueExpiredProofDeletions, processProofDeletionBatch };

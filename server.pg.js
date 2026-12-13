@@ -12,7 +12,7 @@ const fs=require("fs");
 const crypto=require("crypto");
 const {Pool}=require("pg");
 const { createProofStorageRuntime }=require("./proof-storage-runtime");
-const { ensureProofDeletionOutboxSchema, processProofDeletionBatch }=require("./proof-deletion-outbox");
+const { ensureProofDeletionOutboxSchema, ensureProofRetentionSchema, enqueueExpiredProofDeletions, processProofDeletionBatch }=require("./proof-deletion-outbox");
 const { findAuthorizedProofReference, streamPrivateProof }=require("./proof-http");
 const { compensateProofUpload }=require("./proof-upload-compensation");
 const { detectProofType }=require("./proof-storage");
@@ -3122,6 +3122,7 @@ async function runBaseSchemaMigration(){
 async function start(){
   await runBaseSchemaMigration();
   await ensureProofDeletionOutboxSchema(pool);
+  await ensureProofRetentionSchema(pool);
   await pool.query("SELECT 1");
 
   const proofStorageRuntime=createProofStorageRuntime({
@@ -3148,9 +3149,25 @@ async function start(){
       proofDeletionWorkerRunning=false;
     }
   };
+  let proofRetentionSweepRunning=false;
+  const runProofRetentionSweep=async()=>{
+    if(proofRetentionSweepRunning)return;
+    proofRetentionSweepRunning=true;
+    try{
+      await enqueueExpiredProofDeletions(pool);
+      await runProofDeletionWorker();
+    }catch(e){
+      const code=String(e?.code||"RETENTION_SWEEP_FAILED").replace(/[^A-Za-z0-9_.-]/g,"_").slice(0,64);
+      console.error("Proof retention sweep failed:",code);
+    }finally{
+      proofRetentionSweepRunning=false;
+    }
+  };
   const proofDeletionWorkerTimer=setInterval(runProofDeletionWorker,60000);
   proofDeletionWorkerTimer.unref();
-  await runProofDeletionWorker();
+  const proofRetentionTimer=setInterval(runProofRetentionSweep,24*60*60*1000);
+  proofRetentionTimer.unref();
+  await runProofRetentionSweep();
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS customer_daily_visits (
