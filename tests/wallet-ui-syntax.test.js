@@ -56,7 +56,7 @@ test("withdrawal amount selector uses querySelector rather than the id-only help
 test("withdrawal fee validates decimal digit strings before converting to BigInt",()=>{
  const html=fs.readFileSync(path.join(__dirname,"..","public/index.html"),"utf8");
  assert.ok(html.includes("if(!/^[1-9][0-9]{0,11}$/.test(raw))"));
- assert.ok(html.includes("if(!/^[1-9][0-9]{0,11}$/.test(rawAmount))"));
+ assert.ok(html.includes("if(!/^[1-9][0-9]{0,6}$/.test(rawAmount)||BigInt(rawAmount)<5000n||BigInt(rawAmount)>1000000n)"));
 });
 
 
