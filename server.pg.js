@@ -3136,7 +3136,7 @@ async function runBaseSchemaMigration(){
   const client=await pool.connect();
   try{
     await client.query("BEGIN");
-    await client.query("SELECT pg_advisory_xact_lock(74123, 1)");
+    await client.query("SELECT pg_advisory_xact_lock(74125, 1)");
     await client.query(sql);
     await client.query("COMMIT");
     console.log("BASE DATABASE SCHEMA: READY");

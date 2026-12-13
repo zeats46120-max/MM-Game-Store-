@@ -1,0 +1,18 @@
+image: node:22-alpine
+
+stages:
+  - test
+
+base-schema-test:
+  stage: test
+  services:
+    - name: postgres:16-alpine
+      alias: postgres
+  variables:
+    POSTGRES_DB: mm_game_store_test
+    POSTGRES_USER: postgres
+    POSTGRES_PASSWORD: postgres
+    DATABASE_URL: postgresql://postgres:postgres@postgres:5432/mm_game_store_test
+  script:
+    - npm ci
+    - npm run test:db-schema
