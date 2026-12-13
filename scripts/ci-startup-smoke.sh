@@ -62,10 +62,10 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     }
 
     process.stdout.write(output);
-    process.stdout.write("FULL APPLICATION STARTUP AND /health HTTP SMOKE: PASS\\n");
+    process.stdout.write("FULL APPLICATION STARTUP AND /health HTTP SMOKE: PASS\n");
   } catch (error) {
     process.stderr.write(output);
-    process.stderr.write(`${error.message}\\n`);
+    process.stderr.write(`${error.message}\n`);
     process.exitCode = 1;
   } finally {
     if (!exited) {
