@@ -91,6 +91,20 @@ proof-deletion-outbox-postgres-test:
     - npm ci
     - node --test tests/proof-deletion-outbox.test.js
 
+wallet-http-authenticated-e2e:
+  stage: test
+  services:
+    - postgres:16-alpine
+  variables:
+    POSTGRES_DB: mm_game_store_wallet_http_test
+    POSTGRES_USER: postgres
+    POSTGRES_PASSWORD: postgres
+    DATABASE_URL: postgresql://postgres:postgres@postgres:5432/mm_game_store_wallet_http_test
+    SESSION_SECRET: ci-only-session-secret-not-for-production
+  script:
+    - npm ci
+    - node scripts/ci-wallet-http-e2e.js
+
 wallet-finance-unit-tests:
   stage: test
   services:
