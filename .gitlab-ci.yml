@@ -1,119 +1,13 @@
-image: node:22-alpine
-
 stages:
   - test
 
-base-schema-test:
+# Private project-scoped Termux ARM64 runner; all test databases are disposable.
+termux-shell-ci:
   stage: test
-  services:
-    - postgres:16-alpine
+  tags:
+    - termux-arm64
   variables:
-    POSTGRES_DB: mm_game_store_test
-    POSTGRES_USER: postgres
-    POSTGRES_PASSWORD: postgres
-    DATABASE_URL: postgresql://postgres:postgres@postgres:5432/mm_game_store_test
-    SESSION_SECRET: ci-only-session-secret-not-for-production
+    GIT_STRATEGY: clone
+    GIT_DEPTH: "20"
   script:
-    - npm ci
-    - npm run test:db-schema
-    - npm run test:health
-    - sh scripts/ci-startup-smoke.sh
-
-proof-storage-unit-tests:
-  stage: test
-  script:
-    - npm ci
-    - node --test tests/proof-storage.test.js tests/proof-storage-runtime.test.js tests/proof-upload-compensation.test.js tests/proof-storage-fixes.test.js tests/proof-http.test.js tests/proof-route-integration.test.js
-
-multer-v2-compatibility:
-  stage: test
-  script:
-    - npm ci
-    - npm install --no-save --package-lock=false multer@2.5.0
-    - node --test tests/multer-v2-compat.test.js
-
-multer-v2-application-regression:
-  stage: test
-  services:
-    - postgres:16-alpine
-  variables:
-    POSTGRES_DB: mm_game_store_multer_v2_test
-    POSTGRES_USER: postgres
-    POSTGRES_PASSWORD: postgres
-    DATABASE_URL: postgresql://postgres:postgres@postgres:5432/mm_game_store_multer_v2_test
-    SESSION_SECRET: ci-only-session-secret-not-for-production
-  script:
-    - npm ci
-    - npm install --no-save --package-lock=false multer@2.5.0
-    - npm run test:db-schema
-    - npm run test:health
-    - node --test tests/proof-storage.test.js tests/proof-storage-runtime.test.js tests/proof-upload-compensation.test.js tests/proof-storage-fixes.test.js tests/proof-http.test.js tests/proof-route-integration.test.js
-    - sh scripts/ci-startup-smoke.sh
-
-multer-v2-lockfile-candidate:
-  stage: test
-  services:
-    - postgres:16-alpine
-  variables:
-    POSTGRES_DB: mm_game_store_multer_v2_lock_test
-    POSTGRES_USER: postgres
-    POSTGRES_PASSWORD: postgres
-    DATABASE_URL: postgresql://postgres:postgres@postgres:5432/mm_game_store_multer_v2_lock_test
-    SESSION_SECRET: ci-only-session-secret-not-for-production
-  script:
-    - npm pkg set 'dependencies.multer=^2.5.0'
-    - npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-    - npm ci
-    - npm run test:db-schema
-    - npm run test:health
-    - node --test tests/proof-storage.test.js tests/proof-storage-runtime.test.js tests/proof-upload-compensation.test.js tests/proof-storage-fixes.test.js tests/multer-v2-compat.test.js tests/proof-http.test.js tests/proof-route-integration.test.js
-    - sh scripts/ci-startup-smoke.sh
-    - node -e 'const fs=require("fs"); for (const [label,file] of [["PACKAGE_JSON_B64","package.json"],["PACKAGE_LOCK_B64","package-lock.json"]]) { const s=fs.readFileSync(file).toString("base64"); console.log(label+"_BEGIN"); for(let i=0;i<s.length;i+=3000) console.log(label+":"+s.slice(i,i+3000)); console.log(label+"_END"); }'
-
-s3-sdk-lockfile-candidate:
-  stage: test
-  script:
-    - npm install --save --no-audit --no-fund @aws-sdk/client-s3 @smithy/node-http-handler
-    - npm ci
-    - node --test tests/proof-storage.test.js tests/proof-storage-runtime.test.js tests/proof-upload-compensation.test.js tests/proof-storage-fixes.test.js
-    - node -e 'const fs=require("fs"); for (const [label,file] of [["PACKAGE_JSON_B64","package.json"],["PACKAGE_LOCK_B64","package-lock.json"]]) { const s=fs.readFileSync(file).toString("base64"); console.log(label+"_BEGIN"); for(let i=0;i<s.length;i+=3000) console.log(label+":"+s.slice(i,i+3000)); console.log(label+"_END"); }'
-
-proof-deletion-outbox-postgres-test:
-  stage: test
-  services:
-    - postgres:16-alpine
-  variables:
-    POSTGRES_DB: mm_game_store_outbox_test
-    POSTGRES_USER: postgres
-    POSTGRES_PASSWORD: postgres
-    DATABASE_URL: postgresql://postgres:postgres@postgres:5432/mm_game_store_outbox_test
-  script:
-    - npm ci
-    - node --test tests/proof-deletion-outbox.test.js
-
-wallet-http-authenticated-e2e:
-  stage: test
-  services:
-    - postgres:16-alpine
-  variables:
-    POSTGRES_DB: mm_game_store_wallet_http_test
-    POSTGRES_USER: postgres
-    POSTGRES_PASSWORD: postgres
-    DATABASE_URL: postgresql://postgres:postgres@postgres:5432/mm_game_store_wallet_http_test
-    SESSION_SECRET: ci-only-session-secret-not-for-production
-  script:
-    - npm ci
-    - node scripts/ci-wallet-http-e2e.js
-
-wallet-finance-unit-tests:
-  stage: test
-  services:
-    - postgres:16-alpine
-  variables:
-    POSTGRES_DB: mm_game_store_wallet_test
-    POSTGRES_USER: postgres
-    POSTGRES_PASSWORD: postgres
-    DATABASE_URL: postgresql://postgres:postgres@postgres:5432/mm_game_store_wallet_test
-  script:
-    - npm ci
-    - npm run test:wallet-finance
+    - sh scripts/termux-shell-ci.sh
