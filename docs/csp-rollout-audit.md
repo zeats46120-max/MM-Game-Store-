@@ -18,6 +18,13 @@ Read-only inspection of `public/index.html`, `public/admin.html`, and the Expres
 
 The server currently configures Helmet with `contentSecurityPolicy:false`. Neither HTML page declares a CSP meta policy.
 
+## First implementation increment (2026-12-15)
+
+- Extracted the single inline classic script from each page into same-origin files: `public/js/customer-page.js` and `public/js/admin-page.js`.
+- Replaced each inline script block at its original document position with a classic external script tag. This preserves parser-blocking execution order and avoids changing application logic or adding `defer`.
+- Added a Node test that verifies both pages load the expected same-origin script and contain no remaining inline script blocks.
+- Inline event-handler attributes and inline styles remain; therefore CSP is still NOT ready to enforce. No CSP runtime setting was changed.
+
 ## Risk
 
 Enabling a restrictive `script-src 'self'` policy now would block the existing inline script blocks and inline event-handler attributes. A restrictive `style-src` policy would also affect inline style attributes and embedded style blocks. This can break customer login/registration, order flows, admin navigation, and dashboard interactions.
