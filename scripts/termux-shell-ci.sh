@@ -16,16 +16,35 @@ for command in initdb pg_ctl createdb psql npm node; do
   }
 done
 
-TMP="$(mktemp -d "${HOME}/.mmgs-termux-ci.XXXXXX")"
+# PostgreSQL refuses to initialize a cluster as root. Under the Debian
+# proot runner, run the server as nobody; PostgreSQL maps that Android UID
+# to the database role "overflowuid". Native non-root Termux keeps its own UID.
+PG_OS_USER=""
+if [ "$(id -u)" -eq 0 ]; then
+  PG_OS_USER="${MMGS_CI_PG_OS_USER:-nobody}"
+  DB_USER="${MMGS_CI_PG_USER:-overflowuid}"
+  TMP="$(mktemp -d /tmp/.mmgs-termux-ci.XXXXXX)"
+  chown "$PG_OS_USER":"$(id -gn "$PG_OS_USER")" "$TMP"
+else
+  DB_USER="${MMGS_CI_PG_USER:-${USER:-$(id -un)}}"
+  TMP="$(mktemp -d "${HOME}/.mmgs-termux-ci.XXXXXX")"
+fi
 PGDATA="$TMP/pgdata"
 PGPORT="${MMGS_CI_PGPORT:-55432}"
-DB_USER="${USER:-$(id -un)}"
 DB_URL="postgresql://${DB_USER}@127.0.0.1:${PGPORT}"
+
+pg_run() {
+  if [ -n "$PG_OS_USER" ]; then
+    runuser -u "$PG_OS_USER" -- "$@"
+  else
+    "$@"
+  fi
+}
 
 cleanup() {
   status=$?
   if [ -d "$PGDATA" ]; then
-    pg_ctl -D "$PGDATA" -m fast -w stop >/dev/null 2>&1 || true
+    pg_run pg_ctl -D "$PGDATA" -m fast -w stop >/dev/null 2>&1 || true
   fi
   rm -rf -- "$ROOT/node_modules" "$TMP"
   exit "$status"
@@ -35,14 +54,16 @@ trap cleanup EXIT HUP INT TERM
 echo "=== MM GAME STORE TERMUX SHELL CI ==="
 echo "Node: $(node --version)"
 echo "PostgreSQL: $(psql --version)"
+echo "PostgreSQL OS user: ${PG_OS_USER:-$(id -un)}"
+echo "PostgreSQL DB user: $DB_USER"
 echo "Commit: $(git rev-parse HEAD)"
 
 echo "=== INSTALL LOCKFILE DEPENDENCIES ==="
 npm ci --no-audit --no-fund --cache "$TMP/npm-cache"
 
 echo "=== START ISOLATED TEMPORARY POSTGRESQL ==="
-initdb -D "$PGDATA" -U "$DB_USER" --no-locale -E UTF8
-pg_ctl -D "$PGDATA" \
+pg_run initdb -D "$PGDATA" -U "$DB_USER" --no-locale -E UTF8
+pg_run pg_ctl -D "$PGDATA" \
   -o "-h 127.0.0.1 -p $PGPORT -k $TMP -c shared_buffers=64MB -c max_connections=30" \
   -l "$TMP/postgres.log" -w start
 
