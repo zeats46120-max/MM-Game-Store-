@@ -1,0 +1,42 @@
+# CSP rollout audit (staging hardening baseline)
+
+Date: 2026-12-15
+Audit base: `c3c7c01d6acec17992d001391b1fa881b091afdc`
+Branch: `security/csp-audit-v1`
+
+## Scope and findings
+
+Read-only inspection of `public/index.html`, `public/admin.html`, and the Express security middleware in `server.pg.js`.
+
+| Surface | Customer page | Admin page |
+|---|---:|---:|
+| Inline script blocks | 1 | 1 |
+| Inline JavaScript characters | 28,683 | 87,755 |
+| Inline event-handler attributes (for example `onclick`) | 2 | 91 |
+| Inline `style=` attributes | 27 | 121 |
+| External script tags | 0 | 0 |
+
+The server currently configures Helmet with `contentSecurityPolicy:false`. Neither HTML page declares a CSP meta policy.
+
+## Risk
+
+Enabling a restrictive `script-src 'self'` policy now would block the existing inline script blocks and inline event-handler attributes. A restrictive `style-src` policy would also affect inline style attributes and embedded style blocks. This can break customer login/registration, order flows, admin navigation, and dashboard interactions.
+
+## Safe rollout plan
+
+1. Keep CSP disabled on the currently verified staging deployment; do not change Production.
+2. Move each page's inline JavaScript into versioned same-origin JS files.
+3. Replace inline event-handler attributes with `addEventListener` bindings.
+4. Move inline style attributes and embedded style blocks into same-origin CSS files (or document and narrowly justify any unavoidable exception).
+5. Add automated checks that fail if inline scripts, event handlers, or inline styles are reintroduced.
+6. Introduce CSP in report-only mode first, with a restrictive baseline such as `default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'`, then add only the required source directives after reviewing browser reports.
+7. Test customer and admin flows on an isolated staging deployment. Enforce CSP only after report-only violations are resolved and the full CI + manual E2E checks pass.
+
+## Explicit non-goals
+
+- No CSP middleware change in this audit commit.
+- No deployment or environment change.
+- No Production changes.
+- No allowance for `unsafe-eval`; avoid broad `unsafe-inline` allowances as a shortcut.
+
+This is an audit and implementation plan only, not a claim that CSP is already enabled or that the pages are CSP-compatible.
