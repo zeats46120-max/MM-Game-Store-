@@ -534,6 +534,9 @@ app.post("/api/customer/register",customerLimiter,async(q,s)=>{
 
     startCustomerSession(q,s,result.rows[0].id);
   }catch(e){
+    if(e.code==="23505"){
+      return s.status(409).json({error:"Username သို့မဟုတ် Email အသုံးပြုပြီးသားပါ။"});
+    }
     console.error(e);
     s.status(500).json({error:"Registration failed"});
   }
@@ -588,6 +591,7 @@ app.post("/api/customer/logout",customer,(q,s)=>{
 });
 
 app.get("/api/customer/me",async(q,s)=>{
+  s.set("Cache-Control","no-store");
   try{
     if(!q.session.customerId)return s.json({loggedIn:false});
 
@@ -824,6 +828,7 @@ app.get("/api/customer/wallet/transactions",customer,async(q,s)=>{
 app.post(
   "/api/customer/wallet/deposits",
   customer,
+  customerLimiter,
   uploadProof,
   createWalletDepositUploadHandler({ pool, getStorage: () => proofStorage, logger: console })
 );
@@ -1253,6 +1258,7 @@ app.post("/api/admin/logout",admin,(q,s)=>{
 });
 
 app.get("/api/admin/me",(q,s)=>{
+  s.set("Cache-Control","no-store");
   s.json({loggedIn:!!q.session?.admin});
 });
 
