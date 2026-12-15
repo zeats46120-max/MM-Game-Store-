@@ -80,6 +80,7 @@ echo "=== BASE SCHEMA + HEALTH ==="
 export DATABASE_URL="$DB_URL/mmgs_schema_test"
 npm run test:db-schema
 npm run test:health
+node --test tests/csp-inline-script-extraction.test.js
 sh scripts/ci-startup-smoke.sh
 
 echo "=== PROOF STORAGE UNIT + HTTP TESTS ==="

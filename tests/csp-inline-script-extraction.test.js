@@ -11,8 +11,11 @@ for (const [page, script] of [
 ]) {
   test(page + " loads its JavaScript from a same-origin external file", () => {
     const html = fs.readFileSync(path.join(root, page), "utf8");
-    assert.match(html, new RegExp('<script\\s+src=["\\']/' + script.replace("public/", "") + '["\\']\\s*>\\s*</script>', "i"));
-    assert.doesNotMatch(html, /<script\\b(?![^>]*\\bsrc\\s*=)[^>]*>[\\s\\S]*?<\\/script\\s*>/i);
-    assert.ok(fs.statSync(path.join(root, script)).isFile());
+    const expectedTag = '<script src="/js/' + path.basename(script) + '"></script>';
+    assert.ok(html.includes(expectedTag), "expected external script tag is present");
+    const tags = [...html.matchAll(/<script\b([^>]*)>/gi)];
+    assert.ok(tags.length > 0, "page contains a script tag");
+    assert.ok(tags.every(([, attrs]) => /\bsrc\s*=/i.test(attrs)), "all script tags use src attributes");
+    assert.ok(fs.statSync(path.join(root, script)).isFile(), "external script file exists");
   });
 }
