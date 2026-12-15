@@ -416,23 +416,23 @@ a{color:var(--cyan)}small{color:var(--muted)}
 <aside class="admin-sidebar">
  <div class="admin-brand"><span>MM</span> GAME STORE<small>ADMIN CONTROL PANEL</small></div>
  <div class="sidebar-label">MAIN MENU</div>
- <button class="nav-item active" onclick="showAdminPage('dashboard',this)">▦ Dashboard</button>
- <button class="nav-item" onclick="showAdminPage('games',this)">🎮 Games</button>
- <button class="nav-item" onclick="showAdminPage('suppliers',this)">🔌 Suppliers</button>
- <button class="nav-item" onclick="showAdminPage('supplier-cost-changes',this)">📉 Supplier Cost Changes</button>
- <button class="nav-item" onclick="showAdminPage('wallet',this)">💰 Wallet</button>
- <button class="nav-item" onclick="showAdminPage('customers',this)">👥 Customers</button>
- <button class="nav-item" onclick="showAdminPage('orders',this)">📦 Orders</button>
- <button class="nav-item" onclick="showAdminPage('reports',this)">📊 Sales Reports</button>
- <button class="nav-item" onclick="showAdminPage('owner-control',this)">🛡️ Owner Control Center</button>
+ <button class="nav-item active" data-admin-action="page" data-admin-value="dashboard" data-admin-trigger="true">▦ Dashboard</button>
+ <button class="nav-item" data-admin-action="page" data-admin-value="games" data-admin-trigger="true">🎮 Games</button>
+ <button class="nav-item" data-admin-action="page" data-admin-value="suppliers" data-admin-trigger="true">🔌 Suppliers</button>
+ <button class="nav-item" data-admin-action="page" data-admin-value="supplier-cost-changes" data-admin-trigger="true">📉 Supplier Cost Changes</button>
+ <button class="nav-item" data-admin-action="page" data-admin-value="wallet" data-admin-trigger="true">💰 Wallet</button>
+ <button class="nav-item" data-admin-action="page" data-admin-value="customers" data-admin-trigger="true">👥 Customers</button>
+ <button class="nav-item" data-admin-action="page" data-admin-value="orders" data-admin-trigger="true">📦 Orders</button>
+ <button class="nav-item" data-admin-action="page" data-admin-value="reports" data-admin-trigger="true">📊 Sales Reports</button>
+ <button class="nav-item" data-admin-action="page" data-admin-value="owner-control" data-admin-trigger="true">🛡️ Owner Control Center</button>
  <div class="sidebar-footer">MM GAME STORE<br><small>Admin Panel</small></div>
 </aside>
 <div class="admin-main">
 <header class="admin-topbar">
  <div><small>WELCOME BACK</small><h2>Admin Control Panel</h2></div>
  <div class="top-actions">
-  <button class="secondary refresh-btn" onclick="loadAll()">↻ Refresh</button>
-  <button class="danger logout-btn" onclick="logout()">Logout</button>
+  <button class="secondary refresh-btn" data-admin-action="refresh">↻ Refresh</button>
+  <button class="danger logout-btn" data-admin-action="logout">Logout</button>
  </div>
 </header>
 <section class="card admin-page hidden" id="gameSection">
@@ -458,7 +458,7 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
 <div id="games"></div>
 </section>
 <section class="card admin-page hidden" id="packageSection">
-<button type="button" class="secondary" onclick="backToAdminGames()">← Game စာရင်းသို့ပြန်သွားမည်</button>
+<button type="button" class="secondary" data-admin-action="back-games">← Game စာရင်းသို့ပြန်သွားမည်</button>
 <h3 id="adminGameTitle">Game Management</h3>
 <div class="item" id="gameSettingsPanel" style="margin:14px 0;padding:18px">
  <h3>⚙️ Game Settings</h3>
@@ -495,11 +495,11 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
  <div class="item" id="dashboardQuickActions" style="margin:16px 0;padding:16px">
   <h3>⚡ Quick Actions</h3>
   <div class="stats-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
-   <button type="button" onclick="showAdminPage('orders',null)">📦 Orders Management</button>
-   <button type="button" onclick="showAdminPage('customers',null)">👥 Customers</button>
-   <button type="button" onclick="showAdminPage('wallet',null)">💰 Wallet Management</button>
-   <button type="button" onclick="showAdminPage('games',null)">🎮 Game Management</button>
-   <button type="button" onclick="showAdminPage('reports',null)">📊 Sales Reports</button>
+   <button type="button" data-admin-action="page" data-admin-value="orders">📦 Orders Management</button>
+   <button type="button" data-admin-action="page" data-admin-value="customers">👥 Customers</button>
+   <button type="button" data-admin-action="page" data-admin-value="wallet">💰 Wallet Management</button>
+   <button type="button" data-admin-action="page" data-admin-value="games">🎮 Game Management</button>
+   <button type="button" data-admin-action="page" data-admin-value="reports">📊 Sales Reports</button>
   </div>
  </div>
  <div id="salesSummary">Loading sales report...</div>
@@ -537,16 +537,16 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
   <article class="owner-stat"><span>HISTORY</span><strong id="ownerHistoryCount">—</strong><small>မှတ်တမ်းရရှိမှု</small></article>
  </div>
  <nav class="owner-app-tabs" aria-label="Owner Control sections">
-  <button type="button" class="owner-app-tab active" onclick="showOwnerTab('overview',this)">⌂ Overview</button>
-  <button type="button" class="owner-app-tab" onclick="showOwnerTab('approvals',this)">▤ Approvals</button>
-  <button type="button" class="owner-app-tab" onclick="showOwnerTab('history',this)">◷ History</button>
-  <button type="button" class="owner-app-tab" onclick="showOwnerTab('security',this)">♢ Security</button>
+  <button type="button" class="owner-app-tab active" data-admin-action="owner-tab" data-admin-value="overview">⌂ Overview</button>
+  <button type="button" class="owner-app-tab" data-admin-action="owner-tab" data-admin-value="approvals">▤ Approvals</button>
+  <button type="button" class="owner-app-tab" data-admin-action="owner-tab" data-admin-value="history">◷ History</button>
+  <button type="button" class="owner-app-tab" data-admin-action="owner-tab" data-admin-value="security">♢ Security</button>
  </nav>
  <div class="owner-tab-panel" id="ownerTabOverview">
   <article class="owner-app-card owner-connect-card">
    <div class="owner-card-heading"><span class="owner-card-icon">🔐</span><div><h3>Owner Server ချိတ်ဆက်မှု</h3><p>သင့်ဖုန်း၏ Local Read-only Bridge ကိုသာ ချိတ်ဆက်ပါမည်။</p></div></div>
    <div class="owner-connect-note"><span>●</span> အင်တာနက်မှ Owner Server ကို တိုက်ရိုက်ဖွင့်မထားပါ။</div>
-   <button type="button" class="owner-connect-button" id="ownerBridgeConnect" onclick="connectOwnerControlCenter()">Connect Owner Server <span>→</span></button>
+   <button type="button" class="owner-connect-button" id="ownerBridgeConnect" data-admin-action="owner-connect">Connect Owner Server <span>→</span></button>
    <p id="ownerBridgeMessage" class="owner-status-message" role="status" aria-live="polite">မချိတ်ဆက်ရသေးပါ။ Termux ထဲတွင် Owner Server လည်ပတ်နေရပါမည်။</p>
   </article>
   <article class="owner-app-card">
@@ -612,13 +612,13 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
   <input id="adminWaveName" maxlength="100" placeholder="WavePay အကောင့်အမည်">
   <label>WavePay Phone Number</label>
   <input id="adminWavePhone" maxlength="30" inputmode="tel" placeholder="WavePay ဖုန်းနံပါတ်">
-  <button type="button" id="saveWalletPaymentSettings" onclick="saveWalletPaymentSettings()">Save Payment Settings</button>
+  <button type="button" id="saveWalletPaymentSettings" data-admin-action="save-wallet-settings">Save Payment Settings</button>
   <div id="walletPaymentSettingsMessage" role="status"></div>
  </div>
  <div class="status-tabs" id="walletTabs">
-  <button class="status-tab active" onclick="filterWallet('Pending',this)">Pending <b id="walletPendingCount">0</b></button>
-  <button class="status-tab" onclick="filterWallet('Completed',this)">Completed <b id="walletCompletedCount">0</b></button>
-  <button class="status-tab" onclick="filterWallet('Rejected',this)">Rejected <b id="walletRejectedCount">0</b></button>
+  <button class="status-tab active" data-admin-action="wallet-filter" data-admin-value="Pending">Pending <b id="walletPendingCount">0</b></button>
+  <button class="status-tab" data-admin-action="wallet-filter" data-admin-value="Completed">Completed <b id="walletCompletedCount">0</b></button>
+  <button class="status-tab" data-admin-action="wallet-filter" data-admin-value="Rejected">Rejected <b id="walletRejectedCount">0</b></button>
  </div>
  <div id="walletDeposits">Loading wallet deposits...</div>
  <div class="item" id="walletWithdrawalsSection">
@@ -630,8 +630,8 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
  <div class="item" id="walletHistorySection">
   <h3>📜 Wallet Transaction History</h3>
   <p><small>Deposit, Refer Bonus, Purchase, Refund မှတ်တမ်းအားလုံး</small></p>
-  <input id="walletHistorySearch" type="search" placeholder="Customer ID, Username, Email ရှာရန်..." oninput="walletHistorySearchChanged()" style="width:100%;margin:10px 0;padding:12px;border-radius:10px">
-  <select id="walletHistoryType" onchange="loadWalletHistory(1)" style="width:100%;margin:8px 0;padding:12px;border-radius:10px">
+  <input id="walletHistorySearch" type="search" placeholder="Customer ID, Username, Email ရှာရန်..." data-admin-input="wallet-history-search" style="width:100%;margin:10px 0;padding:12px;border-radius:10px">
+  <select id="walletHistoryType" data-admin-change="wallet-history-type" style="width:100%;margin:8px 0;padding:12px;border-radius:10px">
    <option value="">Transaction အားလုံး</option>
    <option value="DEPOSIT">Deposit</option>
    <option value="REFERRAL_BONUS">Refer Bonus</option>
@@ -643,9 +643,9 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
   </select>
   <div id="walletHistoryList">မှတ်တမ်းဖတ်ရှုနေပါသည်...</div>
   <div id="walletHistoryPagination" style="display:flex;align-items:center;justify-content:center;gap:12px;margin:14px 0">
-   <button type="button" onclick="changeWalletHistoryPage(-1)">အရင်</button>
+   <button type="button" data-admin-action="wallet-history-page" data-admin-value="-1">အရင်</button>
    <span id="walletHistoryPageInfo">Page 1</span>
-   <button type="button" onclick="changeWalletHistoryPage(1)">နောက်</button>
+   <button type="button" data-admin-action="wallet-history-page" data-admin-value="1">နောက်</button>
   </div>
  </div>
 </section>
@@ -664,16 +664,16 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
  </div>
  <div id="supplierList">Supplier စာရင်းဖတ်ရှုနေပါသည်...</div>
  <div id="supplierDetail" class="hidden">
-  <button type="button" class="secondary" onclick="closeSupplierDetail()">← Supplier စာရင်းသို့ ပြန်သွားမည်</button>
+  <button type="button" class="secondary" data-admin-action="supplier-close">← Supplier စာရင်းသို့ ပြန်သွားမည်</button>
   <div class="item" style="margin:14px 0;padding:18px">
    <h2 id="supplierDetailName">Supplier</h2>
    <p id="supplierDetailCode"></p>
    <div class="status-tabs" id="supplierDetailTabs" style="margin:16px 0">
-    <button type="button" class="status-tab active" onclick="showSupplierTab('details',this)">Supplier Details</button>
-    <button type="button" class="status-tab" onclick="showSupplierTab('catalog',this)">Supplier Catalog</button>
-    <button type="button" class="status-tab" onclick="showSupplierTab('games',this)">Game Mapping</button>
-    <button type="button" class="status-tab" onclick="showSupplierTab('packages',this)">Package Mapping</button>
-    <button type="button" class="status-tab" onclick="showSupplierTab('pricing',this)">Pricing</button>
+    <button type="button" class="status-tab active" data-admin-action="supplier-tab" data-admin-value="details">Supplier Details</button>
+    <button type="button" class="status-tab" data-admin-action="supplier-tab" data-admin-value="catalog">Supplier Catalog</button>
+    <button type="button" class="status-tab" data-admin-action="supplier-tab" data-admin-value="games">Game Mapping</button>
+    <button type="button" class="status-tab" data-admin-action="supplier-tab" data-admin-value="packages">Package Mapping</button>
+    <button type="button" class="status-tab" data-admin-action="supplier-tab" data-admin-value="pricing">Pricing</button>
    </div>
    <div id="supplierTabDetails"></div>
    <div id="supplierTabCatalog" class="hidden"></div>
@@ -691,13 +691,13 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
    <h2>Supplier Cost Changes</h2>
    <p>Supplier Cost တက်/ကျ မှတ်တမ်း (နောက်ဆုံး ၂၀၀ ခုအထိ)</p>
   </div>
-  <button type="button" class="secondary" onclick="loadSupplierCostChanges()">↻ Refresh</button>
+  <button type="button" class="secondary" data-admin-action="supplier-cost-refresh">↻ Refresh</button>
  </div>
  <div class="row" style="margin:14px 0">
-  <select id="supplierCostSupplierFilter" onchange="renderSupplierCostChanges()" style="flex:1;min-width:180px">
+  <select id="supplierCostSupplierFilter" data-admin-change="supplier-cost-filter" style="flex:1;min-width:180px">
    <option value="all">Supplier အားလုံး</option>
   </select>
-  <select id="supplierCostTypeFilter" onchange="renderSupplierCostChanges()" style="flex:1;min-width:160px">
+  <select id="supplierCostTypeFilter" data-admin-change="supplier-cost-filter" style="flex:1;min-width:160px">
    <option value="all">တက်/ကျ အားလုံး</option>
    <option value="increase">Cost တက်</option>
    <option value="decrease">Cost ကျ</option>
@@ -712,7 +712,7 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
     <h2>Store Package Price Changes</h2>
     <p>Supplier Cost နှင့် Store Package Price အဟောင်း/အသစ် နှိုင်းယှဉ်မှတ်တမ်း (နောက်ဆုံး ၂၀၀ ခု)</p>
    </div>
-   <button type="button" class="secondary" onclick="loadStorePackagePriceChanges()">↻ Refresh</button>
+   <button type="button" class="secondary" data-admin-action="store-price-refresh">↻ Refresh</button>
   </div>
   <div id="storePackagePriceChangesList">Store Package Price History ဖတ်ရှုနေပါသည်...</div>
  </div>
@@ -723,7 +723,7 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
     <h2>Manual Package Price Changes</h2>
     <p>Admin ကိုယ်တိုင် ပြင်ဆင်ခဲ့သော Package USD/MMK ဈေးနှုန်းမှတ်တမ်း</p>
    </div>
-   <button type="button" class="secondary" onclick="loadManualPackagePriceChanges()">↻ Refresh</button>
+   <button type="button" class="secondary" data-admin-action="manual-price-refresh">↻ Refresh</button>
   </div>
   <div id="manualPackagePriceChangesList">Manual Package Price History ဖတ်ရှုနေပါသည်...</div>
  </div>
@@ -734,7 +734,7 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
     <h2>Pricing Settings Changes</h2>
     <p>USD/MMK Rate နှင့် Profit Margin အဟောင်း/အသစ် မှတ်တမ်း</p>
    </div>
-   <button type="button" class="secondary" onclick="loadPricingSettingsHistory()">↻ Refresh</button>
+   <button type="button" class="secondary" data-admin-action="pricing-history-refresh">↻ Refresh</button>
   </div>
   <div id="pricingSettingsHistoryList">Pricing Settings History ဖတ်ရှုနေပါသည်...</div>
  </div>
@@ -742,20 +742,20 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
 
 <section class="card admin-page hidden" id="customersPage">
  <div class="page-heading"><div><small>USER MANAGEMENT</small><h2>Customers</h2><p>Customer စာရင်းနှင့် ဝယ်ယူမှုမှတ်တမ်း</p></div></div>
- <input id="customerSearch" type="search" placeholder="🔍 Customer ID, Username သို့မဟုတ် Email ရှာရန်..." oninput="customerSearchChanged()" style="width:100%;margin:12px 0;padding:14px;border-radius:10px">
+ <input id="customerSearch" type="search" placeholder="🔍 Customer ID, Username သို့မဟုတ် Email ရှာရန်..." data-admin-input="customer-search" style="width:100%;margin:12px 0;padding:14px;border-radius:10px">
 <div id="customers">Loading customers...</div>
 <div id="customerDetail" class="item hidden" style="margin-top:16px;padding:20px">
- <button type="button" class="secondary" onclick="closeCustomerDetail()">← Customer စာရင်းသို့ ပြန်သွားမည်</button>
+ <button type="button" class="secondary" data-admin-action="customer-close">← Customer စာရင်းသို့ ပြန်သွားမည်</button>
  <div id="customerDetailContent" style="margin-top:18px"></div>
 </div>
 </section>
 <section class="card admin-page hidden" id="ordersPage">
 <div class="page-heading"><div><small>ORDER MANAGEMENT</small><h2>Customer Orders</h2><p>Order များကို အခြေအနေအလိုက် သီးခြားစစ်ဆေးရန်</p></div></div>
 <div class="status-tabs" id="orderTabs">
- <button class="status-tab active" onclick="filterOrders('Pending',this)">Pending <b id="orderPendingCount">0</b></button>
- <button class="status-tab" onclick="filterOrders('Processing',this)">Processing <b id="orderProcessingCount">0</b></button>
- <button class="status-tab" onclick="filterOrders('Completed',this)">Completed <b id="orderCompletedCount">0</b></button>
- <button class="status-tab" onclick="filterOrders('Rejected',this)">Rejected <b id="orderRejectedCount">0</b></button>
+ <button class="status-tab active" data-admin-action="orders-filter" data-admin-value="Pending">Pending <b id="orderPendingCount">0</b></button>
+ <button class="status-tab" data-admin-action="orders-filter" data-admin-value="Processing">Processing <b id="orderProcessingCount">0</b></button>
+ <button class="status-tab" data-admin-action="orders-filter" data-admin-value="Completed">Completed <b id="orderCompletedCount">0</b></button>
+ <button class="status-tab" data-admin-action="orders-filter" data-admin-value="Rejected">Rejected <b id="orderRejectedCount">0</b></button>
 </div>
 <div id="orders">Loading...</div>
 </section>

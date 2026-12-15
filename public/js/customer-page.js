@@ -15,11 +15,13 @@ try{
 const r=await fetch('/api/catalog');
 if(!r.ok)throw Error('Catalog မရရှိပါ');
 const data=await r.json();games=data.games;packages=data.packages;
-$('games').innerHTML=games.map(g=>`<div class="game" data-id="${g.id}">${icons[Number(g.id)-1]?`<img src="${icons[Number(g.id)-1]}" alt="" onerror="this.style.display='none'">`:'<span class="game-fallback-icon">🎮</span>'}<b>${esc(g.name)}</b></div>`).join('');
+$('games').innerHTML=games.map(g=>`<div class="game" data-id="${g.id}">${icons[Number(g.id)-1]?`<img src="${icons[Number(g.id)-1]}" alt="">`:'<span class="game-fallback-icon">🎮</span>'}<b>${esc(g.name)}</b></div>`).join('');
 $('gameSelect').innerHTML='<option value="">ဂိမ်းရွေးပါ / Select game</option>'+games.map(g=>`<option value="${g.id}">${esc(g.name)}</option>`).join('');
 $('games').querySelectorAll('.game').forEach(el=>el.onclick=()=>openGameDetail(el.dataset.id));
-$('homeGames').innerHTML=games.slice(0,4).map(g=>`<div class="game" data-id="${g.id}">${icons[Number(g.id)-1]?`<img src="${icons[Number(g.id)-1]}" alt="" onerror="this.style.display='none'">`:'<span class="game-fallback-icon">🎮</span>'}<b>${esc(g.name)}</b></div>`).join('');
+$('games').querySelectorAll('.game img').forEach(img=>img.addEventListener('error',()=>{img.style.display='none'}));
+$('homeGames').innerHTML=games.slice(0,4).map(g=>`<div class="game" data-id="${g.id}">${icons[Number(g.id)-1]?`<img src="${icons[Number(g.id)-1]}" alt="">`:'<span class="game-fallback-icon">🎮</span>'}<b>${esc(g.name)}</b></div>`).join('');
 $('homeGames').querySelectorAll('.game').forEach(el=>el.onclick=()=>{showAppPage('games');openGameDetail(el.dataset.id)});
+$('homeGames').querySelectorAll('.game img').forEach(img=>img.addEventListener('error',()=>{img.style.display='none'}));
 
 $('gameSelect').onchange=()=>chooseGame($('gameSelect').value);
 }catch(e){$('games').innerHTML='<p>ဂိမ်းများ ရယူမရပါ။ Server ကို စစ်ဆေးပါ။</p>'}

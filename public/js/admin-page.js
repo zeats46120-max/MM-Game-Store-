@@ -1,6 +1,25 @@
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let csrfToken='';
+// Delegated event listeners for CSP-safe static admin markup.
+document.addEventListener('click', event => {
+ const el=event.target.closest('[data-admin-action]'); if(!el)return;
+ const action=el.dataset.adminAction, value=el.dataset.adminValue;
+ switch(action){
+ case 'page': showAdminPage(value,el.dataset.adminTrigger==='true'?el:null); break;
+ case 'refresh': loadAll(); break; case 'logout': logout(); break; case 'back-games': backToAdminGames(); break;
+ case 'owner-tab': showOwnerTab(value,el); break; case 'owner-connect': connectOwnerControlCenter(); break;
+ case 'save-wallet-settings': saveWalletPaymentSettings(); break; case 'wallet-filter': filterWallet(value,el); break;
+ case 'wallet-history-page': changeWalletHistoryPage(Number(value)); break; case 'supplier-close': closeSupplierDetail(); break;
+ case 'supplier-tab': showSupplierTab(value,el); break; case 'supplier-cost-refresh': loadSupplierCostChanges(); break;
+ case 'store-price-refresh': loadStorePackagePriceChanges(); break; case 'manual-price-refresh': loadManualPackagePriceChanges(); break;
+ case 'pricing-history-refresh': loadPricingSettingsHistory(); break; case 'customer-close': closeCustomerDetail(); break;
+ case 'orders-filter': filterOrders(value,el); break;
+ }
+});
+document.addEventListener('input', event => { const el=event.target.closest('[data-admin-input]'); if(!el)return; if(el.dataset.adminInput==='wallet-history-search')walletHistorySearchChanged(); if(el.dataset.adminInput==='customer-search')customerSearchChanged(); });
+document.addEventListener('change', event => { const el=event.target.closest('[data-admin-change]'); if(!el)return; if(el.dataset.adminChange==='wallet-history-type')loadWalletHistory(1); if(el.dataset.adminChange==='supplier-cost-filter')renderSupplierCostChanges(); });
+
 let csrfPromise=null;
 async function ensureCsrfToken(){
  if(csrfToken)return csrfToken;
