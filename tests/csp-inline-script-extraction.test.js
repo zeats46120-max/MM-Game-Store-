@@ -17,8 +17,10 @@ for (const [page, script] of [
     assert.ok(tags.length > 0, "page contains a script tag");
     assert.ok(tags.every(([, attrs]) => /\bsrc\s*=/i.test(attrs)), "all script tags use src attributes");
     assert.ok(fs.statSync(path.join(root, script)).isFile(), "external script file exists");
-    assert.ok(!/\\bon[a-z]+\\s*=/.test(html), "page markup has no inline event attributes");
+    assert.ok(!/\son[a-z]+\s*=\s*["']/i.test(html), "page markup has no inline event attributes");
   });
 }
+
+test("page JavaScript contains no inline event-handler attributes",()=>{ for(const file of ["public/js/customer-page.js","public/js/admin-page.js"]){ const source=fs.readFileSync(path.join(root,file),"utf8"); assert.ok(!/\son[a-z]+\s*=\s*["']/i.test(source),file+" has no inline event-handler attributes"); } });
 
 test("customer page JS uses listeners for image errors",()=>{ const source=fs.readFileSync(path.join(root,"public/js/customer-page.js"),"utf8"); assert.ok(!source.includes("onerror=")); assert.ok(source.includes("addEventListener(")); });

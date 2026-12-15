@@ -15,10 +15,21 @@ document.addEventListener('click', event => {
  case 'store-price-refresh': loadStorePackagePriceChanges(); break; case 'manual-price-refresh': loadManualPackagePriceChanges(); break;
  case 'pricing-history-refresh': loadPricingSettingsHistory(); break; case 'customer-close': closeCustomerDetail(); break;
  case 'orders-filter': filterOrders(value,el); break;
+ case 'customer-detail': openCustomerDetail(Number(el.dataset.adminId)); break; case 'customer-page': changeCustomerPage(Number(el.dataset.adminStep)); break;
+ case 'review-deposit': reviewWalletDeposit(Number(el.dataset.adminId),el.dataset.adminStatus); break; case 'review-withdrawal': reviewWalletWithdrawal(Number(el.dataset.adminId),el.dataset.adminStatus); break;
+ case 'preview-next-supplier': previewNextSupplier(Number(el.dataset.adminId)); break; case 'reconcile-supplier-attempt': reconcileSupplierAttempt(Number(el.dataset.adminOrderId),Number(el.dataset.adminAttemptId),Number(el.dataset.adminAttemptNumber)); break;
+ case 'toggle-supplier-status': toggleSupplierStatus(); break; case 'save-source-game': saveSupplierSourceGame(); break; case 'reset-source-game': resetSupplierSourceGame(); break;
+ case 'edit-source-game': editSupplierSourceGame(Number(el.dataset.adminId)); break; case 'delete-source-game': deleteSupplierSourceGame(Number(el.dataset.adminId)); break;
+ case 'save-source-package': saveSupplierSourcePackage(); break; case 'reset-source-package': resetSupplierSourcePackage(); break; case 'edit-source-package': editSupplierSourcePackage(Number(el.dataset.adminId)); break; case 'delete-source-package': deleteSupplierSourcePackage(Number(el.dataset.adminId)); break;
+ case 'save-game-mapping': saveSupplierGameMapping(); break; case 'reset-game-mapping': resetSupplierGameForm(); break; case 'select-game-mapping': selectSupplierGameForMapping(Number(el.dataset.adminId)); break; case 'edit-game-mapping': editSupplierGameMapping(Number(el.dataset.adminId)); break; case 'delete-game-mapping': deleteSupplierGameMapping(Number(el.dataset.adminId)); break;
+ case 'save-package-mapping': saveSupplierPackageMapping(); break; case 'reset-package-mapping': resetSupplierPackageForm(); break; case 'select-package-mapping': selectSupplierPackageForMapping(Number(el.dataset.adminId)); break; case 'edit-package-mapping': editSupplierPackageMapping(Number(el.dataset.adminId)); break; case 'delete-package-mapping': deleteSupplierPackageMapping(Number(el.dataset.adminId)); break;
+ case 'open-admin-game': openAdminGame(Number(el.dataset.adminId)); break; case 'review-store-package': reviewSupplierStorePackage(Number(el.dataset.adminId)); break; case 'open-supplier-detail': openSupplierDetail(Number(el.dataset.adminId)); break;
+ case 'edit-store-package': editPackage(Number(el.dataset.adminId),el.dataset.adminTitle,Number(el.dataset.adminPriceUsd)); break; case 'toggle-store-package': togglePackage(Number(el.dataset.adminId),el.dataset.adminActive==='true'); break;
  }
 });
-document.addEventListener('input', event => { const el=event.target.closest('[data-admin-input]'); if(!el)return; if(el.dataset.adminInput==='wallet-history-search')walletHistorySearchChanged(); if(el.dataset.adminInput==='customer-search')customerSearchChanged(); });
-document.addEventListener('change', event => { const el=event.target.closest('[data-admin-change]'); if(!el)return; if(el.dataset.adminChange==='wallet-history-type')loadWalletHistory(1); if(el.dataset.adminChange==='supplier-cost-filter')renderSupplierCostChanges(); });
+document.addEventListener('keydown', event => { if((event.key==='Enter'||event.key===' ')&&event.target.closest('[data-admin-keyboard]')){event.preventDefault();event.target.closest('[data-admin-keyboard]').click();} });
+document.addEventListener('input', event => { const el=event.target.closest('[data-admin-input]'); if(!el)return; if(el.dataset.adminInput==='wallet-history-search')walletHistorySearchChanged(); if(el.dataset.adminInput==='customer-search')customerSearchChanged(); if(el.dataset.adminInput==='supplier-game-search')renderSupplierGameResults(); if(el.dataset.adminInput==='supplier-package-search')renderSupplierPackageResults(); });
+document.addEventListener('change', event => { const el=event.target.closest('[data-admin-change]'); if(!el)return; if(el.dataset.adminChange==='wallet-history-type')loadWalletHistory(1); if(el.dataset.adminChange==='supplier-cost-filter')renderSupplierCostChanges(); if(el.dataset.adminChange==='order-status')updateStatus(Number(el.dataset.adminId),el.value); if(el.dataset.adminChange==='supplier-game-catalog')selectSupplierGameCatalogForMapping(); if(el.dataset.adminChange==='supplier-game-filter')renderSupplierGameResults(); if(el.dataset.adminChange==='supplier-package-catalog')selectSupplierPackageCatalogForMapping(); if(el.dataset.adminChange==='supplier-package-game-filter'||el.dataset.adminChange==='supplier-package-filter')renderSupplierPackageResults(); });
 
 let csrfPromise=null;
 async function ensureCsrfToken(){
@@ -153,14 +164,14 @@ function renderCustomers(){
   <p>Wallet Balance: <b>${Number(c.wallet_balance).toLocaleString()} MMK</b></p>
   <p>Orders: ${Number(c.order_count)} ခု</p>
   <p>Completed ဝယ်ယူငွေ: ${Number(c.completed_total).toLocaleString()} MMK</p>
-  <button class="secondary" onclick="openCustomerDetail(${c.id})">Customer အသေးစိတ် ကြည့်ရန် →</button>
+  <button class="secondary" data-admin-action="customer-detail" data-admin-id="${Number(c.id)}">Customer အသေးစိတ် ကြည့်ရန် →</button>
  </div>`).join(''):'<p>ရှာဖွေမှုနှင့် ကိုက်ညီသော Customer မရှိပါ။</p>';
 
  box.innerHTML+=`<div class="item" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
   <span>စုစုပေါင်း ${Number(customerTotal).toLocaleString()} ယောက် · စာမျက်နှာ ${customerPage} / ${customerTotalPages}</span>
   <div style="display:flex;gap:8px">
-   <button class="secondary" type="button" onclick="changeCustomerPage(-1)" ${customerPage<=1?'disabled':''}>← Previous</button>
-   <button class="secondary" type="button" onclick="changeCustomerPage(1)" ${customerPage>=customerTotalPages?'disabled':''}>Next →</button>
+   <button class="secondary" type="button" data-admin-action="customer-page" data-admin-step="-1" ${customerPage<=1?'disabled':''}>← Previous</button>
+   <button class="secondary" type="button" data-admin-action="customer-page" data-admin-step="1" ${customerPage>=customerTotalPages?'disabled':''}>Next →</button>
   </div>
  </div>`;
 }
@@ -299,8 +310,8 @@ function renderWalletDeposits(){
    <p><small>${new Date(d.created_at).toLocaleString()}</small></p>
    <p><a href="/api/wallet/deposits/${id}/proof" target="_blank" rel="noopener">ငွေလွှဲ Screenshot ကြည့်ရန်</a></p>
    ${status==='Pending'?`
-    <button onclick="reviewWalletDeposit(${id},'Completed')">Completed / ငွေဖြည့်အောင်မြင်</button>
-    <button class="danger" onclick="reviewWalletDeposit(${id},'Rejected')">Rejected / ပယ်ချမည်</button>
+    <button data-admin-action="review-deposit" data-admin-id="${id}" data-admin-status="Completed">Completed / ငွေဖြည့်အောင်မြင်</button>
+    <button class="danger" data-admin-action="review-deposit" data-admin-id="${id}" data-admin-status="Rejected">Rejected / ပယ်ချမည်</button>
    `:''}
   </div>`;
  }).join('');
@@ -330,7 +341,7 @@ async function loadWalletWithdrawals(){
     '<p>Status: <b>'+esc(w.status)+'</b></p>'+
     (w.rejection_reason?'<p>Reject reason: '+esc(w.rejection_reason)+'</p>':'')+
     '<p><small>'+new Date(w.created_at).toLocaleString()+'</small></p>'+
-    (pending?'<button onclick="reviewWalletWithdrawal('+id+',\'Completed\')">Completed / ငွေလွှဲပြီး</button> <button class="danger" onclick="reviewWalletWithdrawal('+id+',\'Rejected\')">Rejected / ပြန်အမ်း</button>':'')+
+    (pending?'<button data-admin-action="review-withdrawal" data-admin-id="'+id+'" data-admin-status="Completed">Completed / ငွေလွှဲပြီး</button> <button class="danger" data-admin-action="review-withdrawal" data-admin-id="'+id+'" data-admin-status="Rejected">Rejected / ပြန်အမ်း</button>':'')+
     '</div>';
   }).join('');
  }catch(e){box.textContent=e.message;}
@@ -519,7 +530,7 @@ function renderAdminOrders(){
    <p>${esc(x.contact)} | ${esc(x.payment)}</p>
    <p><b>${Number(x.price).toLocaleString()} MMK</b></p>
    <p>Status: <strong>${esc(x.status)}</strong></p>
-   <button type="button" onclick="previewNextSupplier(${x.id})">Next Supplier Preview</button>
+   <button type="button" data-admin-action="preview-next-supplier" data-admin-id="${Number(x.id)}">Next Supplier Preview</button>
    ${Array.isArray(x.supplier_attempts)&&x.supplier_attempts.length?`
     <div style="margin:12px 0;padding:12px;border:1px solid #29445d;border-radius:10px;background:#0b1928">
      <b>Supplier Attempt History (${x.supplier_attempts.length})</b>
@@ -532,7 +543,7 @@ function renderAdminOrders(){
        <small>Created: ${esc(a.created_at?new Date(a.created_at).toLocaleString():'—')}<br>Updated: ${esc(a.updated_at?new Date(a.updated_at).toLocaleString():'—')}</small>
        ${a.status==='Unknown'?`
         <p style="margin:6px 0;color:#f5b942">သတိပြုရန် — Result မသေချာသေးပါ။ Failover / Refund မလုပ်ရပါ။</p>
-        <button type="button" onclick="reconcileSupplierAttempt(${x.id},${Number(a.id)},${Number(a.attempt_number)||1})">Reconcile Unknown Attempt</button>
+        <button type="button" data-admin-action="reconcile-supplier-attempt" data-admin-order-id="${Number(x.id)}" data-admin-attempt-id="${Number(a.id)}" data-admin-attempt-number="${Number(a.attempt_number)||1}">Reconcile Unknown Attempt</button>
        `:''}
       </div>
      `).join('')}
@@ -540,7 +551,7 @@ function renderAdminOrders(){
    `:''}
    ${x.proof_file?`<p><a href="/api/orders/${x.id}/proof" target="_blank">ငွေလွှဲ Screenshot ကြည့်ရန်</a></p>`:'<small>Screenshot မတင်ထားပါ</small>'}
    ${['Pending','Processing'].includes(x.status)?`
-    <select onchange="updateStatus(${x.id},this.value)">
+    <select data-admin-change="order-status" data-admin-id="${Number(x.id)}">
      ${x.status==='Pending'?'<option value="Pending" selected>Pending</option><option value="Processing">Processing</option>':'<option value="Processing" selected>Processing</option>'}
      <option value="Completed">Completed</option>
      <option value="Rejected">Rejected</option>
@@ -666,7 +677,7 @@ async function openSupplierDetail(id){
    <p><b>Code:</b> ${esc(x.code)}</p>
    <p><b>API URL:</b> ${esc(x.base_url||'Not configured')}</p>
    <p><b>Status:</b> ${x.enabled?'Enabled':'Disabled'}</p>
-   <button type="button" onclick="toggleSupplierStatus()" style="margin:10px 0;padding:10px 16px;border:0;border-radius:8px;background:${x.enabled?'#b42318':'#087e8b'};color:#fff;font-weight:600;cursor:pointer">${x.enabled?'Disable Supplier':'Enable Supplier'}</button>
+   <button type="button" data-admin-action="toggle-supplier-status" style="margin:10px 0;padding:10px 16px;border:0;border-radius:8px;background:${x.enabled?'#b42318':'#087e8b'};color:#fff;font-weight:600;cursor:pointer">${x.enabled?'Disable Supplier':'Enable Supplier'}</button>
    <p><b>Created:</b> ${esc(x.created_at?new Date(x.created_at).toLocaleString():'—')}</p>
    <p>ဤခလုတ်သည် Supplier Pricing Eligibility ကိုသာ ပြောင်းလဲပါသည်။ API ချိတ်ဆက်ခြင်း၊ Order ပို့ခြင်း မလုပ်ပါ။</p>`;
   renderSupplierSourceCatalog();
@@ -824,8 +835,8 @@ function renderSupplierSourceCatalog(){
    <label style="display:flex;gap:8px;align-items:center">
     <input id="sourceGameActive" type="checkbox"> Catalog Active
    </label>
-   <button type="button" onclick="saveSupplierSourceGame()">Save Supplier Game</button>
-   <button type="button" class="secondary" onclick="resetSupplierSourceGame()">Clear</button>
+   <button type="button" data-admin-action="save-source-game">Save Supplier Game</button>
+   <button type="button" class="secondary" data-admin-action="reset-source-game">Clear</button>
    <p id="sourceGameMessage"></p>
   </div>
   <div id="sourceGameList">
@@ -835,8 +846,8 @@ function renderSupplierSourceCatalog(){
      <p>Code: ${esc(g.supplier_game_code||'မထည့်ရသေးပါ')}</p>
      <small>${g.active?'Active':'Inactive'}</small>
      <div class="row">
-      <button type="button" class="secondary" onclick="editSupplierSourceGame(${Number(g.id)})">Edit</button>
-      <button type="button" class="secondary" onclick="deleteSupplierSourceGame(${Number(g.id)})">Delete</button>
+      <button type="button" class="secondary" data-admin-action="edit-source-game" data-admin-id="${Number(g.id)}">Edit</button>
+      <button type="button" class="secondary" data-admin-action="delete-source-game" data-admin-id="${Number(g.id)}">Delete</button>
      </div>
     </div>`).join('')||'<p>Supplier Game မရှိသေးပါ။</p>'}
   </div>
@@ -869,8 +880,8 @@ function renderSupplierSourceCatalog(){
    <label style="display:flex;gap:8px;align-items:center">
     <input id="sourcePackageActive" type="checkbox"> Catalog Active
    </label>
-   <button type="button" onclick="saveSupplierSourcePackage()">Save Supplier Package</button>
-   <button type="button" class="secondary" onclick="resetSupplierSourcePackage()">Clear</button>
+   <button type="button" data-admin-action="save-source-package">Save Supplier Package</button>
+   <button type="button" class="secondary" data-admin-action="reset-source-package">Clear</button>
    <p id="sourcePackageMessage"></p>
   </div>
   <div id="sourcePackageList">
@@ -881,8 +892,8 @@ function renderSupplierSourceCatalog(){
      <p>Cost: ${pkg.cost==null?'မထည့်ရသေးပါ':Number(pkg.cost).toFixed(6)} ${esc(pkg.currency)}</p>
      <small>${pkg.active?'Active':'Inactive'}</small>
      <div class="row">
-      <button type="button" class="secondary" onclick="editSupplierSourcePackage(${Number(pkg.id)})">Edit</button>
-      <button type="button" class="secondary" onclick="deleteSupplierSourcePackage(${Number(pkg.id)})">Delete</button>
+      <button type="button" class="secondary" data-admin-action="edit-source-package" data-admin-id="${Number(pkg.id)}">Edit</button>
+      <button type="button" class="secondary" data-admin-action="delete-source-package" data-admin-id="${Number(pkg.id)}">Delete</button>
      </div>
     </div>`).join('')||'<p>Supplier Package မရှိသေးပါ။</p>'}
   </div>`;
@@ -906,7 +917,7 @@ function renderSupplierMappingTabs(){
     ${games.map(g=>`<option value="${Number(g.id)}">${esc(g.name)}</option>`).join('')}
    </select>
    <label>Supplier Catalog Game ရွေးပါ</label>
-   <select id="supplierGameCatalogSelect" onchange="selectSupplierGameCatalogForMapping()" style="width:100%;margin:6px 0 10px">
+   <select id="supplierGameCatalogSelect" data-admin-change="supplier-game-catalog" style="width:100%;margin:6px 0 10px">
     <option value="">-- Catalog Game မရွေးပါ (Manual Code) --</option>
     ${(currentSupplierSourceCatalog.games||[]).map(g=>`<option value="${Number(g.id)}">${esc(g.name)}${g.supplier_game_code?' — '+esc(g.supplier_game_code):' — Code မရှိသေးပါ'}</option>`).join('')}
    </select>
@@ -915,13 +926,13 @@ function renderSupplierMappingTabs(){
    <label style="display:flex;gap:8px;align-items:center">
     <input id="supplierGameActive" type="checkbox"> Mapping Active
    </label>
-   <button type="button" onclick="saveSupplierGameMapping()">Save Game Mapping</button>
-   <button type="button" class="secondary" onclick="resetSupplierGameForm()">Clear</button>
+   <button type="button" data-admin-action="save-game-mapping">Save Game Mapping</button>
+   <button type="button" class="secondary" data-admin-action="reset-game-mapping">Clear</button>
    <p id="supplierGameMessage"></p>
   </div>
   <h4>Game ရှာရန်</h4>
-  <input id="supplierGameSearch" type="search" placeholder="Game နာမည် ရိုက်ရှာပါ..." oninput="renderSupplierGameResults()" style="width:100%;margin:6px 0">
-  <select id="supplierGameStatusFilter" onchange="renderSupplierGameResults()" style="width:100%;margin:6px 0 12px">
+  <input id="supplierGameSearch" type="search" placeholder="Game နာမည် ရိုက်ရှာပါ..." data-admin-input="supplier-game-search" style="width:100%;margin:6px 0">
+  <select id="supplierGameStatusFilter" data-admin-change="supplier-game-filter" style="width:100%;margin:6px 0 12px">
    <option value="all">All Games</option>
    <option value="mapped">Mapped သာပြရန်</option>
    <option value="unmapped">Not Mapped သာပြရန်</option>
@@ -942,7 +953,7 @@ function renderSupplierMappingTabs(){
     }).join('')}
    </select>
    <label>Supplier Catalog Package ရွေးပါ</label>
-   <select id="supplierPackageCatalogSelect" onchange="selectSupplierPackageCatalogForMapping()" style="width:100%;margin:6px 0 10px">
+   <select id="supplierPackageCatalogSelect" data-admin-change="supplier-package-catalog" style="width:100%;margin:6px 0 10px">
     <option value="">-- Catalog Package မရွေးပါ (Manual Code) --</option>
     ${(currentSupplierSourceCatalog.packages||[]).map(pkg=>`<option value="${Number(pkg.id)}">${esc(pkg.supplier_game_name||'Unknown Game')} — ${esc(pkg.name)} — ${pkg.cost==null?'Cost မရှိသေးပါ':Number(pkg.cost).toFixed(6)+' '+esc(pkg.currency)}${pkg.supplier_package_code?' — '+esc(pkg.supplier_package_code):' — Code မရှိသေးပါ'}</option>`).join('')}
    </select>
@@ -951,17 +962,17 @@ function renderSupplierMappingTabs(){
    <label style="display:flex;gap:8px;align-items:center">
     <input id="supplierPackageActive" type="checkbox"> Mapping Active
    </label>
-   <button type="button" onclick="saveSupplierPackageMapping()">Save Package Mapping</button>
-   <button type="button" class="secondary" onclick="resetSupplierPackageForm()">Clear</button>
+   <button type="button" data-admin-action="save-package-mapping">Save Package Mapping</button>
+   <button type="button" class="secondary" data-admin-action="reset-package-mapping">Clear</button>
    <p id="supplierPackageMessage"></p>
   </div>
   <h4>Package ရှာရန်</h4>
-  <input id="supplierPackageSearch" type="search" placeholder="Package နာမည် သို့မဟုတ် Supplier Code ရိုက်ရှာပါ..." oninput="renderSupplierPackageResults()" style="width:100%;margin:6px 0">
-  <select id="supplierPackageGameFilter" onchange="renderSupplierPackageResults()" style="width:100%;margin:6px 0">
+  <input id="supplierPackageSearch" type="search" placeholder="Package နာမည် သို့မဟုတ် Supplier Code ရိုက်ရှာပါ..." data-admin-input="supplier-package-search" style="width:100%;margin:6px 0">
+  <select id="supplierPackageGameFilter" data-admin-change="supplier-package-game-filter" style="width:100%;margin:6px 0">
    <option value="all">Game အားလုံး</option>
    ${games.map(g=>`<option value="${Number(g.id)}">${esc(g.name)}</option>`).join('')}
   </select>
-  <select id="supplierPackageStatusFilter" onchange="renderSupplierPackageResults()" style="width:100%;margin:6px 0 12px">
+  <select id="supplierPackageStatusFilter" data-admin-change="supplier-package-filter" style="width:100%;margin:6px 0 12px">
    <option value="all">All Packages</option>
    <option value="mapped">Mapped သာပြရန်</option>
    <option value="unmapped">Not Mapped သာပြရန်</option>
@@ -1026,10 +1037,10 @@ function renderSupplierGameResults(){
    <b>${esc(g.name)}</b>
    <p>Supplier Code: ${esc(m?.supplier_game_code||'Not mapped')}</p>
    <small>${m?(m.active?'Active':'Inactive'):'Mapping မရှိသေးပါ'}</small>
-   <button type="button" onclick="selectSupplierGameForMapping(${Number(g.id)})">ရွေးမည်</button>
+   <button type="button" data-admin-action="select-game-mapping" data-admin-id="${Number(g.id)}">ရွေးမည်</button>
    ${m?`<div class="row">
-    <button type="button" class="secondary" onclick="editSupplierGameMapping(${Number(g.id)})">Edit</button>
-    <button type="button" class="secondary" onclick="deleteSupplierGameMapping(${Number(m.id)})">Delete</button>
+    <button type="button" class="secondary" data-admin-action="edit-game-mapping" data-admin-id="${Number(g.id)}">Edit</button>
+    <button type="button" class="secondary" data-admin-action="delete-game-mapping" data-admin-id="${Number(m.id)}">Delete</button>
    </div>`:''}
   </div>`;
  }).join('')||'<p>ရှာဖွေမှုနှင့် ကိုက်ညီသော Game မရှိပါ။</p>';
@@ -1061,10 +1072,10 @@ function renderSupplierPackageResults(){
    <b>${esc(g?.name||'Unknown Game')} — ${esc(pkg.title)}</b>
    <p>Supplier Code: ${esc(m?.supplier_package_code||'Not mapped')}</p>
    <small>${m?(m.active?'Active':'Inactive'):'Mapping မရှိသေးပါ'}</small>
-   <button type="button" onclick="selectSupplierPackageForMapping(${Number(pkg.id)})">ရွေးမည်</button>
+   <button type="button" data-admin-action="select-package-mapping" data-admin-id="${Number(pkg.id)}">ရွေးမည်</button>
    ${m?`<div class="row">
-    <button type="button" class="secondary" onclick="editSupplierPackageMapping(${Number(pkg.id)})">Edit</button>
-    <button type="button" class="secondary" onclick="deleteSupplierPackageMapping(${Number(m.id)})">Delete</button>
+    <button type="button" class="secondary" data-admin-action="edit-package-mapping" data-admin-id="${Number(pkg.id)}">Edit</button>
+    <button type="button" class="secondary" data-admin-action="delete-package-mapping" data-admin-id="${Number(m.id)}">Delete</button>
    </div>`:''}
   </div>`;
  }).join('')||'<p>ရှာဖွေမှုနှင့် ကိုက်ညီသော Package မရှိပါ။</p>';
@@ -1240,11 +1251,11 @@ function backToAdminGames(){
 
 function renderAdminPackages(){
  const list=adminPackages.filter(p=>Number(p.game_id)===Number(selectedAdminGameId));
- $('packages').innerHTML=list.length ? list.map(p=>`<div class="item" id="store-package-${Number(p.id)}"><b>${esc(p.title)}</b> — $${Number(p.price_usd||0).toFixed(6)} USD<br><strong>${Number(p.price).toLocaleString()} MMK</strong><br><small>Package ID: ${p.id} | ${p.active?'ဖွင့်ထားသည်':'ပိတ်ထားသည်'}</small><div class="row"><button onclick="editPackage(${p.id},'${esc(p.title).replace(/'/g,"&#39;")}',${Number(p.price_usd||0)})">အမည်/USD ဈေးပြင်</button><button class="secondary" onclick="togglePackage(${p.id},${!p.active})">${p.active?'ပိတ်မည်':'ပြန်ဖွင့်မည်'}</button></div></div>`).join('') : '<p>ဒီ Game အတွက် Package မရှိသေးပါ။ အပေါ်က Form မှာ အသစ်ထည့်နိုင်ပါတယ်။';
+ $('packages').innerHTML=list.length ? list.map(p=>`<div class="item" id="store-package-${Number(p.id)}"><b>${esc(p.title)}</b> — $${Number(p.price_usd||0).toFixed(6)} USD<br><strong>${Number(p.price).toLocaleString()} MMK</strong><br><small>Package ID: ${p.id} | ${p.active?'ဖွင့်ထားသည်':'ပိတ်ထားသည်'}</small><div class="row"><button data-admin-action="edit-store-package" data-admin-id="${Number(p.id)}" data-admin-title="${esc(p.title)}" data-admin-price-usd="${Number(p.price_usd||0)}">အမည်/USD ဈေးပြင်</button><button class="secondary" data-admin-action="toggle-store-package" data-admin-id="${Number(p.id)}" data-admin-active="${!p.active}">${p.active?'ပိတ်မည်':'ပြန်ဖွင့်မည်'}</button></div></div>`).join('') : '<p>ဒီ Game အတွက် Package မရှိသေးပါ။ အပေါ်က Form မှာ အသစ်ထည့်နိုင်ပါတယ်။';
 }
 
 function renderAdminGames(){
- $('games').innerHTML=adminGames.map(g=>`<div class="game-admin-card" data-game-id="${g.id}" onclick="openAdminGame(${g.id})" style="cursor:pointer"><div class="game-admin-icon">🎮</div><h4>${esc(g.name)}</h4><p class="game-admin-status">${Number(g.active)?'● ဖွင့်ထားသည်':'○ ပိတ်ထားသည်'}</p><button type="button" onclick="event.stopPropagation();openAdminGame(${g.id})">Game စီမံရန် →</button></div>`).join('')||'Game မရှိပါ';
+ $('games').innerHTML=adminGames.map(g=>`<div class="game-admin-card" data-game-id="${g.id}" data-admin-action="open-admin-game" data-admin-id="${Number(g.id)}" style="cursor:pointer"><div class="game-admin-icon">🎮</div><h4>${esc(g.name)}</h4><p class="game-admin-status">${Number(g.active)?'● ဖွင့်ထားသည်':'○ ပိတ်ထားသည်'}</p><button type="button" data-admin-action="open-admin-game" data-admin-id="${Number(g.id)}">Game စီမံရန် →</button></div>`).join('')||'Game မရှိပါ';
 }
 
 async function loadWalletPaymentSettings(){
@@ -1361,7 +1372,7 @@ function renderSupplierCostChanges(){
    <p>Cost အသစ်: <b>${esc(newText)}</b></p>
    <p>ပြောင်းလဲပမာဏ: <b style="color:${color}">${esc(diff)}</b></p>
    <small>${esc(h.changed_at?new Date(h.changed_at).toLocaleString():'—')}</small>
-   ${h.store_package_id?`<div style="margin-top:12px"><button type="button" class="secondary" onclick="reviewSupplierStorePackage(${Number(h.store_package_id)})">Review Price →</button></div>`:''}
+   ${h.store_package_id?`<div style="margin-top:12px"><button type="button" class="secondary" data-admin-action="review-store-package" data-admin-id="${Number(h.store_package_id)}">Review Price →</button></div>`:''}
   </div>`;
  }).join('');
 }
@@ -1512,7 +1523,7 @@ async function loadSuppliers(){
   const d=await api('/api/admin/suppliers');
   const suppliers=Array.isArray(d.suppliers)?d.suppliers:[];
   box.innerHTML=suppliers.length?suppliers.map(x=>`
-   <div class="item" role="button" tabindex="0" onclick="openSupplierDetail(${Number(x.id)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openSupplierDetail(${Number(x.id)})}" style="margin:12px 0;padding:16px;cursor:pointer">
+   <div class="item" role="button" tabindex="0" data-admin-action="open-supplier-detail" data-admin-id="${Number(x.id)}" data-admin-keyboard="true" style="margin:12px 0;padding:16px;cursor:pointer">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
      <div>
       <h3 style="margin:0 0 6px">${esc(x.name)}</h3>
