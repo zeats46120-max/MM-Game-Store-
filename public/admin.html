@@ -805,7 +805,7 @@ async function api(url,options={}){
   await ensureCsrfToken();
   headers['x-csrf-token']=csrfToken;
  }
- const r=await fetch(url,{...options,headers});
+ const r=await fetch(url,{...options,headers,credentials:'same-origin'});
  let d={};try{d=await r.json()}catch{}
  if(!r.ok)throw Error(d.error||'လုပ်ဆောင်မှု မအောင်မြင်ပါ');
  if(d.csrfToken)csrfToken=d.csrfToken;
@@ -2510,6 +2510,8 @@ if(btn){btn.disabled=true;btn.textContent='ဝင်ရောက်နေသည�
 $('msg').textContent='Login စစ်ဆေးနေပါသည်...';
 try{
 await api('/api/admin/login',{method:'POST',body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});
+const session=await api('/api/admin/me',{cache:'no-store'});
+if(!session.loggedIn)throw Error('Admin Session မတည်မြဲပါ။ Browser Cookie ကို စစ်ဆေးပြီး ပြန်ဝင်ပါ။');
 $('loginBox').classList.add('hidden');
 $('panel').classList.remove('hidden');
 showAdminPage('dashboard');
