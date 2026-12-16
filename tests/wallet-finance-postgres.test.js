@@ -2,11 +2,14 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const { Pool } = require("pg");
 const {
   creditReferralRewards,
   createWithdrawalRequest,
-  reviewWithdrawal
+  reviewWithdrawal,
+  ensureReferralReferenceUniqueIndex
 } = require("../wallet-finance");
 
 test("referral rewards execute against PostgreSQL, pay four levels once, and stop cycles", {
@@ -292,5 +295,70 @@ test("concurrent referral reward transactions atomically credit each ancestor on
   } finally {
     await pool.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`).catch(() => {});
     await pool.end();
+  }
+});
+
+test("referral unique index preflight aborts cleanly on duplicates and is idempotent when clean", {
+  skip: !process.env.DATABASE_URL && "DATABASE_URL is required for PostgreSQL integration coverage"
+}, async () => {
+  const schema = `mmgs_ref_preflight_${process.pid}_${Date.now()}`;
+  const migrationSql = fs.readFileSync(
+    path.join(__dirname, "..", "migrations", "0004_wallet_transaction_reference_unique.sql"),
+    "utf8"
+  );
+  const client = new (require("pg").Client)({ connectionString: process.env.DATABASE_URL });
+  await client.connect();
+  try {
+    await client.query(`CREATE SCHEMA ${schema}`);
+    await client.query(`SET search_path TO ${schema}`);
+    await client.query(`
+      CREATE TABLE wallet_transactions (
+        id BIGSERIAL PRIMARY KEY,
+        customer_id BIGINT NOT NULL,
+        transaction_type TEXT NOT NULL,
+        amount BIGINT NOT NULL CHECK(amount > 0),
+        reference_id TEXT,
+        description TEXT
+      );
+      CREATE INDEX wallet_transactions_type_ref_unique
+        ON wallet_transactions (transaction_type, reference_id);
+      INSERT INTO wallet_transactions(customer_id,transaction_type,amount,reference_id,description) VALUES
+        (2,'REFERRAL_BONUS',1000,'REFERRAL:55:L1:2','dup 1'),
+        (2,'REFERRAL_BONUS',1000,'REFERRAL:55:L1:2','dup 2');
+    `);
+
+    // Startup helper fails with clear actionable error and does NOT drop the legacy index.
+    await assert.rejects(
+      ensureReferralReferenceUniqueIndex(client),
+      err => err.code === "DUPLICATE_REFERRAL_REFERENCES" && err.message.includes("REFERRAL:55:L1:2 (2x)")
+    );
+    // SQL migration also fails cleanly on duplicates without dropping the legacy index.
+    await assert.rejects(
+      client.query(migrationSql),
+      err => /REFERRAL:55:L1:2 \(2x\)/.test(err.message)
+    );
+    const legacyStillExists = await client.query(
+      "SELECT indexname FROM pg_indexes WHERE schemaname = $1 AND indexname = 'wallet_transactions_type_ref_unique'",
+      [schema]
+    );
+    assert.equal(legacyStillExists.rowCount, 1, "legacy index must not be dropped when preflight fails");
+
+    // Reconcile duplicate row, then verify both startup helper and SQL migration succeed and retry safely.
+    await client.query("DELETE FROM wallet_transactions WHERE description = 'dup 2'");
+    await ensureReferralReferenceUniqueIndex(client);
+    await ensureReferralReferenceUniqueIndex(client);
+    await client.query(migrationSql);
+    await client.query(migrationSql);
+
+    const indexes = await client.query(
+      "SELECT indexname FROM pg_indexes WHERE schemaname = $1 AND tablename = 'wallet_transactions' ORDER BY indexname",
+      [schema]
+    );
+    const names = indexes.rows.map(r => r.indexname);
+    assert.ok(names.includes("wallet_referral_reference_unique"));
+    assert.ok(!names.includes("wallet_transactions_type_ref_unique"));
+  } finally {
+    await client.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`).catch(() => {});
+    await client.end();
   }
 });

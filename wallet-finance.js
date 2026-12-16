@@ -119,4 +119,39 @@ async function creditReferralRewards(client,{depositId,customerId,depositAmount}
   }
 }
 
-module.exports={REFERRAL_RATES_BPS,calculateWithdrawal,createWithdrawalRequest,reviewWithdrawal,creditReferralRewards};
+async function ensureReferralReferenceUniqueIndex(db) {
+  const duplicates=await db.query(
+    `SELECT reference_id, COUNT(*)::int AS duplicate_count
+     FROM wallet_transactions
+     WHERE transaction_type = 'REFERRAL_BONUS' AND reference_id IS NOT NULL
+     GROUP BY reference_id
+     HAVING COUNT(*) > 1
+     ORDER BY duplicate_count DESC, reference_id ASC
+     LIMIT 5`
+  );
+  if(duplicates.rowCount>0) {
+    const sample=duplicates.rows.map(r=>`${r.reference_id} (${r.duplicate_count}x)`).join(", ");
+    const error=new Error(
+      "Cannot create wallet_referral_reference_unique: pre-existing duplicate REFERRAL_BONUS reference_id values found " +
+      `(${sample}). Inspect and reconcile duplicate REFERRAL_BONUS rows in wallet_transactions before retrying startup or migration.`
+    );
+    error.code="DUPLICATE_REFERRAL_REFERENCES";
+    error.duplicates=duplicates.rows;
+    throw error;
+  }
+  await db.query(
+    `CREATE UNIQUE INDEX IF NOT EXISTS wallet_referral_reference_unique
+     ON wallet_transactions (reference_id)
+     WHERE transaction_type = 'REFERRAL_BONUS' AND reference_id IS NOT NULL`
+  );
+  await db.query("DROP INDEX IF EXISTS wallet_transactions_type_ref_unique");
+}
+
+module.exports={
+  REFERRAL_RATES_BPS,
+  calculateWithdrawal,
+  createWithdrawalRequest,
+  reviewWithdrawal,
+  creditReferralRewards,
+  ensureReferralReferenceUniqueIndex
+};

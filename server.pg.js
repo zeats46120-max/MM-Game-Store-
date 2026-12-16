@@ -15,7 +15,7 @@ const { createProofStorageRuntime }=require("./proof-storage-runtime");
 const { ensureProofDeletionOutboxSchema, ensureProofRetentionSchema, enqueueExpiredProofDeletions, processProofDeletionBatch }=require("./proof-deletion-outbox");
 const { registerPrivateProofRoutes }=require("./proof-routes");
 const { createWalletDepositUploadHandler }=require("./proof-upload-handler");
-const { calculateWithdrawal, createWithdrawalRequest, reviewWithdrawal, creditReferralRewards }=require("./wallet-finance");
+const { calculateWithdrawal, createWithdrawalRequest, reviewWithdrawal, creditReferralRewards, ensureReferralReferenceUniqueIndex }=require("./wallet-finance");
 
 if(!process.env.DATABASE_URL||!process.env.SESSION_SECRET){
   throw new Error("DATABASE_URL or SESSION_SECRET missing in .env");
@@ -3548,14 +3548,7 @@ async function start(){
     ADD CONSTRAINT wallet_transactions_transaction_type_check
     CHECK(transaction_type IN ('DEPOSIT','PURCHASE','REFUND','ADJUSTMENT','REFERRAL_BONUS','WITHDRAWAL','WITHDRAWAL_REFUND'))
   `);
-  await pool.query(`
-    DROP INDEX IF EXISTS wallet_transactions_type_ref_unique
-  `);
-  await pool.query(`
-    CREATE UNIQUE INDEX IF NOT EXISTS wallet_referral_reference_unique
-    ON wallet_transactions (reference_id)
-    WHERE transaction_type='REFERRAL_BONUS' AND reference_id IS NOT NULL
-  `);
+  await ensureReferralReferenceUniqueIndex(pool);
 
   // Per-game player/server ID and account verification preferences.
   await pool.query(`
