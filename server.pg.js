@@ -3275,7 +3275,10 @@ app.post("/api/admin/orders/:orderId/supplier-attempts/:attemptId/poll",admin,as
     return s.json(result);
   }catch(e){
     const status=e.statusCode||500;
-    return s.status(status).json({error:e.message||"Supplier status poll failed"});
+    return s.status(status).json({
+      error:e.message||"Supplier status poll failed",
+      code:e.code||null
+    });
   }
 });
 
