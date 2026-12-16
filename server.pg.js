@@ -56,17 +56,20 @@ app.use(helmet({
     }
   }:false
 }));
-app.use(express.json({type:["application/csp-report"],limit:"8kb"}));
+app.use(express.json({type:["application/csp-report","application/reports+json"],limit:"8kb"}));
 app.use(express.json());
 app.use(express.urlencoded({extended:true}));
 
 // CSP reports are intentionally accepted before the API CSRF guard.
-app.post("/api/csp-report",(q,s)=>{
-  const report=q.body?.["csp-report"]||q.body||{};
-  const directive=String(report["effective-directive"]||report["violated-directive"]||"unknown").slice(0,100);
-  const blocked=String(report["blocked-uri"]||"");
+const cspReportLimiter=rateLimit({windowMs:5*60*1000,max:30,standardHeaders:true,legacyHeaders:false});
+app.post("/api/csp-report",cspReportLimiter,(q,s)=>{
+  const payload=q.body;
+  const modern=Array.isArray(payload)?payload.find(item=>item?.type==="csp-violation")?.body:null;
+  const report=payload?.["csp-report"]||modern||payload||{};
+  const directive=String(report.effectiveDirective||report["effective-directive"]||report.violatedDirective||report["violated-directive"]||"unknown").slice(0,100);
+  const blocked=String(report.blockedURL||report["blocked-uri"]||"");
   let blockedOrigin="unknown";
-  try{blockedOrigin=new URL(blocked).origin}catch{if(blocked==="'inline'")blockedOrigin="inline"}
+  try{blockedOrigin=new URL(blocked).origin}catch{if(blocked==="'inline'"||blocked==="inline")blockedOrigin="inline"}
   console.warn("[CSP_REPORT]",JSON.stringify({directive,blockedOrigin}));
   s.status(204).end();
 });
