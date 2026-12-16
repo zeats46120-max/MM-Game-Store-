@@ -31,7 +31,7 @@ test("customer page JS uses listeners for image errors",()=>{ const source=fs.re
 test("external page stylesheets exist and are non-empty",()=>{ for(const file of ["public/css/customer-page.css","public/css/admin-page.css"]){ const css=fs.readFileSync(path.join(root,file),"utf8"); assert.ok(css.trim().length>0,file+" is not empty"); } });
 
 test("page markup contains no inline style attributes",()=>{ for(const file of ["public/index.html","public/admin.html"]){ const source=fs.readFileSync(path.join(root,file),"utf8"); assert.ok(!/\sstyle\s*=/i.test(source),file+" has inline style attributes"); } });
-test("admin templates keep only explicitly dynamic style attributes",()=>{ const source=fs.readFileSync(path.join(root,"public/js/admin-page.js"),"utf8"); const attrs=[...source.matchAll(/\sstyle\s*=\s*(["'])(.*?)\1/gs)].map(match=>match[2]); assert.ok(attrs.length>0,"dynamic style sites are accounted for"); assert.ok(attrs.every(value=>value.includes("${")),"static styles must use external CSS classes"); });
+test("page templates keep only explicitly dynamic style attributes",()=>{ for(const file of ["public/js/customer-page.js","public/js/admin-page.js"]){ const source=fs.readFileSync(path.join(root,file),"utf8"); const attrs=[...source.matchAll(/\sstyle\s*=\s*(["'])((?:\\.|[^\\])*?)\1/gs)].map(match=>match[2]); assert.ok(attrs.length>0,file+" dynamic style sites are accounted for"); assert.ok(attrs.every(value=>value.includes("${")),file+" static styles must use external CSS classes"); } });
 
 test("CSP Report-Only is opt-in, reports violations, and does not enable enforcement by default",()=>{
   const source=fs.readFileSync(path.join(root,"server.pg.js"),"utf8");
