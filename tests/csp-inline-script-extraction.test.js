@@ -15,7 +15,7 @@ for (const [page, script] of [
     assert.ok(html.includes(expectedTag), "expected external script tag is present");
     const cssName = page.includes("admin") ? "admin-page.css" : "customer-page.css";
     assert.ok(html.includes('<link rel="stylesheet" href="/css/' + cssName + '">'), "external same-origin stylesheet is present");
-    assert.ok(!/<style\\b/i.test(html), "page has no inline style blocks");
+    assert.ok(!/<style\b/i.test(html), "page has no inline style blocks");
     const tags = [...html.matchAll(/<script\b([^>]*)>/gi)];
     assert.ok(tags.length > 0, "page contains a script tag");
     assert.ok(tags.every(([, attrs]) => /\bsrc\s*=/i.test(attrs)), "all script tags use src attributes");
