@@ -392,7 +392,7 @@ test("supplier adapters fail closed when mode is missing or invalid, even with c
   }).getMode(), "live");
 
   const hexzTestKey = { HEXZ_API_KEY: "hxd_test_synthetic" };
-  assert.equal(createHexzAdapter({ env: hexzTestKey, fetchImpl }).getMode(), "mock");
+  assert.equal(createHexzAdapter({ env: hexzTestKey, fetchImpl }).getMode(), "sandbox");
   assert.equal(createHexzAdapter({
     env: { ...hexzTestKey, HEXZ_MODE: "live" },
     fetchImpl
