@@ -17,6 +17,8 @@ termux-shell-ci:
 # browser test to fail rather than skip if Chromium is missing from the image.
 csp-browser-ci:
   stage: test
+  tags:
+    - saas-linux-small-amd64
   image: mcr.microsoft.com/playwright:v1.52.0-noble
   services:
     - name: postgres:16-alpine
