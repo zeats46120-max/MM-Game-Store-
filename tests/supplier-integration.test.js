@@ -526,6 +526,34 @@ test("Supplier admin API guard (Live Mode): rejects balance, sync-catalog, and v
     assert.equal(validate.data.code, "LIVE_SUPPLIER_OPERATIONS_DISABLED");
   }
 
+  // Direct API status polling must also fail closed for both Live adapters.
+  // Seed Submitted attempts so the route reaches the adapter polling boundary.
+  for (const supplier of [packetup, hexz]) {
+    const orderRes = await pool.query(
+      `INSERT INTO orders
+         (game_name, package_name, price, player_id, server_id, payment, status)
+       VALUES ('Mobile Legends: Bang Bang', '86 Diamonds', 2500, '123456789', '1234', 'CI Test', 'Processing')
+       RETURNING id`
+    );
+    const orderId = orderRes.rows[0].id;
+    const attemptRes = await pool.query(
+      `INSERT INTO supplier_orders
+         (order_id, provider_id, idempotency_key, supplier_order_id, status, attempt_number)
+       VALUES ($1, $2, $3, $4, 'Submitted', 1)
+       RETURNING id`,
+      [orderId, supplier.id, `live-poll-guard-${supplier.code.toLowerCase()}-${orderId}`, `synthetic-${supplier.code.toLowerCase()}-order`]
+    );
+    const attemptId = attemptRes.rows[0].id;
+    const poll = await req(base, `/api/admin/orders/${orderId}/supplier-attempts/${attemptId}/poll`, {
+      method: "POST",
+      cookie: adminSess.cookie,
+      csrf: adminSess.csrf,
+      ip: "10.12.2.6"
+    });
+    assert.equal(poll.res.status, 409, `${supplier.code} status polling must return 409 in Live mode`);
+    assert.equal(poll.data.code, "LIVE_SUPPLIER_OPERATIONS_DISABLED");
+  }
+
   assert.equal(spyConnections, 0, "Zero adapter network calls may occur when Live mode is blocked");
 
   const after = await snapshotCatalogAndPricing();
