@@ -3534,6 +3534,11 @@ async function start(){
     ADD CONSTRAINT wallet_transactions_transaction_type_check
     CHECK(transaction_type IN ('DEPOSIT','PURCHASE','REFUND','ADJUSTMENT','REFERRAL_BONUS','WITHDRAWAL','WITHDRAWAL_REFUND'))
   `);
+  await pool.query(`
+    CREATE UNIQUE INDEX IF NOT EXISTS wallet_transactions_type_ref_unique
+    ON wallet_transactions (transaction_type, reference_id)
+    WHERE reference_id IS NOT NULL
+  `);
 
   // Per-game player/server ID and account verification preferences.
   await pool.query(`
