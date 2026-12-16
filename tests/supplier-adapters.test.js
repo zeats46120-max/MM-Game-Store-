@@ -23,6 +23,10 @@ const {
   signHexzRequest,
   createHexzAdapter
 } = require("../suppliers/hexz-adapter");
+const {
+  assertMockOrSandboxSupplierMode,
+  syncSupplierCatalog
+} = require("../suppliers/service");
 
 test("MM Game Store pricing formula stays exact: Supplier USD * 1.035 * 6000 rounded to nearest 10 MMK", () => {
   assert.equal(calculateStoreMmkPrice(1.23), 7640);
@@ -305,4 +309,41 @@ test("adapters default to Mock Mode without credentials, block live orders unles
   const redacted = sanitizeErrorMessage("Failed with sk_supersecret123 and hxd_live_abc12345");
   assert.ok(!redacted.includes("sk_supersecret123"));
   assert.ok(!redacted.includes("hxd_live_abc12345"));
+});
+
+test("assertMockOrSandboxSupplierMode and syncSupplierCatalog reject Live mode before adapter or DB calls", async () => {
+  assert.equal(assertMockOrSandboxSupplierMode({ getMode: () => "mock" }, "balance check"), "mock");
+  assert.equal(assertMockOrSandboxSupplierMode({ getMode: () => "sandbox" }, "balance check"), "sandbox");
+
+  assert.throws(
+    () => assertMockOrSandboxSupplierMode({ getMode: () => "live" }, "balance check"),
+    err => err.statusCode === 409 && err.code === "LIVE_SUPPLIER_OPERATIONS_DISABLED"
+  );
+  assert.throws(
+    () => assertMockOrSandboxSupplierMode({ getMode: () => "unknown" }, "player validation"),
+    err => err.statusCode === 409 && err.code === "LIVE_SUPPLIER_OPERATIONS_DISABLED"
+  );
+
+  let fetchCatalogCalls = 0;
+  let poolConnectCalls = 0;
+  const spyAdapter = {
+    getMode: () => "live",
+    fetchCatalog: async () => {
+      fetchCatalogCalls += 1;
+      throw new Error("fetchCatalog must not be called in Live mode");
+    }
+  };
+  const spyPool = {
+    connect: async () => {
+      poolConnectCalls += 1;
+      throw new Error("pool.connect must not be called in Live mode");
+    }
+  };
+
+  await assert.rejects(
+    syncSupplierCatalog({ pool: spyPool, adapter: spyAdapter, providerId: 1 }),
+    err => err.statusCode === 409 && err.code === "LIVE_SUPPLIER_OPERATIONS_DISABLED"
+  );
+  assert.equal(fetchCatalogCalls, 0);
+  assert.equal(poolConnectCalls, 0);
 });

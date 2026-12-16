@@ -18,6 +18,7 @@ const { createWalletDepositUploadHandler }=require("./proof-upload-handler");
 const { calculateWithdrawal, createWithdrawalRequest, reviewWithdrawal, creditReferralRewards, ensureReferralReferenceUniqueIndex }=require("./wallet-finance");
 const { createSupplierRegistry }=require("./suppliers/registry");
 const {
+  assertMockOrSandboxSupplierMode,
   ensureSupplierWebhookSchema,
   syncSupplierCatalog,
   submitOrderToSupplier,
@@ -3165,7 +3166,7 @@ app.get("/api/admin/suppliers/:id/runtime",admin,async(q,s)=>{
   }
 });
 
-// Admin: supplier balance check via adapter (Mock/Sandbox/Live)
+// Admin: supplier balance check via adapter (Mock/Sandbox only)
 app.get("/api/admin/suppliers/:id/balance",admin,async(q,s)=>{
   try{
     const id=Number(q.params.id);
@@ -3174,6 +3175,7 @@ app.get("/api/admin/suppliers/:id/balance",admin,async(q,s)=>{
     if(!provider.rowCount)return s.status(404).json({error:"Supplier မတွေ့ပါ။"});
     const adapter=supplierRegistry.getAdapter(provider.rows[0].code);
     if(!adapter)return s.status(422).json({error:"Supplier adapter not implemented"});
+    assertMockOrSandboxSupplierMode(adapter,"balance check");
     const balance=await adapter.getBalance();
     s.set("Cache-Control","no-store");
     return s.json({ok:true,supplier:provider.rows[0],balance});
@@ -3183,7 +3185,7 @@ app.get("/api/admin/suppliers/:id/balance",admin,async(q,s)=>{
   }
 });
 
-// Admin: sync supplier product catalog via adapter (preserves MM Game Store pricing formula)
+// Admin: sync supplier product catalog via adapter (Mock/Sandbox only; preserves MM Game Store pricing formula)
 app.post("/api/admin/suppliers/:id/sync-catalog",admin,async(q,s)=>{
   try{
     const id=Number(q.params.id);
@@ -3192,6 +3194,7 @@ app.post("/api/admin/suppliers/:id/sync-catalog",admin,async(q,s)=>{
     if(!provider.rowCount)return s.status(404).json({error:"Supplier မတွေ့ပါ။"});
     const adapter=supplierRegistry.getAdapter(provider.rows[0].code);
     if(!adapter)return s.status(422).json({error:"Supplier adapter not implemented"});
+    assertMockOrSandboxSupplierMode(adapter,"catalog sync");
     const summary=await syncSupplierCatalog({
       pool,
       adapter,
@@ -3208,7 +3211,7 @@ app.post("/api/admin/suppliers/:id/sync-catalog",admin,async(q,s)=>{
   }
 });
 
-// Admin: validate player ID via supplier adapter
+// Admin: validate player ID via supplier adapter (Mock/Sandbox only)
 app.post("/api/admin/suppliers/:id/validate-player",admin,async(q,s)=>{
   try{
     const id=Number(q.params.id);
@@ -3223,6 +3226,7 @@ app.post("/api/admin/suppliers/:id/validate-player",admin,async(q,s)=>{
     if(!provider.rowCount)return s.status(404).json({error:"Supplier မတွေ့ပါ။"});
     const adapter=supplierRegistry.getAdapter(provider.rows[0].code);
     if(!adapter)return s.status(422).json({error:"Supplier adapter not implemented"});
+    assertMockOrSandboxSupplierMode(adapter,"player validation");
     const validation=await adapter.validatePlayer({productCode,playerId,serverId});
     s.set("Cache-Control","no-store");
     return s.json({ok:true,supplier:provider.rows[0],validation});

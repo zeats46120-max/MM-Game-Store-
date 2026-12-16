@@ -2,6 +2,36 @@
 
 const { SupplierError, SupplierTimeoutError, sanitizeErrorMessage } = require("./http-client");
 
+const ALLOWED_NON_LIVE_SUPPLIER_MODES = new Set(["mock", "sandbox"]);
+
+function getAdapterMode(adapter) {
+  if (!adapter) return "";
+  if (typeof adapter.getMode === "function") {
+    return String(adapter.getMode() || "").trim().toLowerCase();
+  }
+  if (typeof adapter.getRuntimeInfo === "function") {
+    return String(adapter.getRuntimeInfo()?.mode || "").trim().toLowerCase();
+  }
+  return "";
+}
+
+function assertMockOrSandboxSupplierMode(adapter, operation = "supplier operation") {
+  const mode = getAdapterMode(adapter);
+  if (!ALLOWED_NON_LIVE_SUPPLIER_MODES.has(mode)) {
+    const err = new SupplierError(
+      `Live supplier operations are disabled for ${operation}; only Mock or Sandbox mode is allowed.`,
+      {
+        code: "LIVE_SUPPLIER_OPERATIONS_DISABLED",
+        status: 409,
+        retryable: false
+      }
+    );
+    err.statusCode = 409;
+    throw err;
+  }
+  return mode;
+}
+
 async function ensureSupplierWebhookSchema(pool) {
   const client = await pool.connect();
   try {
@@ -51,6 +81,7 @@ async function syncSupplierCatalog({
   captureSupplierPriceCosts,
   applySupplierPriceTransitions
 }) {
+  assertMockOrSandboxSupplierMode(adapter, "catalog sync");
   const catalog = await adapter.fetchCatalog();
   const items = Array.isArray(catalog.items) ? catalog.items : [];
 
@@ -573,6 +604,7 @@ async function processSupplierWebhook({
 }
 
 module.exports = {
+  assertMockOrSandboxSupplierMode,
   ensureSupplierWebhookSchema,
   buildOrderAttemptIdempotencyKey,
   syncSupplierCatalog,

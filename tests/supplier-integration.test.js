@@ -386,3 +386,148 @@ test("Supplier integration E2E (Mock Mode): PacketUP & Hexz catalog sync, pricin
   const finalWallet = (await pool.query("SELECT balance FROM wallets WHERE customer_id=$1", [customerId])).rows[0];
   assert.equal(Number(finalWallet.balance), 50000);
 });
+
+test("Supplier admin API guard (Live Mode): rejects balance, sync-catalog, and validate-player with 409 LIVE_SUPPLIER_OPERATIONS_DISABLED before any adapter network call or catalog/pricing mutation", {
+  skip: !DB_URL && "DATABASE_URL is required for supplier integration E2E tests"
+}, async (t) => {
+  const port = await getFreePort();
+  const base = `http://127.0.0.1:${port}`;
+  const adminPassword = "ci-supplier-live-guard-password-2026";
+  const adminHash = await bcrypt.hash(adminPassword, 4);
+
+  // Local loopback TCP spy proves zero outbound adapter network connections are attempted.
+  let spyConnections = 0;
+  const spyServer = net.createServer((socket) => {
+    spyConnections += 1;
+    socket.destroy();
+  });
+  await new Promise((resolve, reject) => {
+    spyServer.listen(0, "127.0.0.1", resolve);
+    spyServer.on("error", reject);
+  });
+  const spyPort = spyServer.address().port;
+  const spyBaseUrl = `https://127.0.0.1:${spyPort}`;
+
+  const isolatedDb = await createIsolatedTestDatabase(DB_URL, "supplier_live_guard");
+  const testDbUrl = isolatedDb.databaseUrl;
+
+  let out = "";
+  const child = spawn(process.execPath, ["server.pg.js"], {
+    cwd: ROOT,
+    env: {
+      ...process.env,
+      PORT: String(port),
+      NODE_ENV: "test",
+      DATABASE_URL: testDbUrl,
+      SESSION_SECRET: "ci-supplier-live-guard-session-secret-not-for-production",
+      ADMIN_USERNAME: "Amiga",
+      ADMIN_PASSWORD_HASH: adminHash,
+      PROOF_STORAGE_DRIVER: "local",
+      SUPPLIER_LIVE_ORDERS_ENABLED: "false",
+      PACKETUP_MODE: "live",
+      PACKETUP_API_KEY: "ci_synthetic_nonreal_packetup_key",
+      PACKETUP_API_SECRET: "ci_synthetic_nonreal_packetup_secret",
+      PACKETUP_BASE_URL: spyBaseUrl,
+      HEXZ_MODE: "live",
+      HEXZ_API_KEY: "hxd_live_ci_synthetic_nonreal_key",
+      HEXZ_API_SECRET: "ci_synthetic_nonreal_hexz_secret",
+      HEXZ_BASE_URL: spyBaseUrl
+    },
+    stdio: ["ignore", "pipe", "pipe"]
+  });
+  child.stdout.on("data", b => (out = (out + b.toString()).slice(-16000)));
+  child.stderr.on("data", b => (out = (out + b.toString()).slice(-16000)));
+
+  const pool = new Pool({ connectionString: testDbUrl, max: 2 });
+
+  t.after(async () => {
+    if (child.exitCode === null) {
+      child.kill("SIGTERM");
+      await new Promise(resolve => {
+        const timer = setTimeout(resolve, 3000);
+        child.once("exit", () => { clearTimeout(timer); resolve(); });
+      });
+      if (child.exitCode === null) child.kill("SIGKILL");
+    }
+    await new Promise(resolve => spyServer.close(() => resolve()));
+    await pool.end().catch(() => {});
+    await isolatedDb.cleanup();
+  });
+
+  const deadline = Date.now() + 30000;
+  while (Date.now() < deadline && !out.includes("MM GAME STORE PostgreSQL server ready")) {
+    if (child.exitCode !== null) throw new Error(`Server exited early: ${out}`);
+    await new Promise(r => setTimeout(r, 150));
+  }
+  assert.ok(out.includes("MM GAME STORE PostgreSQL server ready"), `Server did not start: ${out}`);
+
+  const csrfRes = await req(base, "/api/csrf-token", { ip: "10.12.2.1" });
+  assert.equal(csrfRes.res.status, 200);
+  const login = await req(base, "/api/admin/login", {
+    method: "POST",
+    cookie: extractSid(csrfRes.res),
+    csrf: csrfRes.data.csrfToken,
+    ip: "10.12.2.1",
+    body: { username: "Amiga", password: adminPassword }
+  });
+  assert.equal(login.res.status, 200);
+  const adminSess = { cookie: extractSid(login.res), csrf: login.data.csrfToken };
+
+  const listRes = await req(base, "/api/admin/suppliers", { cookie: adminSess.cookie, ip: "10.12.2.2" });
+  assert.equal(listRes.res.status, 200);
+  const packetup = listRes.data.suppliers.find(s => s.code === "PACKETUP");
+  const hexz = listRes.data.suppliers.find(s => s.code === "HEXZ");
+  assert.ok(packetup && hexz);
+  assert.equal(packetup.adapter.mode, "live");
+  assert.equal(hexz.adapter.mode, "live");
+
+  async function snapshotCatalogAndPricing() {
+    const [games, catPkgs, history, storePkgs] = await Promise.all([
+      pool.query("SELECT id, provider_id, supplier_game_code, name, active FROM supplier_catalog_games ORDER BY id"),
+      pool.query("SELECT id, provider_id, supplier_package_code, name, cost, currency, active FROM supplier_catalog_packages ORDER BY id"),
+      pool.query("SELECT id, provider_id, supplier_catalog_package_id, old_cost, new_cost FROM supplier_price_history ORDER BY id"),
+      pool.query("SELECT id, game_id, title, price, price_usd FROM packages ORDER BY id")
+    ]);
+    return {
+      games: games.rows,
+      catPkgs: catPkgs.rows,
+      history: history.rows,
+      storePkgs: storePkgs.rows
+    };
+  }
+
+  const before = await snapshotCatalogAndPricing();
+
+  for (const supplier of [packetup, hexz]) {
+    const bal = await req(base, `/api/admin/suppliers/${supplier.id}/balance`, {
+      cookie: adminSess.cookie,
+      ip: "10.12.2.3"
+    });
+    assert.equal(bal.res.status, 409, `${supplier.code} balance must return 409 in Live mode`);
+    assert.equal(bal.data.code, "LIVE_SUPPLIER_OPERATIONS_DISABLED");
+
+    const sync = await req(base, `/api/admin/suppliers/${supplier.id}/sync-catalog`, {
+      method: "POST",
+      cookie: adminSess.cookie,
+      csrf: adminSess.csrf,
+      ip: "10.12.2.4"
+    });
+    assert.equal(sync.res.status, 409, `${supplier.code} sync-catalog must return 409 in Live mode`);
+    assert.equal(sync.data.code, "LIVE_SUPPLIER_OPERATIONS_DISABLED");
+
+    const validate = await req(base, `/api/admin/suppliers/${supplier.id}/validate-player`, {
+      method: "POST",
+      cookie: adminSess.cookie,
+      csrf: adminSess.csrf,
+      ip: "10.12.2.5",
+      body: { productCode: "mlbb-86", playerId: "123456789", serverId: "1234" }
+    });
+    assert.equal(validate.res.status, 409, `${supplier.code} validate-player must return 409 in Live mode`);
+    assert.equal(validate.data.code, "LIVE_SUPPLIER_OPERATIONS_DISABLED");
+  }
+
+  assert.equal(spyConnections, 0, "Zero adapter network calls may occur when Live mode is blocked");
+
+  const after = await snapshotCatalogAndPricing();
+  assert.deepEqual(after, before, "Catalog and store pricing tables must remain completely unchanged");
+});
