@@ -13,7 +13,7 @@ node -e 'const major=Number(process.versions.node.split(".")[0]); if(major<20) {
   echo "STOP: Chromium provisioning requires the Debian ARM64 runner root user" >&2
   exit 1
 }
-for command in apt-get dpkg initdb pg_ctl createdb npm node runuser chown; do
+for command in apt-get dpkg initdb pg_ctl createdb psql npm node runuser chown; do
   command -v "$command" >/dev/null 2>&1 || {
     echo "STOP: required command missing: $command" >&2
     exit 1
@@ -84,11 +84,22 @@ pg_run pg_ctl -D "$PGDATA" \
   -o "-h 127.0.0.1 -p $PGPORT -k $TMP -c shared_buffers=64MB -c max_connections=20" \
   -l "$TMP/postgres.log" -w start
 
+createdb --host=127.0.0.1 --port="$PGPORT" --username="$DB_USER" mmgs_csp_browser_test
 export PGHOST=127.0.0.1 PGPORT PGUSER="$DB_USER"
 export DATABASE_URL="postgresql://${DB_USER}@127.0.0.1:${PGPORT}/mmgs_csp_browser_test"
 export NODE_ENV=test
 export SESSION_SECRET="ci-only-csp-browser-session-secret-not-for-production"
 export PROOF_STORAGE_DRIVER=local
+
+# server.pg.js applies the base schema and idempotent migrations before it
+# reports ready; the browser test waits for that readiness before seeding data.
+echo "=== VERIFY ISOLATED DATABASE ==="
+ACTUAL_DB="$(psql "$DATABASE_URL" -XAtc 'SELECT current_database()')"
+[ "$ACTUAL_DB" = "mmgs_csp_browser_test" ] || {
+  echo "STOP: browser test DATABASE_URL selected unexpected database: $ACTUAL_DB" >&2
+  exit 1
+}
+echo "DATABASE_URL target: $ACTUAL_DB"
 
 echo "=== RUN REQUIRED BROWSER-LEVEL CSP VERIFICATION ==="
 npm run test:csp-browser
