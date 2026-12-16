@@ -69,18 +69,18 @@
 <div id="accountGuest">
 <button type="button" id="showLogin">Login ဝင်ရန်</button>
 <button type="button" id="showRegister">Account ဖွင့်ရန်</button>
-<form id="loginForm" style="display:none">
+<form id="loginForm" class="csp-inline-uydnfn">
 <label>Email</label><input name="email" type="email" required>
 <label>Password</label><input name="password" type="password" required>
 <button type="submit">LOGIN</button></form>
-<form id="registerForm" style="display:none">
+<form id="registerForm" class="csp-inline-uydnfn">
 <label>Username</label><input name="username" minlength="3" maxlength="30" required>
 <label>Email</label><input name="email" type="email" required>
 <label>Password (အနည်းဆုံး ၈ လုံး)</label><input name="password" type="password" minlength="8" maxlength="72" required>
 <label>Referral Code (မဖြည့်လည်းရသည်)</label><input name="referralCode" type="text" maxlength="32" placeholder="ဖိတ်ခေါ်သူ၏ Code ရှိမှထည့်ပါ">
 <button type="submit">CREATE ACCOUNT</button></form>
 </div>
-<div id="accountMember" style="display:none">
+<div id="accountMember" class="csp-inline-uydnfn">
 <div class="profile-panel">
 <div class="profile-avatar">👤</div>
 <div><small>CUSTOMER PROFILE</small><p id="accountWelcome"></p><span class="profile-active">● Active Account</span><p>My Referral Code: <strong id="myReferralCode">—</strong></p></div>
@@ -89,13 +89,13 @@
 <div><strong id="totalOrders">0</strong><small>Total Orders</small></div>
 <div><strong id="completedOrders">0</strong><small>Completed</small></div>
 </div>
-<button type="button" id="logoutBtn" class="logout-button" style="margin:12px 0">Logout / ထွက်ရန်</button>
+<button type="button" id="logoutBtn" class="logout-button csp-inline-fjhhyc">Logout / ထွက်ရန်</button>
 
-<div id="walletSection" style="margin:20px 0;padding:16px;border:1px solid #c8def5;border-radius:14px;background:#f3f8ff">
+<div id="walletSection" class="csp-inline-n9l82n">
 <h3>💰 My Wallet / ငွေစာရင်း</h3>
-<div style="padding:14px;background:#e1efff;border-radius:10px;margin-bottom:14px">
+<div class="csp-inline-1649v1p">
 <small>Available Balance / လက်ကျန်ငွေ</small>
-<h2 id="walletBalance" style="margin:6px 0;color:#1263b5">0 MMK</h2>
+<h2 id="walletBalance" class="csp-inline-1925lut">0 MMK</h2>
 <button type="button" id="refreshWallet">↻ Refresh Balance</button>
 </div>
 <h4>Wallet Deposit / ငွေဖြည့်ရန်</h4>
@@ -122,12 +122,12 @@
 <span><b>WavePay</b><small>WavePay ဖြင့် ငွေလွှဲမည်</small></span>
 </label>
 </div>
-<div id="walletPaymentDetails" class="wallet-payment-details" aria-live="polite" style="margin:12px 0;padding:13px;background:#f0f7ff;border:1px solid #d8e9fa;border-radius:10px;color:#294b70">ငွေပေးချေမှုနည်းလမ်း ရွေးချယ်ပါ။</div>
+<div id="walletPaymentDetails" class="wallet-payment-details csp-inline-o4slf2" aria-live="polite">ငွေပေးချေမှုနည်းလမ်း ရွေးချယ်ပါ။</div>
 <label>ငွေလွှဲ Screenshot</label>
 <input name="proof" type="file" accept="image/jpeg,image/png,image/webp" required>
 <button type="submit">SUBMIT DEPOSIT / ငွေဖြည့်တင်မည်</button>
 </form>
-<div class="wallet-withdraw-panel" style="margin:18px 0;padding:16px;border:1px solid #c8def5;border-radius:12px;background:#f8fbff">
+<div class="wallet-withdraw-panel csp-inline-rsugkh">
 <h4>Wallet Withdraw / ငွေထုတ်ရန်</h4>
 <p class="note">Deposit နှင့် Referral Bonus လက်ကျန်ကို ထုတ်ယူနိုင်ပါသည်။ Withdrawal Fee 5% ကို သီးခြားတွက်ပြီး တင်သည့်အချိန်တွင် စုစုပေါင်းကို ယာယီထိန်းထားပါမည်။ Reject ဖြစ်ပါက ထိန်းထားသောငွေအပြည့် ပြန်ဝင်ပါမည်။</p>
 <form id="walletWithdrawForm">
@@ -140,31 +140,31 @@
 <input name="account_name" maxlength="100" required placeholder="အကောင့်ပိုင်ရှင်အမည်">
 <button type="submit">SUBMIT WITHDRAWAL / ငွေထုတ်တင်မည်</button>
 </form>
-<div id="withdrawalMessage" role="status" style="margin-top:8px"></div>
+<div id="withdrawalMessage" role="status" class="csp-inline-et2xu7"></div>
 <h4>Withdrawal History / ငွေထုတ်မှတ်တမ်း</h4>
 <div id="walletWithdrawals" class="note">Loading...</div>
 </div>
-<div id="walletMessage" role="status" style="margin-top:10px"></div>
+<div id="walletMessage" role="status" class="csp-inline-so79xg"></div>
 <h4>Deposit History / ငွေဖြည့်မှတ်တမ်း</h4>
 <div id="walletDeposits" class="note">Loading...</div>
 <h4>Wallet Transactions / ငွေဝင်ငွေထွက်မှတ်တမ်း</h4>
 <div id="walletTransactions" class="note">Loading...</div>
 </div>
 <div class="orders-heading"><h3>My Orders / အော်ဒါမှတ်တမ်း</h3><button type="button" id="refreshOrders">↻ Refresh</button></div>
-<div id="orderNotification" role="status" aria-live="polite" style="display:none"></div>
+<div id="orderNotification" role="status" aria-live="polite" class="csp-inline-uydnfn"></div>
 <div id="myOrders" class="note"></div>
 </div>
-<div id="accountMessage" style="display:none;padding:12px;border-radius:9px;margin-top:12px"></div>
+<div id="accountMessage" class="csp-inline-8lu5xd"></div>
 </section>
-<section class="card" id="referSection" style="display:none">
+<section class="card csp-inline-uydnfn" id="referSection">
   <h2 class="section-title">🤝 Referral & Rankings</h2>
-  <div class="card" style="padding:14px;margin:12px 0">
+  <div class="card csp-inline-1vjm3cd">
     <h3>My Referral Code</h3>
     <strong id="referPageCode">—</strong>
     <p class="note">ဒီကုဒ်ကို မိတ်ဆွေများထံ မျှဝေပြီး ဖိတ်ခေါ်နိုင်ပါတယ်။</p>
     <p class="note"><b>Referral Reward Levels:</b> Level 1 — 1% · Level 2 — 0.3% · Level 3 — 0.15% · Level 4 — 0.05%။ အပ်ငွေ Completed ဖြစ်ပြီးမှ Wallet ထဲသို့ ထည့်ပေးပါမည်။</p>
   </div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0">
+  <div class="csp-inline-1k2hqsa">
     <button type="button" data-ranking-period="daily">Daily</button>
     <button type="button" data-ranking-period="weekly">Weekly</button>
     <button type="button" data-ranking-period="monthly">Monthly</button>
@@ -172,7 +172,7 @@
   <h3>🏆 Referral Ranking — Top 10</h3>
   <p class="note">အပ်ငွေအတည်ပြုပြီးသော ဖိတ်ခေါ်ခံအကောင့် အရေအတွက်သာ ပြသပါမည်။</p>
   <div id="referralRankingList" class="note">Ranking ရယူနေသည်...</div>
-  <h3 style="margin-top:22px">🎮 Package Purchase Ranking — Top 10</h3>
+  <h3 class="csp-inline-5h2xn1">🎮 Package Purchase Ranking — Top 10</h3>
   <p class="note">Completed ဖြစ်သော Package အော်ဒါများကိုသာ ရေတွက်ပါမည်။</p>
   <div id="packageRankingList" class="note">Ranking ရယူနေသည်...</div>
   <div id="rankingMessage" role="status"></div>
@@ -183,13 +183,13 @@
 <div class="games" id="games"><p>ဂိမ်းများ ရယူနေသည်... Loading games...</p></div>
 </section>
 
-<section class="card" id="gameDetailSection" style="display:none">
+<section class="card csp-inline-uydnfn" id="gameDetailSection">
 <button type="button" id="backToGames" class="logout-button">← ဂိမ်းများသို့ ပြန်သွားမည်</button>
 <h2 class="section-title" id="gameDetailTitle">Game Top Up</h2>
-<h2 class="section-title" style="display:none">အော်ဒါတင်ရန် <span class="sub">/ Place Your Order</span></h2>
+<h2 class="section-title csp-inline-uydnfn">အော်ဒါတင်ရန် <span class="sub">/ Place Your Order</span></h2>
 <form id="orderForm">
-<label style="display:none">Game / ဂိမ်း</label>
-<select id="gameSelect" required style="display:none"><option value="">ဂိမ်းရွေးပါ / Select game</option></select>
+<label class="csp-inline-uydnfn">Game / ဂိမ်း</label>
+<select id="gameSelect" required class="csp-inline-uydnfn"><option value="">ဂိမ်းရွေးပါ / Select game</option></select>
 
 <label>Package / ငွေဖြည့်ပမာဏ</label>
 <select id="packageSelect" name="packageId" required><option value="">Package ရွေးပါ</option></select>
@@ -197,15 +197,15 @@
 
 <label id="playerIdLabel">Player ID / ကစားသမား ID</label>
 <input id="playerIdInput" name="playerId" placeholder="Enter your Player ID" required>
-<div id="serverIdField" style="display:none">
+<div id="serverIdField" class="csp-inline-uydnfn">
 <label id="serverIdLabel">Server ID / ဆာဗာ ID</label>
 <input id="serverIdInput" name="serverId" placeholder="ဥပမာ - 1234">
-<select id="serverIdSelect" style="display:none"><option value="">Server ရွေးပါ / Select server</option></select>
+<select id="serverIdSelect" class="csp-inline-uydnfn"><option value="">Server ရွေးပါ / Select server</option></select>
 </div>
 
 
 
-<div class="note" style="margin:14px 0;padding:12px;border-radius:9px;background:#eaf5ff;color:#17466b">
+<div class="note csp-inline-qlw2lo">
 <strong>💰 Wallet Payment / Wallet ဖြင့် ငွေပေးချေခြင်း</strong>
 <p>Order တင်သည့်အခါ Package ဈေးနှုန်းကို သင့် Wallet Balance ထဲမှ အလိုအလျောက် ဖြတ်ပါမည်။ Wallet လက်ကျန်ငွေ မလုံလောက်ပါက အရင်ငွေဖြည့်ပေးပါ။</p>
 </div>

@@ -391,3 +391,72 @@ a{color:var(--cyan)}small{color:var(--muted)}
  .owner-tab-panel{padding:11px}
  .owner-app-card{padding:14px}
 }
+
+/* CSP-safe classes extracted from page markup and templates. */
+.csp-inline-idmnt9{display:grid;gap:10px;margin:12px 0}
+.csp-inline-fhg69i{display:flex;align-items:center;gap:9px}
+.csp-inline-1xiag18{width:auto}
+.csp-inline-aqdksz{margin:14px 0;padding:18px}
+.csp-inline-uydnfn{display:none}
+.csp-inline-1174993{margin:16px 0;padding:16px}
+.csp-inline-1oaheqw{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.csp-inline-18ttmlx{margin-top:18px;padding:18px}
+.csp-inline-ls0jil{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.csp-inline-hkjlva{max-width:220px}
+.csp-inline-1twxnq7{border-color:#29445e;margin:18px 0}
+.csp-inline-6nfrks{display:block;text-align:center;text-decoration:none}
+.csp-inline-1ixlsu0{display:flex;align-items:flex-end;gap:10px;height:190px;padding:15px 5px;border-bottom:1px solid #c5d9ea}
+.csp-inline-s3y4cl{width:100%;margin:10px 0;padding:12px;border-radius:10px}
+.csp-inline-17ma7co{width:100%;margin:8px 0;padding:12px;border-radius:10px}
+.csp-inline-vjvask{display:flex;align-items:center;justify-content:center;gap:12px;margin:14px 0}
+.csp-inline-bhwer{margin:12px 0;padding:16px}
+.csp-inline-p7nziw{margin:16px 0}
+.csp-inline-zf4svy{margin:14px 0}
+.csp-inline-whiks4{flex:1;min-width:180px}
+.csp-inline-ec0ia2{flex:1;min-width:160px}
+.csp-inline-13ysqck{margin-top:28px;padding-top:22px;border-top:1px solid #29445e}
+.csp-inline-1bnr6p9{width:100%;margin:12px 0;padding:14px;border-radius:10px}
+.csp-inline-34kpx4{margin-top:16px;padding:20px}
+.csp-inline-1ltoyjw{margin-top:18px}
+.csp-inline-11e5j4l{margin:0 0 16px;padding:16px;border:1px solid #285174;border-radius:14px;background:linear-gradient(120deg,#123451,#10243a)}
+.csp-inline-1p2z6zr{color:var(--cyan);margin:0 0 12px}
+.csp-inline-125cr2e{flex:1;text-align:center;min-width:0}
+.csp-inline-fpgi12{display:block;font-size:10px;line-height:1.3;color:#e3f7ff;margin-bottom:5px;white-space:nowrap}
+.csp-inline-1iheb9w{font-size:8px}
+.csp-inline-vrom5h{font-size:10px}
+.csp-inline-372o7v{overflow-x:auto}
+.csp-inline-1jxvoet{width:100%;border-collapse:collapse;min-width:480px}
+.csp-inline-1nbux1w{text-align:left;padding:10px;border-bottom:1px solid #ddd}
+.csp-inline-1muylqp{padding:10px;border-bottom:1px solid #ddd}
+.csp-inline-1nk9qhz{text-align:right;padding:10px;border-bottom:1px solid #ddd}
+.csp-inline-ma6tm4{padding:10px;border-bottom:1px solid #eee}
+.csp-inline-170nyqx{text-align:center;padding:10px;border-bottom:1px solid #eee}
+.csp-inline-h1a242{text-align:right;padding:10px;border-bottom:1px solid #eee}
+.csp-inline-ltou01{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.csp-inline-mm2ujz{display:flex;gap:8px}
+.csp-inline-5h2xn1{margin-top:22px}
+.csp-inline-bgyqcy{width:100%;min-width:650px}
+.csp-inline-bg3yek{margin:12px 0;padding:12px;border:1px solid #29445d;border-radius:10px;background:#0b1928}
+.csp-inline-1ly0f0n{margin:6px 0}
+.csp-inline-9ymgzx{margin:4px 0}
+.csp-inline-19qa6ka{margin:4px 0;color:#ff9b9b}
+.csp-inline-p5eheu{margin:6px 0;color:#f5b942}
+.csp-inline-gce0h3{padding:14px;margin:10px 0}
+.csp-inline-1rpkqy5{width:100%;margin:6px 0 10px}
+.csp-inline-1mfhbw3{display:flex;gap:8px;align-items:center}
+.csp-inline-sl7v5s{padding:12px;margin:8px 0}
+.csp-inline-isppz5{margin:20px 0}
+.csp-inline-1xthsek{width:100%;margin:6px 0}
+.csp-inline-2c6t87{width:100%;margin:6px 0 12px}
+.csp-inline-1880feo{color:#ef4444;font-weight:700}
+.csp-inline-xusqff{margin-top:24px}
+.csp-inline-1imlfss{cursor:pointer}
+.csp-inline-1agvsiw{margin:10px 0;padding:15px;border:1px solid #29445e;border-radius:12px;background:#0d1c2d}
+.csp-inline-m2z8q3{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.csp-inline-jm24uy{margin-top:12px}
+.csp-inline-12av3ui{margin:10px 0;padding:13px}
+.csp-inline-17llqlt{margin:12px 0;padding:16px;cursor:pointer}
+.csp-inline-r3qloj{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.csp-inline-1bj1sen{margin:0 0 6px}
+.csp-inline-fv6nuc{margin:12px 0 0}
+.csp-inline-8q454e{margin:8px 0;padding:12px;border:1px solid var(--line);border-radius:10px}

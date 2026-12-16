@@ -44,17 +44,17 @@
 <h3>Game အသစ်ထည့်ရန်</h3>
 <form id="gameForm">
 <input name="name" placeholder="Game အမည်" required>
-<div class="game-settings" style="display:grid;gap:10px;margin:12px 0">
-<label style="display:flex;align-items:center;gap:9px">
-<input type="checkbox" name="playerIdRequired" checked style="width:auto">
+<div class="game-settings csp-inline-idmnt9">
+<label class="csp-inline-fhg69i">
+<input type="checkbox" name="playerIdRequired" checked class="csp-inline-1xiag18">
 Player ID လိုအပ်သည်
 </label>
-<label style="display:flex;align-items:center;gap:9px">
-<input type="checkbox" name="serverIdRequired" style="width:auto">
+<label class="csp-inline-fhg69i">
+<input type="checkbox" name="serverIdRequired" class="csp-inline-1xiag18">
 Server ID လိုအပ်သည်
 </label>
-<label style="display:flex;align-items:center;gap:9px">
-<input type="checkbox" name="accountVerificationEnabled" style="width:auto">
+<label class="csp-inline-fhg69i">
+<input type="checkbox" name="accountVerificationEnabled" class="csp-inline-1xiag18">
 API ချိတ်ပြီးနောက် Account Name စစ်ဆေးမှု အသုံးပြုရန်
 </label>
 </div>
@@ -65,7 +65,7 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
 <section class="card admin-page hidden" id="packageSection">
 <button type="button" class="secondary" data-admin-action="back-games">← Game စာရင်းသို့ပြန်သွားမည်</button>
 <h3 id="adminGameTitle">Game Management</h3>
-<div class="item" id="gameSettingsPanel" style="margin:14px 0;padding:18px">
+<div class="item csp-inline-aqdksz" id="gameSettingsPanel">
  <h3>⚙️ Game Settings</h3>
  <form id="gameSettingsForm">
   <label><input type="checkbox" id="settingGameActive"> Game ဖွင့်ထားမည်</label>
@@ -88,7 +88,7 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
  </form>
 </div>
 <form id="packageForm">
-<select name="gameId" id="gameSelect" required style="display:none"></select>
+<select name="gameId" id="gameSelect" required class="csp-inline-uydnfn"></select>
 <input name="title" placeholder="ဥပမာ - 86 Diamonds" required>
 <input name="priceUsd" type="number" min="0.000001" step="0.000001" placeholder="ဈေးနှုန်း (USD)" required>
 <button>Package ထည့်မည်</button>
@@ -97,9 +97,9 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
 </section>
 <section class="card admin-page active" id="dashboardPage">
  <div class="page-heading"><div><small>OVERVIEW</small><h2>Dashboard Overview</h2><p>MM GAME STORE ရဲ့ လုပ်ငန်းအခြေအနေ</p></div></div>
- <div class="item" id="dashboardQuickActions" style="margin:16px 0;padding:16px">
+ <div class="item csp-inline-1174993" id="dashboardQuickActions">
   <h3>⚡ Quick Actions</h3>
-  <div class="stats-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+  <div class="stats-grid csp-inline-1oaheqw">
    <button type="button" data-admin-action="page" data-admin-value="orders">📦 Orders Management</button>
    <button type="button" data-admin-action="page" data-admin-value="customers">👥 Customers</button>
    <button type="button" data-admin-action="page" data-admin-value="wallet">💰 Wallet Management</button>
@@ -108,23 +108,23 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
   </div>
  </div>
  <div id="salesSummary">Loading sales report...</div>
- <div class="item" id="dashboardRecentOrders" style="margin-top:18px;padding:18px">
+ <div class="item csp-inline-18ttmlx" id="dashboardRecentOrders">
   <h3>🕒 Recent Orders</h3>
   <div id="dashboardRecentOrdersList">Loading recent orders...</div>
  </div>
- <div class="item" style="margin-top:18px;padding:18px">
+ <div class="item csp-inline-18ttmlx">
   <h3>USD → MMK Exchange Rate</h3>
   <p>1 USD ကို MMK ဘယ်လောက်နဲ့တွက်မလဲ သတ်မှတ်ပါ။</p>
-  <form id="pricingRateForm" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-   <input id="usdMmkRate" type="number" min="0.0001" step="0.0001" placeholder="ဥပမာ 6000" required style="max-width:220px">
+  <form id="pricingRateForm" class="csp-inline-ls0jil">
+   <input id="usdMmkRate" type="number" min="0.0001" step="0.0001" placeholder="ဥပမာ 6000" required class="csp-inline-hkjlva">
    <button type="submit">Exchange Rate သိမ်းမည်</button>
   </form>
   <small id="pricingRateMessage">လက်ရှိ Rate ကို ဖတ်နေသည်...</small>
-  <hr style="border-color:#29445e;margin:18px 0">
+  <hr class="csp-inline-1twxnq7">
   <h3>Profit Margin (%)</h3>
   <p>Customer MMK ဈေးတွက်ရာတွင် ထည့်သွင်းမည့် အမြတ်ရာခိုင်နှုန်း သတ်မှတ်ပါ။</p>
-  <form id="profitMarginForm" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-   <input id="profitMarginPercent" type="number" min="0" max="100" step="0.01" placeholder="ဥပမာ 3.5" required style="max-width:220px">
+  <form id="profitMarginForm" class="csp-inline-ls0jil">
+   <input id="profitMarginPercent" type="number" min="0" max="100" step="0.01" placeholder="ဥပမာ 3.5" required class="csp-inline-hkjlva">
    <button type="submit">Profit Margin သိမ်းမည်</button>
   </form>
   <small id="profitMarginMessage">လက်ရှိ Margin ကို ဖတ်နေသည်...</small>
@@ -167,7 +167,7 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
   <article class="owner-app-card">
    <div class="owner-card-heading"><span class="owner-card-icon">📥</span><div><h3>Approval Queue</h3><p>Owner approval request များကို ရွေးချယ်ကြည့်ရှုစစ်ဆေးရန်</p></div></div>
    <div id="ownerApprovalQueue" class="owner-data-list empty-status">ချိတ်ဆက်ပြီးမှ Request များကို ဖတ်ရှုနိုင်ပါမည်။</div>
-   <a class="owner-connect-button" href="http://127.0.0.1:41738/" target="_blank" rel="noopener noreferrer" style="display:block;text-align:center;text-decoration:none">Open Secure Local Approval Inbox <span>→</span></a>
+   <a class="owner-connect-button csp-inline-6nfrks" href="http://127.0.0.1:41738/" target="_blank" rel="noopener noreferrer">Open Secure Local Approval Inbox <span>→</span></a>
    <small class="owner-readonly-hint">Local Inbox ကိုဖွင့်ပြီး Termux မှာပြထားတဲ့ Access Code ဖြင့် အတည်ပြုပါ။ Request တစ်ခုချင်းစီကိုသာ Approve / Reject လုပ်နိုင်ပါသည်။</small>
   </article>
  </div>
@@ -196,7 +196,7 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
  <div class="page-heading"><div><small>BUSINESS ANALYTICS</small><h2>Sales Reports</h2><p>နေ့စဉ်ရောင်းအားနှင့် ဝင်ငွေစာရင်း</p></div></div>
  <h3>Daily Sales (Last 7 Days)</h3>
  <div id="dailySales"></div>
- <div id="salesChart" style="display:flex;align-items:flex-end;gap:10px;height:190px;padding:15px 5px;border-bottom:1px solid #c5d9ea"></div>
+ <div id="salesChart" class="csp-inline-1ixlsu0"></div>
 
  <h3>Game အလိုက် အရောင်းစာရင်း</h3>
  <div id="gameSales"></div>
@@ -235,8 +235,8 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
  <div class="item" id="walletHistorySection">
   <h3>📜 Wallet Transaction History</h3>
   <p><small>Deposit, Refer Bonus, Purchase, Refund မှတ်တမ်းအားလုံး</small></p>
-  <input id="walletHistorySearch" type="search" placeholder="Customer ID, Username, Email ရှာရန်..." data-admin-input="wallet-history-search" style="width:100%;margin:10px 0;padding:12px;border-radius:10px">
-  <select id="walletHistoryType" data-admin-change="wallet-history-type" style="width:100%;margin:8px 0;padding:12px;border-radius:10px">
+  <input id="walletHistorySearch" type="search" placeholder="Customer ID, Username, Email ရှာရန်..." data-admin-input="wallet-history-search" class="csp-inline-s3y4cl">
+  <select id="walletHistoryType" data-admin-change="wallet-history-type" class="csp-inline-17ma7co">
    <option value="">Transaction အားလုံး</option>
    <option value="DEPOSIT">Deposit</option>
    <option value="REFERRAL_BONUS">Refer Bonus</option>
@@ -247,7 +247,7 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
    <option value="WITHDRAWAL_REFUND">Withdrawal Refund</option>
   </select>
   <div id="walletHistoryList">မှတ်တမ်းဖတ်ရှုနေပါသည်...</div>
-  <div id="walletHistoryPagination" style="display:flex;align-items:center;justify-content:center;gap:12px;margin:14px 0">
+  <div id="walletHistoryPagination" class="csp-inline-vjvask">
    <button type="button" data-admin-action="wallet-history-page" data-admin-value="-1">အရင်</button>
    <span id="walletHistoryPageInfo">Page 1</span>
    <button type="button" data-admin-action="wallet-history-page" data-admin-value="1">နောက်</button>
@@ -263,17 +263,17 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
    <p>Supplier API ချိတ်ဆက်မှုများနှင့် လက်ရှိအခြေအနေ</p>
   </div>
  </div>
- <div class="item" style="margin:12px 0;padding:16px">
+ <div class="item csp-inline-bhwer">
   <strong>သတိပြုရန်</strong>
   <p>လက်ရှိ Supplier များအားလုံး Disabled ဖြစ်နေပါသည်။ API ချိတ်ဆက်မှု၊ Account Setup နှင့် Deposit မပြုလုပ်ရသေးပါ။</p>
  </div>
  <div id="supplierList">Supplier စာရင်းဖတ်ရှုနေပါသည်...</div>
  <div id="supplierDetail" class="hidden">
   <button type="button" class="secondary" data-admin-action="supplier-close">← Supplier စာရင်းသို့ ပြန်သွားမည်</button>
-  <div class="item" style="margin:14px 0;padding:18px">
+  <div class="item csp-inline-aqdksz">
    <h2 id="supplierDetailName">Supplier</h2>
    <p id="supplierDetailCode"></p>
-   <div class="status-tabs" id="supplierDetailTabs" style="margin:16px 0">
+   <div class="status-tabs csp-inline-p7nziw" id="supplierDetailTabs">
     <button type="button" class="status-tab active" data-admin-action="supplier-tab" data-admin-value="details">Supplier Details</button>
     <button type="button" class="status-tab" data-admin-action="supplier-tab" data-admin-value="catalog">Supplier Catalog</button>
     <button type="button" class="status-tab" data-admin-action="supplier-tab" data-admin-value="games">Game Mapping</button>
@@ -298,11 +298,11 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
   </div>
   <button type="button" class="secondary" data-admin-action="supplier-cost-refresh">↻ Refresh</button>
  </div>
- <div class="row" style="margin:14px 0">
-  <select id="supplierCostSupplierFilter" data-admin-change="supplier-cost-filter" style="flex:1;min-width:180px">
+ <div class="row csp-inline-zf4svy">
+  <select id="supplierCostSupplierFilter" data-admin-change="supplier-cost-filter" class="csp-inline-whiks4">
    <option value="all">Supplier အားလုံး</option>
   </select>
-  <select id="supplierCostTypeFilter" data-admin-change="supplier-cost-filter" style="flex:1;min-width:160px">
+  <select id="supplierCostTypeFilter" data-admin-change="supplier-cost-filter" class="csp-inline-ec0ia2">
    <option value="all">တက်/ကျ အားလုံး</option>
    <option value="increase">Cost တက်</option>
    <option value="decrease">Cost ကျ</option>
@@ -310,7 +310,7 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
   </select>
  </div>
  <div id="supplierCostChangesList">Supplier Cost History ဖတ်ရှုနေပါသည်...</div>
- <div style="margin-top:28px;padding-top:22px;border-top:1px solid #29445e">
+ <div class="csp-inline-13ysqck">
   <div class="page-heading">
    <div>
     <small>STORE PACKAGE PRICE MONITOR</small>
@@ -321,7 +321,7 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
   </div>
   <div id="storePackagePriceChangesList">Store Package Price History ဖတ်ရှုနေပါသည်...</div>
  </div>
- <div style="margin-top:28px;padding-top:22px;border-top:1px solid #29445e">
+ <div class="csp-inline-13ysqck">
   <div class="page-heading">
    <div>
     <small>MANUAL ADMIN PRICE MONITOR</small>
@@ -332,7 +332,7 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
   </div>
   <div id="manualPackagePriceChangesList">Manual Package Price History ဖတ်ရှုနေပါသည်...</div>
  </div>
- <div style="margin-top:28px;padding-top:22px;border-top:1px solid #29445e">
+ <div class="csp-inline-13ysqck">
   <div class="page-heading">
    <div>
     <small>PRICING SETTINGS MONITOR</small>
@@ -347,11 +347,11 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
 
 <section class="card admin-page hidden" id="customersPage">
  <div class="page-heading"><div><small>USER MANAGEMENT</small><h2>Customers</h2><p>Customer စာရင်းနှင့် ဝယ်ယူမှုမှတ်တမ်း</p></div></div>
- <input id="customerSearch" type="search" placeholder="🔍 Customer ID, Username သို့မဟုတ် Email ရှာရန်..." data-admin-input="customer-search" style="width:100%;margin:12px 0;padding:14px;border-radius:10px">
+ <input id="customerSearch" type="search" placeholder="🔍 Customer ID, Username သို့မဟုတ် Email ရှာရန်..." data-admin-input="customer-search" class="csp-inline-1bnr6p9">
 <div id="customers">Loading customers...</div>
-<div id="customerDetail" class="item hidden" style="margin-top:16px;padding:20px">
+<div id="customerDetail" class="item hidden csp-inline-34kpx4">
  <button type="button" class="secondary" data-admin-action="customer-close">← Customer စာရင်းသို့ ပြန်သွားမည်</button>
- <div id="customerDetailContent" style="margin-top:18px"></div>
+ <div id="customerDetailContent" class="csp-inline-1ltoyjw"></div>
 </div>
 </section>
 <section class="card admin-page hidden" id="ordersPage">
