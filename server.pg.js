@@ -120,7 +120,13 @@ app.use("/api",(q,s,n)=>{
 app.use(express.static(path.join(__dirname,"public")));
 
 const limiter=rateLimit({windowMs:900000,limit:8,standardHeaders:true,legacyHeaders:false,message:{error:"Login ကြိုးစားမှုများလွန်းပါတယ်။ ၁၅ မိနစ်စောင့်ပါ။"}});
-const customerLimiter=rateLimit({windowMs:900000,limit:10});
+const customerLimiter=rateLimit({windowMs:900000,limit:10,standardHeaders:true,legacyHeaders:false,message:{error:"တောင်းဆိုမှုများလွန်းပါတယ်။ ၁၅ မိနစ်စောင့်ပြီး ပြန်ကြိုးစားပါ။"}});
+
+function parseListLimit(raw,fallback=200,max=500){
+  const n=Number(raw);
+  if(!Number.isSafeInteger(n)||n<1)return fallback;
+  return Math.min(n,max);
+}
 
 const upload=multer({
   storage:multer.diskStorage({
@@ -610,7 +616,7 @@ app.post("/api/customer/login",customerLimiter,async(q,s)=>{
 app.post("/api/customer/logout",customer,(q,s)=>{
   q.session.destroy(err=>{
     if(err){
-      console.error("Admin logout session error:",err.message);
+      console.error("Customer logout session error:",err.message);
       return s.status(500).json({error:"Logout မအောင်မြင်ပါ။"});
     }
     s.clearCookie("connect.sid",{
@@ -775,6 +781,7 @@ app.get("/api/customer/wallet/payment-settings",customer,async(q,s)=>{
 
 // Customer wallet balance
 app.get("/api/customer/wallet",customer,async(q,s)=>{
+  s.set("Cache-Control","no-store");
   try{
     await pool.query(
       "INSERT INTO wallets(customer_id) VALUES($1) ON CONFLICT(customer_id) DO NOTHING",
@@ -793,11 +800,13 @@ app.get("/api/customer/wallet",customer,async(q,s)=>{
 
 // Customer deposit history
 app.get("/api/customer/wallet/deposits",customer,async(q,s)=>{
+  s.set("Cache-Control","no-store");
   try{
+    const limit=parseListLimit(q.query?.limit);
     const r=await pool.query(
       `SELECT id,amount,payment_method,status,created_at,reviewed_at
-       FROM wallet_deposits WHERE customer_id=$1 ORDER BY id DESC`,
-      [q.session.customerId]
+       FROM wallet_deposits WHERE customer_id=$1 ORDER BY id DESC LIMIT $2`,
+      [q.session.customerId,limit]
     );
     s.json(r.rows);
   }catch(e){
@@ -808,11 +817,13 @@ app.get("/api/customer/wallet/deposits",customer,async(q,s)=>{
 
 // Customer withdrawal history and request. Fee is calculated on the server.
 app.get("/api/customer/wallet/withdrawals",customer,async(q,s)=>{
+  s.set("Cache-Control","no-store");
   try{
+    const limit=parseListLimit(q.query?.limit);
     const result=await pool.query(
       `SELECT id,amount,fee_amount,held_amount,phone_number,account_name,status,rejection_reason,created_at,reviewed_at
-       FROM wallet_withdrawals WHERE customer_id=$1 ORDER BY id DESC`,
-      [q.session.customerId]
+       FROM wallet_withdrawals WHERE customer_id=$1 ORDER BY id DESC LIMIT $2`,
+      [q.session.customerId,limit]
     );
     s.json(result.rows);
   }catch(e){
@@ -821,9 +832,10 @@ app.get("/api/customer/wallet/withdrawals",customer,async(q,s)=>{
   }
 });
 app.post("/api/customer/wallet/withdrawals",customer,customerLimiter,async(q,s)=>{
-  const amount=String(q.body.amount??"");
-  const phone=String(q.body.phone_number??"").trim();
-  const account=String(q.body.account_name??"").trim();
+  const body=q.body&&typeof q.body==="object"?q.body:{};
+  const amount=String(body.amount??"");
+  const phone=String(body.phone_number??"").trim();
+  const account=String(body.account_name??"").trim();
   if(!/^[1-9][0-9]{0,6}$/.test(amount)||BigInt(amount)<5000n||BigInt(amount)>1000000n||!phone||phone.length>30||!/^[+0-9() -]{5,30}$/.test(phone)||!account||account.length>100){
     return s.status(400).json({error:"ငွေထုတ်ပမာဏ၊ ဖုန်းနံပါတ် သို့မဟုတ် အကောင့်အမည် မမှန်ပါ။"});
   }
@@ -844,11 +856,13 @@ app.post("/api/customer/wallet/withdrawals",customer,customerLimiter,async(q,s)=
 
 // Customer wallet transaction history
 app.get("/api/customer/wallet/transactions",customer,async(q,s)=>{
+  s.set("Cache-Control","no-store");
   try{
+    const limit=parseListLimit(q.query?.limit);
     const r=await pool.query(
       `SELECT id,transaction_type,amount,reference_id,description,created_at
-       FROM wallet_transactions WHERE customer_id=$1 ORDER BY id DESC`,
-      [q.session.customerId]
+       FROM wallet_transactions WHERE customer_id=$1 ORDER BY id DESC LIMIT $2`,
+      [q.session.customerId,limit]
     );
     s.json(r.rows);
   }catch(e){
@@ -1131,12 +1145,16 @@ app.get("/api/admin/wallet/transactions",admin,async(q,s)=>{
 
 // Admin withdrawal queue and one-time review.
 app.get("/api/admin/wallet/withdrawals",admin,async(q,s)=>{
+  s.set("Cache-Control","no-store");
   try{
+    const limit=parseListLimit(q.query?.limit);
     const result=await pool.query(
       `SELECT w.id,w.customer_id,c.username,c.email,w.amount,w.fee_amount,w.held_amount,
               w.phone_number,w.account_name,w.status,w.rejection_reason,w.created_at,w.reviewed_at
        FROM wallet_withdrawals w JOIN customers c ON c.id=w.customer_id
-       ORDER BY CASE WHEN w.status='Pending' THEN 0 ELSE 1 END,w.id DESC`
+       ORDER BY CASE WHEN w.status='Pending' THEN 0 ELSE 1 END,w.id DESC
+       LIMIT $1`,
+      [limit]
     );
     s.json(result.rows);
   }catch(e){
@@ -1145,9 +1163,10 @@ app.get("/api/admin/wallet/withdrawals",admin,async(q,s)=>{
   }
 });
 app.patch("/api/admin/wallet/withdrawals/:id",admin,async(q,s)=>{
+  const body=q.body&&typeof q.body==="object"?q.body:{};
   const id=Number(q.params.id);
-  const status=String(q.body.status||"");
-  const reason=String(q.body.rejection_reason||"").trim().slice(0,300);
+  const status=String(body.status||"");
+  const reason=String(body.rejection_reason||"").trim().slice(0,300);
   if(!Number.isSafeInteger(id)||id<1||!["Completed","Rejected"].includes(status)){
     return s.status(400).json({error:"Withdrawal အချက်အလက် မမှန်ပါ။"});
   }
@@ -1167,13 +1186,17 @@ app.patch("/api/admin/wallet/withdrawals/:id",admin,async(q,s)=>{
 
 // Admin wallet deposit management
 app.get("/api/admin/wallet/deposits",admin,async(q,s)=>{
+  s.set("Cache-Control","no-store");
   try{
+    const limit=parseListLimit(q.query?.limit);
     const r=await pool.query(
       `SELECT d.id,d.customer_id,c.username,c.email,d.amount,d.payment_method,
               d.proof_file,d.status,d.created_at,d.reviewed_at
        FROM wallet_deposits d
        JOIN customers c ON c.id=d.customer_id
-       ORDER BY CASE WHEN d.status='Pending' THEN 0 ELSE 1 END,d.id DESC`
+       ORDER BY CASE WHEN d.status='Pending' THEN 0 ELSE 1 END,d.id DESC
+       LIMIT $1`,
+      [limit]
     );
     s.json(r.rows);
   }catch(e){
@@ -1184,8 +1207,9 @@ app.get("/api/admin/wallet/deposits",admin,async(q,s)=>{
 
 // Approve or reject a deposit exactly once
 app.patch("/api/admin/wallet/deposits/:id",admin,async(q,s)=>{
+  const body=q.body&&typeof q.body==="object"?q.body:{};
   const id=Number(q.params.id);
-  const status=String(q.body.status||"");
+  const status=String(body.status||"");
   if(!Number.isSafeInteger(id)||id<1||!["Completed","Rejected"].includes(status)){
     return s.status(400).json({error:"Deposit အချက်အလက် မမှန်ပါ။"});
   }

@@ -347,12 +347,18 @@ function renderWalletPaymentDetails(){
 async function loadWallet(){
   try{
     const [br,dr,tr,wr]=await Promise.all([
-      fetch('/api/customer/wallet',{cache:'no-store'}),
-      fetch('/api/customer/wallet/deposits',{cache:'no-store'}),
-      fetch('/api/customer/wallet/transactions',{cache:'no-store'}),
-      fetch('/api/customer/wallet/withdrawals',{cache:'no-store'})
+      fetch('/api/customer/wallet',{cache:'no-store',credentials:'same-origin'}),
+      fetch('/api/customer/wallet/deposits',{cache:'no-store',credentials:'same-origin'}),
+      fetch('/api/customer/wallet/transactions',{cache:'no-store',credentials:'same-origin'}),
+      fetch('/api/customer/wallet/withdrawals',{cache:'no-store',credentials:'same-origin'})
     ]);
-    const [b,d,t,w,p]=await Promise.all([br.json(),dr.json(),tr.json(),wr.json(),fetch("/api/customer/wallet/payment-settings",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("Payment settings load failed");return r.json()})]);
+    const [b,d,t,w,p]=await Promise.all([
+      br.json().catch(()=>({})),
+      dr.json().catch(()=>({})),
+      tr.json().catch(()=>({})),
+      wr.json().catch(()=>({})),
+      fetch('/api/customer/wallet/payment-settings',{cache:'no-store',credentials:'same-origin'}).then(r=>{if(!r.ok)throw Error('Payment settings load failed');return r.json();})
+    ]);
     walletPaymentSettings=p;
     renderWalletPaymentDetails();
     if(!br.ok||!dr.ok||!tr.ok||!wr.ok)
@@ -429,8 +435,8 @@ $('walletWithdrawForm').onsubmit=async event=>{
  submitButton.textContent='တင်နေပါသည်…';
  try{
   await ensureCsrfToken();
-  const response=await fetch('/api/customer/wallet/withdrawals',{method:'POST',headers:{'x-csrf-token':csrfToken},body:new URLSearchParams(new FormData(form))});
-  const data=await response.json();
+  const response=await fetch('/api/customer/wallet/withdrawals',{method:'POST',credentials:'same-origin',headers:{'x-csrf-token':csrfToken},body:new URLSearchParams(new FormData(form))});
+  let data={};try{data=await response.json();}catch{}
   if(!response.ok)throw Error(data.error||'Withdrawal request မအောင်မြင်ပါ။');
   $('withdrawalMessage').textContent='Withdrawal #'+data.withdrawalId+' တင်ပြီးပါပြီ။ Admin စစ်ဆေးရန် စောင့်ပါ။';
   form.reset();updateWithdrawalFeePreview();await loadWallet();
