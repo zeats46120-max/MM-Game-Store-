@@ -13,6 +13,9 @@ for (const [page, script] of [
     const html = fs.readFileSync(path.join(root, page), "utf8");
     const expectedTag = '<script src="/js/' + path.basename(script) + '"></script>';
     assert.ok(html.includes(expectedTag), "expected external script tag is present");
+    const cssName = page.includes("admin") ? "admin-page.css" : "customer-page.css";
+    assert.ok(html.includes('<link rel="stylesheet" href="/css/' + cssName + '">'), "external same-origin stylesheet is present");
+    assert.ok(!/<style\\b/i.test(html), "page has no inline style blocks");
     const tags = [...html.matchAll(/<script\b([^>]*)>/gi)];
     assert.ok(tags.length > 0, "page contains a script tag");
     assert.ok(tags.every(([, attrs]) => /\bsrc\s*=/i.test(attrs)), "all script tags use src attributes");
@@ -24,3 +27,5 @@ for (const [page, script] of [
 test("page JavaScript contains no inline event-handler attributes",()=>{ for(const file of ["public/js/customer-page.js","public/js/admin-page.js"]){ const source=fs.readFileSync(path.join(root,file),"utf8"); assert.ok(!/\son[a-z]+\s*=\s*["']/i.test(source),file+" has no inline event-handler attributes"); } });
 
 test("customer page JS uses listeners for image errors",()=>{ const source=fs.readFileSync(path.join(root,"public/js/customer-page.js"),"utf8"); assert.ok(!source.includes("onerror=")); assert.ok(source.includes("addEventListener(")); });
+
+test("external page stylesheets exist and are non-empty",()=>{ for(const file of ["public/css/customer-page.css","public/css/admin-page.css"]){ const css=fs.readFileSync(path.join(root,file),"utf8"); assert.ok(css.trim().length>0,file+" is not empty"); } });
