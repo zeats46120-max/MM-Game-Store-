@@ -51,7 +51,7 @@ app.use(helmet({
       styleSrc:["'self'"],
       styleSrcAttr:["'none'"],
       imgSrc:["'self'","data:","https:"],
-      connectSrc:["'self'"],
+      connectSrc:["'self'","http://127.0.0.1:41737"],
       reportUri:["/api/csp-report"]
     }
   }:false

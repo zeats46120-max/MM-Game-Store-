@@ -43,5 +43,6 @@ test("CSP Report-Only is opt-in, reports violations, and does not enable enforce
   assert.ok(source.includes('"application/reports+json"'),"modern Reporting API payloads are parsed");
   assert.ok(source.includes('payload.find(item=>item?.type==="csp-violation")?.body'),"modern Reporting API reports are normalized");
   assert.ok(source.includes('app.use(express.json({type:["application/csp-report","application/reports+json"],limit:"8kb"}))'),"report payload size is bounded");
+  assert.ok(source.includes("connectSrc:[\"'self'\",\"http://127.0.0.1:41737\"]"),"only the explicit read-only Owner Server bridge origin is allowed");
   assert.ok(!/unsafe-inline|unsafe-eval/.test(source),"policy does not permit unsafe inline code or eval");
 });
