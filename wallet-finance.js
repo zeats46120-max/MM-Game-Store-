@@ -105,15 +105,17 @@ async function creditReferralRewards(client,{depositId,customerId,depositAmount}
     const reward=(amount*BigInt(rate))/10000n;
     if(reward<=0n)continue;
     const reference="REFERRAL:"+depositId+":L"+level+":"+referrerId;
-    const exists=await client.query("SELECT 1 FROM wallet_transactions WHERE reference_id=$1 LIMIT 1",[reference]);
-    if(exists.rowCount)continue;
-    await client.query("INSERT INTO wallets(customer_id) VALUES($1) ON CONFLICT(customer_id) DO NOTHING",[referrerId]);
-    await client.query("UPDATE wallets SET balance=balance+$1::bigint,updated_at=NOW() WHERE customer_id=$2",[reward.toString(),referrerId]);
-    await client.query(
+    const inserted=await client.query(
       `INSERT INTO wallet_transactions(customer_id,transaction_type,amount,reference_id,description)
-       VALUES($1,'REFERRAL_BONUS',$2::bigint,$3,$4)`,
+       VALUES($1,'REFERRAL_BONUS',$2::bigint,$3,$4)
+       ON CONFLICT (reference_id) WHERE transaction_type='REFERRAL_BONUS' AND reference_id IS NOT NULL
+       DO NOTHING
+       RETURNING id`,
       [referrerId,reward.toString(),reference,"Referral Level "+level+" ("+([1,0.3,0.15,0.05][level-1])+"%) from deposit #"+depositId]
     );
+    if(inserted.rowCount!==1)continue;
+    await client.query("INSERT INTO wallets(customer_id) VALUES($1) ON CONFLICT(customer_id) DO NOTHING",[referrerId]);
+    await client.query("UPDATE wallets SET balance=balance+$1::bigint,updated_at=NOW() WHERE customer_id=$2",[reward.toString(),referrerId]);
   }
 }
 

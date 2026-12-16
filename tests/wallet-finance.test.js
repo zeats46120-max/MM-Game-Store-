@@ -107,10 +107,9 @@ test("four-level referral rewards credit exact amounts for each ancestor",async(
   if(q.startsWith("WITH RECURSIVE referral_chain"))return {rowCount:4,rows:[
    {customer_id:11,level:1},{customer_id:12,level:2},{customer_id:13,level:3},{customer_id:14,level:4}
   ]};
-  if(q.startsWith("SELECT 1 FROM wallet_transactions"))return {rowCount:0,rows:[]};
+  if(q.startsWith("INSERT INTO wallet_transactions"))return {rowCount:1,rows:[{id:calls.length}]};
   if(q.startsWith("INSERT INTO wallets"))return {rowCount:1,rows:[]};
   if(q.startsWith("UPDATE wallets SET balance=balance+"))return {rowCount:1,rows:[]};
-  if(q.startsWith("INSERT INTO wallet_transactions"))return {rowCount:1,rows:[]};
   throw new Error("Unexpected SQL: "+q);
  }};
  await creditReferralRewards(client,{depositId:88,customerId:20,depositAmount:"100000"});
@@ -121,23 +120,29 @@ test("four-level referral rewards credit exact amounts for each ancestor",async(
   {customerId:13,amount:"150",reference:"REFERRAL:88:L3:13"},
   {customerId:14,amount:"50",reference:"REFERRAL:88:L4:14"}
  ]);
+ const insertIdx=calls.findIndex(c=>c.q.startsWith("INSERT INTO wallet_transactions"));
+ const updateIdx=calls.findIndex(c=>c.q.startsWith("UPDATE wallets SET balance=balance+"));
+ assert.ok(insertIdx>0 && updateIdx>insertIdx, "ledger insert must precede wallet balance update");
 });
 
-test("referral rewards skip an ancestor if that deposit reward reference already exists",async()=>{
+test("referral rewards skip wallet credit if atomic ON CONFLICT insert returns no row",async()=>{
  const {creditReferralRewards}=require("../wallet-finance");
- const credited=[];
+ const creditedWallets=[];
  const client={async query(sql,values=[]){
   const q=String(sql).replace(/\s+/g," ").trim();
   if(q.startsWith("WITH RECURSIVE referral_chain"))return {rowCount:2,rows:[{customer_id:11,level:1},{customer_id:12,level:2}]};
-  if(q.startsWith("SELECT 1 FROM wallet_transactions"))return values[0]==="REFERRAL:88:L1:11"?{rowCount:1,rows:[{}]}:{rowCount:0,rows:[]};
-  if(q.startsWith("INSERT INTO wallets")||q.startsWith("UPDATE wallets SET balance=balance+"))return {rowCount:1,rows:[]};
-  if(q.startsWith("INSERT INTO wallet_transactions")){credited.push(values);return {rowCount:1,rows:[]};}
+  if(q.startsWith("INSERT INTO wallet_transactions")){
+   assert.ok(q.includes("ON CONFLICT (reference_id) WHERE transaction_type='REFERRAL_BONUS' AND reference_id IS NOT NULL DO NOTHING RETURNING id"));
+   return values[2]==="REFERRAL:88:L1:11"?{rowCount:0,rows:[]}:{rowCount:1,rows:[{id:2}]};
+  }
+  if(q.startsWith("INSERT INTO wallets"))return {rowCount:1,rows:[]};
+  if(q.startsWith("UPDATE wallets SET balance=balance+")){creditedWallets.push(values);return {rowCount:1,rows:[]};}
   throw new Error("Unexpected SQL: "+q);
  }};
  await creditReferralRewards(client,{depositId:88,customerId:20,depositAmount:"100000"});
- assert.equal(credited.length,1);
- assert.equal(credited[0][2],"REFERRAL:88:L2:12");
- assert.equal(credited[0][1],"300");
+ assert.equal(creditedWallets.length,1);
+ assert.equal(creditedWallets[0][0],"300");
+ assert.equal(creditedWallets[0][1],12);
 });
 
 

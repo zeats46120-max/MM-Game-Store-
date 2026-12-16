@@ -257,11 +257,20 @@ test("comprehensive security, session, referral, concurrency, and business-rule 
     const idor = await req(srv.base, `/api/wallet/deposits/${depositId}/proof`, { cookie: chain[0].cookie, ip: "10.9.3.21" });
     assert.ok([403, 404].includes(idor.res.status));
 
-    const app = await req(srv.base, `/api/admin/wallet/deposits/${depositId}`, {
-      method: "PATCH", cookie: adminSess.cookie, csrf: adminSess.csrf, ip: "10.9.3.22",
-      body: { status: "Completed" }
-    });
-    assert.equal(app.res.status, 200);
+    // Race two concurrent admin deposit approvals for the same pending deposit:
+    // strictly one succeeds (200) and the other returns a defined safe conflict (409).
+    const approvals = await Promise.all([
+      req(srv.base, `/api/admin/wallet/deposits/${depositId}`, {
+        method: "PATCH", cookie: adminSess.cookie, csrf: adminSess.csrf, ip: "10.9.3.22",
+        body: { status: "Completed" }
+      }),
+      req(srv.base, `/api/admin/wallet/deposits/${depositId}`, {
+        method: "PATCH", cookie: adminSess.cookie, csrf: adminSess.csrf, ip: "10.9.3.24",
+        body: { status: "Completed" }
+      })
+    ]);
+    const approvalStatuses = approvals.map(r => r.res.status).sort((a, b) => a - b);
+    assert.deepEqual(approvalStatuses, [200, 409]);
 
     const expected = { l5: 0, l4: 50, l3: 150, l2: 300, l1: 1000, dep: 100000 };
     for (const u of chain) {

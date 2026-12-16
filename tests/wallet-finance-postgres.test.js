@@ -195,3 +195,102 @@ test("withdrawal request and review transactions hold, refund, and finalize bala
     await pool.end();
   }
 });
+
+test("concurrent referral reward transactions atomically credit each ancestor once with one ledger row", {
+  skip: !process.env.DATABASE_URL && "DATABASE_URL is required for PostgreSQL integration coverage"
+}, async () => {
+  const schema = `mmgs_ref_race_${process.pid}_${Date.now()}`;
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 4 });
+  const setup = await pool.connect();
+  try {
+    await setup.query(`CREATE SCHEMA ${schema}`);
+    await setup.query(`SET search_path TO ${schema}`);
+    await setup.query(`
+      CREATE TABLE customers (
+        id BIGINT PRIMARY KEY,
+        referred_by_customer_id BIGINT
+      );
+      CREATE TABLE wallets (
+        customer_id BIGINT PRIMARY KEY,
+        balance BIGINT NOT NULL DEFAULT 0,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE TABLE wallet_transactions (
+        id BIGSERIAL PRIMARY KEY,
+        customer_id BIGINT NOT NULL,
+        transaction_type TEXT NOT NULL,
+        amount BIGINT NOT NULL CHECK(amount > 0),
+        reference_id TEXT,
+        description TEXT
+      );
+      CREATE UNIQUE INDEX wallet_referral_reference_unique
+        ON wallet_transactions (reference_id)
+        WHERE transaction_type = 'REFERRAL_BONUS' AND reference_id IS NOT NULL;
+      INSERT INTO customers(id,referred_by_customer_id) VALUES
+        (1,2),(2,3),(3,4),(4,5),(5,NULL);
+    `);
+  } finally {
+    setup.release();
+  }
+
+  async function runConcurrentCredit(barrier) {
+    const client = await pool.connect();
+    try {
+      await client.query(`SET search_path TO ${schema}`);
+      await client.query("BEGIN");
+      await barrier();
+      await creditReferralRewards(client, {
+        depositId: 7777,
+        customerId: 1,
+        depositAmount: "100000"
+      });
+      await client.query("COMMIT");
+      return "committed";
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  let arrived = 0;
+  let releaseBarrier;
+  const gate = new Promise(resolve => { releaseBarrier = resolve; });
+  const barrier = async () => {
+    arrived += 1;
+    if (arrived === 2) releaseBarrier();
+    await gate;
+  };
+
+  try {
+    const outcomes = await Promise.all([
+      runConcurrentCredit(barrier),
+      runConcurrentCredit(barrier)
+    ]);
+    assert.deepEqual(outcomes, ["committed", "committed"]);
+
+    const check = await pool.connect();
+    try {
+      await check.query(`SET search_path TO ${schema}`);
+      const balances = await check.query("SELECT customer_id,balance FROM wallets ORDER BY customer_id");
+      assert.deepEqual(balances.rows.map(r => [String(r.customer_id), String(r.balance)]), [
+        ["2", "1000"], ["3", "300"], ["4", "150"], ["5", "50"]
+      ]);
+      const ledger = await check.query(
+        "SELECT customer_id,transaction_type,amount,reference_id FROM wallet_transactions WHERE reference_id LIKE 'REFERRAL:7777:%' ORDER BY reference_id"
+      );
+      assert.deepEqual(ledger.rows.map(r => [String(r.customer_id), r.transaction_type, String(r.amount), r.reference_id]), [
+        ["2", "REFERRAL_BONUS", "1000", "REFERRAL:7777:L1:2"],
+        ["3", "REFERRAL_BONUS", "300", "REFERRAL:7777:L2:3"],
+        ["4", "REFERRAL_BONUS", "150", "REFERRAL:7777:L3:4"],
+        ["5", "REFERRAL_BONUS", "50", "REFERRAL:7777:L4:5"]
+      ]);
+    } finally {
+      check.release();
+    }
+  } finally {
+    await pool.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`).catch(() => {});
+    await pool.end();
+  }
+});
