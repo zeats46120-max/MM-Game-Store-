@@ -67,7 +67,7 @@ pg_run pg_ctl -D "$PGDATA" \
   -o "-h 127.0.0.1 -p $PGPORT -k $TMP -c shared_buffers=64MB -c max_connections=30" \
   -l "$TMP/postgres.log" -w start
 
-for db in mmgs_schema_test mmgs_outbox_test mmgs_wallet_http_test mmgs_wallet_finance_test mmgs_security_e2e_test mmgs_csp_browser_test mmgs_storage_server_test; do
+for db in mmgs_schema_test mmgs_outbox_test mmgs_wallet_http_test mmgs_wallet_finance_test mmgs_security_e2e_test mmgs_csp_browser_test mmgs_storage_server_test mmgs_suppliers_test; do
   createdb --host=127.0.0.1 --port="$PGPORT" --username="$DB_USER" "$db"
 done
 
@@ -123,6 +123,10 @@ npm run test:security-e2e
 echo "=== SERVER-LEVEL PROOF STORAGE DRIVER CONFIGURATION ==="
 export DATABASE_URL="$DB_URL/mmgs_storage_server_test"
 npm run test:storage-server
+
+echo "=== SUPPLIER ADAPTERS & MOCK E2E INTEGRATION ==="
+export DATABASE_URL="$DB_URL/mmgs_suppliers_test"
+npm run test:suppliers
 
 echo "=== BROWSER-LEVEL CSP REPORT-ONLY VERIFICATION ==="
 export DATABASE_URL="$DB_URL/mmgs_csp_browser_test"

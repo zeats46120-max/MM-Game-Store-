@@ -9,6 +9,7 @@
     "test:wallet-finance": "node --test tests/wallet-finance.test.js tests/wallet-ui-syntax.test.js tests/wallet-finance-postgres.test.js",
     "test:security-e2e": "node --test tests/security-and-integration.test.js",
     "test:storage-server": "node --test tests/proof-storage-server-config.test.js",
+    "test:suppliers": "node --test tests/supplier-adapters.test.js tests/supplier-integration.test.js",
     "test:csp-browser": "node --test tests/csp-browser-verification.test.js"
   },
   "engines": {
