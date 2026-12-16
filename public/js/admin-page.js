@@ -118,13 +118,16 @@ async function loadSalesReport(){
     const max=Math.max(1,...rows.map(d=>Number(d.revenue)));
     chart.innerHTML=rows.map(d=>{
       const amount=Number(d.revenue);
-      const height=Math.max(4,amount/max*130);
+      const height=Math.round(Math.max(4,amount/max*130));
       return `<div class="csp-inline-125cr2e">
         <strong class="csp-inline-fpgi12">${amount.toLocaleString()}<small class="csp-inline-1iheb9w"> MMK</small></strong>
-        <div title="${amount.toLocaleString()} MMK" style="height:${height}px;background:#5b9bd5;border-radius:6px 6px 0 0;width:100%"></div>
+        <div class="sales-chart-bar" data-bar-height="${height}" title="${amount.toLocaleString()} MMK"></div>
         <small class="csp-inline-vrom5h">${new Date(d.day).toLocaleDateString('en-GB',{day:'2-digit',month:'2-digit'})}</small>
       </div>`;
     }).join('');
+    chart.querySelectorAll('.sales-chart-bar').forEach(bar=>{
+      bar.style.height=(Number(bar.dataset.barHeight)||4)+'px';
+    });
 
     gameSales.innerHTML=(r.byGame||[]).length?`
       <div class="csp-inline-372o7v">
@@ -297,7 +300,7 @@ function renderWalletDeposits(){
   $('walletDeposits').innerHTML='<p class="empty-status">ဒီအမျိုးအစားမှာ မှတ်တမ်းမရှိသေးပါ။</p>';
   return;
  }
- const colors={Pending:'#d99000',Completed:'#15945b',Rejected:'#d34b5b'};
+ const statusClasses={Pending:'admin-status-pending',Completed:'admin-status-completed',Rejected:'admin-status-rejected'};
  $('walletDeposits').innerHTML=list.map(d=>{
   const id=Number(d.id);
   const status=d.status==='Approved'?'Completed':d.status;
@@ -306,7 +309,7 @@ function renderWalletDeposits(){
    <p>Customer: ${esc(d.username)} (${esc(d.email)})</p>
    <p>ပမာဏ: <b>${Number(d.amount).toLocaleString()} MMK</b></p>
    <p>Payment: ${esc(d.payment_method)}</p>
-   <p>Status: <strong style="color:${colors[status]||'#64748b'}">${status}</strong></p>
+   <p>Status: <strong class="${statusClasses[status]||'admin-status-default'}">${status}</strong></p>
    <p><small>${new Date(d.created_at).toLocaleString()}</small></p>
    <p><a href="/api/wallet/deposits/${id}/proof" target="_blank" rel="noopener">ငွေလွှဲ Screenshot ကြည့်ရန်</a></p>
    ${status==='Pending'?`
@@ -535,7 +538,7 @@ function renderAdminOrders(){
     <div class="csp-inline-bg3yek">
      <b>Supplier Attempt History (${x.supplier_attempts.length})</b>
      ${x.supplier_attempts.map(a=>`
-      <div style="margin-top:10px;padding:10px;border-left:3px solid ${a.status==='Completed'?'#15945b':a.status==='Failed'?'#d34b5b':a.status==='Unknown'?'#d99000':'#20b8d0'};background:#102235;border-radius:6px">
+      <div class="supplier-attempt-card ${a.status==='Completed'?'supplier-attempt-completed':a.status==='Failed'?'supplier-attempt-failed':a.status==='Unknown'?'supplier-attempt-unknown':'supplier-attempt-default'}">
        <b>Attempt #${Number(a.attempt_number)||1} — ${esc(a.provider_name||'Unknown Supplier')}</b>
        <p class="csp-inline-1ly0f0n">Status: <strong>${esc(a.status)}</strong> | Retry: ${Number(a.attempts)||0}</p>
        ${a.supplier_order_id?`<p class="csp-inline-9ymgzx">Supplier Order ID: ${esc(a.supplier_order_id)}</p>`:''}
@@ -677,7 +680,7 @@ async function openSupplierDetail(id){
    <p><b>Code:</b> ${esc(x.code)}</p>
    <p><b>API URL:</b> ${esc(x.base_url||'Not configured')}</p>
    <p><b>Status:</b> ${x.enabled?'Enabled':'Disabled'}</p>
-   <button type="button" data-admin-action="toggle-supplier-status" style="margin:10px 0;padding:10px 16px;border:0;border-radius:8px;background:${x.enabled?'#b42318':'#087e8b'};color:#fff;font-weight:600;cursor:pointer">${x.enabled?'Disable Supplier':'Enable Supplier'}</button>
+   <button type="button" data-admin-action="toggle-supplier-status" class="supplier-toggle-btn ${x.enabled?'supplier-toggle-btn-disable':'supplier-toggle-btn-enable'}">${x.enabled?'Disable Supplier':'Enable Supplier'}</button>
    <p><b>Created:</b> ${esc(x.created_at?new Date(x.created_at).toLocaleString():'—')}</p>
    <p>ဤခလုတ်သည် Supplier Pricing Eligibility ကိုသာ ပြောင်းလဲပါသည်။ API ချိတ်ဆက်ခြင်း၊ Order ပို့ခြင်း မလုပ်ပါ။</p>`;
   renderSupplierSourceCatalog();
@@ -1358,7 +1361,7 @@ function renderSupplierCostChanges(){
   const oc=h.old_currency||'', nc=h.new_currency||'';
   const same=old!==null&&next!==null&&oc===nc;
   const up=same&&next>old, down=same&&next<old;
-  const color=up?'#ff7b85':down?'#55e0ad':'#9ab4ce';
+  const trendClass=up?'price-trend-up':down?'price-trend-down':'price-trend-neutral';
   const label=up?'▲ Cost တက်':down?'▼ Cost ကျ':'Cost / Currency ပြောင်းလဲ';
   const oldText=old===null?'မရှိသေးပါ':old.toFixed(6)+' '+oc;
   const newText=next===null?'မရှိတော့ပါ':next.toFixed(6)+' '+nc;
@@ -1366,11 +1369,11 @@ function renderSupplierCostChanges(){
   return `<div class="item csp-inline-1agvsiw">
    <div class="csp-inline-m2z8q3">
     <b>${esc(h.supplier_name||'Supplier')} · ${esc(h.supplier_game_name||'Unknown Game')} — ${esc(h.package_name||'—')}</b>
-    <strong style="color:${color}">${label}</strong>
+    <strong class="${trendClass}">${label}</strong>
    </div>
    <p>Cost အဟောင်း: <b>${esc(oldText)}</b></p>
    <p>Cost အသစ်: <b>${esc(newText)}</b></p>
-   <p>ပြောင်းလဲပမာဏ: <b style="color:${color}">${esc(diff)}</b></p>
+   <p>ပြောင်းလဲပမာဏ: <b class="${trendClass}">${esc(diff)}</b></p>
    <small>${esc(h.changed_at?new Date(h.changed_at).toLocaleString():'—')}</small>
    ${h.store_package_id?`<div class="csp-inline-jm24uy"><button type="button" class="secondary" data-admin-action="review-store-package" data-admin-id="${Number(h.store_package_id)}">Review Price →</button></div>`:''}
   </div>`;
@@ -1406,12 +1409,12 @@ function renderStorePackagePriceChanges(){
  box.innerHTML=rows.map(h=>{
   const oldPrice=Number(h.old_price_usd),newPrice=Number(h.new_price_usd);
   const up=newPrice>oldPrice,down=newPrice<oldPrice;
-  const color=up?'#ff7b85':down?'#55e0ad':'#9ab4ce';
+  const trendClass=up?'price-trend-up':down?'price-trend-down':'price-trend-neutral';
   const label=up?'▲ Store Price တက်':down?'▼ Store Price ကျ':'Store Price ပြောင်းလဲ';
   return `<div class="item csp-inline-1agvsiw">
    <div class="csp-inline-m2z8q3">
     <b>${esc(h.game_name||'—')} — ${esc(h.package_title||'—')}</b>
-    <strong style="color:${color}">${label}</strong>
+    <strong class="${trendClass}">${label}</strong>
    </div>
    <p>Store Price: <b>${usd(h.old_price_usd)} → ${usd(h.new_price_usd)}</b></p>
    <p>Customer Price: <b>${mmk(h.old_price_mmk)} → ${mmk(h.new_price_mmk)}</b></p>
@@ -1529,7 +1532,7 @@ async function loadSuppliers(){
       <h3 class="csp-inline-1bj1sen">${esc(x.name)}</h3>
       <small>Code: ${esc(x.code)}</small>
      </div>
-     <strong style="color:${x.enabled?'#16a34a':'#f59e0b'}">${x.enabled?'Enabled':'Disabled'}</strong>
+     <strong class="${x.enabled?'supplier-state-enabled':'supplier-state-disabled'}">${x.enabled?'Enabled':'Disabled'}</strong>
     </div>
     <p class="csp-inline-fv6nuc">API URL: ${esc(x.base_url||'Not configured')}</p>
     <small>Connection: ${x.enabled?'Configuration enabled':'No API connection configured'}</small>

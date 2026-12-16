@@ -1209,3 +1209,17 @@ body:not(.light-theme) #walletSection #refreshWallet{
 .csp-inline-1k2hqsa{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
 .csp-inline-5h2xn1{margin-top:22px}
 .csp-inline-qlw2lo{margin:14px 0;padding:12px;border-radius:9px;background:#eaf5ff;color:#17466b}
+
+/* Dynamic visual states migrated off inline style attributes for strict CSP. */
+.currency-image-sm{width:90px;height:90px}
+.currency-image-md{width:112px;height:112px}
+.currency-image-lg{width:132px;height:132px}
+.deposit-status-pending{color:#d99000}
+.deposit-status-completed{color:#15945b}
+.deposit-status-rejected{color:#d34b5b}
+.deposit-status-default{color:#64748b}
+.order-status-pending{color:#d99000;background:#fff6df}
+.order-status-processing{color:#2563eb;background:#eff6ff}
+.order-status-completed{color:#15945b;background:#e8f7ef}
+.order-status-rejected{color:#d34b5b;background:#fff0f1}
+.order-status-default{color:#64748b;background:#f1f5f9}

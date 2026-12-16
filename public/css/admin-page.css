@@ -460,3 +460,23 @@ a{color:var(--cyan)}small{color:var(--muted)}
 .csp-inline-1bj1sen{margin:0 0 6px}
 .csp-inline-fv6nuc{margin:12px 0 0}
 .csp-inline-8q454e{margin:8px 0;padding:12px;border:1px solid var(--line);border-radius:10px}
+
+/* Dynamic visual states migrated off inline style attributes for strict CSP. */
+.sales-chart-bar{height:4px;background:#5b9bd5;border-radius:6px 6px 0 0;width:100%}
+.admin-status-pending{color:#d99000}
+.admin-status-completed{color:#15945b}
+.admin-status-rejected{color:#d34b5b}
+.admin-status-default{color:#64748b}
+.supplier-attempt-card{margin-top:10px;padding:10px;border-left:3px solid #20b8d0;background:#102235;border-radius:6px}
+.supplier-attempt-completed{border-left-color:#15945b}
+.supplier-attempt-failed{border-left-color:#d34b5b}
+.supplier-attempt-unknown{border-left-color:#d99000}
+.supplier-attempt-default{border-left-color:#20b8d0}
+.supplier-toggle-btn{margin:10px 0;padding:10px 16px;border:0;border-radius:8px;color:#fff;font-weight:600;cursor:pointer}
+.supplier-toggle-btn-disable{background:#b42318}
+.supplier-toggle-btn-enable{background:#087e8b}
+.price-trend-up{color:#ff7b85}
+.price-trend-down{color:#55e0ad}
+.price-trend-neutral{color:#9ab4ce}
+.supplier-state-enabled{color:#16a34a}
+.supplier-state-disabled{color:#f59e0b}

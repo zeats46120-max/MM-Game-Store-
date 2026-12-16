@@ -69,9 +69,9 @@ const packageVisuals = {
 const packageVisual=packageVisuals[selectedGame]||{icon:'🎮',label:'GAME PACKAGE'};
 $('packageCards').innerHTML=list.map(p=>{
  const qty=Number((p.title.match(/[\d,]+/)||[])[0]?.replace(/,/g,''))||0;
- const imageSize=qty>=1000?132:qty>=500?112:90;
+ const imageSizeClass=qty>=1000?'currency-image-lg':qty>=500?'currency-image-md':'currency-image-sm';
  const image=currencyImages[selectedGame]
-  ? '<img class="currency-image" src="/images/currency/'+currencyImages[selectedGame]+'" alt="'+packageVisual.label+'" style="width:'+imageSize+'px;height:'+imageSize+'px" loading="lazy">'
+  ? '<img class="currency-image '+imageSizeClass+'" src="/images/currency/'+currencyImages[selectedGame]+'" alt="'+packageVisual.label+'" loading="lazy">'
   : '<div class="package-art-placeholder">'+packageVisual.icon+'<small>'+packageVisual.label+'</small></div>';
  return '<button type="button" class="package-card" data-package-id="'+p.id+'">'+
   '<div class="package-art">'+image+
@@ -360,17 +360,17 @@ async function loadWallet(){
 
     $('walletBalance').textContent=Number(b.balance).toLocaleString()+' MMK';
 
-    const statusColors={
-      Pending:'#d99000',Approved:'#15945b',
-      Completed:'#15945b',Rejected:'#d34b5b'
+    const statusClasses={
+      Pending:'deposit-status-pending',Approved:'deposit-status-completed',
+      Completed:'deposit-status-completed',Rejected:'deposit-status-rejected'
     };
 
     resetRecordPage('walletDeposits',d);
     renderRecordPage('walletDeposits',d,x=>
       '<div class="order-card record-reveal"><b>Deposit #'+Number(x.id)+'</b> — '+
       Number(x.amount).toLocaleString()+' MMK<br>'+
-      esc(x.payment_method)+' · <strong style="color:'+
-      (statusColors[x.status]||'#64748b')+'">'+esc(x.status)+'</strong><br>'+
+      esc(x.payment_method)+' · <strong class="'+
+      (statusClasses[x.status]||'deposit-status-default')+'">'+esc(x.status)+'</strong><br>'+
       '<small>'+new Date(x.created_at).toLocaleString()+'</small>'+
       '<br><a href="/api/wallet/deposits/'+Number(x.id)+'/proof" target="_blank" rel="noopener">Screenshot ကြည့်ရန်</a></div>',
       'ငွေဖြည့်မှတ်တမ်း မရှိသေးပါ။'
@@ -502,10 +502,15 @@ async function loadMyOrders(){
     resetRecordPage('myOrders',a);
     renderRecordPage('myOrders',a,o=>{
       const status=o.status==='Approved'?'Completed':(o.status||'Pending');
-      const colors={Pending:['#d99000','#fff6df'],Processing:['#2563eb','#eff6ff'],Completed:['#15945b','#e8f7ef'],Rejected:['#d34b5b','#fff0f1']};
-      const color=colors[status]||['#64748b','#f1f5f9'];
+      const statusClassMap={
+        Pending:'order-status-pending',
+        Processing:'order-status-processing',
+        Completed:'order-status-completed',
+        Rejected:'order-status-rejected'
+      };
+      const statusClass=statusClassMap[status]||'order-status-default';
       return '<div class="order-card record-reveal"><div class="order-top"><span class="order-id">Order #'+
-      Number(o.id)+'</span><span class="order-status" style="color:'+color[0]+';background:'+color[1]+'">'+esc(status)+'</span></div><b>'+
+      Number(o.id)+'</span><span class="order-status '+statusClass+'">'+esc(status)+'</span></div><b>'+
       esc(o.game_name)+'</b><br>'+esc(o.package_name)+'<br><span class="order-price">'+
       Number(o.price).toLocaleString()+' MMK</span><br>Player ID: '+esc(o.player_id)+
       (o.server_id?'<br>Server ID: '+esc(o.server_id):'')+'<br><small>'+

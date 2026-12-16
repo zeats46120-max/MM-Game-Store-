@@ -56,3 +56,9 @@ This is an audit and implementation plan only, not a claim that CSP is already e
 - Added a bounded same-origin `POST /api/csp-report` receiver before the API CSRF guard. Logs include only the violated directive and blocked origin, not full URLs or query strings.
 - The current source audit finds 3 dynamic style attributes in customer JS and 8 in admin JS. These remain visible to the report-only policy and are intentionally not granted an unsafe-inline exception.\n- Expected: existing dynamic inline style attributes and any third-party resource dependencies may generate reports. Because the policy is report-only, these reports do not block page behavior.
 - This commit does not set the Render environment variable, deploy, merge the MR, or change Production. After CI passes, enable the flag on the isolated Staging service only, inspect logs and test customer/admin workflows before considering any enforcement.
+
+## Dynamic inline style cleanup (2026-12-16)
+
+- Migrated all remaining 3 customer (`public/js/customer-page.js`) and 8 admin (`public/js/admin-page.js`) dynamic inline `style=` attributes to semantic CSS classes in `public/css/customer-page.css` and `public/css/admin-page.css` (with sales chart bar heights applied via CSSOM `element.style.height` after render).
+- Tightened `tests/csp-inline-script-extraction.test.js` to fail if any HTML or JS template reintroduces an inline `style=` attribute.
+- `CSP_REPORT_ONLY` remains opt-in (`false` by default) until Staging verification confirms zero unexpected CSP reports.
