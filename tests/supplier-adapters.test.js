@@ -347,3 +347,55 @@ test("assertMockOrSandboxSupplierMode and syncSupplierCatalog reject Live mode b
   assert.equal(fetchCatalogCalls, 0);
   assert.equal(poolConnectCalls, 0);
 });
+
+test("supplier adapters fail closed when mode is missing or invalid, even with credentials", () => {
+  let networkCalls = 0;
+  const fetchImpl = async () => {
+    networkCalls += 1;
+    throw new Error("Unexpected network request in mode-selection test");
+  };
+
+  const packetupCredentials = {
+    PACKETUP_API_KEY: "kh_live_synthetic",
+    PACKETUP_API_SECRET: "sk_live_synthetic"
+  };
+  assert.equal(createPacketupAdapter({ env: packetupCredentials, fetchImpl }).getMode(), "mock");
+  assert.equal(createPacketupAdapter({
+    env: { ...packetupCredentials, PACKETUP_MODE: "typo" },
+    fetchImpl
+  }).getMode(), "mock");
+  assert.equal(createPacketupAdapter({
+    env: { ...packetupCredentials, PACKETUP_MODE: "sandbox" },
+    fetchImpl
+  }).getMode(), "sandbox");
+  assert.equal(createPacketupAdapter({
+    env: { ...packetupCredentials, PACKETUP_MODE: "live" },
+    fetchImpl
+  }).getMode(), "live");
+
+  const hexzLiveCredentials = {
+    HEXZ_API_KEY: "hxd_live_synthetic",
+    HEXZ_API_SECRET: "hexz_synthetic_secret"
+  };
+  assert.equal(createHexzAdapter({ env: hexzLiveCredentials, fetchImpl }).getMode(), "mock");
+  assert.equal(createHexzAdapter({
+    env: { ...hexzLiveCredentials, HEXZ_MODE: "typo" },
+    fetchImpl
+  }).getMode(), "mock");
+  assert.equal(createHexzAdapter({
+    env: { ...hexzLiveCredentials, HEXZ_MODE: "sandbox" },
+    fetchImpl
+  }).getMode(), "sandbox");
+  assert.equal(createHexzAdapter({
+    env: { ...hexzLiveCredentials, HEXZ_MODE: "live" },
+    fetchImpl
+  }).getMode(), "live");
+
+  const hexzTestKey = { HEXZ_API_KEY: "hxd_test_synthetic" };
+  assert.equal(createHexzAdapter({ env: hexzTestKey, fetchImpl }).getMode(), "mock");
+  assert.equal(createHexzAdapter({
+    env: { ...hexzTestKey, HEXZ_MODE: "live" },
+    fetchImpl
+  }).getMode(), "sandbox", "Hexz test keys must never enter Live mode");
+  assert.equal(networkCalls, 0);
+});

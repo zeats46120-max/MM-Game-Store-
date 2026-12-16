@@ -121,7 +121,11 @@ function createPacketupAdapter({ env = process.env, fetchImpl = globalThis.fetch
   const webhookSecret = String(env.PACKETUP_WEBHOOK_SECRET || "").trim();
   const configuredMode = String(env.PACKETUP_MODE || "").trim().toLowerCase();
   const hasCredentials = Boolean(apiKey && apiSecret);
-  const mode = configuredMode === "mock" || !hasCredentials ? "mock" : (configuredMode === "sandbox" ? "sandbox" : "live");
+  // Fail closed: credentials alone must never select a network-enabled mode.
+  // Only an explicit, recognized mode may enable Sandbox or Live.
+  const mode = hasCredentials && configuredMode === "sandbox"
+    ? "sandbox"
+    : (hasCredentials && configuredMode === "live" ? "live" : "mock");
   const baseUrl = mode === "mock"
     ? DEFAULT_BASE_URL
     : validateSupplierBaseUrl(env.PACKETUP_BASE_URL || DEFAULT_BASE_URL, { allowHttpLocalhost });

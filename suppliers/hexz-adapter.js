@@ -131,13 +131,13 @@ function createHexzAdapter({
   const hasApiKey = Boolean(apiKey);
   const isTestKey = apiKey.startsWith("hxd_test_");
 
-  let mode;
-  if (configuredMode === "mock" || !hasApiKey) {
-    mode = "mock";
-  } else if (configuredMode === "sandbox" || isTestKey) {
+  // Fail closed: missing or invalid mode remains Mock, even when credentials exist.
+  // Hexz test keys can never select Live; explicit "live" with a test key stays Sandbox.
+  let mode = "mock";
+  if (hasApiKey && configuredMode === "sandbox") {
     mode = "sandbox";
-  } else {
-    mode = "live";
+  } else if (hasApiKey && configuredMode === "live") {
+    mode = isTestKey ? "sandbox" : "live";
   }
 
   const baseUrl = mode === "mock"
