@@ -498,8 +498,9 @@ async function pollSupplierAttemptStatusFromUi(orderId,attemptId,attemptNumber,b
   const modeText=result.mode?` [${formatSupplierModeLabel(result.mode)}]`:'';
   supplierPollFeedback.set(key,{tone,text:summary+modeText});
   if(result.unchanged){
-   if(box){
-    box.innerHTML=`<div class="supplier-action-result ${tone}">${esc(summary+modeText)}</div>`;
+   const liveBox=$(`supplierPollResult_${orderId}_${attemptId}`);
+   if(liveBox){
+    liveBox.innerHTML=`<div class="supplier-action-result ${tone}">${esc(summary+modeText)}</div>`;
    }
   }else{
    await loadAll();
@@ -507,8 +508,9 @@ async function pollSupplierAttemptStatusFromUi(orderId,attemptId,attemptNumber,b
  }catch(e){
   const msg=e.message||'Supplier status poll မအောင်မြင်ပါ။';
   supplierPollFeedback.set(key,{tone:'supplier-action-result-error',text:`Poll Error: ${msg}`});
-  if(box){
-   box.innerHTML=`<div class="supplier-action-result supplier-action-result-error">${esc('Poll Error: '+msg)}</div>`;
+  const liveBox=$(`supplierPollResult_${orderId}_${attemptId}`);
+  if(liveBox){
+   liveBox.innerHTML=`<div class="supplier-action-result supplier-action-result-error">${esc('Poll Error: '+msg)}</div>`;
   }
  }finally{
   if(button&&button.isConnected){

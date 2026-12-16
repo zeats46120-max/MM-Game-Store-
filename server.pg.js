@@ -3300,9 +3300,12 @@ async function runBaseSchemaMigration(){
 }
 
 async function start(){
-  await runBaseSchemaMigration();
-  await ensureProofDeletionOutboxSchema(pool);
-  await pool.query("SELECT 1");
+  const bootstrapClient=await pool.connect();
+  try{
+    await bootstrapClient.query("SELECT pg_advisory_lock(74125, 10)");
+    await runBaseSchemaMigration();
+    await ensureProofDeletionOutboxSchema(pool);
+    await pool.query("SELECT 1");
 
 
 
@@ -3756,7 +3759,11 @@ async function start(){
     ON CONFLICT(game_id) DO NOTHING
   `);
 
-  await ensureProofRetentionSchema(pool);
+    await ensureProofRetentionSchema(pool);
+  }finally{
+    await bootstrapClient.query("SELECT pg_advisory_unlock(74125, 10)").catch(()=>{});
+    bootstrapClient.release();
+  }
   const proofStorageRuntime=createProofStorageRuntime({
     uploadDir
   });

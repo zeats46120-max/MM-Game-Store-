@@ -7,6 +7,7 @@ const { spawn } = require("node:child_process");
 const path = require("node:path");
 const bcrypt = require("bcryptjs");
 const { Pool } = require("pg");
+const { createIsolatedTestDatabase } = require("./helpers/isolated-test-db");
 const { hmacSha256Hex } = require("../suppliers/base-adapter");
 
 const ROOT = path.join(__dirname, "..");
@@ -63,6 +64,9 @@ test("Supplier integration E2E (Mock Mode): PacketUP & Hexz catalog sync, pricin
   const puWebhookSecret = "whsec_ci_packetup_synthetic_secret";
   const hexzWebhookSecret = "whsec_ci_hexz_synthetic_secret";
 
+  const isolatedDb = await createIsolatedTestDatabase(DB_URL, "supplier_e2e");
+  const testDbUrl = isolatedDb.databaseUrl;
+
   let out = "";
   const child = spawn(process.execPath, ["server.pg.js"], {
     cwd: ROOT,
@@ -70,7 +74,7 @@ test("Supplier integration E2E (Mock Mode): PacketUP & Hexz catalog sync, pricin
       ...process.env,
       PORT: String(port),
       NODE_ENV: "test",
-      DATABASE_URL: DB_URL,
+      DATABASE_URL: testDbUrl,
       SESSION_SECRET: "ci-supplier-e2e-session-secret-not-for-production",
       ADMIN_USERNAME: "Amiga",
       ADMIN_PASSWORD_HASH: adminHash,
@@ -86,7 +90,7 @@ test("Supplier integration E2E (Mock Mode): PacketUP & Hexz catalog sync, pricin
   child.stdout.on("data", b => (out = (out + b.toString()).slice(-16000)));
   child.stderr.on("data", b => (out = (out + b.toString()).slice(-16000)));
 
-  const pool = new Pool({ connectionString: DB_URL, max: 4 });
+  const pool = new Pool({ connectionString: testDbUrl, max: 4 });
 
   t.after(async () => {
     if (child.exitCode === null) {
@@ -98,6 +102,7 @@ test("Supplier integration E2E (Mock Mode): PacketUP & Hexz catalog sync, pricin
       if (child.exitCode === null) child.kill("SIGKILL");
     }
     await pool.end().catch(() => {});
+    await isolatedDb.cleanup();
   });
 
   const deadline = Date.now() + 30000;

@@ -10,6 +10,7 @@ const { spawn, execFileSync } = require("node:child_process");
 const { setTimeout: delay } = require("node:timers/promises");
 const bcrypt = require("bcryptjs");
 const { Pool } = require("pg");
+const { createIsolatedTestDatabase } = require("./helpers/isolated-test-db");
 
 const ROOT = path.join(__dirname, "..");
 
@@ -96,6 +97,8 @@ test("Supplier Admin UI browser E2E: Runtime panel, manual Balance Check, confir
   const password = "supplier-ui-synthetic-password";
   const hash = await bcrypt.hash(password, 4);
   const cspReports = [];
+  const isolatedDb = await createIsolatedTestDatabase(process.env.DATABASE_URL, "supplier_ui");
+  const testDbUrl = isolatedDb.databaseUrl;
 
   const server = spawn(process.execPath, ["server.pg.js"], {
     cwd: ROOT,
@@ -103,7 +106,7 @@ test("Supplier Admin UI browser E2E: Runtime panel, manual Balance Check, confir
       ...process.env,
       PORT: String(port),
       NODE_ENV: "test",
-      DATABASE_URL: process.env.DATABASE_URL,
+      DATABASE_URL: testDbUrl,
       SESSION_SECRET: "supplier-ui-browser-session-secret-1234567890",
       ADMIN_USERNAME: "Amiga",
       ADMIN_PASSWORD_HASH: hash,
@@ -131,7 +134,7 @@ test("Supplier Admin UI browser E2E: Runtime panel, manual Balance Check, confir
 
   let chrome = null;
   let socket = null;
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+  const pool = new Pool({ connectionString: testDbUrl, max: 2 });
 
   try {
     for (let i = 0; i < 150 && !serverLogs.includes("MM GAME STORE PostgreSQL server ready"); i++) {
@@ -207,7 +210,7 @@ test("Supplier Admin UI browser E2E: Runtime panel, manual Balance Check, confir
     const waiters = new Map();
     const cdp = (method, params = {}) => new Promise((resolve, reject) => {
       const id = ++reqId;
-      const timer = setTimeout(() => { waiters.delete(id); reject(new Error("CDP timeout: " + method)); }, 15000);
+      const timer = setTimeout(() => { waiters.delete(id); reject(new Error("CDP timeout: " + method)); }, 30000);
       waiters.set(id, { resolve, reject, timer });
       socket.send(JSON.stringify({ id, method, params }));
     });
@@ -218,7 +221,7 @@ test("Supplier Admin UI browser E2E: Runtime panel, manual Balance Check, confir
       }
       return res.result?.value;
     };
-    const waitFor = async (fn, label, timeoutMs = 8000) => {
+    const waitFor = async (fn, label, timeoutMs = 30000) => {
       const deadline = Date.now() + timeoutMs;
       let lastValue = null;
       while (Date.now() < deadline) {
@@ -289,9 +292,12 @@ test("Supplier Admin UI browser E2E: Runtime panel, manual Balance Check, confir
       `
     });
 
-    // Login to /admin
+    // Login to /admin (wait for external admin-page.js to load and bind listeners)
     await cdp("Page.navigate", { url: `http://127.0.0.1:${port}/admin` });
-    await delay(900);
+    await waitFor(
+      async () => evaluate(`Boolean(document.querySelector('#login input[name="password"]') && typeof openSupplierDetail === 'function')`),
+      "admin-page.js ready"
+    );
     await evaluate(`(() => {
       document.querySelector('#login input[name="password"]').value = ${JSON.stringify(password)};
       document.querySelector('#login').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
@@ -314,7 +320,15 @@ test("Supplier Admin UI browser E2E: Runtime panel, manual Balance Check, confir
       document.querySelector('[data-admin-action="page"][data-admin-value="suppliers"]').click();
       return true;
     })()`);
-    await waitFor(async () => evaluate(`Boolean(document.querySelector('[data-admin-action="open-supplier-detail"][data-admin-id="${packetupId}"]'))`), "PacketUP supplier card");
+    await waitFor(async () => {
+      const state = await evaluate(`(() => ({
+        found: Boolean(document.querySelector('[data-admin-action="open-supplier-detail"][data-admin-id="${packetupId}"]')),
+        pageHidden: document.querySelector('#suppliersPage')?.classList.contains('hidden'),
+        listText: (document.querySelector('#supplierList')?.textContent || '').slice(0, 120),
+        fetches: window.__fetchCalls.slice(-5)
+      }))()`);
+      return state.found ? state : null;
+    }, "PacketUP supplier card");
 
     await evaluate(`(() => {
       const card = document.querySelector('[data-admin-action="open-supplier-detail"][data-admin-id="${packetupId}"]');
@@ -525,7 +539,10 @@ test("Supplier Admin UI browser E2E: Runtime panel, manual Balance Check, confir
       document.querySelector('[data-admin-action="page"][data-admin-value="orders"]').click();
       return true;
     })()`);
-    await delay(500);
+    await waitFor(
+      async () => evaluate(`document.querySelector('#orderProcessingCount')?.textContent === '1'`),
+      "Orders page loaded with 1 Processing order"
+    );
     await evaluate(`(() => {
       document.querySelector('[data-admin-action="orders-filter"][data-admin-value="Processing"]').click();
       return true;
@@ -603,6 +620,7 @@ test("Supplier Admin UI browser E2E: Runtime panel, manual Balance Check, confir
       if (server.exitCode === null) server.kill("SIGKILL");
     }
     await pool.end().catch(() => {});
+    await isolatedDb.cleanup();
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });

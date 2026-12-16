@@ -3,23 +3,34 @@
 const { SupplierError, SupplierTimeoutError, sanitizeErrorMessage } = require("./http-client");
 
 async function ensureSupplierWebhookSchema(pool) {
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS supplier_webhook_events (
-      id BIGSERIAL PRIMARY KEY,
-      provider_code TEXT NOT NULL,
-      event_id TEXT NOT NULL,
-      event_type TEXT NOT NULL,
-      supplier_order_id TEXT,
-      idempotency_key TEXT,
-      status TEXT NOT NULL,
-      received_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      UNIQUE(provider_code, event_id)
-    )
-  `);
-  await pool.query(`
-    CREATE INDEX IF NOT EXISTS supplier_webhook_events_lookup_idx
-    ON supplier_webhook_events(provider_code, supplier_order_id, received_at DESC)
-  `);
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(74125, 5)");
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS supplier_webhook_events (
+        id BIGSERIAL PRIMARY KEY,
+        provider_code TEXT NOT NULL,
+        event_id TEXT NOT NULL,
+        event_type TEXT NOT NULL,
+        supplier_order_id TEXT,
+        idempotency_key TEXT,
+        status TEXT NOT NULL,
+        received_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        UNIQUE(provider_code, event_id)
+      )
+    `);
+    await client.query(`
+      CREATE INDEX IF NOT EXISTS supplier_webhook_events_lookup_idx
+      ON supplier_webhook_events(provider_code, supplier_order_id, received_at DESC)
+    `);
+    await client.query("COMMIT");
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
 }
 
 function buildOrderAttemptIdempotencyKey(orderId, attemptNumber, providerCode) {
