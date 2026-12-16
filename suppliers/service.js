@@ -427,6 +427,12 @@ async function pollSupplierAttemptStatus({
     throw e;
   }
 
+  // Status polling is an outbound supplier operation. Enforce the same
+  // server-side Mock/Sandbox-only policy as balance, catalog, and player checks.
+  // This must run before adapter.getOrderStatus() so direct API calls cannot
+  // trigger a Live supplier request, including for attempts awaiting review.
+  assertMockOrSandboxSupplierMode(adapter, "supplier status polling");
+
   let statusRes;
   try {
     statusRes = await adapter.getOrderStatus({ supplierOrderId: attempt.supplier_order_id });
