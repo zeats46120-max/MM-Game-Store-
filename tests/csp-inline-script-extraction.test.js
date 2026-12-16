@@ -38,6 +38,10 @@ test("CSP Report-Only is opt-in, reports violations, and does not enable enforce
   assert.ok(source.includes("reportOnly:true"),"Helmet is configured in report-only mode");
   assert.ok(source.includes('styleSrcAttr:["\'none\'"]'),"inline style attributes are reported");
   assert.ok(source.includes('reportUri:["/api/csp-report"]'),"violations have a report endpoint");
-  assert.ok(source.includes('app.post("/api/csp-report"'),"report endpoint exists");
+  assert.ok(source.includes('app.post("/api/csp-report",cspReportLimiter'),"report endpoint is rate limited");
+  assert.ok(source.includes('max:30'),"report endpoint has a bounded request rate");
+  assert.ok(source.includes('"application/reports+json"'),"modern Reporting API payloads are parsed");
+  assert.ok(source.includes('payload.find(item=>item?.type==="csp-violation")?.body'),"modern Reporting API reports are normalized");
+  assert.ok(source.includes('app.use(express.json({type:["application/csp-report","application/reports+json"],limit:"8kb"}))'),"report payload size is bounded");
   assert.ok(!/unsafe-inline|unsafe-eval/.test(source),"policy does not permit unsafe inline code or eval");
 });
