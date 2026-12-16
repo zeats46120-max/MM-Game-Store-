@@ -134,10 +134,13 @@ function createHexzAdapter({
   // Fail closed: missing or invalid mode remains Mock, even when credentials exist.
   // Hexz test keys can never select Live; explicit "live" with a test key stays Sandbox.
   let mode = "mock";
-  if (hasApiKey && configuredMode === "sandbox") {
+  // A provider-issued test key is intrinsically sandbox-only; it can never select Live.
+  if (hasApiKey && isTestKey) {
+    mode = "sandbox";
+  } else if (hasApiKey && configuredMode === "sandbox") {
     mode = "sandbox";
   } else if (hasApiKey && configuredMode === "live") {
-    mode = isTestKey ? "sandbox" : "live";
+    mode = "live";
   }
 
   const baseUrl = mode === "mock"
