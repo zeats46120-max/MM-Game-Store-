@@ -67,7 +67,7 @@ pg_run pg_ctl -D "$PGDATA" \
   -o "-h 127.0.0.1 -p $PGPORT -k $TMP -c shared_buffers=64MB -c max_connections=30" \
   -l "$TMP/postgres.log" -w start
 
-for db in mmgs_schema_test mmgs_outbox_test mmgs_wallet_http_test mmgs_wallet_finance_test; do
+for db in mmgs_schema_test mmgs_outbox_test mmgs_wallet_http_test mmgs_wallet_finance_test mmgs_security_e2e_test; do
   createdb --host=127.0.0.1 --port="$PGPORT" --username="$DB_USER" "$db"
 done
 
@@ -115,5 +115,9 @@ node scripts/ci-wallet-http-e2e.js
 echo "=== WALLET FINANCE TESTS ==="
 export DATABASE_URL="$DB_URL/mmgs_wallet_finance_test"
 npm run test:wallet-finance
+
+echo "=== SECURITY, CONCURRENCY & INTEGRATION E2E ==="
+export DATABASE_URL="$DB_URL/mmgs_security_e2e_test"
+npm run test:security-e2e
 
 echo "=== ALL TERMUX SHELL CI CHECKS PASSED ==="
