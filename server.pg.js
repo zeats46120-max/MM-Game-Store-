@@ -37,9 +37,39 @@ let proofStorage=null;
 
 pool.on("error",e=>console.error("PostgreSQL pool error:",e.message));
 
-app.use(helmet({contentSecurityPolicy:false}));
+const cspReportOnly=process.env.CSP_REPORT_ONLY==="true";
+app.use(helmet({
+  contentSecurityPolicy:cspReportOnly?{
+    reportOnly:true,
+    directives:{
+      defaultSrc:["'self'"],
+      baseUri:["'self'"],
+      objectSrc:["'none'"],
+      frameAncestors:["'self'"],
+      formAction:["'self'"],
+      scriptSrc:["'self'"],
+      styleSrc:["'self'"],
+      styleSrcAttr:["'none'"],
+      imgSrc:["'self'","data:","https:"],
+      connectSrc:["'self'"],
+      reportUri:["/api/csp-report"]
+    }
+  }:false
+}));
+app.use(express.json({type:["application/csp-report"],limit:"8kb"}));
 app.use(express.json());
 app.use(express.urlencoded({extended:true}));
+
+// CSP reports are intentionally accepted before the API CSRF guard.
+app.post("/api/csp-report",(q,s)=>{
+  const report=q.body?.["csp-report"]||q.body||{};
+  const directive=String(report["effective-directive"]||report["violated-directive"]||"unknown").slice(0,100);
+  const blocked=String(report["blocked-uri"]||"");
+  let blockedOrigin="unknown";
+  try{blockedOrigin=new URL(blocked).origin}catch{if(blocked==="'inline'")blockedOrigin="inline"}
+  console.warn("[CSP_REPORT]",JSON.stringify({directive,blockedOrigin}));
+  s.status(204).end();
+});
 
 app.use(session({
   store:new PgSession({pool,createTableIfMissing:true}),

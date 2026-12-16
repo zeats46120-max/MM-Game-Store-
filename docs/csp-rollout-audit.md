@@ -47,3 +47,12 @@ Enabling a restrictive `script-src 'self'` policy now would block the existing i
 - No allowance for `unsafe-eval`; avoid broad `unsafe-inline` allowances as a shortcut.
 
 This is an audit and implementation plan only, not a claim that CSP is already enabled or that the pages are CSP-compatible.
+
+
+## CSP Report-Only preparation (2026-12-16)
+
+- Added an explicit opt-in environment switch: `CSP_REPORT_ONLY=true`. The default remains CSP disabled; setting the variable is required before any report-only header is emitted.
+- The opt-in policy is report-only (not enforcing), with same-origin scripts/styles, no inline style attributes, and a small set of required resource directives. It does not add `unsafe-inline` or `unsafe-eval`.
+- Added a bounded same-origin `POST /api/csp-report` receiver before the API CSRF guard. Logs include only the violated directive and blocked origin, not full URLs or query strings.
+- Expected: existing dynamic inline style attributes and any third-party resource dependencies may generate reports. Because the policy is report-only, these reports do not block page behavior.
+- This commit does not set the Render environment variable, deploy, merge the MR, or change Production. After CI passes, enable the flag on the isolated Staging service only, inspect logs and test customer/admin workflows before considering any enforcement.

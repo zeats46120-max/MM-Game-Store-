@@ -32,3 +32,13 @@ test("external page stylesheets exist and are non-empty",()=>{ for(const file of
 
 test("page markup contains no inline style attributes",()=>{ for(const file of ["public/index.html","public/admin.html"]){ const source=fs.readFileSync(path.join(root,file),"utf8"); assert.ok(!/\sstyle\s*=/i.test(source),file+" has inline style attributes"); } });
 test("admin templates keep only explicitly dynamic style attributes",()=>{ const source=fs.readFileSync(path.join(root,"public/js/admin-page.js"),"utf8"); const attrs=[...source.matchAll(/\sstyle\s*=\s*(["'])(.*?)\1/gs)].map(match=>match[2]); assert.ok(attrs.length>0,"dynamic style sites are accounted for"); assert.ok(attrs.every(value=>value.includes("${")),"static styles must use external CSS classes"); });
+
+test("CSP Report-Only is opt-in, reports violations, and does not enable enforcement by default",()=>{
+  const source=fs.readFileSync(path.join(root,"server.pg.js"),"utf8");
+  assert.ok(source.includes('process.env.CSP_REPORT_ONLY==="true"'),"Report-Only requires an explicit environment opt-in");
+  assert.ok(source.includes("reportOnly:true"),"Helmet is configured in report-only mode");
+  assert.ok(source.includes('styleSrcAttr:["\'none\'"]'),"inline style attributes are reported");
+  assert.ok(source.includes('reportUri:["/api/csp-report"]'),"violations have a report endpoint");
+  assert.ok(source.includes('app.post("/api/csp-report"'),"report endpoint exists");
+  assert.ok(!/unsafe-inline|unsafe-eval/.test(source),"policy does not permit unsafe inline code or eval");
+});
