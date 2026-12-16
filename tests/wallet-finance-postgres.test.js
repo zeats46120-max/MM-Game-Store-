@@ -1,1 +1,197 @@
-InVzZSBzdHJpY3QiOwoKY29uc3QgdGVzdCA9IHJlcXVpcmUoIm5vZGU6dGVzdCIpOwpjb25zdCBhc3NlcnQgPSByZXF1aXJlKCJub2RlOmFzc2VydC9zdHJpY3QiKTsKY29uc3QgeyBQb29sIH0gPSByZXF1aXJlKCJwZyIpOwpjb25zdCB7CiAgY3JlZGl0UmVmZXJyYWxSZXdhcmRzLAogIGNyZWF0ZVdpdGhkcmF3YWxSZXF1ZXN0LAogIHJldmlld1dpdGhkcmF3YWwKfSA9IHJlcXVpcmUoIi4uL3dhbGxldC1maW5hbmNlIik7Cgp0ZXN0KCJyZWZlcnJhbCByZXdhcmRzIGV4ZWN1dGUgYWdhaW5zdCBQb3N0Z3JlU1FMLCBwYXkgZm91ciBsZXZlbHMgb25jZSwgYW5kIHN0b3AgY3ljbGVzIiwgewogIHNraXA6ICFwcm9jZXNzLmVudi5EQVRBQkFTRV9VUkwgJiYgIkRBVEFCQVNFX1VSTCBpcyByZXF1aXJlZCBmb3IgUG9zdGdyZVNRTCBpbnRlZ3JhdGlvbiBjb3ZlcmFnZSIKfSwgYXN5bmMgKCkgPT4gewogIGNvbnN0IGNsaWVudCA9IG5ldyAocmVxdWlyZSgicGciKS5DbGllbnQpKHsgY29ubmVjdGlvblN0cmluZzogcHJvY2Vzcy5lbnYuREFUQUJBU0VfVVJMIH0pOwogIGF3YWl0IGNsaWVudC5jb25uZWN0KCk7CiAgdHJ5IHsKICAgIGF3YWl0IGNsaWVudC5xdWVyeShgCiAgICAgIENSRUFURSBURU1QIFRBQkxFIGN1c3RvbWVycyAoCiAgICAgICAgaWQgQklHSU5UIFBSSU1BUlkgS0VZLAogICAgICAgIHJlZmVycmVkX2J5X2N1c3RvbWVyX2lkIEJJR0lOVAogICAgICApOwogICAgICBDUkVBVEUgVEVNUCBUQUJMRSB3YWxsZXRzICgKICAgICAgICBjdXN0b21lcl9pZCBCSUdJTlQgUFJJTUFSWSBLRVksCiAgICAgICAgYmFsYW5jZSBCSUdJTlQgTk9UIE5VTEwgREVGQVVMVCAwLAogICAgICAgIHVwZGF0ZWRfYXQgVElNRVNUQU1QVFogTk9UIE5VTEwgREVGQVVMVCBOT1coKQogICAgICApOwogICAgICBDUkVBVEUgVEVNUCBUQUJMRSB3YWxsZXRfdHJhbnNhY3Rpb25zICgKICAgICAgICBpZCBCSUdTRVJJQUwgUFJJTUFSWSBLRVksCiAgICAgICAgY3VzdG9tZXJfaWQgQklHSU5UIE5PVCBOVUxMLAogICAgICAgIHRyYW5zYWN0aW9uX3R5cGUgVEVYVCBOT1QgTlVMTCwKICAgICAgICBhbW91bnQgQklHSU5UIE5PVCBOVUxMIENIRUNLKGFtb3VudCA+IDApLAogICAgICAgIHJlZmVyZW5jZV9pZCBURVhULAogICAgICAgIGRlc2NyaXB0aW9uIFRFWFQKICAgICAgKTsKICAgICAgQ1JFQVRFIFVOSVFVRSBJTkRFWCB3YWxsZXRfcmVmZXJyYWxfcmVmZXJlbmNlX3VuaXF1ZQogICAgICAgIE9OIHdhbGxldF90cmFuc2FjdGlvbnMocmVmZXJlbmNlX2lkKQogICAgICAgIFdIRVJFIHRyYW5zYWN0aW9uX3R5cGU9J1JFRkVSUkFMX0JPTlVTJyBBTkQgcmVmZXJlbmNlX2lkIElTIE5PVCBOVUxMOwogICAgICBJTlNFUlQgSU5UTyBjdXN0b21lcnMoaWQscmVmZXJyZWRfYnlfY3VzdG9tZXJfaWQpIFZBTFVFUwogICAgICAgICgxLDIpLCgyLDMpLCgzLDQpLCg0LDUpLCg1LE5VTEwpLAogICAgICAgICgxMCwxMSksKDExLDEyKSwoMTIsMTApOwogICAgYCk7CgogICAgYXdhaXQgY3JlZGl0UmVmZXJyYWxSZXdhcmRzKGNsaWVudCwgewogICAgICBkZXBvc2l0SWQ6IDkwMDEsCiAgICAgIGN1c3RvbWVySWQ6IDEsCiAgICAgIGRlcG9zaXRBbW91bnQ6ICIxMDAwMDAiCiAgICB9KTsKICAgIGNvbnN0IGZpcnN0ID0gYXdhaXQgY2xpZW50LnF1ZXJ5KAogICAgICAiU0VMRUNUIGN1c3RvbWVyX2lkLGJhbGFuY2UgRlJPTSB3YWxsZXRzIE9SREVSIEJZIGN1c3RvbWVyX2lkIgogICAgKTsKICAgIGFzc2VydC5kZWVwRXF1YWwoZmlyc3Qucm93cy5tYXAocm93ID0+IFtTdHJpbmcocm93LmN1c3RvbWVyX2lkKSxTdHJpbmcocm93LmJhbGFuY2UpXSksIFsKICAgICAgWyIyIiwiMTAwMCJdLFsiMyIsIjMwMCJdLFsiNCIsIjE1MCJdLFsiNSIsIjUwIl0KICAgIF0pOwogICAgY29uc3QgZmlyc3RSZWZlcmVuY2VzID0gYXdhaXQgY2xpZW50LnF1ZXJ5KAogICAgICAiU0VMRUNUIHRyYW5zYWN0aW9uX3R5cGUscmVmZXJlbmNlX2lkLGFtb3VudCBGUk9NIHdhbGxldF90cmFuc2FjdGlvbnMgV0hFUkUgcmVmZXJlbmNlX2lkIExJS0UgJ1JFRkVSUkFMOjkwMDE6JScgT1JERVIgQlkgcmVmZXJlbmNlX2lkIgogICAgKTsKICAgIGFzc2VydC5kZWVwRXF1YWwoZmlyc3RSZWZlcmVuY2VzLnJvd3MubWFwKHJvdyA9PiBbcm93LnRyYW5zYWN0aW9uX3R5cGUscm93LnJlZmVyZW5jZV9pZCxTdHJpbmcocm93LmFtb3VudCldKSwgWwogICAgICBbIlJFRkVSUkFMX0JPTlVTIiwiUkVGRVJSQUw6OTAwMTpMMToyIiwiMTAwMCJdLAogICAgICBbIlJFRkVSUkFMX0JPTlVTIiwiUkVGRVJSQUw6OTAwMTpMMjozIiwiMzAwIl0sCiAgICAgIFsiUkVGRVJSQUxfQk9OVVMiLCJSRUZFUlJBTDo5MDAxOkwzOjQiLCIxNTAiXSwKICAgICAgWyJSRUZFUlJBTF9CT05VUyIsIlJFRkVSUkFMOjkwMDE6TDQ6NSIsIjUwIl0KICAgIF0pOwogICAgYXdhaXQgYXNzZXJ0LnJlamVjdHMoCiAgICAgIGNsaWVudC5xdWVyeSgiSU5TRVJUIElOVE8gd2FsbGV0X3RyYW5zYWN0aW9ucyhjdXN0b21lcl9pZCx0cmFuc2FjdGlvbl90eXBlLGFtb3VudCxyZWZlcmVuY2VfaWQpIFZBTFVFUygyLCdSRUZFUlJBTF9CT05VUycsMTAwMCwnUkVGRVJSQUw6OTAwMTpMMToyJykiKSwKICAgICAgZXJyb3IgPT4gZXJyb3IuY29kZSA9PT0gIjIzNTA1IgogICAgKTsKICAgIC8vIFNldmVyYWwgbGVnaXRpbWF0ZSBsZXZlbCByZXdhcmRzIHNoYXJlIHRoZSBSRUZFUlJBTF9CT05VUyB0eXBlOyB0aGUgdW5pcXVlIHJlZmVyZW5jZXMgZGlmZmVyIGJ5IGxldmVsIGFuZCByZWNpcGllbnQuCgogICAgYXdhaXQgY3JlZGl0UmVmZXJyYWxSZXdhcmRzKGNsaWVudCwgewogICAgICBkZXBvc2l0SWQ6IDkwMDEsCiAgICAgIGN1c3RvbWVySWQ6IDEsCiAgICAgIGRlcG9zaXRBbW91bnQ6ICIxMDAwMDAiCiAgICB9KTsKICAgIGNvbnN0IHJlcGVhdGVkID0gYXdhaXQgY2xpZW50LnF1ZXJ5KAogICAgICAiU0VMRUNUIGN1c3RvbWVyX2lkLGJhbGFuY2UgRlJPTSB3YWxsZXRzIE9SREVSIEJZIGN1c3RvbWVyX2lkIgogICAgKTsKICAgIGFzc2VydC5kZWVwRXF1YWwocmVwZWF0ZWQucm93cywgZmlyc3Qucm93cyk7CgogICAgYXdhaXQgY3JlZGl0UmVmZXJyYWxSZXdhcmRzKGNsaWVudCwgewogICAgICBkZXBvc2l0SWQ6IDkwMDIsCiAgICAgIGN1c3RvbWVySWQ6IDEwLAogICAgICBkZXBvc2l0QW1vdW50OiAiMTAwMDAwIgogICAgfSk7CiAgICBjb25zdCBjeWNsZVJvd3MgPSBhd2FpdCBjbGllbnQucXVlcnkoCiAgICAgICJTRUxFQ1QgY3VzdG9tZXJfaWQsYmFsYW5jZSBGUk9NIHdhbGxldHMgV0hFUkUgY3VzdG9tZXJfaWQgSU4gKDExLDEyKSBPUkRFUiBCWSBjdXN0b21lcl9pZCIKICAgICk7CiAgICBhc3NlcnQuZGVlcEVxdWFsKGN5Y2xlUm93cy5yb3dzLm1hcChyb3cgPT4gW1N0cmluZyhyb3cuY3VzdG9tZXJfaWQpLFN0cmluZyhyb3cuYmFsYW5jZSldKSwgWwogICAgICBbIjExIiwiMTAwMCJdLFsiMTIiLCIzMDAiXQogICAgXSk7CiAgICBjb25zdCBjeWNsZVJlZnMgPSBhd2FpdCBjbGllbnQucXVlcnkoCiAgICAgICJTRUxFQ1QgcmVmZXJlbmNlX2lkIEZST00gd2FsbGV0X3RyYW5zYWN0aW9ucyBXSEVSRSByZWZlcmVuY2VfaWQgTElLRSAnUkVGRVJSQUw6OTAwMjolJyBPUkRFUiBCWSByZWZlcmVuY2VfaWQiCiAgICApOwogICAgYXNzZXJ0LmVxdWFsKGN5Y2xlUmVmcy5yb3dDb3VudCwgMik7CiAgfSBmaW5hbGx5IHsKICAgIGF3YWl0IGNsaWVudC5lbmQoKTsKICB9Cn0pOwoKdGVzdCgid2l0aGRyYXdhbCByZXF1ZXN0IGFuZCByZXZpZXcgdHJhbnNhY3Rpb25zIGhvbGQsIHJlZnVuZCwgYW5kIGZpbmFsaXplIGJhbGFuY2VzIGluIFBvc3RncmVTUUwiLCB7CiAgc2tpcDogIXByb2Nlc3MuZW52LkRBVEFCQVNFX1VSTCAmJiAiREFUQUJBU0VfVVJMIGlzIHJlcXVpcmVkIGZvciBQb3N0Z3JlU1FMIGludGVncmF0aW9uIGNvdmVyYWdlIgp9LCBhc3luYyAoKSA9PiB7CiAgY29uc3QgcG9vbCA9IG5ldyBQb29sKHsgY29ubmVjdGlvblN0cmluZzogcHJvY2Vzcy5lbnYuREFUQUJBU0VfVVJMLCBtYXg6IDEgfSk7CiAgY29uc3Qgc2V0dXAgPSBhd2FpdCBwb29sLmNvbm5lY3QoKTsKICB0cnkgewogICAgYXdhaXQgc2V0dXAucXVlcnkoYAogICAgICBDUkVBVEUgVEVNUCBUQUJMRSB3YWxsZXRzICgKICAgICAgICBjdXN0b21lcl9pZCBCSUdJTlQgUFJJTUFSWSBLRVksCiAgICAgICAgYmFsYW5jZSBCSUdJTlQgTk9UIE5VTEwgREVGQVVMVCAwIENIRUNLKGJhbGFuY2UgPj0gMCksCiAgICAgICAgdXBkYXRlZF9hdCBUSU1FU1RBTVBUWiBOT1QgTlVMTCBERUZBVUxUIE5PVygpCiAgICAgICk7CiAgICAgIENSRUFURSBURU1QIFRBQkxFIHdhbGxldF93aXRoZHJhd2FscyAoCiAgICAgICAgaWQgQklHU0VSSUFMIFBSSU1BUlkgS0VZLAogICAgICAgIGN1c3RvbWVyX2lkIEJJR0lOVCBOT1QgTlVMTCwKICAgICAgICBhbW91bnQgQklHSU5UIE5PVCBOVUxMIENIRUNLKGFtb3VudCA+IDApLAogICAgICAgIGZlZV9hbW91bnQgQklHSU5UIE5PVCBOVUxMIENIRUNLKGZlZV9hbW91bnQgPj0gMCksCiAgICAgICAgaGVsZF9hbW91bnQgQklHSU5UIE5PVCBOVUxMIENIRUNLKGhlbGRfYW1vdW50ID0gYW1vdW50ICsgZmVlX2Ftb3VudCksCiAgICAgICAgcGhvbmVfbnVtYmVyIFRFWFQgTk9UIE5VTEwsCiAgICAgICAgYWNjb3VudF9uYW1lIFRFWFQgTk9UIE5VTEwsCiAgICAgICAgc3RhdHVzIFRFWFQgTk9UIE5VTEwgREVGQVVMVCAnUGVuZGluZycgQ0hFQ0soc3RhdHVzIElOICgnUGVuZGluZycsJ0NvbXBsZXRlZCcsJ1JlamVjdGVkJykpLAogICAgICAgIHJlamVjdGlvbl9yZWFzb24gVEVYVCwKICAgICAgICByZXZpZXdlZF9ieSBURVhULAogICAgICAgIGNyZWF0ZWRfYXQgVElNRVNUQU1QVFogTk9UIE5VTEwgREVGQVVMVCBOT1coKSwKICAgICAgICByZXZpZXdlZF9hdCBUSU1FU1RBTVBUWgogICAgICApOwogICAgICBDUkVBVEUgVEVNUCBUQUJMRSB3YWxsZXRfdHJhbnNhY3Rpb25zICgKICAgICAgICBpZCBCSUdTRVJJQUwgUFJJTUFSWSBLRVksCiAgICAgICAgY3VzdG9tZXJfaWQgQklHSU5UIE5PVCBOVUxMLAogICAgICAgIHRyYW5zYWN0aW9uX3R5cGUgVEVYVCBOT1QgTlVMTCBDSEVDSyh0cmFuc2FjdGlvbl90eXBlIElOICgnV0lUSERSQVdBTCcsJ1dJVEhEUkFXQUxfUkVGVU5EJykpLAogICAgICAgIGFtb3VudCBCSUdJTlQgTk9UIE5VTEwgQ0hFQ0soYW1vdW50ID4gMCksCiAgICAgICAgcmVmZXJlbmNlX2lkIFRFWFQsCiAgICAgICAgZGVzY3JpcHRpb24gVEVYVAogICAgICApOwogICAgICBJTlNFUlQgSU5UTyB3YWxsZXRzKGN1c3RvbWVyX2lkLGJhbGFuY2UpIFZBTFVFUyAoMTAxLDIwMDAwKSwoMTAyLDIwMDAwKTsKICAgIGApOwogIH0gZmluYWxseSB7CiAgICBzZXR1cC5yZWxlYXNlKCk7CiAgfQoKICB0cnkgewogICAgY29uc3QgcmVqZWN0ZWRSZXF1ZXN0ID0gYXdhaXQgY3JlYXRlV2l0aGRyYXdhbFJlcXVlc3QocG9vbCwgewogICAgICBjdXN0b21lcklkOiAxMDEsCiAgICAgIGFtb3VudDogIjUwMDAiLAogICAgICBwaG9uZU51bWJlcjogIjA5LXRlc3QiLAogICAgICBhY2NvdW50TmFtZTogIlN5bnRoZXRpYyBSZWplY3QiCiAgICB9KTsKICAgIGFzc2VydC5lcXVhbChyZWplY3RlZFJlcXVlc3QuZmVlQW1vdW50LCAiMjUwIik7CiAgICBhc3NlcnQuZXF1YWwocmVqZWN0ZWRSZXF1ZXN0LmhlbGRBbW91bnQsICI1MjUwIik7CiAgICBhc3NlcnQuZXF1YWwocmVqZWN0ZWRSZXF1ZXN0LmJhbGFuY2UsICIxNDc1MCIpOwoKICAgIGF3YWl0IHJldmlld1dpdGhkcmF3YWwocG9vbCwgewogICAgICB3aXRoZHJhd2FsSWQ6IHJlamVjdGVkUmVxdWVzdC53aXRoZHJhd2FsSWQsCiAgICAgIHN0YXR1czogIlJlamVjdGVkIiwKICAgICAgcmVqZWN0aW9uUmVhc29uOiAiU3ludGhldGljIHRlc3QgcmVqZWN0aW9uIiwKICAgICAgcmV2aWV3ZWRCeTogImNpLXRlc3QiCiAgICB9KTsKICAgIGNvbnN0IHJlZnVuZGVkID0gYXdhaXQgcG9vbC5xdWVyeSgiU0VMRUNUIGJhbGFuY2UgRlJPTSB3YWxsZXRzIFdIRVJFIGN1c3RvbWVyX2lkPTEwMSIpOwogICAgYXNzZXJ0LmVxdWFsKFN0cmluZyhyZWZ1bmRlZC5yb3dzWzBdLmJhbGFuY2UpLCAiMjAwMDAiKTsKCiAgICBjb25zdCBjb21wbGV0ZWRSZXF1ZXN0ID0gYXdhaXQgY3JlYXRlV2l0aGRyYXdhbFJlcXVlc3QocG9vbCwgewogICAgICBjdXN0b21lcklkOiAxMDIsCiAgICAgIGFtb3VudDogIjEwMDAwIiwKICAgICAgcGhvbmVOdW1iZXI6ICIwOS10ZXN0IiwKICAgICAgYWNjb3VudE5hbWU6ICJTeW50aGV0aWMgQ29tcGxldGUiCiAgICB9KTsKICAgIGFzc2VydC5lcXVhbChjb21wbGV0ZWRSZXF1ZXN0LmZlZUFtb3VudCwgIjUwMCIpOwogICAgYXNzZXJ0LmVxdWFsKGNvbXBsZXRlZFJlcXVlc3QuaGVsZEFtb3VudCwgIjEwNTAwIik7CiAgICBhc3NlcnQuZXF1YWwoY29tcGxldGVkUmVxdWVzdC5iYWxhbmNlLCAiOTUwMCIpOwoKICAgIGF3YWl0IHJldmlld1dpdGhkcmF3YWwocG9vbCwgewogICAgICB3aXRoZHJhd2FsSWQ6IGNvbXBsZXRlZFJlcXVlc3Qud2l0aGRyYXdhbElkLAogICAgICBzdGF0dXM6ICJDb21wbGV0ZWQiLAogICAgICByZXZpZXdlZEJ5OiAiY2ktdGVzdCIKICAgIH0pOwogICAgY29uc3QgZmluYWxpemVkID0gYXdhaXQgcG9vbC5xdWVyeSgiU0VMRUNUIGJhbGFuY2UgRlJPTSB3YWxsZXRzIFdIRVJFIGN1c3RvbWVyX2lkPTEwMiIpOwogICAgYXNzZXJ0LmVxdWFsKFN0cmluZyhmaW5hbGl6ZWQucm93c1swXS5iYWxhbmNlKSwgIjk1MDAiKTsKCiAgICBhd2FpdCBhc3NlcnQucmVqZWN0cygKICAgICAgcmV2aWV3V2l0aGRyYXdhbChwb29sLCB7CiAgICAgICAgd2l0aGRyYXdhbElkOiBjb21wbGV0ZWRSZXF1ZXN0LndpdGhkcmF3YWxJZCwKICAgICAgICBzdGF0dXM6ICJSZWplY3RlZCIsCiAgICAgICAgcmV2aWV3ZWRCeTogImNpLXRlc3QiCiAgICAgIH0pLAogICAgICBlcnJvciA9PiBlcnJvci5jb2RlID09PSAiV0lUSERSQVdBTF9BTFJFQURZX1JFVklFV0VEIgogICAgKTsKICAgIGNvbnN0IHR4ID0gYXdhaXQgcG9vbC5xdWVyeSgKICAgICAgIlNFTEVDVCB0cmFuc2FjdGlvbl90eXBlLGFtb3VudCBGUk9NIHdhbGxldF90cmFuc2FjdGlvbnMgT1JERVIgQlkgaWQiCiAgICApOwogICAgYXNzZXJ0LmRlZXBFcXVhbCh0eC5yb3dzLm1hcChyb3cgPT4gW3Jvdy50cmFuc2FjdGlvbl90eXBlLFN0cmluZyhyb3cuYW1vdW50KV0pLCBbCiAgICAgIFsiV0lUSERSQVdBTCIsIjUyNTAiXSwKICAgICAgWyJXSVRIRFJBV0FMX1JFRlVORCIsIjUyNTAiXSwKICAgICAgWyJXSVRIRFJBV0FMIiwiMTA1MDAiXQogICAgXSk7CiAgfSBmaW5hbGx5IHsKICAgIGF3YWl0IHBvb2wuZW5kKCk7CiAgfQp9KTsK
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { Pool } = require("pg");
+const {
+  creditReferralRewards,
+  createWithdrawalRequest,
+  reviewWithdrawal
+} = require("../wallet-finance");
+
+test("referral rewards execute against PostgreSQL, pay four levels once, and stop cycles", {
+  skip: !process.env.DATABASE_URL && "DATABASE_URL is required for PostgreSQL integration coverage"
+}, async () => {
+  const client = new (require("pg").Client)({ connectionString: process.env.DATABASE_URL });
+  await client.connect();
+  try {
+    await client.query(`
+      CREATE TEMP TABLE customers (
+        id BIGINT PRIMARY KEY,
+        referred_by_customer_id BIGINT
+      );
+      CREATE TEMP TABLE wallets (
+        customer_id BIGINT PRIMARY KEY,
+        balance BIGINT NOT NULL DEFAULT 0,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE TEMP TABLE wallet_transactions (
+        id BIGSERIAL PRIMARY KEY,
+        customer_id BIGINT NOT NULL,
+        transaction_type TEXT NOT NULL,
+        amount BIGINT NOT NULL CHECK(amount > 0),
+        reference_id TEXT,
+        description TEXT
+      );
+      CREATE UNIQUE INDEX wallet_referral_reference_unique
+        ON wallet_transactions(reference_id)
+        WHERE transaction_type='REFERRAL_BONUS' AND reference_id IS NOT NULL;
+      INSERT INTO customers(id,referred_by_customer_id) VALUES
+        (1,2),(2,3),(3,4),(4,5),(5,NULL),
+        (10,11),(11,12),(12,10);
+    `);
+
+    await creditReferralRewards(client, {
+      depositId: 9001,
+      customerId: 1,
+      depositAmount: "100000"
+    });
+    const first = await client.query(
+      "SELECT customer_id,balance FROM wallets ORDER BY customer_id"
+    );
+    assert.deepEqual(first.rows.map(row => [String(row.customer_id),String(row.balance)]), [
+      ["2","1000"],["3","300"],["4","150"],["5","50"]
+    ]);
+    const firstReferences = await client.query(
+      "SELECT transaction_type,reference_id,amount FROM wallet_transactions WHERE reference_id LIKE 'REFERRAL:9001:%' ORDER BY reference_id"
+    );
+    assert.deepEqual(firstReferences.rows.map(row => [row.transaction_type,row.reference_id,String(row.amount)]), [
+      ["REFERRAL_BONUS","REFERRAL:9001:L1:2","1000"],
+      ["REFERRAL_BONUS","REFERRAL:9001:L2:3","300"],
+      ["REFERRAL_BONUS","REFERRAL:9001:L3:4","150"],
+      ["REFERRAL_BONUS","REFERRAL:9001:L4:5","50"]
+    ]);
+    await assert.rejects(
+      client.query("INSERT INTO wallet_transactions(customer_id,transaction_type,amount,reference_id) VALUES(2,'REFERRAL_BONUS',1000,'REFERRAL:9001:L1:2')"),
+      error => error.code === "23505"
+    );
+    // Several legitimate level rewards share the REFERRAL_BONUS type; the unique references differ by level and recipient.
+
+    await creditReferralRewards(client, {
+      depositId: 9001,
+      customerId: 1,
+      depositAmount: "100000"
+    });
+    const repeated = await client.query(
+      "SELECT customer_id,balance FROM wallets ORDER BY customer_id"
+    );
+    assert.deepEqual(repeated.rows, first.rows);
+
+    await creditReferralRewards(client, {
+      depositId: 9002,
+      customerId: 10,
+      depositAmount: "100000"
+    });
+    const cycleRows = await client.query(
+      "SELECT customer_id,balance FROM wallets WHERE customer_id IN (11,12) ORDER BY customer_id"
+    );
+    assert.deepEqual(cycleRows.rows.map(row => [String(row.customer_id),String(row.balance)]), [
+      ["11","1000"],["12","300"]
+    ]);
+    const cycleRefs = await client.query(
+      "SELECT reference_id FROM wallet_transactions WHERE reference_id LIKE 'REFERRAL:9002:%' ORDER BY reference_id"
+    );
+    assert.equal(cycleRefs.rowCount, 2);
+  } finally {
+    await client.end();
+  }
+});
+
+test("withdrawal request and review transactions hold, refund, and finalize balances in PostgreSQL", {
+  skip: !process.env.DATABASE_URL && "DATABASE_URL is required for PostgreSQL integration coverage"
+}, async () => {
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+  const setup = await pool.connect();
+  try {
+    await setup.query(`
+      CREATE TEMP TABLE wallets (
+        customer_id BIGINT PRIMARY KEY,
+        balance BIGINT NOT NULL DEFAULT 0 CHECK(balance >= 0),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE TEMP TABLE wallet_withdrawals (
+        id BIGSERIAL PRIMARY KEY,
+        customer_id BIGINT NOT NULL,
+        amount BIGINT NOT NULL CHECK(amount > 0),
+        fee_amount BIGINT NOT NULL CHECK(fee_amount >= 0),
+        held_amount BIGINT NOT NULL CHECK(held_amount = amount + fee_amount),
+        phone_number TEXT NOT NULL,
+        account_name TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'Pending' CHECK(status IN ('Pending','Completed','Rejected')),
+        rejection_reason TEXT,
+        reviewed_by TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        reviewed_at TIMESTAMPTZ
+      );
+      CREATE TEMP TABLE wallet_transactions (
+        id BIGSERIAL PRIMARY KEY,
+        customer_id BIGINT NOT NULL,
+        transaction_type TEXT NOT NULL CHECK(transaction_type IN ('WITHDRAWAL','WITHDRAWAL_REFUND')),
+        amount BIGINT NOT NULL CHECK(amount > 0),
+        reference_id TEXT,
+        description TEXT
+      );
+      INSERT INTO wallets(customer_id,balance) VALUES (101,20000),(102,20000);
+    `);
+  } finally {
+    setup.release();
+  }
+
+  try {
+    const rejectedRequest = await createWithdrawalRequest(pool, {
+      customerId: 101,
+      amount: "5000",
+      phoneNumber: "09-test",
+      accountName: "Synthetic Reject"
+    });
+    assert.equal(rejectedRequest.feeAmount, "250");
+    assert.equal(rejectedRequest.heldAmount, "5250");
+    assert.equal(rejectedRequest.balance, "14750");
+
+    await reviewWithdrawal(pool, {
+      withdrawalId: rejectedRequest.withdrawalId,
+      status: "Rejected",
+      rejectionReason: "Synthetic test rejection",
+      reviewedBy: "ci-test"
+    });
+    const refunded = await pool.query("SELECT balance FROM wallets WHERE customer_id=101");
+    assert.equal(String(refunded.rows[0].balance), "20000");
+
+    const completedRequest = await createWithdrawalRequest(pool, {
+      customerId: 102,
+      amount: "10000",
+      phoneNumber: "09-test",
+      accountName: "Synthetic Complete"
+    });
+    assert.equal(completedRequest.feeAmount, "500");
+    assert.equal(completedRequest.heldAmount, "10500");
+    assert.equal(completedRequest.balance, "9500");
+
+    await reviewWithdrawal(pool, {
+      withdrawalId: completedRequest.withdrawalId,
+      status: "Completed",
+      reviewedBy: "ci-test"
+    });
+    const finalized = await pool.query("SELECT balance FROM wallets WHERE customer_id=102");
+    assert.equal(String(finalized.rows[0].balance), "9500");
+
+    await assert.rejects(
+      reviewWithdrawal(pool, {
+        withdrawalId: completedRequest.withdrawalId,
+        status: "Rejected",
+        reviewedBy: "ci-test"
+      }),
+      error => error.code === "WITHDRAWAL_ALREADY_REVIEWED"
+    );
+    const tx = await pool.query(
+      "SELECT transaction_type,amount FROM wallet_transactions ORDER BY id"
+    );
+    assert.deepEqual(tx.rows.map(row => [row.transaction_type,String(row.amount)]), [
+      ["WITHDRAWAL","5250"],
+      ["WITHDRAWAL_REFUND","5250"],
+      ["WITHDRAWAL","10500"]
+    ]);
+  } finally {
+    await pool.end();
+  }
+});

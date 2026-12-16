@@ -1,1 +1,14 @@
-LS0gRW5mb3JjZSBpZGVtcG90ZW5jeSBvbmx5IGZvciByZWZlcnJhbCByZXdhcmRzLCB3aG9zZSByZWZlcmVuY2UgZm9ybWF0IGlzCi0tIFJFRkVSUkFMOjxkZXBvc2l0LWlkPjpMPGxldmVsPjo8cmVmZXJyZXItaWQ+LiBMZWdpdGltYXRlIGxldmVscyB0aGVyZWZvcmUKLS0gaGF2ZSBkaXN0aW5jdCByZWZlcmVuY2VzIGV2ZW4gdGhvdWdoIHRoZXkgc2hhcmUgUkVGRVJSQUxfQk9OVVMgdHlwZS4KLS0gQmVmb3JlIGFwcGx5aW5nIG9uIGFuIGV4aXN0aW5nIGRhdGFiYXNlLCBjaGVjayBmb3IgZHVwbGljYXRlIHJlZmVycmFsIHJlZnM6Ci0tICAgU0VMRUNUIHJlZmVyZW5jZV9pZCwgQ09VTlQoKikKLS0gICBGUk9NIHdhbGxldF90cmFuc2FjdGlvbnMKLS0gICBXSEVSRSB0cmFuc2FjdGlvbl90eXBlPSdSRUZFUlJBTF9CT05VUycgQU5EIHJlZmVyZW5jZV9pZCBJUyBOT1QgTlVMTAotLSAgIEdST1VQIEJZIHJlZmVyZW5jZV9pZCBIQVZJTkcgQ09VTlQoKikgPiAxOwotLSBEcm9wIHRoZSBlYXJsaWVyIGJyb2FkIGluZGV4IGlmIHRoaXMgbWlncmF0aW9uIGlzIGFwcGxpZWQgb3ZlciB0aGF0IHZlcnNpb24uCkRST1AgSU5ERVggSUYgRVhJU1RTIHdhbGxldF90cmFuc2FjdGlvbnNfdHlwZV9yZWZfdW5pcXVlOwpDUkVBVEUgVU5JUVVFIElOREVYIElGIE5PVCBFWElTVFMgd2FsbGV0X3JlZmVycmFsX3JlZmVyZW5jZV91bmlxdWUKICBPTiB3YWxsZXRfdHJhbnNhY3Rpb25zIChyZWZlcmVuY2VfaWQpCiAgV0hFUkUgdHJhbnNhY3Rpb25fdHlwZSA9ICdSRUZFUlJBTF9CT05VUycgQU5EIHJlZmVyZW5jZV9pZCBJUyBOT1QgTlVMTDsK
+-- Enforce idempotency only for referral rewards, whose reference format is
+-- REFERRAL:<deposit-id>:L<level>:<referrer-id>. Legitimate levels therefore
+-- have distinct references even though they share REFERRAL_BONUS type.
+-- Before applying on an existing database, check for duplicate referral refs:
+--   SELECT reference_id, COUNT(*)
+--   FROM wallet_transactions
+--   WHERE transaction_type='REFERRAL_BONUS' AND reference_id IS NOT NULL
+--   GROUP BY reference_id HAVING COUNT(*) > 1;
+-- Drop the earlier broad index if this migration is applied over that version.
+-- This file is plain UTF-8 SQL source; do not Base64-encode repository content.
+DROP INDEX IF EXISTS wallet_transactions_type_ref_unique;
+CREATE UNIQUE INDEX IF NOT EXISTS wallet_referral_reference_unique
+  ON wallet_transactions (reference_id)
+  WHERE transaction_type = 'REFERRAL_BONUS' AND reference_id IS NOT NULL;

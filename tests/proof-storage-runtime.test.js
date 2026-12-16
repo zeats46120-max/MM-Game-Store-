@@ -1,1 +1,143 @@
-InVzZSBzdHJpY3QiOwoKY29uc3QgdGVzdCA9IHJlcXVpcmUoIm5vZGU6dGVzdCIpOwpjb25zdCBhc3NlcnQgPSByZXF1aXJlKCJub2RlOmFzc2VydC9zdHJpY3QiKTsKY29uc3Qgb3MgPSByZXF1aXJlKCJub2RlOm9zIik7CmNvbnN0IHBhdGggPSByZXF1aXJlKCJub2RlOnBhdGgiKTsKY29uc3QgeyBjcmVhdGVQcm9vZlN0b3JhZ2VSdW50aW1lIH0gPSByZXF1aXJlKCIuLi9wcm9vZi1zdG9yYWdlLXJ1bnRpbWUiKTsKCnRlc3QoInByb29mIHN0b3JhZ2UgcnVudGltZSBkZWZhdWx0cyB0byBsb2NhbCB3aXRob3V0IGxvYWRpbmcgdGhlIFMzIFNESyIsICgpID0+IHsKICBjb25zdCBydW50aW1lID0gY3JlYXRlUHJvb2ZTdG9yYWdlUnVudGltZSh7CiAgICB1cGxvYWREaXI6IHBhdGguam9pbihvcy50bXBkaXIoKSwgIm1tZ3MtcHJvb2YtcnVudGltZSIpLAogICAgZW52OiB7fQogIH0pOwogIGFzc2VydC5lcXVhbChydW50aW1lLmRyaXZlciwgImxvY2FsIik7CiAgYXNzZXJ0LmVxdWFsKHJ1bnRpbWUuc3RvcmFnZS5kcml2ZXIsICJsb2NhbCIpOwogIGFzc2VydC5kb2VzTm90VGhyb3coKCkgPT4gcnVudGltZS5jbG9zZSgpKTsKfSk7Cgp0ZXN0KCJwcm9vZiBzdG9yYWdlIHJ1bnRpbWUgcmVqZWN0cyB1bmtub3duIGRyaXZlcnMiLCAoKSA9PiB7CiAgYXNzZXJ0LnRocm93cygKICAgICgpID0+IGNyZWF0ZVByb29mU3RvcmFnZVJ1bnRpbWUoewogICAgICB1cGxvYWREaXI6IG9zLnRtcGRpcigpLAogICAgICBlbnY6IHsgUFJPT0ZfU1RPUkFHRV9EUklWRVI6ICJwdWJsaWMtdXJsIiB9CiAgICB9KSwKICAgIGVycm9yID0+IGVycm9yLmNvZGUgPT09ICJQUk9PRl9TVE9SQUdFX0NPTkZJR19JTlZBTElEIgogICk7Cn0pOwoKdGVzdCgiZXhwbGljaXQgUzMgbW9kZSBmYWlscyBjbG9zZWQgd2hlbiByZXF1aXJlZCBjcmVkZW50aWFscyBhcmUgYWJzZW50IiwgKCkgPT4gewogIGFzc2VydC50aHJvd3MoCiAgICAoKSA9PiBjcmVhdGVQcm9vZlN0b3JhZ2VSdW50aW1lKHsKICAgICAgdXBsb2FkRGlyOiBvcy50bXBkaXIoKSwKICAgICAgZW52OiB7IFBST09GX1NUT1JBR0VfRFJJVkVSOiAiczMiIH0KICAgIH0pLAogICAgZXJyb3IgPT4gZXJyb3IuY29kZSA9PT0gIlBST09GX1NUT1JBR0VfQ09ORklHX0lOVkFMSUQiCiAgKTsKfSk7Cgp0ZXN0KCJleHBsaWNpdCBTMyBtb2RlIHJlamVjdHMgbm9uLUhUVFBTIGVuZHBvaW50cyBiZWZvcmUgU0RLIGNvbnN0cnVjdGlvbiIsICgpID0+IHsKICBhc3NlcnQudGhyb3dzKAogICAgKCkgPT4gY3JlYXRlUHJvb2ZTdG9yYWdlUnVudGltZSh7CiAgICAgIHVwbG9hZERpcjogb3MudG1wZGlyKCksCiAgICAgIGVudjogewogICAgICAgIFBST09GX1NUT1JBR0VfRFJJVkVSOiAiczMiLAogICAgICAgIFBST09GX1MzX0VORFBPSU5UOiAiaHR0cDovL3IyLmV4YW1wbGUuaW52YWxpZCIsCiAgICAgICAgUFJPT0ZfUzNfUkVHSU9OOiAiYXV0byIsCiAgICAgICAgUFJPT0ZfUzNfQlVDS0VUOiAicHJpdmF0ZS1wcm9vZnMiLAogICAgICAgIFBST09GX1MzX0FDQ0VTU19LRVlfSUQ6ICJ0ZXN0LWtleSIsCiAgICAgICAgUFJPT0ZfUzNfU0VDUkVUX0FDQ0VTU19LRVk6ICJ0ZXN0LXNlY3JldCIKICAgICAgfQogICAgfSksCiAgICBlcnJvciA9PiBlcnJvci5jb2RlID09PSAiUFJPT0ZfU1RPUkFHRV9DT05GSUdfSU5WQUxJRCIKICApOwp9KTsKCnRlc3QoImV4cGxpY2l0IFMzIG1vZGUgcmVqZWN0cyBlbmRwb2ludCBwYXRocywgY3JlZGVudGlhbHMsIHF1ZXJ5IHN0cmluZ3MsIGFuZCBmcmFnbWVudHMiLCAoKSA9PiB7CiAgY29uc3QgYmFzZSA9IHsKICAgIFBST09GX1NUT1JBR0VfRFJJVkVSOiAiczMiLAogICAgUFJPT0ZfUzNfUkVHSU9OOiAiYXV0byIsCiAgICBQUk9PRl9TM19CVUNLRVQ6ICJwcml2YXRlLXByb29mcyIsCiAgICBQUk9PRl9TM19BQ0NFU1NfS0VZX0lEOiAidGVzdC1rZXkiLAogICAgUFJPT0ZfUzNfU0VDUkVUX0FDQ0VTU19LRVk6ICJ0ZXN0LXNlY3JldCIKICB9OwogIGZvciAoY29uc3QgZW5kcG9pbnQgb2YgWwogICAgImh0dHBzOi8vdXNlcjpwYXNzQHIyLmV4YW1wbGUuaW52YWxpZCIsCiAgICAiaHR0cHM6Ly9yMi5leGFtcGxlLmludmFsaWQvYmFzZS1wYXRoIiwKICAgICJodHRwczovL3IyLmV4YW1wbGUuaW52YWxpZD9yZWRpcmVjdD0xIiwKICAgICJodHRwczovL3IyLmV4YW1wbGUuaW52YWxpZCNmcmFnbWVudCIKICBdKSB7CiAgICBhc3NlcnQudGhyb3dzKAogICAgICAoKSA9PiBjcmVhdGVQcm9vZlN0b3JhZ2VSdW50aW1lKHsKICAgICAgICB1cGxvYWREaXI6IG9zLnRtcGRpcigpLAogICAgICAgIGVudjogeyAuLi5iYXNlLCBQUk9PRl9TM19FTkRQT0lOVDogZW5kcG9pbnQgfQogICAgICB9KSwKICAgICAgZXJyb3IgPT4gZXJyb3IuY29kZSA9PT0gIlBST09GX1NUT1JBR0VfQ09ORklHX0lOVkFMSUQiCiAgICApOwogIH0KfSk7CgoKdGVzdCgiZXhwbGljaXQgUjIgbW9kZSB2YWxpZGF0ZXMgQ2xvdWRmbGFyZSBlbmRwb2ludCBhbmQgY29uZmlndXJhdGlvbiB3aXRob3V0IG5ldHdvcmsgYWNjZXNzIiwgKCkgPT4gewogIGNvbnN0IHJ1bnRpbWUgPSBjcmVhdGVQcm9vZlN0b3JhZ2VSdW50aW1lKHsKICAgIHVwbG9hZERpcjogcGF0aC5qb2luKG9zLnRtcGRpcigpLCAibW1ncy1wcm9vZi1yMi1ydW50aW1lIiksCiAgICBlbnY6IHsKICAgICAgUFJPT0ZfU1RPUkFHRV9EUklWRVI6ICJyMiIsCiAgICAgIFBST09GX1IyX0VORFBPSU5UOiAiaHR0cHM6Ly8wMTIzNDU2Nzg5YWJjZGVmLnIyLmNsb3VkZmxhcmVzdG9yYWdlLmNvbSIsCiAgICAgIFBST09GX1IyX0JVQ0tFVDogInByaXZhdGUtcHJvb2ZzIiwKICAgICAgUFJPT0ZfUjJfQUNDRVNTX0tFWV9JRDogInN5bnRoZXRpYy10ZXN0LWtleSIsCiAgICAgIFBST09GX1IyX1NFQ1JFVF9BQ0NFU1NfS0VZOiAic3ludGhldGljLXRlc3Qtc2VjcmV0IgogICAgfQogIH0pOwogIGFzc2VydC5lcXVhbChydW50aW1lLmRyaXZlciwgInIyIik7CiAgYXNzZXJ0LmVxdWFsKHR5cGVvZiBydW50aW1lLnN0b3JhZ2UucHV0LCAiZnVuY3Rpb24iKTsKICBhc3NlcnQuZG9lc05vdFRocm93KCgpID0+IHJ1bnRpbWUuY2xvc2UoKSk7Cn0pOwoKdGVzdCgiUjIgbW9kZSByZWplY3RzIG1pc3NpbmcgY3JlZGVudGlhbHMgYW5kIG5vbi1DbG91ZGZsYXJlIGVuZHBvaW50cyB3aXRob3V0IHJldmVhbGluZyBjb25maWciLCAoKSA9PiB7CiAgYXNzZXJ0LnRocm93cygKICAgICgpID0+IGNyZWF0ZVByb29mU3RvcmFnZVJ1bnRpbWUoeyB1cGxvYWREaXI6IG9zLnRtcGRpcigpLCBlbnY6IHsgUFJPT0ZfU1RPUkFHRV9EUklWRVI6ICJyMiIgfSB9KSwKICAgIGVycm9yID0+IGVycm9yLmNvZGUgPT09ICJQUk9PRl9TVE9SQUdFX0NPTkZJR19JTlZBTElEIiAmJiAhZXJyb3IubWVzc2FnZS5pbmNsdWRlcygic3ludGhldGljIikKICApOwogIGFzc2VydC50aHJvd3MoCiAgICAoKSA9PiBjcmVhdGVQcm9vZlN0b3JhZ2VSdW50aW1lKHsKICAgICAgdXBsb2FkRGlyOiBvcy50bXBkaXIoKSwKICAgICAgZW52OiB7CiAgICAgICAgUFJPT0ZfU1RPUkFHRV9EUklWRVI6ICJyMiIsCiAgICAgICAgUFJPT0ZfUjJfRU5EUE9JTlQ6ICJodHRwczovL3N0b3JhZ2UuZXhhbXBsZS5pbnZhbGlkIiwKICAgICAgICBQUk9PRl9SMl9CVUNLRVQ6ICJwcml2YXRlLXByb29mcyIsCiAgICAgICAgUFJPT0ZfUjJfQUNDRVNTX0tFWV9JRDogInN5bnRoZXRpYy10ZXN0LWtleSIsCiAgICAgICAgUFJPT0ZfUjJfU0VDUkVUX0FDQ0VTU19LRVk6ICJzeW50aGV0aWMtdGVzdC1zZWNyZXQiCiAgICAgIH0KICAgIH0pLAogICAgZXJyb3IgPT4gZXJyb3IuY29kZSA9PT0gIlBST09GX1NUT1JBR0VfQ09ORklHX0lOVkFMSUQiICYmICFlcnJvci5tZXNzYWdlLmluY2x1ZGVzKCJzeW50aGV0aWMiKQogICk7Cn0pOwo=
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { createProofStorageRuntime } = require("../proof-storage-runtime");
+
+test("proof storage runtime defaults to local without loading the S3 SDK", () => {
+  const runtime = createProofStorageRuntime({
+    uploadDir: path.join(os.tmpdir(), "mmgs-proof-runtime"),
+    env: {}
+  });
+  assert.equal(runtime.driver, "local");
+  assert.equal(runtime.storage.driver, "local");
+  assert.doesNotThrow(() => runtime.close());
+});
+
+test("proof storage runtime rejects unknown drivers", () => {
+  assert.throws(
+    () => createProofStorageRuntime({
+      uploadDir: os.tmpdir(),
+      env: { PROOF_STORAGE_DRIVER: "public-url" }
+    }),
+    error => error.code === "PROOF_STORAGE_CONFIG_INVALID"
+  );
+});
+
+test("explicit S3 mode fails closed when required credentials are absent", () => {
+  assert.throws(
+    () => createProofStorageRuntime({
+      uploadDir: os.tmpdir(),
+      env: { PROOF_STORAGE_DRIVER: "s3" }
+    }),
+    error => error.code === "PROOF_STORAGE_CONFIG_INVALID"
+  );
+});
+
+test("explicit S3 mode rejects non-HTTPS endpoints before SDK construction", () => {
+  assert.throws(
+    () => createProofStorageRuntime({
+      uploadDir: os.tmpdir(),
+      env: {
+        PROOF_STORAGE_DRIVER: "s3",
+        PROOF_S3_ENDPOINT: "http://r2.example.invalid",
+        PROOF_S3_REGION: "auto",
+        PROOF_S3_BUCKET: "private-proofs",
+        PROOF_S3_ACCESS_KEY_ID: "test-key",
+        PROOF_S3_SECRET_ACCESS_KEY: "test-secret"
+      }
+    }),
+    error => error.code === "PROOF_STORAGE_CONFIG_INVALID"
+  );
+});
+
+test("explicit S3 mode rejects endpoint paths, credentials, query strings, and fragments", () => {
+  const base = {
+    PROOF_STORAGE_DRIVER: "s3",
+    PROOF_S3_REGION: "auto",
+    PROOF_S3_BUCKET: "private-proofs",
+    PROOF_S3_ACCESS_KEY_ID: "test-key",
+    PROOF_S3_SECRET_ACCESS_KEY: "test-secret"
+  };
+  for (const endpoint of [
+    "https://user:pass@r2.example.invalid",
+    "https://r2.example.invalid/base-path",
+    "https://r2.example.invalid?redirect=1",
+    "https://r2.example.invalid#fragment"
+  ]) {
+    assert.throws(
+      () => createProofStorageRuntime({
+        uploadDir: os.tmpdir(),
+        env: { ...base, PROOF_S3_ENDPOINT: endpoint }
+      }),
+      error => error.code === "PROOF_STORAGE_CONFIG_INVALID"
+    );
+  }
+});
+
+
+test("explicit R2 mode validates Cloudflare endpoint and configuration without network access", () => {
+  const runtime = createProofStorageRuntime({
+    uploadDir: path.join(os.tmpdir(), "mmgs-proof-r2-runtime"),
+    env: {
+      PROOF_STORAGE_DRIVER: "r2",
+      PROOF_R2_ENDPOINT: "https://0123456789abcdef.r2.cloudflarestorage.com",
+      PROOF_R2_BUCKET: "private-proofs",
+      PROOF_R2_ACCESS_KEY_ID: "synthetic-test-key",
+      PROOF_R2_SECRET_ACCESS_KEY: "synthetic-test-secret"
+    }
+  });
+  assert.equal(runtime.driver, "r2");
+  assert.equal(typeof runtime.storage.put, "function");
+  assert.doesNotThrow(() => runtime.close());
+});
+
+test("R2 mode rejects missing credentials and non-Cloudflare endpoints without revealing config", () => {
+  assert.throws(
+    () => createProofStorageRuntime({ uploadDir: os.tmpdir(), env: { PROOF_STORAGE_DRIVER: "r2" } }),
+    error => error.code === "PROOF_STORAGE_CONFIG_INVALID" && !error.message.includes("synthetic")
+  );
+  assert.throws(
+    () => createProofStorageRuntime({
+      uploadDir: os.tmpdir(),
+      env: {
+        PROOF_STORAGE_DRIVER: "r2",
+        PROOF_R2_ENDPOINT: "https://storage.example.invalid",
+        PROOF_R2_BUCKET: "private-proofs",
+        PROOF_R2_ACCESS_KEY_ID: "synthetic-test-key",
+        PROOF_R2_SECRET_ACCESS_KEY: "synthetic-test-secret"
+      }
+    }),
+    error => error.code === "PROOF_STORAGE_CONFIG_INVALID" && !error.message.includes("synthetic")
+  );
+});
+
+
+test("storage example, migration, and documentation are readable UTF-8 source files", () => {
+  const project = path.join(__dirname, "..");
+  function readUtf8(file) {
+    const bytes = fs.readFileSync(path.join(project, file));
+    const text = bytes.toString("utf8");
+    assert.deepEqual(Buffer.from(text, "utf8"), bytes, `${file} must round-trip as UTF-8`);
+    assert.doesNotMatch(text, /^[A-Za-z0-9+/]{80,}={0,2}$/m, `${file} must not contain Base64-encoded whole-file text`);
+    return text;
+  }
+
+  const migration = readUtf8("migrations/0004_wallet_transaction_reference_unique.sql");
+  assert.match(migration, /^-- Enforce idempotency/m);
+  assert.match(migration, /^DROP INDEX IF EXISTS wallet_transactions_type_ref_unique;$/m);
+  assert.match(migration, /^CREATE UNIQUE INDEX IF NOT EXISTS wallet_referral_reference_unique$/m);
+
+  const envExample = readUtf8(".env.example");
+  const entries = envExample.split(/\r?\n/).filter(line => line.trim() && !line.trim().startsWith("#"));
+  assert.ok(entries.length > 0);
+  assert.ok(entries.every(line => /^[A-Z][A-Z0-9_]*=.*$/.test(line)), "example environment entries must be readable KEY=VALUE lines");
+  assert.ok(entries.includes("PROOF_STORAGE_DRIVER=local"));
+
+  const docs = readUtf8("docs/proof-storage-configuration.md");
+  assert.match(docs, /^# Proof storage configuration/m);
+  assert.match(docs, /^## Cloudflare R2/m);
+});
