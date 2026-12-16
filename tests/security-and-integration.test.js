@@ -333,49 +333,138 @@ test("comprehensive security, session, referral, concurrency, and business-rule 
     assert.equal(bal, rOk[0].data.status === "Rejected" ? "10500" : "0");
   });
 
-  await t.test("customer and admin withdrawal APIs paginate on the server with stable ordering and page clamping", async () => {
-    const pre = await initCsrf(srv.base, "10.9.5.1");
-    const reg = await req(srv.base, "/api/customer/register", {
-      method: "POST", cookie: pre.cookie, csrf: pre.csrf, ip: "10.9.5.1",
-      body: { username: "page_cust", email: "page@example.invalid", password: "Password123!" }
+  await t.test("customer and admin withdrawal APIs enforce pagination contract, equal created_at tie-breaking, clamping, and role isolation", async () => {
+    // Unauthenticated callers must be rejected on both withdrawal endpoints.
+    const unauthCust = await req(srv.base, "/api/customer/wallet/withdrawals?page=1&limit=2", { ip: "10.9.5.1" });
+    const unauthAdmin = await req(srv.base, "/api/admin/wallet/withdrawals?page=1&limit=2", { ip: "10.9.5.1" });
+    assert.equal(unauthCust.res.status, 401);
+    assert.equal(unauthAdmin.res.status, 401);
+
+    // Register two separate customers to verify tenant + role isolation.
+    const preA = await initCsrf(srv.base, "10.9.5.2");
+    const regA = await req(srv.base, "/api/customer/register", {
+      method: "POST", cookie: preA.cookie, csrf: preA.csrf, ip: "10.9.5.2",
+      body: { username: "page_cust_a", email: "page-a@example.invalid", password: "Password123!" }
     });
-    assert.equal(reg.res.status, 200);
-    const cookie = extractSid(reg.res), csrf = reg.data.csrfToken;
-    const me = await req(srv.base, "/api/customer/me", { cookie, ip: "10.9.5.1" });
-    await pool.query("INSERT INTO wallets(customer_id,balance) VALUES($1,20000) ON CONFLICT(customer_id) DO UPDATE SET balance=20000", [me.data.customer.id]);
-    const createdIds = [];
-    for (let i=0;i<3;i++) {
+    assert.equal(regA.res.status, 200);
+    const cookieA = extractSid(regA.res), csrfA = regA.data.csrfToken;
+    const meA = await req(srv.base, "/api/customer/me", { cookie: cookieA, ip: "10.9.5.2" });
+    const custAId = meA.data.customer.id;
+
+    const preB = await initCsrf(srv.base, "10.9.5.3");
+    const regB = await req(srv.base, "/api/customer/register", {
+      method: "POST", cookie: preB.cookie, csrf: preB.csrf, ip: "10.9.5.3",
+      body: { username: "page_cust_b", email: "page-b@example.invalid", password: "Password123!" }
+    });
+    assert.equal(regB.res.status, 200);
+    const cookieB = extractSid(regB.res), csrfB = regB.data.csrfToken;
+    const meB = await req(srv.base, "/api/customer/me", { cookie: cookieB, ip: "10.9.5.3" });
+    const custBId = meB.data.customer.id;
+
+    // Cross-role isolation: customer cannot read admin queue, admin cannot read customer endpoint.
+    const custHitsAdmin = await req(srv.base, "/api/admin/wallet/withdrawals?page=1&limit=2", { cookie: cookieA, ip: "10.9.5.4" });
+    const adminHitsCust = await req(srv.base, "/api/customer/wallet/withdrawals?page=1&limit=2", { cookie: adminSess.cookie, ip: "10.9.5.4" });
+    assert.ok([401, 403].includes(custHitsAdmin.res.status));
+    assert.ok([401, 403].includes(adminHitsCust.res.status));
+
+    await pool.query("INSERT INTO wallets(customer_id,balance) VALUES($1,40000),($2,20000) ON CONFLICT(customer_id) DO UPDATE SET balance=EXCLUDED.balance", [custAId, custBId]);
+
+    const idsA = [];
+    for (let i = 0; i < 5; i++) {
       const created = await req(srv.base, "/api/customer/wallet/withdrawals", {
-        method: "POST", cookie, csrf, ip: `10.9.5.${i+10}`,
-        body: { amount: "5000", phone_number: "09123456789", account_name: `Page ${i}` }
+        method: "POST", cookie: cookieA, csrf: csrfA, ip: `10.9.5.${10 + i}`,
+        body: { amount: "5000", phone_number: "09123456789", account_name: `Page A ${i}` }
       });
       assert.equal(created.res.status, 201);
-      createdIds.push(created.data.withdrawalId);
+      idsA.push(Number(created.data.withdrawalId));
+    }
+    const idsB = [];
+    for (let i = 0; i < 2; i++) {
+      const created = await req(srv.base, "/api/customer/wallet/withdrawals", {
+        method: "POST", cookie: cookieB, csrf: csrfB, ip: `10.9.5.${20 + i}`,
+        body: { amount: "5000", phone_number: "09987654321", account_name: `Page B ${i}` }
+      });
+      assert.equal(created.res.status, 201);
+      idsB.push(Number(created.data.withdrawalId));
     }
 
-    const customerPage1 = await req(srv.base, "/api/customer/wallet/withdrawals?page=1&limit=2", { cookie, ip: "10.9.5.20" });
-    const customerPage2 = await req(srv.base, "/api/customer/wallet/withdrawals?page=2&limit=2", { cookie, ip: "10.9.5.20" });
-    const customerClamped = await req(srv.base, "/api/customer/wallet/withdrawals?page=999&limit=2", { cookie, ip: "10.9.5.20" });
-    assert.equal(customerPage1.data.total, 3);
-    assert.equal(customerPage1.data.page, 1);
-    assert.equal(customerPage1.data.totalPages, 2);
-    assert.equal(customerPage1.data.items.length, 2);
-    assert.equal(customerPage2.data.items.length, 1);
-    assert.equal(customerClamped.data.page, 2);
-    assert.equal(customerClamped.res.headers.get("cache-control"), "no-store");
-    const expectedCustomerOrder = await pool.query("SELECT id FROM wallet_withdrawals WHERE customer_id=$1 ORDER BY created_at DESC,id DESC",[me.data.customer.id]);
-    assert.deepEqual([...customerPage1.data.items,...customerPage2.data.items].map(x=>Number(x.id)), expectedCustomerOrder.rows.map(x=>Number(x.id)));
-    assert.deepEqual(expectedCustomerOrder.rows.map(x=>Number(x.id)), createdIds.map(Number).slice().reverse());
+    // Force identical created_at timestamps on 3 of Customer A's rows and both of Customer B's rows
+    // to prove deterministic id DESC tie-breaking across page boundaries.
+    const tiedTimestamp = "2026-12-01T12:00:00.000Z";
+    await pool.query(
+      "UPDATE wallet_withdrawals SET created_at = $1 WHERE id = ANY($2::bigint[])",
+      [tiedTimestamp, [idsA[1], idsA[2], idsA[3], idsB[0], idsB[1]]]
+    );
+    await pool.query("UPDATE wallet_withdrawals SET created_at = '2026-12-02T12:00:00.000Z' WHERE id = $1", [idsA[4]]);
+    await pool.query("UPDATE wallet_withdrawals SET created_at = '2026-11-30T12:00:00.000Z' WHERE id = $1", [idsA[0]]);
 
-    const adminPage1 = await req(srv.base, "/api/admin/wallet/withdrawals?page=1&limit=2", { cookie: adminSess.cookie, ip: "10.9.5.21" });
-    const adminPage2 = await req(srv.base, "/api/admin/wallet/withdrawals?page=2&limit=2", { cookie: adminSess.cookie, ip: "10.9.5.21" });
-    assert.equal(adminPage1.data.items.length, 2);
-    assert.ok(adminPage1.data.total >= 4);
-    assert.equal(adminPage1.data.totalPages, Math.ceil(adminPage1.data.total / 2));
-    assert.equal(adminPage1.data.page, 1);
-    assert.equal(adminPage2.data.page, 2);
-    assert.equal(adminPage1.res.headers.get("cache-control"), "no-store");
-    assert.notDeepEqual(adminPage1.data.items.map(x=>x.id), adminPage2.data.items.map(x=>x.id));
+    // Customer A: first, middle, and last page with limit=2.
+    const cP1 = await req(srv.base, "/api/customer/wallet/withdrawals?page=1&limit=2", { cookie: cookieA, ip: "10.9.5.30" });
+    const cP2 = await req(srv.base, "/api/customer/wallet/withdrawals?page=2&limit=2", { cookie: cookieA, ip: "10.9.5.30" });
+    const cP3 = await req(srv.base, "/api/customer/wallet/withdrawals?page=3&limit=2", { cookie: cookieA, ip: "10.9.5.30" });
+    assert.equal(cP1.res.status, 200);
+    assert.equal(cP1.res.headers.get("cache-control"), "no-store");
+    assert.equal(cP1.data.total, 5);
+    assert.equal(cP1.data.totalPages, 3);
+    assert.equal(cP1.data.limit, 2);
+    assert.equal(cP1.data.page, 1);
+    assert.equal(cP2.data.page, 2);
+    assert.equal(cP3.data.page, 3);
+    assert.deepEqual(cP1.data.items.map(x => Number(x.id)), [idsA[4], idsA[3]]);
+    assert.deepEqual(cP2.data.items.map(x => Number(x.id)), [idsA[2], idsA[1]]);
+    assert.deepEqual(cP3.data.items.map(x => Number(x.id)), [idsA[0]]);
+
+    // Customer B sees only Customer B's rows in stable id DESC order despite equal created_at.
+    const cB = await req(srv.base, "/api/customer/wallet/withdrawals?page=1&limit=10", { cookie: cookieB, ip: "10.9.5.31" });
+    assert.equal(cB.data.total, 2);
+    assert.equal(cB.data.totalPages, 1);
+    assert.deepEqual(cB.data.items.map(x => Number(x.id)), [idsB[1], idsB[0]]);
+
+    // Customer invalid page and limit clamping.
+    for (const qs of ["page=0&limit=2", "page=-5&limit=2", "page=abc&limit=2"]) {
+      const r = await req(srv.base, `/api/customer/wallet/withdrawals?${qs}`, { cookie: cookieA, ip: "10.9.5.32" });
+      assert.equal(r.data.page, 1, `expected ${qs} to clamp to page 1`);
+    }
+    const cHighPage = await req(srv.base, "/api/customer/wallet/withdrawals?page=999&limit=2", { cookie: cookieA, ip: "10.9.5.32" });
+    assert.equal(cHighPage.data.page, 3);
+    assert.deepEqual(cHighPage.data.items.map(x => Number(x.id)), [idsA[0]]);
+    const cMaxLimit = await req(srv.base, "/api/customer/wallet/withdrawals?page=1&limit=500", { cookie: cookieA, ip: "10.9.5.32" });
+    assert.equal(cMaxLimit.data.limit, 100);
+    for (const qs of ["page=1&limit=0", "page=1&limit=-3", "page=1&limit=abc"]) {
+      const r = await req(srv.base, `/api/customer/wallet/withdrawals?${qs}`, { cookie: cookieA, ip: "10.9.5.32" });
+      assert.equal(r.data.limit, 10, `expected ${qs} to fall back to default limit 10`);
+    }
+
+    // Admin pagination: walk first through last page with limit=2 and compare against exact SQL order.
+    const expectedAdmin = await pool.query(
+      `SELECT id FROM wallet_withdrawals
+       ORDER BY CASE WHEN status='Pending' THEN 0 ELSE 1 END, created_at DESC, id DESC`
+    );
+    const expectedAdminIds = expectedAdmin.rows.map(r => Number(r.id));
+    const expectedAdminTotal = expectedAdminIds.length;
+    const expectedAdminPages = Math.ceil(expectedAdminTotal / 2);
+    const collectedAdminIds = [];
+    for (let page = 1; page <= expectedAdminPages; page++) {
+      const aPage = await req(srv.base, `/api/admin/wallet/withdrawals?page=${page}&limit=2`, { cookie: adminSess.cookie, ip: "10.9.5.33" });
+      assert.equal(aPage.res.status, 200);
+      assert.equal(aPage.res.headers.get("cache-control"), "no-store");
+      assert.equal(aPage.data.total, expectedAdminTotal);
+      assert.equal(aPage.data.totalPages, expectedAdminPages);
+      assert.equal(aPage.data.page, page);
+      assert.equal(aPage.data.limit, 2);
+      collectedAdminIds.push(...aPage.data.items.map(x => Number(x.id)));
+    }
+    assert.deepEqual(collectedAdminIds, expectedAdminIds);
+
+    // Admin invalid page and limit clamping.
+    const aNegPage = await req(srv.base, "/api/admin/wallet/withdrawals?page=-2&limit=2", { cookie: adminSess.cookie, ip: "10.9.5.34" });
+    assert.equal(aNegPage.data.page, 1);
+    const aHighPage = await req(srv.base, "/api/admin/wallet/withdrawals?page=9999&limit=2", { cookie: adminSess.cookie, ip: "10.9.5.34" });
+    assert.equal(aHighPage.data.page, expectedAdminPages);
+    const aMaxLimit = await req(srv.base, "/api/admin/wallet/withdrawals?page=1&limit=999", { cookie: adminSess.cookie, ip: "10.9.5.34" });
+    assert.equal(aMaxLimit.data.limit, 100);
+    const aBadLimit = await req(srv.base, "/api/admin/wallet/withdrawals?page=1&limit=0", { cookie: adminSess.cookie, ip: "10.9.5.34" });
+    assert.equal(aBadLimit.data.limit, 10);
   });
 
   await t.test("referral-only idempotency permits four legitimate levels and blocks only a repeated referral reference", async () => {
