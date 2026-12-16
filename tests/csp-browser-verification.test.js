@@ -46,11 +46,13 @@ function getFreePort() {
 }
 
 const CHROMIUM = findChromium();
+const REQUIRE_CHROMIUM = process.env.REQUIRE_CHROMIUM === "1";
 
 test("browser-level CSP Report-Only verification: admin salesChart CSSOM height and customer page emit zero violations under style-src-attr 'none'", {
   skip: (!process.env.DATABASE_URL && "DATABASE_URL is required") ||
-        (!CHROMIUM && "Chromium binary is not installed in this environment")
+        (!CHROMIUM && !REQUIRE_CHROMIUM && "Chromium binary is not installed in this environment")
 }, async () => {
+  assert.ok(CHROMIUM, "Chromium is required when REQUIRE_CHROMIUM=1");
   const port = await getFreePort();
   const debugPort = await getFreePort();
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "mmgs-csp-browser-"));
@@ -113,6 +115,7 @@ test("browser-level CSP Report-Only verification: admin salesChart CSSOM height 
       "--headless=new",
       "--no-sandbox",
       "--disable-gpu",
+      "--disable-dev-shm-usage",
       "--no-first-run",
       "--no-default-browser-check",
       `--remote-debugging-port=${debugPort}`,
