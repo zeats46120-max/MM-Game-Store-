@@ -385,7 +385,7 @@ test("supplier adapters fail closed when mode is missing or invalid, even with c
   assert.equal(createHexzAdapter({
     env: { ...hexzLiveCredentials, HEXZ_MODE: "sandbox" },
     fetchImpl
-  }).getMode(), "sandbox");
+  }).getMode(), "mock", "A live Hexz key must fail closed when Sandbox is selected");
   assert.equal(createHexzAdapter({
     env: { ...hexzLiveCredentials, HEXZ_MODE: "live" },
     fetchImpl
