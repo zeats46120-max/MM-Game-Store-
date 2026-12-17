@@ -24,7 +24,7 @@ This document describes the modular supplier adapter architecture for **PacketUP
 
 ### 1. PacketUP HUB (`PACKETUP`)
 - **Account & Access Unlock**: Create reseller account at `https://packetuphub.com`. Official API docs state API access unlocks after total deposits reach **$50 USD** (otherwise endpoints return `403 api_locked`).
-- **Required API Key Scopes**: `catalog:read`, `balance:read`, `orders:write`, `orders:read`, `webhooks:write`.
+- **Required API Key Scopes (capability-dependent)**: `catalog:read`, `balance:read`, `orders:read`; `orders:write` is required for player validation and order submission, while `webhooks:write` is required to manage webhook registration. The currently provisioned key has read-only scopes (`balance:read`, `catalog:read`, `orders:read`), so player validation, order submission, and webhook management must remain unavailable until separately approved scopes are issued.
 - **Environment Secrets Needed**:
   - `PACKETUP_API_KEY` (`kh_…`)
   - `PACKETUP_API_SECRET` (`sk_…`)
@@ -35,7 +35,7 @@ This document describes the modular supplier adapter architecture for **PacketUP
 
 ### 2. Hexz Distribution (`HEXZ`)
 - **Account & Access Approval**: Submit distributor access request at `https://hexzdistribution.com/en/api` (free account, no monthly fee). Approval unlocks portal documentation and API keys.
-- **Sandbox Key**: Create an `hxd_test_…` key inside the Hexz Portal. Test keys simulate balance and production responses with zero charges (`HEXZ_MODE=sandbox` is auto-detected for `hxd_test_` keys).
+- **Sandbox Key**: Create an `hxd_test_…` key inside the Hexz Portal. A provider-issued `hxd_test_…` key is intrinsically Sandbox-only and can never select Live, even if `HEXZ_MODE` is unset or set to `live`. For non-test keys, only an explicit `HEXZ_MODE=sandbox` or `HEXZ_MODE=live` selects those modes; missing or invalid mode defaults to Mock.
 - **Environment Secrets Needed**:
   - `HEXZ_API_KEY` (`hxd_test_…` for Sandbox, `hxd_live_…` for Live)
   - `HEXZ_API_SECRET` (HMAC signing secret from Hexz Portal; verify exact HMAC header names in the portal docs upon approval)
