@@ -15,6 +15,19 @@ function getAdapterMode(adapter) {
   return "";
 }
 
+function assertSupplierOrderSubmissionAllowed(adapter) {
+  const mode = getAdapterMode(adapter);
+  if (ALLOWED_NON_LIVE_SUPPLIER_MODES.has(mode)) return mode;
+  const runtime = typeof adapter?.getRuntimeInfo === "function" ? adapter.getRuntimeInfo() : null;
+  if (mode === "live" && runtime?.liveOrdersEnabled === true) return mode;
+  const err = new SupplierError(
+    "Supplier order submission is disabled unless Mock/Sandbox mode is active or Live orders are explicitly enabled.",
+    { code: "LIVE_ORDERS_DISABLED", status: 409, retryable: false }
+  );
+  err.statusCode = 409;
+  throw err;
+}
+
 function assertMockOrSandboxSupplierMode(adapter, operation = "supplier operation") {
   const mode = getAdapterMode(adapter);
   if (!ALLOWED_NON_LIVE_SUPPLIER_MODES.has(mode)) {
@@ -270,6 +283,9 @@ async function submitOrderToSupplier({
       e.statusCode = 422;
       throw e;
     }
+
+    // Reject disabled Live orders before an attempt row is created.
+    assertSupplierOrderSubmissionAllowed(adapter);
 
     const idempotencyKey = buildOrderAttemptIdempotencyKey(orderId, next.attempt_number, selectedSupplier.provider_code);
     const inserted = await client.query(
@@ -611,6 +627,7 @@ async function processSupplierWebhook({
 
 module.exports = {
   assertMockOrSandboxSupplierMode,
+  assertSupplierOrderSubmissionAllowed,
   ensureSupplierWebhookSchema,
   buildOrderAttemptIdempotencyKey,
   syncSupplierCatalog,
