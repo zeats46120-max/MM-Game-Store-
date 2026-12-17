@@ -89,7 +89,7 @@ test("Live supplier order is rejected before attempt insert and adapter submissi
     err => err.code === "LIVE_ORDERS_DISABLED" && err.statusCode === 409
   );
 
-  assert.equal(statements.some(sql => /INSERT\\s+INTO\\s+supplier_orders/i.test(sql)), false);
+  assert.equal(statements.some(sql => /INSERT\s+INTO\s+supplier_orders/i.test(sql)), false);
   assert.equal(submitted, 0);
   assert.ok(statements.some(sql => sql === "ROLLBACK"));
 });
