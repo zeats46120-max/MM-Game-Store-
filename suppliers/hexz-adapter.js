@@ -39,6 +39,11 @@ function buildHexzSigningString({ timestamp, nonce, method, pathWithQuery, rawBo
 }
 
 function signHexzRequest({ apiKey, apiSecret = "", timestamp, nonce, method, pathWithQuery, rawBody = "", idempotencyKey = "" }) {
+  if (!String(apiSecret || "").trim()) {
+    throw new SupplierError("Hexz API secret is required for authenticated requests", {
+      code: "HEXZ_API_SECRET_REQUIRED", status: 503, provider: PROVIDER_CODE
+    });
+  }
   const headers = {
     Authorization: `Bearer ${String(apiKey)}`
   };
@@ -137,10 +142,14 @@ function createHexzAdapter({
   // A provider-issued test key is intrinsically sandbox-only; it can never select Live.
   if (hasApiKey && isTestKey) {
     mode = "sandbox";
+  } else if (hasApiKey && apiKey.startsWith("hxd_live_") && configuredMode === "live") {
+    mode = "live";
+  } else if (hasApiKey && apiKey.startsWith("hxd_live_")) {
+    mode = "mock";
   } else if (hasApiKey && configuredMode === "sandbox") {
     mode = "sandbox";
   } else if (hasApiKey && configuredMode === "live") {
-    mode = "live";
+    mode = "mock";
   }
 
   const baseUrl = mode === "mock"
