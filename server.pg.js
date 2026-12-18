@@ -17,12 +17,22 @@ const { isProofRetentionCleanupEnabled }=require("./proof-retention-config");
 const { registerPrivateProofRoutes }=require("./proof-routes");
 const { createWalletDepositUploadHandler }=require("./proof-upload-handler");
 const { calculateWithdrawal, createWithdrawalRequest, reviewWithdrawal, creditReferralRewards, ensureReferralReferenceUniqueIndex }=require("./wallet-finance");
+const { createSupplierRegistry }=require("./suppliers/registry");
+const {
+  assertMockOrSandboxSupplierMode,
+  ensureSupplierWebhookSchema,
+  syncSupplierCatalog,
+  submitOrderToSupplier,
+  pollSupplierAttemptStatus,
+  processSupplierWebhook
+}=require("./suppliers/service");
 
 if(!process.env.DATABASE_URL||!process.env.SESSION_SECRET){
   throw new Error("DATABASE_URL or SESSION_SECRET missing in .env");
 }
 
 const app=express();
+const supplierRegistry=createSupplierRegistry({env:process.env});
 const { registerHealthRoute }=require("./health-endpoint");
 registerHealthRoute(app);
 app.set("trust proxy",1);
@@ -57,6 +67,39 @@ app.use(helmet({
     }
   }:false
 }));
+// Supplier webhooks use HMAC-SHA256 signature verification on the raw JSON body
+// and are intentionally registered before express.json() and the browser CSRF guard.
+const supplierWebhookLimiter=rateLimit({windowMs:60*1000,max:120,standardHeaders:true,legacyHeaders:false});
+app.post(
+  "/api/webhooks/suppliers/:providerCode",
+  supplierWebhookLimiter,
+  express.raw({type:"application/json",limit:"64kb"}),
+  async(q,s)=>{
+    try{
+      const result=await processSupplierWebhook({
+        pool,
+        registry:supplierRegistry,
+        providerCode:q.params.providerCode,
+        rawBody:q.body,
+        headers:q.headers,
+        transitionSupplierAttempt
+      });
+      if(!result.ok){
+        return s.status(result.statusCode||401).json({error:result.error||"Webhook rejected"});
+      }
+      return s.status(result.statusCode||200).json({
+        ok:true,
+        duplicate:Boolean(result.duplicate),
+        matched:Boolean(result.matched),
+        appliedStatus:result.appliedStatus||null
+      });
+    }catch(e){
+      console.error("Supplier webhook processing error:",e.message);
+      return s.status(500).json({error:"Webhook processing failed"});
+    }
+  }
+);
+
 app.use(express.json({type:["application/csp-report","application/reports+json"],limit:"8kb"}));
 app.use(express.json());
 app.use(express.urlencoded({extended:true}));
@@ -309,7 +352,9 @@ async function transitionSupplierAttempt(client,{orderId,attemptId,nextStatus,su
 
   return {
     attempt:updated.rows[0],
-    order_status:nextStatus==="Completed"?"Completed":order.status
+    order_status:nextStatus==="Completed"
+      ?"Completed"
+      :(["Submitted","Processing"].includes(nextStatus)?"Processing":order.status)
   };
 }
 
@@ -3087,11 +3132,154 @@ app.get("/api/admin/suppliers",admin,async(q,s)=>{
       FROM supplier_providers
       ORDER BY id
     `);
+    const suppliers=r.rows.map(row=>{
+      const adapter=supplierRegistry.getAdapter(row.code);
+      return {
+        ...row,
+        adapter:adapter?adapter.getRuntimeInfo():null
+      };
+    });
     s.set("Cache-Control","no-store");
-    s.json({suppliers:r.rows});
+    s.json({suppliers});
   }catch(e){
     console.error("Admin suppliers load failed:",e);
     s.status(500).json({error:"Supplier စာရင်းဖတ်မရပါ။"});
+  }
+});
+
+// Admin: supplier adapter runtime status (non-secret metadata only)
+app.get("/api/admin/suppliers/:id/runtime",admin,async(q,s)=>{
+  try{
+    const id=Number(q.params.id);
+    if(!Number.isSafeInteger(id)||id<1)return s.status(400).json({error:"Invalid supplier ID"});
+    const provider=await pool.query("SELECT id,code,name,enabled FROM supplier_providers WHERE id=$1",[id]);
+    if(!provider.rowCount)return s.status(404).json({error:"Supplier မတွေ့ပါ။"});
+    const adapter=supplierRegistry.getAdapter(provider.rows[0].code);
+    s.set("Cache-Control","no-store");
+    return s.json({
+      ok:true,
+      supplier:provider.rows[0],
+      adapter:adapter?adapter.getRuntimeInfo():null
+    });
+  }catch(e){
+    console.error("Supplier runtime status error:",e.message);
+    return s.status(500).json({error:"Supplier runtime status load failed"});
+  }
+});
+
+// Admin: supplier balance check via adapter (Mock/Sandbox only)
+app.get("/api/admin/suppliers/:id/balance",admin,async(q,s)=>{
+  try{
+    const id=Number(q.params.id);
+    if(!Number.isSafeInteger(id)||id<1)return s.status(400).json({error:"Invalid supplier ID"});
+    const provider=await pool.query("SELECT id,code,name FROM supplier_providers WHERE id=$1",[id]);
+    if(!provider.rowCount)return s.status(404).json({error:"Supplier မတွေ့ပါ။"});
+    const adapter=supplierRegistry.getAdapter(provider.rows[0].code);
+    if(!adapter)return s.status(422).json({error:"Supplier adapter not implemented"});
+    assertMockOrSandboxSupplierMode(adapter,"balance check");
+    const balance=await adapter.getBalance();
+    s.set("Cache-Control","no-store");
+    return s.json({ok:true,supplier:provider.rows[0],balance});
+  }catch(e){
+    const status=e.statusCode||(e.code==="SUPPLIER_TIMEOUT"?504:502);
+    return s.status(status).json({error:e.message||"Supplier balance check failed",code:e.code||"SUPPLIER_ERROR"});
+  }
+});
+
+// Admin: sync supplier product catalog via adapter (Mock/Sandbox only; preserves MM Game Store pricing formula)
+app.post("/api/admin/suppliers/:id/sync-catalog",admin,async(q,s)=>{
+  try{
+    const id=Number(q.params.id);
+    if(!Number.isSafeInteger(id)||id<1)return s.status(400).json({error:"Invalid supplier ID"});
+    const provider=await pool.query("SELECT id,code,name FROM supplier_providers WHERE id=$1",[id]);
+    if(!provider.rowCount)return s.status(404).json({error:"Supplier မတွေ့ပါ။"});
+    const adapter=supplierRegistry.getAdapter(provider.rows[0].code);
+    if(!adapter)return s.status(422).json({error:"Supplier adapter not implemented"});
+    assertMockOrSandboxSupplierMode(adapter,"catalog sync");
+    const summary=await syncSupplierCatalog({
+      pool,
+      adapter,
+      providerId:id,
+      lockSupplierPricePackages,
+      captureSupplierPriceCosts,
+      applySupplierPriceTransitions
+    });
+    s.set("Cache-Control","no-store");
+    return s.json({...summary,supplier:provider.rows[0]});
+  }catch(e){
+    const status=e.statusCode||(e.code==="SUPPLIER_TIMEOUT"?504:502);
+    return s.status(status).json({error:e.message||"Supplier catalog sync failed",code:e.code||"SUPPLIER_ERROR"});
+  }
+});
+
+// Admin: validate player ID via supplier adapter (Mock/Sandbox only)
+app.post("/api/admin/suppliers/:id/validate-player",admin,async(q,s)=>{
+  try{
+    const id=Number(q.params.id);
+    if(!Number.isSafeInteger(id)||id<1)return s.status(400).json({error:"Invalid supplier ID"});
+    const productCode=String(q.body?.productCode||q.body?.sku||q.body?.product_id||"").trim();
+    const playerId=String(q.body?.playerId||q.body?.uid||q.body?.player_id||"").trim();
+    const serverId=q.body?.serverId||q.body?.zone||q.body?.server_id||null;
+    if(!productCode||!playerId){
+      return s.status(400).json({error:"productCode နှင့် playerId လိုအပ်ပါသည်။"});
+    }
+    const provider=await pool.query("SELECT id,code,name FROM supplier_providers WHERE id=$1",[id]);
+    if(!provider.rowCount)return s.status(404).json({error:"Supplier မတွေ့ပါ။"});
+    const adapter=supplierRegistry.getAdapter(provider.rows[0].code);
+    if(!adapter)return s.status(422).json({error:"Supplier adapter not implemented"});
+    assertMockOrSandboxSupplierMode(adapter,"player validation");
+    const validation=await adapter.validatePlayer({productCode,playerId,serverId});
+    s.set("Cache-Control","no-store");
+    return s.json({ok:true,supplier:provider.rows[0],validation});
+  }catch(e){
+    const status=e.statusCode||(e.code==="SUPPLIER_TIMEOUT"?504:502);
+    return s.status(status).json({error:e.message||"Player validation failed",code:e.code||"SUPPLIER_ERROR"});
+  }
+});
+
+// Admin: submit an order attempt to the next eligible supplier (Mock/Sandbox safe; never mutates customer wallet)
+app.post("/api/admin/orders/:orderId/supplier-submit",admin,async(q,s)=>{
+  try{
+    const orderId=Number(q.params.orderId);
+    if(!Number.isSafeInteger(orderId)||orderId<1)return s.status(400).json({error:"Invalid order ID"});
+    const result=await submitOrderToSupplier({
+      pool,
+      registry:supplierRegistry,
+      orderId,
+      getNextSupplierForOrder,
+      transitionSupplierAttempt
+    });
+    s.set("Cache-Control","no-store");
+    return s.status(201).json(result);
+  }catch(e){
+    const status=e.statusCode||500;
+    return s.status(status).json({error:e.message||"Supplier order submission failed",reason:e.reason||null});
+  }
+});
+
+// Admin: poll supplier order status safely (timeout never completes an order)
+app.post("/api/admin/orders/:orderId/supplier-attempts/:attemptId/poll",admin,async(q,s)=>{
+  try{
+    const orderId=Number(q.params.orderId);
+    const attemptId=Number(q.params.attemptId);
+    if(!Number.isSafeInteger(orderId)||orderId<1||!Number.isSafeInteger(attemptId)||attemptId<1){
+      return s.status(400).json({error:"Invalid order ID or attempt ID"});
+    }
+    const result=await pollSupplierAttemptStatus({
+      pool,
+      registry:supplierRegistry,
+      orderId,
+      attemptId,
+      transitionSupplierAttempt
+    });
+    s.set("Cache-Control","no-store");
+    return s.json(result);
+  }catch(e){
+    const status=e.statusCode||500;
+    return s.status(status).json({
+      error:e.message||"Supplier status poll failed",
+      code:e.code||null
+    });
   }
 });
 
@@ -3120,9 +3308,12 @@ async function runBaseSchemaMigration(){
 }
 
 async function start(){
-  await runBaseSchemaMigration();
-  await ensureProofDeletionOutboxSchema(pool);
-  await pool.query("SELECT 1");
+  const bootstrapClient=await pool.connect();
+  try{
+    await bootstrapClient.query("SELECT pg_advisory_lock(74125, 10)");
+    await runBaseSchemaMigration();
+    await ensureProofDeletionOutboxSchema(pool);
+    await pool.query("SELECT 1");
 
 
 
@@ -3574,7 +3765,12 @@ async function start(){
     ON CONFLICT(game_id) DO NOTHING
   `);
 
+  await ensureSupplierWebhookSchema(pool);
   await ensureProofRetentionSchema(pool);
+  }finally{
+    await bootstrapClient.query("SELECT pg_advisory_unlock(74125, 10)").catch(()=>{});
+    bootstrapClient.release();
+  }
   const proofStorageRuntime=createProofStorageRuntime({
     uploadDir
   });

@@ -18,6 +18,8 @@ document.addEventListener('click', event => {
  case 'customer-detail': openCustomerDetail(Number(el.dataset.adminId)); break; case 'customer-page': changeCustomerPage(Number(el.dataset.adminStep)); break;
  case 'review-deposit': reviewWalletDeposit(Number(el.dataset.adminId),el.dataset.adminStatus); break; case 'review-withdrawal': reviewWalletWithdrawal(Number(el.dataset.adminId),el.dataset.adminStatus); break;
  case 'preview-next-supplier': previewNextSupplier(Number(el.dataset.adminId)); break; case 'reconcile-supplier-attempt': reconcileSupplierAttempt(Number(el.dataset.adminOrderId),Number(el.dataset.adminAttemptId),Number(el.dataset.adminAttemptNumber)); break;
+ case 'poll-supplier-attempt': pollSupplierAttemptStatusFromUi(Number(el.dataset.adminOrderId),Number(el.dataset.adminAttemptId),Number(el.dataset.adminAttemptNumber),el); break;
+ case 'supplier-check-balance': checkSupplierBalance(el); break; case 'supplier-sync-catalog': syncSupplierCatalogFromUi(el); break; case 'supplier-validate-player': validateSupplierPlayerFromUi(el); break;
  case 'toggle-supplier-status': toggleSupplierStatus(); break; case 'save-source-game': saveSupplierSourceGame(); break; case 'reset-source-game': resetSupplierSourceGame(); break;
  case 'edit-source-game': editSupplierSourceGame(Number(el.dataset.adminId)); break; case 'delete-source-game': deleteSupplierSourceGame(Number(el.dataset.adminId)); break;
  case 'save-source-package': saveSupplierSourcePackage(); break; case 'reset-source-package': resetSupplierSourcePackage(); break; case 'edit-source-package': editSupplierSourcePackage(Number(el.dataset.adminId)); break; case 'delete-source-package': deleteSupplierSourcePackage(Number(el.dataset.adminId)); break;
@@ -447,6 +449,77 @@ function filterOrders(status,button){
  renderAdminOrders();
 }
 
+const supplierPollFeedback=new Map();
+
+function formatSupplierModeLabel(mode){
+ const normalized=String(mode||'').toLowerCase();
+ if(normalized==='mock')return 'Mock Mode';
+ if(normalized==='sandbox')return 'Sandbox Mode';
+ if(normalized==='live')return 'Live Mode (Blocked in UI)';
+ return 'Unavailable';
+}
+
+function getSupplierStatusBadgeClass(status){
+ if(status==='Completed')return 'supplier-status-badge-completed';
+ if(status==='Failed')return 'supplier-status-badge-failed';
+ if(status==='Unknown')return 'supplier-status-badge-unknown';
+ return 'supplier-status-badge-default';
+}
+
+async function pollSupplierAttemptStatusFromUi(orderId,attemptId,attemptNumber,button){
+ if(!Number.isSafeInteger(orderId)||!Number.isSafeInteger(attemptId))return;
+ const key=`${orderId}:${attemptId}`;
+ const box=$(`supplierPollResult_${orderId}_${attemptId}`);
+ if(button){
+  button.disabled=true;
+  button.textContent='Polling...';
+ }
+ if(box){
+  box.innerHTML='<div class="supplier-action-result">Supplier status ကို စစ်ဆေးနေပါသည်...</div>';
+ }
+ try{
+  const result=await api(`/api/admin/orders/${encodeURIComponent(orderId)}/supplier-attempts/${encodeURIComponent(attemptId)}/poll`,{
+   method:'POST'
+  });
+  let tone='supplier-action-result-success';
+  let summary='';
+  if(result.timedOut){
+   tone='supplier-action-result-warning';
+   summary=`Attempt #${attemptNumber}: Timeout ဖြစ်သွားပါသည် — Status ကို Unknown/Unchanged အဖြစ် ထိန်းသိမ်းထားပြီး Completed မလုပ်ပါ။${result.warning?' ('+result.warning+')':''}`;
+  }else if(result.unchanged){
+   const currentStatus=result.attempt?.status||'Unknown';
+   tone=currentStatus==='Unknown'?'supplier-action-result-warning':'supplier-action-result';
+   summary=`Attempt #${attemptNumber}: Status မပြောင်းလဲပါ (${currentStatus})။`+(result.polledStatus?` Polled status: ${result.polledStatus} — Unknown attempt ဖြစ်၍ manual reconciliation လိုအပ်ပါသည်။`:'');
+  }else{
+   const nextStatus=result.attempt?.status||'Unknown';
+   tone=nextStatus==='Unknown'?'supplier-action-result-warning':nextStatus==='Failed'?'supplier-action-result-error':'supplier-action-result-success';
+   summary=`Attempt #${attemptNumber}: Status updated -> ${nextStatus}`+(result.order_status?` | Order: ${result.order_status}`:'');
+  }
+  const modeText=result.mode?` [${formatSupplierModeLabel(result.mode)}]`:'';
+  supplierPollFeedback.set(key,{tone,text:summary+modeText});
+  if(result.unchanged){
+   const liveBox=$(`supplierPollResult_${orderId}_${attemptId}`);
+   if(liveBox){
+    liveBox.innerHTML=`<div class="supplier-action-result ${tone}">${esc(summary+modeText)}</div>`;
+   }
+  }else{
+   await loadAll();
+  }
+ }catch(e){
+  const msg=e.message||'Supplier status poll မအောင်မြင်ပါ။';
+  supplierPollFeedback.set(key,{tone:'supplier-action-result-error',text:`Poll Error: ${msg}`});
+  const liveBox=$(`supplierPollResult_${orderId}_${attemptId}`);
+  if(liveBox){
+   liveBox.innerHTML=`<div class="supplier-action-result supplier-action-result-error">${esc('Poll Error: '+msg)}</div>`;
+  }
+ }finally{
+  if(button&&button.isConnected){
+   button.disabled=false;
+   button.textContent='Poll Status';
+  }
+ }
+}
+
 async function reconcileSupplierAttempt(orderId,attemptId,attemptNumber){
  const status=prompt(
   `Order #${orderId} — Supplier Attempt #${attemptNumber}\\n`+
@@ -536,19 +609,26 @@ function renderAdminOrders(){
    ${Array.isArray(x.supplier_attempts)&&x.supplier_attempts.length?`
     <div class="csp-inline-bg3yek">
      <b>Supplier Attempt History (${x.supplier_attempts.length})</b>
-     ${x.supplier_attempts.map(a=>`
-      <div class="supplier-attempt-card ${a.status==='Completed'?'supplier-attempt-completed':a.status==='Failed'?'supplier-attempt-failed':a.status==='Unknown'?'supplier-attempt-unknown':'supplier-attempt-default'}">
+     ${x.supplier_attempts.map(a=>{
+      const pollKey=`${Number(x.id)}:${Number(a.id)}`;
+      const pollMsg=supplierPollFeedback.get(pollKey);
+      const canPoll=!['Completed','Failed'].includes(a.status);
+      return `
+      <div class="supplier-attempt-card ${a.status==='Completed'?'supplier-attempt-completed':a.status==='Failed'?'supplier-attempt-failed':a.status==='Unknown'?'supplier-attempt-unknown':'supplier-attempt-default'}" data-attempt-id="${Number(a.id)}" data-attempt-status="${esc(a.status)}">
        <b>Attempt #${Number(a.attempt_number)||1} — ${esc(a.provider_name||'Unknown Supplier')}</b>
-       <p class="csp-inline-1ly0f0n">Status: <strong>${esc(a.status)}</strong> | Retry: ${Number(a.attempts)||0}</p>
+       <p class="csp-inline-1ly0f0n">Status: <span class="supplier-status-badge ${getSupplierStatusBadgeClass(a.status)}">${esc(a.status)}</span> | Retry: ${Number(a.attempts)||0}</p>
        ${a.supplier_order_id?`<p class="csp-inline-9ymgzx">Supplier Order ID: ${esc(a.supplier_order_id)}</p>`:''}
        ${a.last_error?`<p class="csp-inline-19qa6ka">Error: ${esc(a.last_error)}</p>`:''}
        <small>Created: ${esc(a.created_at?new Date(a.created_at).toLocaleString():'—')}<br>Updated: ${esc(a.updated_at?new Date(a.updated_at).toLocaleString():'—')}</small>
-       ${a.status==='Unknown'?`
-        <p class="csp-inline-p5eheu">သတိပြုရန် — Result မသေချာသေးပါ။ Failover / Refund မလုပ်ရပါ။</p>
-        <button type="button" data-admin-action="reconcile-supplier-attempt" data-admin-order-id="${Number(x.id)}" data-admin-attempt-id="${Number(a.id)}" data-admin-attempt-number="${Number(a.attempt_number)||1}">Reconcile Unknown Attempt</button>
-       `:''}
+       ${a.status==='Unknown'?`<p class="csp-inline-p5eheu">သတိပြုရန် (Unknown) — Timeout / Partial / Review ရလဒ် မသေချာသေးပါ။ Completed မသတ်မှတ်ပါနှင့် — Failover / Refund မလုပ်ရပါ။</p>`:''}
+       <div class="supplier-attempt-actions">
+        ${canPoll?`<button type="button" class="secondary" data-admin-action="poll-supplier-attempt" data-admin-order-id="${Number(x.id)}" data-admin-attempt-id="${Number(a.id)}" data-admin-attempt-number="${Number(a.attempt_number)||1}">Poll Status</button>`:''}
+        ${a.status==='Unknown'?`<button type="button" data-admin-action="reconcile-supplier-attempt" data-admin-order-id="${Number(x.id)}" data-admin-attempt-id="${Number(a.id)}" data-admin-attempt-number="${Number(a.attempt_number)||1}">Reconcile Unknown Attempt</button>`:''}
+       </div>
+       <div class="supplier-poll-result" id="supplierPollResult_${Number(x.id)}_${Number(a.id)}">${pollMsg?`<div class="supplier-action-result ${esc(pollMsg.tone)}">${esc(pollMsg.text)}</div>`:''}</div>
       </div>
-     `).join('')}
+     `;
+     }).join('')}
     </div>
    `:''}
    ${x.proof_file?`<p><a href="/api/orders/${x.id}/proof" target="_blank">ငွေလွှဲ Screenshot ကြည့်ရန်</a></p>`:'<small>Screenshot မတင်ထားပါ</small>'}
@@ -598,6 +678,7 @@ let adminPackages=[];
 let selectedAdminGameId=null;
 let selectedSupplierId=null;
 let currentSupplierDetail=null;
+let currentSupplierRuntime=null;
 let currentSupplierCatalog={games:[],packages:[]};
 let currentSupplierSourceCatalog={games:[],packages:[]};
 let currentSupplierPriceHistory=[];
@@ -605,8 +686,241 @@ let currentSupplierPriceHistory=[];
 function closeSupplierDetail(){
  selectedSupplierId=null;
  currentSupplierDetail=null;
+ currentSupplierRuntime=null;
  $('supplierDetail').classList.add('hidden');
  $('supplierList').classList.remove('hidden');
+}
+
+function isSupplierAdapterSafeMode(adapter){
+ if(!adapter)return false;
+ const mode=String(adapter.mode||'').toLowerCase();
+ return mode==='mock'||mode==='sandbox';
+}
+
+function getSupplierModeBadgeClass(mode){
+ const normalized=String(mode||'').toLowerCase();
+ if(normalized==='mock')return 'supplier-mode-badge-mock';
+ if(normalized==='sandbox')return 'supplier-mode-badge-sandbox';
+ if(normalized==='live')return 'supplier-mode-badge-live';
+ return 'supplier-mode-badge-unavailable';
+}
+
+function renderSupplierAdapterPanel(supplier,runtimeResult){
+ const providerCode=runtimeResult.ok&&runtimeResult.result?.adapter?.providerCode
+  ?runtimeResult.result.adapter.providerCode
+  :(supplier.code||'—');
+ const adapter=runtimeResult.ok?(runtimeResult.result?.adapter||null):null;
+ const mode=adapter?String(adapter.mode||'').toLowerCase():'unavailable';
+ const safeMode=isSupplierAdapterSafeMode(adapter);
+ const isLiveBlocked=Boolean(adapter&&mode==='live');
+ const readiness=adapter?[
+  {label:'API Key',ready:Boolean(adapter.hasApiKey)},
+  {label:'API Secret',ready:Boolean(adapter.hasApiSecret)},
+  {label:'Webhook Secret',ready:Boolean(adapter.hasWebhookSecret)},
+  {label:'Live Orders Gate',ready:false,text:adapter.liveOrdersEnabled?'Enabled on server (Blocked in UI)':'Disabled (SUPPLIER_LIVE_ORDERS_ENABLED=false)'}
+ ]:[];
+
+ return `
+  <div class="supplier-adapter-panel" id="supplierAdapterRuntimePanel" data-provider-code="${esc(providerCode)}" data-adapter-mode="${esc(mode)}">
+   <div class="supplier-adapter-header">
+    <h3>Supplier Adapter Runtime</h3>
+    <span class="supplier-mode-badge ${getSupplierModeBadgeClass(mode)}" id="supplierAdapterModeBadge">${esc(adapter?formatSupplierModeLabel(mode):'Adapter Unavailable')}</span>
+   </div>
+   ${!runtimeResult.ok?`
+    <div class="supplier-action-result supplier-action-result-error" id="supplierRuntimeError">
+     Runtime status load failed: ${esc(runtimeResult.error?.message||'Adapter runtime အခြေအနေဖတ်မရပါ။')}
+    </div>
+   `:`
+    <p><b>Provider Code:</b> <span id="supplierRuntimeProviderCode">${esc(providerCode)}</span></p>
+    <p><b>Adapter Availability:</b> <span id="supplierRuntimeAvailability">${adapter?'Available':'Not implemented for this provider'}</span></p>
+    <p><b>Runtime Mode:</b> <span id="supplierRuntimeMode">${esc(adapter?formatSupplierModeLabel(mode):'Unavailable')}</span></p>
+    ${adapter?`
+     <div class="supplier-readiness-list" id="supplierRuntimeReadiness">
+      ${readiness.map(item=>`
+       <div class="supplier-readiness-item">
+        <b>${esc(item.label)}:</b> ${esc(item.text||(item.ready?'Configured':'Not configured'))}
+       </div>
+      `).join('')}
+     </div>
+    `:''}
+    ${isLiveBlocked?`
+     <div class="supplier-action-result supplier-action-result-warning" id="supplierLiveBlockedNotice">
+      Live Mode actions are blocked in this Admin UI. Only Mock or Sandbox mode is permitted for Balance Check, Catalog Sync, and Player ID Validation.
+     </div>
+    `:''}
+   `}
+
+   <div class="supplier-adapter-section">
+    <h4>Balance Check (Manual Only)</h4>
+    <p>Page load တွင် အလိုအလျောက်မစစ်ပါ။ ခလုတ်နှိပ်မှသာ Adapter balance ကို စစ်ဆေးပါမည်။</p>
+    <div class="supplier-action-row">
+     <button type="button" class="secondary" id="supplierBalanceCheckBtn" data-admin-action="supplier-check-balance" ${safeMode?'':'disabled'}>Check Balance</button>
+    </div>
+    <div id="supplierBalanceResult"></div>
+   </div>
+
+   <div class="supplier-adapter-section">
+    <h4>Catalog Sync</h4>
+    <p>သတိပြုရန် — Catalog Sync သည် Supplier Catalog နှင့် mapped Store Package Pricing မှတ်တမ်းများကို ပြောင်းလဲစေနိုင်ပါသည်။ Supplier ကို အလိုအလျောက် Enable မလုပ်ပါ။</p>
+    <div class="supplier-action-row">
+     <button type="button" id="supplierSyncCatalogBtn" data-admin-action="supplier-sync-catalog" ${safeMode?'':'disabled'}>Sync Supplier Catalog</button>
+    </div>
+    <div id="supplierSyncResult"></div>
+   </div>
+
+   <div class="supplier-adapter-section">
+    <h4>Player ID Validation</h4>
+    <p>Player ID မှန်ကန်မှုကိုသာ စစ်ဆေးပါသည်။ Order တင်ခြင်း သို့မဟုတ် Wallet ငွေဖြတ်ခြင်း မပြုလုပ်ပါ။</p>
+    <div class="supplier-validate-grid">
+     <input id="supplierValidateProductCode" placeholder="Product Code / SKU (e.g. mlbb-86-global)" autocomplete="off" ${safeMode?'':'disabled'}>
+     <input id="supplierValidatePlayerId" placeholder="Player ID / UID" autocomplete="off" ${safeMode?'':'disabled'}>
+     <input id="supplierValidateServerId" placeholder="Server / Zone ID (Optional)" autocomplete="off" ${safeMode?'':'disabled'}>
+    </div>
+    <div class="supplier-action-row">
+     <button type="button" class="secondary" id="supplierValidatePlayerBtn" data-admin-action="supplier-validate-player" ${safeMode?'':'disabled'}>Validate Player ID</button>
+    </div>
+    <div id="supplierValidateResult"></div>
+   </div>
+  </div>
+ `;
+}
+
+async function checkSupplierBalance(button){
+ if(!selectedSupplierId||!isSupplierAdapterSafeMode(currentSupplierRuntime?.adapter))return;
+ const box=$('supplierBalanceResult');
+ if(button){
+  button.disabled=true;
+  button.textContent='Checking...';
+ }
+ if(box)box.innerHTML='<div class="supplier-action-result">Balance စစ်ဆေးနေပါသည်...</div>';
+ try{
+  const data=await api('/api/admin/suppliers/'+encodeURIComponent(selectedSupplierId)+'/balance');
+  const b=data.balance||{};
+  const modeLabel=formatSupplierModeLabel(b.mode||currentSupplierRuntime?.adapter?.mode);
+  if(box){
+   box.innerHTML=`
+    <div class="supplier-action-result supplier-action-result-success">
+     <p><b>Mode:</b> <span class="supplier-mode-badge ${getSupplierModeBadgeClass(b.mode||currentSupplierRuntime?.adapter?.mode)}">${esc(modeLabel)}</span></p>
+     <p><b>Available Balance:</b> ${esc(b.available??'0.00')} ${esc(b.currency||'USD')}</p>
+     <p><b>Held:</b> ${esc(b.held??'0.00')} ${esc(b.currency||'USD')}${b.lowBalance?' — <strong>Low Balance Warning</strong>':''}</p>
+    </div>`;
+  }
+ }catch(e){
+  if(box){
+   box.innerHTML=`<div class="supplier-action-result supplier-action-result-error">Balance Check Error: ${esc(e.message||'Balance စစ်ဆေးမရပါ။')}</div>`;
+  }
+ }finally{
+  if(button&&button.isConnected){
+   button.disabled=!isSupplierAdapterSafeMode(currentSupplierRuntime?.adapter);
+   button.textContent='Check Balance';
+  }
+ }
+}
+
+async function syncSupplierCatalogFromUi(button){
+ if(!selectedSupplierId||!isSupplierAdapterSafeMode(currentSupplierRuntime?.adapter))return;
+ const supplierName=currentSupplierDetail?.supplier?.name||'this supplier';
+ const modeLabel=formatSupplierModeLabel(currentSupplierRuntime?.adapter?.mode);
+ const warning=
+  `${supplierName} (${modeLabel}) အတွက် Catalog Sync လုပ်မှာ သေချာပါသလား?\n\n`+
+  `သတိပြုရန်: Supplier Catalog နှင့် mapped Store Package Pricing မှတ်တမ်းများ ပြောင်းလဲသွားနိုင်ပါသည်။\n`+
+  `ဤလုပ်ဆောင်ချက်သည် Supplier ကို အလိုအလျောက် Enable မလုပ်ပါ (Customer Wallet ကိုလည်း မထိခိုက်ပါ)။`;
+ if(!confirm(warning))return;
+
+ const box=$('supplierSyncResult');
+ if(button){
+  button.disabled=true;
+  button.textContent='Syncing...';
+ }
+ if(box)box.innerHTML='<div class="supplier-action-result">Supplier catalog ကို Sync လုပ်နေပါသည်...</div>';
+ try{
+  const result=await api('/api/admin/suppliers/'+encodeURIComponent(selectedSupplierId)+'/sync-catalog',{
+   method:'POST'
+  });
+  const syncedMode=formatSupplierModeLabel(result.mode||currentSupplierRuntime?.adapter?.mode);
+  const supplierId=encodeURIComponent(selectedSupplierId);
+  const [d,sourceCatalog,historyResult]=await Promise.all([
+   api('/api/admin/suppliers/'+supplierId),
+   api('/api/admin/suppliers/'+supplierId+'/catalog'),
+   api('/api/admin/suppliers/'+supplierId+'/price-history').then(r=>({ok:true,r})).catch(()=>({ok:false}))
+  ]);
+  currentSupplierDetail=d;
+  currentSupplierSourceCatalog={
+   games:Array.isArray(sourceCatalog.games)?sourceCatalog.games:[],
+   packages:Array.isArray(sourceCatalog.packages)?sourceCatalog.packages:[]
+  };
+  if(historyResult.ok&&Array.isArray(historyResult.r?.history)){
+   currentSupplierPriceHistory=historyResult.r.history;
+  }
+  renderSupplierSourceCatalog();
+  renderSupplierMappingTabs();
+  if(box){
+   box.innerHTML=`
+    <div class="supplier-action-result supplier-action-result-success">
+     <p><b>Catalog Sync Completed</b> <span class="supplier-mode-badge ${getSupplierModeBadgeClass(result.mode)}">${esc(syncedMode)}</span></p>
+     <p>Games Upserted: <b>${Number(result.gamesUpserted)||0}</b> | Packages Upserted: <b>${Number(result.packagesUpserted)||0}</b></p>
+     <p>Price Changes Recorded: <b>${Number(result.priceChangesRecorded)||0}</b> | Affected Store Packages: <b>${Number(result.affectedStorePackages)||0}</b></p>
+     <small>Supplier Status: ${d.supplier?.enabled?'Enabled':'Disabled'} (Unchanged)</small>
+    </div>`;
+  }
+ }catch(e){
+  if(box){
+   box.innerHTML=`<div class="supplier-action-result supplier-action-result-error">Catalog Sync Error: ${esc(e.message||'Catalog sync မအောင်မြင်ပါ။')}</div>`;
+  }
+ }finally{
+  if(button&&button.isConnected){
+   button.disabled=!isSupplierAdapterSafeMode(currentSupplierRuntime?.adapter);
+   button.textContent='Sync Supplier Catalog';
+  }
+ }
+}
+
+async function validateSupplierPlayerFromUi(button){
+ if(!selectedSupplierId||!isSupplierAdapterSafeMode(currentSupplierRuntime?.adapter))return;
+ const productCode=($('supplierValidateProductCode')?.value||'').trim();
+ const playerId=($('supplierValidatePlayerId')?.value||'').trim();
+ const serverId=($('supplierValidateServerId')?.value||'').trim();
+ const box=$('supplierValidateResult');
+ if(!productCode||!playerId){
+  if(box){
+   box.innerHTML='<div class="supplier-action-result supplier-action-result-warning">Product Code နှင့် Player ID နှစ်ခုလုံး ဖြည့်သွင်းပါ။</div>';
+  }
+  return;
+ }
+ if(button){
+  button.disabled=true;
+  button.textContent='Validating...';
+ }
+ if(box)box.innerHTML='<div class="supplier-action-result">Player ID ကို စစ်ဆေးနေပါသည်...</div>';
+ try{
+  const data=await api('/api/admin/suppliers/'+encodeURIComponent(selectedSupplierId)+'/validate-player',{
+   method:'POST',
+   body:JSON.stringify({productCode,playerId,serverId:serverId||null})
+  });
+  const v=data.validation||{};
+  const statusText=String(v.status||'unknown');
+  const tone=statusText==='valid'?'supplier-action-result-success':'supplier-action-result-warning';
+  const modeLabel=formatSupplierModeLabel(v.mode||currentSupplierRuntime?.adapter?.mode);
+  if(box){
+   box.innerHTML=`
+    <div class="supplier-action-result ${tone}">
+     <p><b>Validation Status:</b> ${esc(statusText)} <span class="supplier-mode-badge ${getSupplierModeBadgeClass(v.mode||currentSupplierRuntime?.adapter?.mode)}">${esc(modeLabel)}</span></p>
+     ${v.nickname?`<p><b>Nickname:</b> ${esc(v.nickname)}</p>`:''}
+     ${v.accountRegion?`<p><b>Account Region:</b> ${esc(v.accountRegion)}</p>`:''}
+     ${v.productRegion?`<p><b>Product Region:</b> ${esc(v.productRegion)}</p>`:''}
+     <small>Validation only — Order မတင်ထားပါ။</small>
+    </div>`;
+  }
+ }catch(e){
+  if(box){
+   box.innerHTML=`<div class="supplier-action-result supplier-action-result-error">Player Validation Error: ${esc(e.message||'Player ID စစ်ဆေးမရပါ။')}</div>`;
+  }
+ }finally{
+  if(button&&button.isConnected){
+   button.disabled=!isSupplierAdapterSafeMode(currentSupplierRuntime?.adapter);
+   button.textContent='Validate Player ID';
+  }
+ }
 }
 
 function showSupplierTab(tab,button){
@@ -649,16 +963,20 @@ async function openSupplierDetail(id){
  $('supplierTabDetails').textContent='အသေးစိတ်ဖတ်ရှုနေပါသည်...';
  try{
   const supplierId=encodeURIComponent(selectedSupplierId);
-  const [d,catalog,sourceCatalog,historyResult]=await Promise.all([
+  const [d,catalog,sourceCatalog,historyResult,runtimeResult]=await Promise.all([
    api('/api/admin/suppliers/'+supplierId),
    api('/api/admin/catalog'),
    api('/api/admin/suppliers/'+supplierId+'/catalog'),
    api('/api/admin/suppliers/'+supplierId+'/price-history')
     .then(result=>({ok:true,result}))
+    .catch(error=>({ok:false,error})),
+   api('/api/admin/suppliers/'+supplierId+'/runtime')
+    .then(result=>({ok:true,result}))
     .catch(error=>({ok:false,error}))
   ]);
   if(selectedSupplierId!==Number(id))return;
   currentSupplierDetail=d;
+  currentSupplierRuntime=runtimeResult.ok?runtimeResult.result:null;
   currentSupplierCatalog={
    games:Array.isArray(catalog.games)?catalog.games:[],
    packages:Array.isArray(catalog.packages)?catalog.packages:[]
@@ -681,7 +999,8 @@ async function openSupplierDetail(id){
    <p><b>Status:</b> ${x.enabled?'Enabled':'Disabled'}</p>
    <button type="button" data-admin-action="toggle-supplier-status" class="supplier-toggle-btn ${x.enabled?'supplier-toggle-btn-disable':'supplier-toggle-btn-enable'}">${x.enabled?'Disable Supplier':'Enable Supplier'}</button>
    <p><b>Created:</b> ${esc(x.created_at?new Date(x.created_at).toLocaleString():'—')}</p>
-   <p>ဤခလုတ်သည် Supplier Pricing Eligibility ကိုသာ ပြောင်းလဲပါသည်။ API ချိတ်ဆက်ခြင်း၊ Order ပို့ခြင်း မလုပ်ပါ။</p>`;
+   <p>ဤခလုတ်သည် Supplier Pricing Eligibility ကိုသာ ပြောင်းလဲပါသည်။ API ချိတ်ဆက်ခြင်း၊ Order ပို့ခြင်း မလုပ်ပါ။</p>
+   ${renderSupplierAdapterPanel(x,runtimeResult)}`;
   renderSupplierSourceCatalog();
   renderSupplierMappingTabs();
   showSupplierTab('details',document.querySelector('#supplierDetailTabs .status-tab'));

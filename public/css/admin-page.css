@@ -480,6 +480,31 @@ a{color:var(--cyan)}small{color:var(--muted)}
 .price-trend-neutral{color:#9ab4ce}
 .supplier-state-enabled{color:#16a34a}
 .supplier-state-disabled{color:#f59e0b}
+.supplier-adapter-panel{margin-top:16px;padding:14px;border:1px solid #234263;border-radius:10px;background:#0d1c2d}
+.supplier-adapter-header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.supplier-adapter-section{margin-top:14px;padding-top:12px;border-top:1px solid #1d3552}
+.supplier-mode-badge{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:700;letter-spacing:.02em}
+.supplier-mode-badge-mock{background:#1d4ed8;color:#fff}
+.supplier-mode-badge-sandbox{background:#0f766e;color:#fff}
+.supplier-mode-badge-live{background:#b42318;color:#fff}
+.supplier-mode-badge-unavailable{background:#475569;color:#e2e8f0}
+.supplier-readiness-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:10px 0}
+.supplier-readiness-item{padding:8px 10px;border-radius:8px;background:#12263c;font-size:13px}
+.supplier-action-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.supplier-action-row button{width:auto;margin:0}
+.supplier-action-result{margin-top:10px;padding:10px;border-radius:8px;background:#10243a;border-left:3px solid #20b8d0;font-size:13px;overflow-wrap:anywhere}
+.supplier-action-result-success{border-left-color:#15945b}
+.supplier-action-result-warning{border-left-color:#d99000;background:#261d0c}
+.supplier-action-result-error{border-left-color:#d34b5b;background:#2b1219}
+.supplier-validate-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin:8px 0}
+.supplier-status-badge{display:inline-block;padding:2px 8px;border-radius:6px;font-size:12px;font-weight:700}
+.supplier-status-badge-unknown{background:#d99000;color:#111827}
+.supplier-status-badge-completed{background:#15945b;color:#fff}
+.supplier-status-badge-failed{background:#d34b5b;color:#fff}
+.supplier-status-badge-default{background:#1e3a5f;color:#e2e8f0}
+.supplier-attempt-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.supplier-attempt-actions button{width:auto;margin:0}
+.supplier-poll-result{margin-top:8px}
 
 .admin-record-pagination{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0;min-width:0}
 .admin-record-pagination span{font-size:12px;text-align:center;overflow-wrap:anywhere}
