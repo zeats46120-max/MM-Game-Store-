@@ -22,3 +22,8 @@ The existing `PROOF_STORAGE_DRIVER=s3` configuration remains available with `PRO
 ## Rollout safety
 
 Keep `PROOF_STORAGE_DRIVER=local` unless object storage has been deliberately configured and tested. Switching write drivers does not migrate existing proof objects; legacy local references still need their original local files, and object references require the configured bucket. Do not switch production storage drivers without a separately approved migration and backup plan.
+
+
+## Proof retention cleanup
+
+Automatic deletion of completed or rejected order/deposit proof objects is disabled unless `PROOF_RETENTION_CLEANUP_ENABLED=true` is explicitly set in the deployment secrets manager. When enabled, the server queues proofs only after the 15-day retention period and runs the deletion worker. Any unset, false, or unrecognized value leaves the deletion worker stopped; proof uploads and authenticated proof access continue to use the configured storage driver. The retention schema migration still runs at startup.
