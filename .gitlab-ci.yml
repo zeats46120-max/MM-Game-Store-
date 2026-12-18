@@ -36,3 +36,23 @@ live-staging-smoke:
   rules:
     - if: '$CI_COMMIT_BRANCH == "test/live-staging-smoke-check"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+
+# Cloud-runner supplier tests: does not depend on the private Termux runner.
+# Uses a disposable PostgreSQL service and synthetic Mock-mode credentials only.
+supplier-cloud-ci:
+  stage: test
+  image: node:22-bookworm
+  services:
+    - name: postgres:16
+      alias: postgres
+  variables:
+    POSTGRES_DB: mmgs_ci
+    POSTGRES_USER: postgres
+    POSTGRES_PASSWORD: mmgs_ci_test_password
+    DATABASE_URL: postgresql://postgres:mmgs_ci_test_password@postgres:5432/mmgs_ci
+    SUPPLIER_LIVE_ORDERS_ENABLED: "false"
+  script:
+    - npm ci --no-audit --no-fund
+    - npm run test:suppliers
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "review/supplier-integration-port"'
