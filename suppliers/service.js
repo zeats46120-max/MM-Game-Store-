@@ -456,7 +456,8 @@ async function pollSupplierAttemptStatus({
   }
 
   const attempt = rowRes.rows[0];
-  if (["Completed", "Failed"].includes(attempt.status)) {
+  if (["Completed", "Failed", "Unknown"].includes(attempt.status)) {
+    // Unknown requires explicit reconciliation; do not make outbound poll calls.
     return { ok: true, unchanged: true, attempt, order_status: null };
   }
   if (!attempt.supplier_order_id) {
@@ -509,6 +510,33 @@ async function pollSupplierAttemptStatus({
   try {
     await client.query("BEGIN");
     inTx = true;
+    // Match transitionSupplierAttempt's lock order and re-read after the network call:
+    // a webhook may have advanced or terminally resolved this attempt while polling.
+    await client.query("SELECT id FROM orders WHERE id=$1 FOR UPDATE", [orderId]);
+    const currentRes = await client.query(
+      "SELECT * FROM supplier_orders WHERE id=$1 AND order_id=$2 FOR UPDATE",
+      [attemptId, orderId]
+    );
+    if (!currentRes.rowCount) {
+      const e = new Error("SUPPLIER_ATTEMPT_NOT_FOUND");
+      e.statusCode = 404;
+      throw e;
+    }
+    const currentAttempt = currentRes.rows[0];
+    const rank = { Pending: 0, Submitted: 1, Processing: 2, Completed: 3, Failed: 3, Unknown: 3 };
+    if (["Completed", "Failed", "Unknown"].includes(currentAttempt.status) ||
+        rank[mappedStatus] <= rank[currentAttempt.status]) {
+      const currentOrder = await client.query("SELECT status FROM orders WHERE id=$1", [orderId]);
+      await client.query("COMMIT");
+      inTx = false;
+      return {
+        ok: true,
+        unchanged: true,
+        mode: statusRes.mode,
+        attempt: currentAttempt,
+        order_status: currentOrder.rows[0]?.status || null
+      };
+    }
     const transitioned = await transitionSupplierAttempt(client, {
       orderId,
       attemptId,
