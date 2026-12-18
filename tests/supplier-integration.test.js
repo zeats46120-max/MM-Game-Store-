@@ -256,11 +256,28 @@ test("Supplier integration E2E (Mock Mode): PacketUP & Hexz catalog sync, pricin
     [customerId, gameRow.name, pkgRow.title]
   )).rows[0];
 
-  // Submit order1 -> selects cheapest eligible supplier (PACKETUP at $1.23 vs HEXZ at $1.25)
-  const sub1 = await req(base, `/api/admin/orders/${order1.id}/supplier-submit`, {
-    method: "POST", cookie: adminSess.cookie, csrf: adminSess.csrf, ip: "10.12.1.8"
-  });
-  assert.equal(sub1.res.status, 201);
+  // Two simultaneous submit requests for the same order must create only one supplier attempt.
+  // The order-row lock serializes selection + attempt creation; the second request sees
+  // the first Pending/Submitted attempt and must receive 409 rather than creating a duplicate.
+  const concurrentSubmits = await Promise.all([
+    req(base, `/api/admin/orders/${order1.id}/supplier-submit`, {
+      method: "POST", cookie: adminSess.cookie, csrf: adminSess.csrf, ip: "10.12.1.8"
+    }),
+    req(base, `/api/admin/orders/${order1.id}/supplier-submit`, {
+      method: "POST", cookie: adminSess.cookie, csrf: adminSess.csrf, ip: "10.12.1.10"
+    })
+  ]);
+  assert.deepEqual(concurrentSubmits.map(x => x.res.status).sort(), [201, 409]);
+  const sub1 = concurrentSubmits.find(x => x.res.status === 201);
+  const concurrentRejected = concurrentSubmits.find(x => x.res.status === 409);
+  assert.ok(sub1?.data?.attempt, "exactly one request should create a supplier attempt");
+  assert.ok(concurrentRejected?.data?.reason === "supplier_attempt_unresolved" ||
+            String(concurrentRejected?.data?.error || "").includes("Eligible supplier unavailable"));
+  const attemptCountAfterRace = await pool.query(
+    "SELECT COUNT(*)::int AS count FROM supplier_orders WHERE order_id=$1",
+    [order1.id]
+  );
+  assert.equal(attemptCountAfterRace.rows[0].count, 1);
   assert.equal(sub1.data.provider_code, "PACKETUP");
   assert.equal(sub1.data.mode, "mock");
   assert.equal(sub1.data.attempt.status, "Submitted");
