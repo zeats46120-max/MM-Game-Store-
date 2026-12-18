@@ -572,9 +572,11 @@ async function processSupplierWebhook({
     );
 
     if (!attemptRes.rowCount) {
-      await client.query("COMMIT");
+      // Do not consume the event ID before its order attempt exists.
+      // Returning 503 after rollback lets the supplier retry delivery later.
+      await client.query("ROLLBACK");
       inTx = false;
-      return { ok: true, statusCode: 200, duplicate: false, matched: false, eventId: parsed.eventId };
+      return { ok: false, statusCode: 503, error: "supplier_order_not_matched_retry" };
     }
 
     const attempt = attemptRes.rows[0];
