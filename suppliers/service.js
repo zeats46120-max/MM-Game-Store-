@@ -360,8 +360,29 @@ async function submitOrderToSupplier({
     await updateClient.query("BEGIN");
     updateInTx = true;
 
+    const currentRes = await updateClient.query(
+      "SELECT status FROM supplier_orders WHERE id=$1 AND order_id=$2 FOR UPDATE",
+      [attemptRow.id, orderId]
+    );
+    if (!currentRes.rowCount) throw new Error("SUPPLIER_ATTEMPT_NOT_FOUND");
+    const currentStatus = currentRes.rows[0].status;
+    const terminalStatuses = new Set(["Completed", "Failed", "Unknown"]);
+    const statusRank = { Pending: 0, Submitted: 1, Processing: 2, Completed: 3, Failed: 3, Unknown: 3 };
+
+    // A signed webhook may have advanced the attempt while the submit HTTP request
+    // was still in flight. Never let the later submit response overwrite newer state.
     let finalTransition;
-    if (nextStatus === "Completed") {
+    if (terminalStatuses.has(currentStatus) || statusRank[nextStatus] <= statusRank[currentStatus]) {
+      const currentAttempt = await updateClient.query(
+        "SELECT * FROM supplier_orders WHERE id=$1 AND order_id=$2",
+        [attemptRow.id, orderId]
+      );
+      const currentOrder = await updateClient.query("SELECT status FROM orders WHERE id=$1", [orderId]);
+      finalTransition = {
+        attempt: currentAttempt.rows[0],
+        order_status: currentOrder.rows[0]?.status || null
+      };
+    } else if (nextStatus === "Completed" && currentStatus === "Pending") {
       await transitionSupplierAttempt(updateClient, {
         orderId,
         attemptId: attemptRow.id,
@@ -394,7 +415,8 @@ async function submitOrderToSupplier({
       mode,
       provider_code: selectedSupplier.provider_code,
       attempt: finalTransition.attempt,
-      order_status: finalTransition.order_status
+      order_status: finalTransition.order_status,
+      unchanged: terminalStatuses.has(currentStatus) || statusRank[nextStatus] <= statusRank[currentStatus]
     };
   } catch (err) {
     if (updateInTx) {
