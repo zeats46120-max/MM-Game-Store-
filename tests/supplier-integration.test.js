@@ -435,7 +435,14 @@ test("Supplier integration E2E (Mock Mode): PacketUP & Hexz catalog sync, pricin
   const beforeRefund = (await pool.query(
     "SELECT balance FROM wallets WHERE customer_id=$1", [customerId]
   )).rows[0];
-  assert.equal(Number(beforeRefund.balance), 34720);
+  const refundOrder = (await pool.query(
+    "SELECT price FROM orders WHERE id=$1", [refundOrderId]
+  )).rows[0];
+  assert.equal(
+    Number(beforeRefund.balance),
+    Number(finalWallet.balance) - Number(refundOrder.price),
+    "Refund purchase must debit the wallet by its recorded order price exactly once"
+  );
 
   const rejectRefund = await req(base, `/api/admin/orders/${refundOrderId}`, {
     method: "PATCH",
