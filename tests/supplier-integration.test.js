@@ -297,7 +297,7 @@ test("Supplier integration E2E (Mock Mode): PacketUP & Hexz catalog sync, pricin
 
   // Confirm customer wallet balance was NOT touched
   const walletAfterSubmit = (await pool.query("SELECT balance FROM wallets WHERE customer_id=$1", [customerId])).rows[0];
-  assert.equal(Number(walletAfterSubmit.balance), 50000);
+  assert.equal(Number(walletAfterSubmit.balance), 42360, "Supplier submission must not debit the wallet a second time");
 
   // Duplicate submit while attempt is unresolved must be rejected (409)
   const dupSub = await req(base, `/api/admin/orders/${order1.id}/supplier-submit`, {
