@@ -33,15 +33,22 @@ const uploadDirReady = uploadDirPromise.then(uploadDir => {
       }
       if (!req.file) return res.status(400).json({ code: "NO_FILE" });
 
+      let status = 201;
+      let payload;
       try {
         const body = await fs.readFile(req.file.path);
         const isJpeg = body.length >= 3 &&
           body[0] === 0xff && body[1] === 0xd8 && body[2] === 0xff;
-        if (!isJpeg) return res.status(415).json({ code: "INVALID_SIGNATURE" });
-        return res.status(201).json({ size: body.length });
+        if (!isJpeg) {
+          status = 415;
+          payload = { code: "INVALID_SIGNATURE" };
+        } else {
+          payload = { size: body.length };
+        }
       } finally {
         await fs.unlink(req.file.path).catch(() => {});
       }
+      return res.status(status).json(payload);
     });
   });
   return uploadDir;
