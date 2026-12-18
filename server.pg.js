@@ -13,6 +13,7 @@ const crypto=require("crypto");
 const {Pool}=require("pg");
 const { createProofStorageRuntime }=require("./proof-storage-runtime");
 const { ensureProofDeletionOutboxSchema, ensureProofRetentionSchema, enqueueExpiredProofDeletions, processProofDeletionBatch }=require("./proof-deletion-outbox");
+const { isProofRetentionCleanupEnabled }=require("./proof-retention-config");
 const { registerPrivateProofRoutes }=require("./proof-routes");
 const { createWalletDepositUploadHandler }=require("./proof-upload-handler");
 const { calculateWithdrawal, createWithdrawalRequest, reviewWithdrawal, creditReferralRewards, ensureReferralReferenceUniqueIndex }=require("./wallet-finance");
@@ -3579,44 +3580,49 @@ async function start(){
   });
   console.info("[PROOF_STORAGE] selected driver: "+proofStorageRuntime.driver);
   proofStorage=proofStorageRuntime.storage;
-  let proofDeletionWorkerRunning=false;
-  const runProofDeletionWorker=async()=>{
-    if(proofDeletionWorkerRunning)return;
-    proofDeletionWorkerRunning=true;
-    try{
-      await processProofDeletionBatch({
-        pool,
-        storage:proofStorageRuntime.storage,
-        batchSize:10,
-        leaseSeconds:600,
-        maxAttempts:12
-      });
-    }catch(e){
-      const code=String(e?.code||"WORKER_FAILED").replace(/[^A-Za-z0-9_.-]/g,"_").slice(0,64);
-      console.error("Proof deletion worker failed:",code);
-    }finally{
-      proofDeletionWorkerRunning=false;
-    }
-  };
-  let proofRetentionSweepRunning=false;
-  const runProofRetentionSweep=async()=>{
-    if(proofRetentionSweepRunning)return;
-    proofRetentionSweepRunning=true;
-    try{
-      await enqueueExpiredProofDeletions(pool);
-      await runProofDeletionWorker();
-    }catch(e){
-      const code=String(e?.code||"RETENTION_SWEEP_FAILED").replace(/[^A-Za-z0-9_.-]/g,"_").slice(0,64);
-      console.error("Proof retention sweep failed:",code);
-    }finally{
-      proofRetentionSweepRunning=false;
-    }
-  };
-  const proofDeletionWorkerTimer=setInterval(runProofDeletionWorker,60000);
-  proofDeletionWorkerTimer.unref();
-  const proofRetentionTimer=setInterval(runProofRetentionSweep,24*60*60*1000);
-  proofRetentionTimer.unref();
-  await runProofRetentionSweep();
+  if(isProofRetentionCleanupEnabled()){
+    let proofDeletionWorkerRunning=false;
+    const runProofDeletionWorker=async()=>{
+      if(proofDeletionWorkerRunning)return;
+      proofDeletionWorkerRunning=true;
+      try{
+        await processProofDeletionBatch({
+          pool,
+          storage:proofStorageRuntime.storage,
+          batchSize:10,
+          leaseSeconds:600,
+          maxAttempts:12
+        });
+      }catch(e){
+        const code=String(e?.code||"WORKER_FAILED").replace(/[^A-Za-z0-9_.-]/g,"_").slice(0,64);
+        console.error("Proof deletion worker failed:",code);
+      }finally{
+        proofDeletionWorkerRunning=false;
+      }
+    };
+    let proofRetentionSweepRunning=false;
+    const runProofRetentionSweep=async()=>{
+      if(proofRetentionSweepRunning)return;
+      proofRetentionSweepRunning=true;
+      try{
+        await enqueueExpiredProofDeletions(pool);
+        await runProofDeletionWorker();
+      }catch(e){
+        const code=String(e?.code||"RETENTION_SWEEP_FAILED").replace(/[^A-Za-z0-9_.-]/g,"_").slice(0,64);
+        console.error("Proof retention sweep failed:",code);
+      }finally{
+        proofRetentionSweepRunning=false;
+      }
+    };
+    const proofDeletionWorkerTimer=setInterval(runProofDeletionWorker,60000);
+    proofDeletionWorkerTimer.unref();
+    const proofRetentionTimer=setInterval(runProofRetentionSweep,24*60*60*1000);
+    proofRetentionTimer.unref();
+    await runProofRetentionSweep();
+    console.info("[PROOF_RETENTION] cleanup enabled");
+  }else{
+    console.info("[PROOF_RETENTION] cleanup disabled; deletion worker not started");
+  }
 
   app.listen(Number(process.env.PORT||3000),()=>{
     console.log("MM GAME STORE PostgreSQL server ready at http://127.0.0.1:3000");
