@@ -116,14 +116,35 @@ async function executeSupplierRequest({
         ? buildHeaders({ method: normalizedMethod, path: normalizedPath, rawBody, idempotencyKey, attempt })
         : {};
 
+      // Supplier endpoints must not redirect authenticated requests to another host.
       const response = await fetchImpl(url, {
         method: normalizedMethod,
         headers,
         body: normalizedMethod === "GET" || normalizedMethod === "HEAD" ? undefined : rawBody,
-        signal: controller.signal
+        signal: controller.signal,
+        redirect: "manual"
       });
 
+      if (response.status >= 300 && response.status < 400) {
+        throw new SupplierError("Supplier endpoint returned a redirect; request blocked", {
+          code: "SUPPLIER_REDIRECT_BLOCKED", status: response.status, retryable: false,
+          outcome: normalizedMethod === "POST" ? "Unknown" : "Failed", provider
+        });
+      }
+      const contentLength = Number(response.headers?.get?.("content-length") || 0);
+      if (contentLength > 1024 * 1024) {
+        throw new SupplierError("Supplier response exceeded the 1 MiB limit", {
+          code: "SUPPLIER_RESPONSE_TOO_LARGE", status: response.status, retryable: false,
+          outcome: normalizedMethod === "POST" ? "Unknown" : "Failed", provider
+        });
+      }
       const responseText = await response.text();
+      if (Buffer.byteLength(responseText, "utf8") > 1024 * 1024) {
+        throw new SupplierError("Supplier response exceeded the 1 MiB limit", {
+          code: "SUPPLIER_RESPONSE_TOO_LARGE", status: response.status, retryable: false,
+          outcome: normalizedMethod === "POST" ? "Unknown" : "Failed", provider
+        });
+      }
       let json = null;
       if (responseText) {
         try {

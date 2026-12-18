@@ -399,3 +399,41 @@ test("supplier adapters fail closed when mode is missing or invalid, even with c
   }).getMode(), "sandbox", "Hexz test keys must never enter Live mode");
   assert.equal(networkCalls, 0);
 });
+
+test("HTTP client blocks redirects and oversized supplier responses", async () => {
+  let redirectCalls = 0;
+  await assert.rejects(
+    executeSupplierRequest({
+      provider: "PACKETUP",
+      baseUrl: "https://packetuphub.com",
+      path: "/v1/balance",
+      fetchImpl: async (_url, opts) => {
+        redirectCalls += 1;
+        assert.equal(opts.redirect, "manual");
+        return {
+          ok: false,
+          status: 302,
+          headers: { get: () => null },
+          text: async () => ""
+        };
+      }
+    }),
+    err => err.code === "SUPPLIER_REDIRECT_BLOCKED"
+  );
+  assert.equal(redirectCalls, 1, "redirect must not be followed");
+
+  await assert.rejects(
+    executeSupplierRequest({
+      provider: "HEXZ",
+      baseUrl: "https://distribution.hexzrecargas.com/api/v1",
+      path: "/balance",
+      fetchImpl: async () => ({
+        ok: true,
+        status: 200,
+        headers: { get: name => name === "content-length" ? String(2 * 1024 * 1024) : null },
+        text: async () => "should not be read"
+      })
+    }),
+    err => err.code === "SUPPLIER_RESPONSE_TOO_LARGE"
+  );
+});
