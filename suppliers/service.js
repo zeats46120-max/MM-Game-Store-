@@ -360,6 +360,13 @@ async function submitOrderToSupplier({
     await updateClient.query("BEGIN");
     updateInTx = true;
 
+    // Keep the same lock order as transitionSupplierAttempt (order, then attempt)
+    // to avoid deadlocks with concurrent webhook/poll transactions.
+    const lockedOrder = await updateClient.query(
+      "SELECT status FROM orders WHERE id=$1 FOR UPDATE",
+      [orderId]
+    );
+    if (!lockedOrder.rowCount) throw new Error("ORDER_NOT_FOUND");
     const currentRes = await updateClient.query(
       "SELECT status FROM supplier_orders WHERE id=$1 AND order_id=$2 FOR UPDATE",
       [attemptRow.id, orderId]
