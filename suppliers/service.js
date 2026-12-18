@@ -587,8 +587,20 @@ async function processSupplierWebhook({
       return { ok: true, statusCode: 200, duplicate: false, matched: true, unchanged: true, eventId: parsed.eventId };
     }
 
+    // Webhooks can race the submit response or arrive out of order.
+    // Promote Pending through Submitted before Processing/Completed, and
+    // acknowledge a late Submitted event after Processing without regressing state.
+    if (attempt.status === "Processing" && parsed.status === "Submitted") {
+      await client.query("COMMIT");
+      inTx = false;
+      return {
+        ok: true, statusCode: 200, duplicate: false, matched: true,
+        unchanged: true, stale: true, eventId: parsed.eventId
+      };
+    }
+
     if (parsed.status !== attempt.status) {
-      if (attempt.status === "Pending" && parsed.status === "Completed") {
+      if (attempt.status === "Pending" && ["Processing", "Completed"].includes(parsed.status)) {
         await transitionSupplierAttempt(client, {
           orderId: attempt.order_id,
           attemptId: attempt.id,
