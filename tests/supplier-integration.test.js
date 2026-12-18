@@ -363,7 +363,7 @@ test("Supplier integration E2E (Mock Mode): PacketUP & Hexz catalog sync, pricin
         status: eventType === "order.processing" ? "processing" : "submitted"
       }
     });
-    const raceSig = hmacSha256Hex(puWebhookSecret, `${raceTimestamp}\\n${raceBody}`);
+    const raceSig = hmacSha256Hex(puWebhookSecret, `${raceTimestamp}\n${raceBody}`);
     const raceWh = await req(base, "/api/webhooks/suppliers/PACKETUP", {
       method: "POST", rawBody: raceBody, ip: "10.12.1.9",
       headers: {
