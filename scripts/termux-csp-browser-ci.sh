@@ -10,10 +10,10 @@ cd "$ROOT"
 }
 node -e 'const major=Number(process.versions.node.split(".")[0]); if(major<20) { console.error("Node.js >=20 is required"); process.exit(1); }'
 [ "$(id -u)" -eq 0 ] || {
-  echo "STOP: Chromium provisioning requires the Debian ARM64 runner root user" >&2
+  echo "STOP: cloud browser job expects the root user in its disposable container" >&2
   exit 1
 }
-for command in apt-get dpkg initdb pg_ctl createdb psql npm node runuser chown; do
+for command in apt-get dpkg npm node runuser chown; do
   command -v "$command" >/dev/null 2>&1 || {
     echo "STOP: required command missing: $command" >&2
     exit 1
@@ -22,13 +22,14 @@ done
 
 . /etc/os-release
 [ "${ID:-}" = "debian" ] || {
-  echo "STOP: expected Debian runner, got ${ID:-unknown}" >&2
+  echo "STOP: expected Debian runner image, got ${ID:-unknown}" >&2
   exit 1
 }
-[ "$(dpkg --print-architecture)" = "arm64" ] || {
-  echo "STOP: expected Debian arm64 architecture" >&2
-  exit 1
-}
+ARCH="$(dpkg --print-architecture)"
+case "$ARCH" in
+  amd64|arm64) ;;
+  *) echo "STOP: unsupported Debian architecture: $ARCH" >&2; exit 1 ;;
+esac
 
 PG_OS_USER=nobody
 DB_USER="${MMGS_CI_PG_USER:-overflowuid}"
@@ -51,9 +52,9 @@ cleanup() {
 }
 trap cleanup EXIT HUP INT TERM
 
-echo "=== PROVISION HEADLESS CHROMIUM ON DEBIAN ARM64 ==="
+echo "=== PROVISION CHROMIUM + POSTGRESQL IN DISPOSABLE CLOUD CONTAINER ==="
 echo "Debian: ${VERSION_CODENAME:-unknown}"
-echo "Architecture: $(dpkg --print-architecture)"
+echo "Architecture: $ARCH"
 mkdir -p "$TMP/apt-lists/partial" "$TMP/apt-cache/archives/partial"
 apt-get \
   -o "Dir::State::lists=$TMP/apt-lists" \
@@ -64,10 +65,22 @@ DEBIAN_FRONTEND=noninteractive apt-get \
   -o "Dir::State::lists=$TMP/apt-lists" \
   -o "Dir::Cache=$TMP/apt-cache" \
   -o "Dir::Cache::archives=$TMP/apt-cache/archives" \
-  install -y --no-install-recommends chromium
+  install -y --no-install-recommends chromium postgresql
+
+PG_BIN="$(find /usr/lib/postgresql -mindepth 2 -maxdepth 2 -type d -name bin | sort -V | tail -n 1)"
+[ -n "$PG_BIN" ] || { echo "STOP: PostgreSQL binaries not found" >&2; exit 1; }
+PATH="$PG_BIN:$PATH"
+export PATH
+for command in initdb pg_ctl createdb psql; do
+  command -v "$command" >/dev/null 2>&1 || {
+    echo "STOP: required PostgreSQL command missing: $command" >&2
+    exit 1
+  }
+done
+
 CHROMIUM_PATH="$(command -v chromium || command -v chromium-browser || true)"
 [ -n "$CHROMIUM_PATH" ] && [ -x "$CHROMIUM_PATH" ] || {
-  echo "STOP: Debian chromium package installed without an executable browser" >&2
+  echo "STOP: Chromium executable not found after package installation" >&2
   exit 1
 }
 export CHROMIUM_PATH REQUIRE_CHROMIUM=1
@@ -91,8 +104,6 @@ export NODE_ENV=test
 export SESSION_SECRET="ci-only-csp-browser-session-secret-not-for-production"
 export PROOF_STORAGE_DRIVER=local
 
-# server.pg.js applies the base schema and idempotent migrations before it
-# reports ready; the browser test waits for that readiness before seeding data.
 echo "=== VERIFY ISOLATED DATABASE ==="
 ACTUAL_DB="$(psql "$DATABASE_URL" -XAtc 'SELECT current_database()')"
 [ "$ACTUAL_DB" = "mmgs_csp_browser_test" ] || {
@@ -103,4 +114,4 @@ echo "DATABASE_URL target: $ACTUAL_DB"
 
 echo "=== RUN REQUIRED BROWSER-LEVEL CSP VERIFICATION ==="
 npm run test:csp-browser
-echo "=== ARM64 CHROMIUM CSP VERIFICATION PASSED ==="
+echo "=== CLOUD CHROMIUM CSP VERIFICATION PASSED ==="
