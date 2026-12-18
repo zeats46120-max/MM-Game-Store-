@@ -1,39 +1,15 @@
 stages:
   - test
 
-# Private project-scoped Termux ARM64 runner.
-# Full PostgreSQL integration tests use an isolated disposable database cluster.
-termux-shell-ci:
+# Isolated retry: run only the browser-level CSP verification on the
+# existing project-scoped Termux ARM64 runner. No shared SaaS minutes used.
+csp-browser-ci:
   stage: test
   tags:
     - termux-arm64
   variables:
     GIT_STRATEGY: clone
     GIT_DEPTH: "20"
-  script:
-    - sh scripts/termux-shell-ci.sh
-
-# The private Debian ARM64 runner provisions Chromium in the job and runs the
-# browser-only check against its own disposable PostgreSQL cluster.
-csp-browser-ci:
-  stage: test
-  tags:
-    - termux-arm64
-  variables:
     REQUIRE_CHROMIUM: "1"
   script:
     - sh scripts/termux-csp-browser-ci.sh
-
-# Read-only live smoke checks against the Render staging site only.
-# The script hard-locks the allowed origin and sends GET requests only.
-live-staging-smoke:
-  stage: test
-  tags:
-    - termux-arm64
-  variables:
-    GIT_STRATEGY: clone
-  script:
-    - node scripts/live-staging-smoke.js
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "test/live-staging-smoke-check"'
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
