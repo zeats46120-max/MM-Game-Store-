@@ -224,6 +224,32 @@ test("browser-level CSP Report-Only verification: admin salesChart CSSOM height 
     assert.notEqual(walletState.balanceText, 'မရရှိနိုင်ပါ', "Customer wallet API data did not load");
     assert.deepEqual(walletState.violations, [], `Customer Wallet emitted CSP violations: ${JSON.stringify(walletState.violations)}`);
 
+    // Exercise customer drawer navigation and check narrow mobile viewport overflow.
+    await evaluate("document.querySelector('#menuToggle').click()");
+    const menuOpen = await evaluate(`(() => ({
+      ariaHidden: document.querySelector('#sideMenu').getAttribute('aria-hidden'),
+      backdropHidden: document.querySelector('#menuBackdrop').hidden
+    }))()`);
+    assert.equal(menuOpen.ariaHidden, "false");
+    assert.equal(menuOpen.backdropHidden, false);
+    await evaluate("document.querySelector('#menuClose').click()");
+    const menuClosed = await evaluate(`(() => ({
+      ariaHidden: document.querySelector('#sideMenu').getAttribute('aria-hidden'),
+      backdropHidden: document.querySelector('#menuBackdrop').hidden
+    }))()`);
+    assert.equal(menuClosed.ariaHidden, "true");
+    assert.equal(menuClosed.backdropHidden, true);
+    await evaluate("document.querySelector('#bottomNavigation [data-page=games]').click()");
+    await delay(300);
+    await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    const customerViewport = await evaluate(`(() => ({
+      width: window.innerWidth,
+      scrollWidth: document.documentElement.scrollWidth,
+      gameCatalogVisible: getComputedStyle(document.querySelector('#gameCatalogSection')).display !== 'none'
+    }))()`);
+    assert.equal(customerViewport.gameCatalogVisible, true);
+    assert.ok(customerViewport.scrollWidth <= customerViewport.width, `Customer page overflows mobile viewport: ${JSON.stringify(customerViewport)}`);
+
     // 2. Verify admin page + login + #salesChart CSSOM height assignment under style-src-attr 'none'.
     await cdp("Page.navigate", { url: `http://127.0.0.1:${port}/admin` });
     await delay(900);
@@ -282,6 +308,16 @@ test("browser-level CSP Report-Only verification: admin salesChart CSSOM height 
     }
     const adminViolations = await evaluate("window.__cspViolations");
     assert.deepEqual(adminViolations, [], `Admin navigation emitted CSP violations: ${JSON.stringify(adminViolations)}`);
+    await evaluate(`document.querySelector('[data-admin-action="page"][data-admin-value="dashboard"]').click()`);
+    await delay(250);
+    await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    const adminViewport = await evaluate(`(() => ({
+      width: window.innerWidth,
+      scrollWidth: document.documentElement.scrollWidth,
+      panelVisible: !document.querySelector('#panel').classList.contains('hidden')
+    }))()`);
+    assert.equal(adminViewport.panelVisible, true);
+    assert.ok(adminViewport.scrollWidth <= adminViewport.width, `Admin page overflows mobile viewport: ${JSON.stringify(adminViewport)}`);
 
     // Allow any asynchronous report-uri POSTs to flush and confirm zero server-side CSP reports.
     await delay(400);

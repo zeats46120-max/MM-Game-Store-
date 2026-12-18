@@ -191,6 +191,26 @@ test("comprehensive security, session, referral, concurrency, and business-rule 
     assert.equal(regA.res.status, 200);
     const custA = { cookie: extractSid(regA.res), csrf: regA.data.csrfToken };
 
+    // Customer order history must not expose internal payment or proof references.
+    const customerA = await req(srv.base, "/api/customer/me", { cookie: custA.cookie, ip: "10.9.2.1" });
+    assert.equal(customerA.res.status, 200);
+    const privateOrderFields = {
+      payment: "synthetic-private-payment-sentinel",
+      proof_file: "synthetic-private-proof-reference-sentinel"
+    };
+    await pool.query(
+      `INSERT INTO orders(game_name,package_name,price,player_id,payment,proof_file,customer_id,status)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,
+      ["Security Test Game", "Security Test Package", 1000, "security-test-player", privateOrderFields.payment, privateOrderFields.proof_file, customerA.data.customer.id, "Pending"]
+    );
+    const customerOrders = await req(srv.base, "/api/customer/orders", { cookie: custA.cookie, ip: "10.9.2.1" });
+    assert.equal(customerOrders.res.status, 200);
+    assert.equal(customerOrders.data.length, 1);
+    assert.equal(Object.hasOwn(customerOrders.data[0], "payment"), false);
+    assert.equal(Object.hasOwn(customerOrders.data[0], "proof_file"), false);
+    assert.equal(customerOrders.text.includes(privateOrderFields.payment), false);
+    assert.equal(customerOrders.text.includes(privateOrderFields.proof_file), false);
+
     const preB = await initCsrf(srv.base, "10.9.2.2");
     const regB = await req(srv.base, "/api/customer/register", {
       method: "POST", cookie: preB.cookie, csrf: preB.csrf, ip: "10.9.2.2",
