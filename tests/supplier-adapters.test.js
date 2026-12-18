@@ -25,7 +25,8 @@ const {
 } = require("../suppliers/hexz-adapter");
 const {
   assertMockOrSandboxSupplierMode,
-  syncSupplierCatalog
+  syncSupplierCatalog,
+  pollSupplierAttemptStatus
 } = require("../suppliers/service");
 
 test("MM Game Store pricing formula stays exact: Supplier USD * 1.035 * 6000 rounded to nearest 10 MMK", () => {
@@ -436,4 +437,66 @@ test("HTTP client blocks redirects and oversized supplier responses", async () =
     }),
     err => err.code === "SUPPLIER_RESPONSE_TOO_LARGE"
   );
+});
+
+
+test("Unknown supplier attempts are not polled automatically", async () => {
+  let adapterCalls = 0;
+  const pool = {
+    query: async () => ({
+      rowCount: 1,
+      rows: [{ id: 7, order_id: 9, status: "Unknown", supplier_order_id: "supplier-7", provider_code: "PACKETUP" }]
+    })
+  };
+  const result = await pollSupplierAttemptStatus({
+    pool,
+    registry: {
+      getAdapter: () => ({
+        getMode: () => "mock",
+        getOrderStatus: async () => { adapterCalls += 1; return { status: "Completed" }; }
+      })
+    },
+    orderId: 9,
+    attemptId: 7,
+    transitionSupplierAttempt: async () => { throw new Error("must not transition"); }
+  });
+  assert.equal(result.unchanged, true);
+  assert.equal(result.attempt.status, "Unknown");
+  assert.equal(adapterCalls, 0);
+});
+
+test("A stale supplier poll cannot overwrite a newer webhook completion", async () => {
+  let transitionCalls = 0;
+  const currentAttempt = { id: 7, order_id: 9, status: "Completed", supplier_order_id: "supplier-7" };
+  const client = {
+    query: async (sql) => {
+      if (sql.includes("SELECT * FROM supplier_orders")) return { rowCount: 1, rows: [currentAttempt] };
+      if (sql.includes("SELECT status FROM orders")) return { rowCount: 1, rows: [{ status: "Completed" }] };
+      return { rowCount: 1, rows: [] };
+    },
+    release: () => {}
+  };
+  const pool = {
+    query: async () => ({
+      rowCount: 1,
+      rows: [{ id: 7, order_id: 9, status: "Submitted", supplier_order_id: "supplier-7", provider_code: "PACKETUP" }]
+    }),
+    connect: async () => client
+  };
+  const result = await pollSupplierAttemptStatus({
+    pool,
+    registry: {
+      getAdapter: () => ({
+        getMode: () => "mock",
+        getOrderStatus: async () => ({ status: "Processing", mode: "mock", supplierOrderId: "supplier-7" })
+      })
+    },
+    orderId: 9,
+    attemptId: 7,
+    transitionSupplierAttempt: async () => { transitionCalls += 1; throw new Error("stale transition must not run"); }
+  });
+  assert.equal(result.unchanged, true);
+  assert.equal(result.attempt.status, "Completed");
+  assert.equal(result.order_status, "Completed");
+  assert.equal(transitionCalls, 0);
 });
