@@ -93,8 +93,7 @@ node --test \
   tests/proof-route-integration.test.js
 
 echo "=== MULTER 2.5.0 COMPATIBILITY + APPLICATION REGRESSION ==="
-npm install --no-save --package-lock=false --no-audit --no-fund \
-  --cache "$TMP/npm-cache" multer@2.5.0
+node -e 'const v=require("multer/package.json").version; console.log("Installed lockfile Multer:",v); if(v!=="2.5.0") process.exit(1)'
 node --test \
   tests/multer-v2-compat.test.js \
   tests/proof-storage.test.js \
