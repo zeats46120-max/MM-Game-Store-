@@ -188,6 +188,42 @@ test("browser-level CSP Report-Only verification: admin salesChart CSSOM height 
     const customerViolations = await evaluate("window.__cspViolations");
     assert.deepEqual(customerViolations, [], `Customer page emitted CSP violations: ${JSON.stringify(customerViolations)}`);
 
+    // 1a. Exercise the real customer registration UI, authenticated profile, and wallet navigation.
+    await evaluate(`(() => {
+      document.querySelector('#showRegister').click();
+      const form = document.querySelector('#registerForm');
+      form.elements.username.value = 'csp_browser_customer';
+      form.elements.email.value = 'csp-browser-customer@example.invalid';
+      form.elements.password.value = 'CspBrowserPassword123!';
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      return true;
+    })()`);
+    let customerState = null;
+    for (let i = 0; i < 50; i++) {
+      await delay(200);
+      customerState = await evaluate(`(() => ({
+        memberVisible: getComputedStyle(document.querySelector('#accountMember')).display !== 'none',
+        welcome: document.querySelector('#accountWelcome')?.textContent || '',
+        message: document.querySelector('#accountMessage')?.textContent || '',
+        violations: window.__cspViolations
+      }))()`);
+      if (customerState.memberVisible) break;
+    }
+    assert.ok(customerState?.memberVisible, `Customer registration did not complete: ${JSON.stringify(customerState)}`);
+    assert.match(customerState.welcome, /csp_browser_customer/);
+    assert.deepEqual(customerState.violations, [], `Customer registration emitted CSP violations: ${JSON.stringify(customerState.violations)}`);
+
+    await evaluate("document.querySelector('#bottomNavigation [data-page=wallet]').click()");
+    await delay(700);
+    const walletState = await evaluate(`(() => ({
+      walletVisible: !document.querySelector('#walletSection').classList.contains('app-hidden'),
+      balanceText: document.querySelector('#walletBalance')?.textContent || '',
+      violations: window.__cspViolations
+    }))()`);
+    assert.ok(walletState.walletVisible, "Customer Wallet navigation did not reveal the wallet section");
+    assert.notEqual(walletState.balanceText, 'မရရှိနိုင်ပါ', "Customer wallet API data did not load");
+    assert.deepEqual(walletState.violations, [], `Customer Wallet emitted CSP violations: ${JSON.stringify(walletState.violations)}`);
+
     // 2. Verify admin page + login + #salesChart CSSOM height assignment under style-src-attr 'none'.
     await cdp("Page.navigate", { url: `http://127.0.0.1:${port}/admin` });
     await delay(900);
@@ -225,6 +261,27 @@ test("browser-level CSP Report-Only verification: admin salesChart CSSOM height 
     }
     assert.ok(chartState.bars.some(b => b.dataBarHeight === 130), "Highest sales bar should scale to 130px");
     assert.deepEqual(chartState.violations, [], `Admin salesChart emitted browser CSP violations: ${JSON.stringify(chartState.violations)}`);
+
+    // 3. Exercise read-only Admin navigation and Owner Control Center tabs.
+    for (const [page, panelId] of [
+      ["wallet", "walletPage"],
+      ["customers", "customersPage"],
+      ["orders", "ordersPage"],
+      ["reports", "reportsPage"],
+      ["owner-control", "ownerControlPage"]
+    ]) {
+      await evaluate(`document.querySelector('[data-admin-action="page"][data-admin-value="${page}"]').click()`);
+      await delay(250);
+      const visible = await evaluate(`!document.querySelector('#${panelId}').classList.contains('hidden')`);
+      assert.equal(visible, true, `Admin navigation failed to show ${panelId}`);
+    }
+    for (const tab of ["approvals", "history", "security", "overview"]) {
+      await evaluate(`document.querySelector('[data-admin-action="owner-tab"][data-admin-value="${tab}"]').click()`);
+      const tabVisible = await evaluate(`!document.querySelector('#ownerTab${tab[0].toUpperCase()+tab.slice(1)}').classList.contains('hidden')`);
+      assert.equal(tabVisible, true, `Owner Control Center ${tab} tab did not open`);
+    }
+    const adminViolations = await evaluate("window.__cspViolations");
+    assert.deepEqual(adminViolations, [], `Admin navigation emitted CSP violations: ${JSON.stringify(adminViolations)}`);
 
     // Allow any asynchronous report-uri POSTs to flush and confirm zero server-side CSP reports.
     await delay(400);
