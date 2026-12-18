@@ -56,6 +56,54 @@ function validateSupplierBaseUrl(rawUrl, { allowHttpLocalhost = false } = {}) {
   return parsed.toString().replace(/\/+$/, "");
 }
 
+async function readResponseTextLimited(response, maxBytes = 1024 * 1024) {
+  const declaredLength = Number(response.headers?.get?.("content-length") || 0);
+  if (declaredLength > maxBytes) {
+    throw new SupplierError("Supplier response exceeded the 1 MiB limit", {
+      code: "SUPPLIER_RESPONSE_TOO_LARGE", status: response.status, retryable: false,
+      outcome: "Unknown", provider: response?.url || "SUPPLIER"
+    });
+  }
+
+  // Native fetch exposes a stream; enforce the cap while reading rather than
+  // buffering an untrusted supplier response before checking its size.
+  if (response.body && typeof response.body.getReader === "function") {
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let total = 0;
+    let result = "";
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > maxBytes) {
+          await reader.cancel().catch(() => {});
+          throw new SupplierError("Supplier response exceeded the 1 MiB limit", {
+            code: "SUPPLIER_RESPONSE_TOO_LARGE", status: response.status, retryable: false,
+            outcome: "Unknown", provider: "SUPPLIER"
+          });
+        }
+        result += decoder.decode(value, { stream: true });
+      }
+      result += decoder.decode();
+      return result;
+    } finally {
+      reader.releaseLock?.();
+    }
+  }
+
+  // Test doubles and non-streaming fetch implementations use text().
+  const text = await response.text();
+  if (Buffer.byteLength(text, "utf8") > maxBytes) {
+    throw new SupplierError("Supplier response exceeded the 1 MiB limit", {
+      code: "SUPPLIER_RESPONSE_TOO_LARGE", status: response.status, retryable: false,
+      outcome: "Unknown", provider: "SUPPLIER"
+    });
+  }
+  return text;
+}
+
 function isAbortOrTimeoutError(err) {
   if (!err) return false;
   return (
@@ -131,20 +179,7 @@ async function executeSupplierRequest({
           outcome: normalizedMethod === "POST" ? "Unknown" : "Failed", provider
         });
       }
-      const contentLength = Number(response.headers?.get?.("content-length") || 0);
-      if (contentLength > 1024 * 1024) {
-        throw new SupplierError("Supplier response exceeded the 1 MiB limit", {
-          code: "SUPPLIER_RESPONSE_TOO_LARGE", status: response.status, retryable: false,
-          outcome: normalizedMethod === "POST" ? "Unknown" : "Failed", provider
-        });
-      }
-      const responseText = await response.text();
-      if (Buffer.byteLength(responseText, "utf8") > 1024 * 1024) {
-        throw new SupplierError("Supplier response exceeded the 1 MiB limit", {
-          code: "SUPPLIER_RESPONSE_TOO_LARGE", status: response.status, retryable: false,
-          outcome: normalizedMethod === "POST" ? "Unknown" : "Failed", provider
-        });
-      }
+      const responseText = await readResponseTextLimited(response, 1024 * 1024);
       let json = null;
       if (responseText) {
         try {
