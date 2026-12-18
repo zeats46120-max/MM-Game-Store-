@@ -208,6 +208,14 @@ test("Supplier integration E2E (Mock Mode): PacketUP & Hexz catalog sync, pricin
     [hexz.id]
   )).rows[0];
 
+  // Establish a deterministic prior supplier-cost baseline before mapping:
+  // PacketUP starts at $1.30 while Hexz is $1.25; lowering PacketUP to $1.23
+  // below must then drive the mapped store package to $1.23 (7,640 MMK).
+  await pool.query(
+    "UPDATE supplier_catalog_packages SET cost=1.30 WHERE id=$1 AND provider_id=$2",
+    [puCatPkg.id, packetup.id]
+  );
+
   await pool.query(
     `INSERT INTO supplier_game_mappings(provider_id, game_id, supplier_game_code, supplier_catalog_game_id, active)
      VALUES ($1,$2,$3,$4,TRUE), ($5,$2,$6,$7,TRUE)
@@ -221,7 +229,7 @@ test("Supplier integration E2E (Mock Mode): PacketUP & Hexz catalog sync, pricin
     [packetup.id, pkgRow.id, puCatPkg.supplier_package_code, puCatPkg.id, hexz.id, hxdCatPkg.supplier_package_code, hxdCatPkg.id]
   );
 
-  // Set package base USD to 1.25 and trigger cost update from 1.23 -> 1.23 (via 1.30 -> 1.23) to verify auto-repricing formula: 1.23 * 6000 * 1.035 = 7638.3 -> 7640 MMK
+  // Set store package base USD to 1.30, then lower PacketUP supplier cost 1.30 -> 1.23 to verify auto-repricing: 1.23 * 6000 * 1.035 = 7638.3 -> 7640 MMK
   await pool.query("UPDATE packages SET price_usd=1.30, price=8070 WHERE id=$1", [pkgRow.id]);
   const priceUpd = await req(base, `/api/admin/suppliers/${packetup.id}/catalog/packages/${puCatPkg.id}`, {
     method: "PUT", cookie: adminSess.cookie, csrf: adminSess.csrf, ip: "10.12.1.7",
