@@ -563,7 +563,7 @@ async function processSupplierWebhook({
        WHERE UPPER(sp.code)=$1
          AND (
            ($2::text IS NOT NULL AND so.supplier_order_id=$2)
-           OR ($3::text IS NOT NULL AND so.idempotency_key=$3)
+           OR ($2::text IS NULL AND $3::text IS NOT NULL AND so.idempotency_key=$3)
          )
        ORDER BY so.id DESC
        LIMIT 1
