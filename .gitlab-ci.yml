@@ -1,12 +1,13 @@
 stages:
   - test
 
-# Cloud validation branch: run only the browser CSP suite on GitLab-hosted
-# shared runners. Termux shell and live staging jobs are intentionally omitted
-# so this isolated experiment does not wake the phone runner or touch Render.
+# Cloud validation branch: run only the browser CSP suite on GitLab.com hosted
+# Linux shared runners. Termux and live staging jobs are intentionally omitted.
 csp-browser-cloud:
   stage: test
   image: node:22-bookworm
+  tags:
+    - saas-linux-small-amd64
   variables:
     REQUIRE_CHROMIUM: "1"
   script:
