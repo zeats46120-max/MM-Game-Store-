@@ -500,11 +500,6 @@ async function pollSupplierAttemptStatus({
   if (!["Processing", "Completed", "Failed", "Unknown"].includes(mappedStatus) || mappedStatus === attempt.status) {
     return { ok: true, unchanged: true, mode: statusRes.mode, attempt };
   }
-  if (attempt.status === "Unknown") {
-    // Unknown attempts require explicit admin reconciliation or webhook review; do not auto-override via polling.
-    return { ok: true, unchanged: true, mode: statusRes.mode, attempt, polledStatus: mappedStatus };
-  }
-
   const client = await pool.connect();
   let inTx = false;
   try {
