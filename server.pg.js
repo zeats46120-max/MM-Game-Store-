@@ -3711,6 +3711,14 @@ async function start(){
     ON wallet_transactions(customer_id, id DESC)
   `);
 
+  // Database-level idempotency guard for rejected customer order refunds.
+  await pool.query(`
+    CREATE UNIQUE INDEX IF NOT EXISTS wallet_transactions_order_refund_unique
+    ON wallet_transactions(reference_id)
+    WHERE transaction_type='REFUND'
+      AND reference_id LIKE 'ORDER_REFUND:%'
+  `);
+
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS wallet_withdrawals (

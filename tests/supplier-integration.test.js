@@ -239,22 +239,43 @@ test("Supplier integration E2E (Mock Mode): PacketUP & Hexz catalog sync, pricin
   const formulaCheck = await pool.query("SELECT ROUND(1.23::numeric * 6000::numeric * (1 + 3.5::numeric/100) / 10) * 10 AS mmk");
   assert.equal(Number(formulaCheck.rows[0].mmk), 7640);
 
-  // 7. Create a customer with known wallet balance (50,000 MMK) and seed an order (proving supplier submit NEVER deducts customer wallet)
-  const custInsert = await pool.query(
-    `INSERT INTO customers(username, email, password_hash, referral_code)
-     VALUES('sup_e2e_user', 'sup-e2e@example.invalid', $1, 'MMGSSUPE2E')
-     RETURNING id`,
-    [adminHash]
-  );
-  const customerId = custInsert.rows[0].id;
+  // 7. Exercise the real customer registration + purchase API before supplier submission.
+  const customerCsrf = await req(base, "/api/csrf-token", { ip: "10.12.1.20" });
+  assert.equal(customerCsrf.res.status, 200);
+  const customerRegister = await req(base, "/api/customer/register", {
+    method: "POST",
+    cookie: extractSid(customerCsrf.res),
+    csrf: customerCsrf.data.csrfToken,
+    ip: "10.12.1.20",
+    body: {
+      username: "sup_e2e_user",
+      email: "sup-e2e@example.invalid",
+      password: "ci-customer-password-2026"
+    }
+  });
+  assert.equal(customerRegister.res.status, 200);
+  const customerSess = {
+    cookie: extractSid(customerRegister.res),
+    csrf: customerRegister.data.csrfToken
+  };
+  const customerId = (await pool.query(
+    "SELECT id FROM customers WHERE email='sup-e2e@example.invalid'"
+  )).rows[0].id;
   await pool.query("INSERT INTO wallets(customer_id, balance) VALUES($1, 50000)", [customerId]);
 
-  const order1 = (await pool.query(
-    `INSERT INTO orders(customer_id, game_name, package_name, price, player_id, server_id, payment, status)
-     VALUES($1, $2, $3, 7640, '123456789', '1234', 'Wallet', 'Pending')
-     RETURNING id`,
-    [customerId, gameRow.name, pkgRow.title]
+  const customerPurchase = await req(base, "/api/orders", {
+    method: "POST",
+    cookie: customerSess.cookie,
+    csrf: customerSess.csrf,
+    ip: "10.12.1.21",
+    body: { gameId: gameRow.id, packageId: pkgRow.id, playerId: "123456789", serverId: "1234" }
+  });
+  assert.equal(customerPurchase.res.status, 200, customerPurchase.text);
+  const order1 = { id: customerPurchase.data.orderId };
+  const afterCustomerPurchase = (await pool.query(
+    "SELECT balance FROM wallets WHERE customer_id=$1", [customerId]
   )).rows[0];
+  assert.equal(Number(afterCustomerPurchase.balance), 42360, "Customer purchase API must debit wallet exactly once");
 
   // Submit order1 -> selects cheapest eligible supplier (PACKETUP at $1.23 vs HEXZ at $1.25)
   const sub1 = await req(base, `/api/admin/orders/${order1.id}/supplier-submit`, {
@@ -382,9 +403,70 @@ test("Supplier integration E2E (Mock Mode): PacketUP & Hexz catalog sync, pricin
   assert.equal(pollRes.data.attempt.status, "Completed");
   assert.equal(pollRes.data.order_status, "Completed");
 
-  // Confirm customer wallet balance remained 50,000 MMK throughout all supplier operations
+  // Supplier operations must not debit the wallet again after the customer purchase.
   const finalWallet = (await pool.query("SELECT balance FROM wallets WHERE customer_id=$1", [customerId])).rows[0];
-  assert.equal(Number(finalWallet.balance), 50000);
+  assert.equal(Number(finalWallet.balance), 42360);
+
+  // 11. Failed supplier result -> Admin rejection -> one wallet refund.
+  const refundPurchase = await req(base, "/api/orders", {
+    method: "POST",
+    cookie: customerSess.cookie,
+    csrf: customerSess.csrf,
+    ip: "10.12.1.22",
+    body: { gameId: gameRow.id, packageId: pkgRow.id, playerId: "REFUND_PLAYER", serverId: "1234" }
+  });
+  assert.equal(refundPurchase.res.status, 200, refundPurchase.text);
+  const refundOrderId = refundPurchase.data.orderId;
+  const refundAttempt = await pool.query(
+    `INSERT INTO supplier_orders
+       (order_id, provider_id, idempotency_key, status, attempt_number, last_error)
+     VALUES ($1, $2, $3, 'Failed', 1, 'Synthetic deterministic supplier failure')
+     RETURNING id`,
+    [refundOrderId, packetup.id, `refund-e2e-${refundOrderId}`]
+  );
+  const beforeRefund = (await pool.query(
+    "SELECT balance FROM wallets WHERE customer_id=$1", [customerId]
+  )).rows[0];
+  assert.equal(Number(beforeRefund.balance), 34720);
+
+  const rejectRefund = await req(base, `/api/admin/orders/${refundOrderId}`, {
+    method: "PATCH",
+    cookie: adminSess.cookie,
+    csrf: adminSess.csrf,
+    ip: "10.12.1.23",
+    body: { status: "Rejected" }
+  });
+  assert.equal(rejectRefund.res.status, 200, rejectRefund.text);
+  assert.equal(rejectRefund.data.refunded, true);
+
+  const afterRefund = (await pool.query(
+    "SELECT balance FROM wallets WHERE customer_id=$1", [customerId]
+  )).rows[0];
+  assert.equal(Number(afterRefund.balance), 42360, "Rejected order must refund the exact purchase amount");
+
+  const duplicateReject = await req(base, `/api/admin/orders/${refundOrderId}`, {
+    method: "PATCH",
+    cookie: adminSess.cookie,
+    csrf: adminSess.csrf,
+    ip: "10.12.1.24",
+    body: { status: "Rejected" }
+  });
+  assert.equal(duplicateReject.res.status, 409, "Repeated rejection must not refund twice");
+
+  const refundRows = await pool.query(
+    "SELECT COUNT(*)::int AS count FROM wallet_transactions WHERE customer_id=$1 AND transaction_type='REFUND' AND reference_id=$2",
+    [customerId, `ORDER_REFUND:${refundOrderId}`]
+  );
+  assert.equal(refundRows.rows[0].count, 1, "Exactly one refund ledger entry must exist");
+
+  await assert.rejects(
+    pool.query(
+      `INSERT INTO wallet_transactions(customer_id,transaction_type,amount,reference_id,description)
+       VALUES($1,'REFUND',7640,$2,'duplicate refund must fail')`,
+      [customerId, `ORDER_REFUND:${refundOrderId}`]
+    ),
+    err => err.code === "23505"
+  );
 });
 
 test("Supplier admin API guard (Live Mode): rejects balance, sync-catalog, and validate-player with 409 LIVE_SUPPLIER_OPERATIONS_DISABLED before any adapter network call or catalog/pricing mutation", {
