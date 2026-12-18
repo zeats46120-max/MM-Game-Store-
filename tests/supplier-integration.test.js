@@ -354,6 +354,14 @@ test("Supplier integration E2E (Mock Mode): PacketUP & Hexz catalog sync, pricin
   const timeoutOrderRow = (await pool.query("SELECT status FROM orders WHERE id=$1", [timeoutOrder.id])).rows[0];
   assert.notEqual(timeoutOrderRow.status, "Completed", "Timed-out order MUST NEVER be marked Completed");
 
+  // Unknown is unresolved: block another supplier submission until manual reconciliation.
+  const retryUnknown = await req(base, `/api/admin/orders/${timeoutOrder.id}/supplier-submit`, {
+    method: "POST", cookie: adminSess.cookie, csrf: adminSess.csrf, ip: "10.12.1.10"
+  });
+  assert.equal(retryUnknown.res.status, 409);
+  const walletAfterTimeout = (await pool.query("SELECT balance FROM wallets WHERE customer_id=$1", [customerId])).rows[0];
+  assert.equal(Number(walletAfterTimeout.balance), 50000, "Timeout/retry must not mutate customer wallet");
+
   // 10. Status polling & Hexz Distribution webhook flow
   // Disable PACKETUP so HEXZ is selected as next eligible supplier
   await req(base, `/api/admin/suppliers/${packetup.id}/status`, {
