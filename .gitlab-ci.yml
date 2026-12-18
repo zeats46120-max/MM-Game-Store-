@@ -23,3 +23,17 @@ csp-browser-ci:
     REQUIRE_CHROMIUM: "1"
   script:
     - sh scripts/termux-csp-browser-ci.sh
+
+# Read-only live smoke checks against the Render staging site only.
+# The script hard-locks the allowed origin and sends GET requests only.
+live-staging-smoke:
+  stage: test
+  tags:
+    - termux-arm64
+  variables:
+    GIT_STRATEGY: clone
+  script:
+    - node scripts/live-staging-smoke.js
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "test/live-staging-smoke-check"'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
