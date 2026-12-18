@@ -48,7 +48,7 @@ async function waitForServer(child, url, readOutput) {
   throw new Error(`Application did not become ready: ${lastError}\n${readOutput()}`);
 }
 
-test("customer order history omits payment and proof storage fields", { timeout: 45000 }, async () => {
+test("customer order history is private and omits payment and proof storage fields", { timeout: 45000 }, async () => {
   const databaseUrl = process.env.TEST_DATABASE_URL;
   assert.ok(databaseUrl, "Set TEST_DATABASE_URL to the disposable customer_order_privacy_test database");
 
@@ -171,6 +171,44 @@ test("customer order history omits payment and proof storage fields", { timeout:
       [customer.rows[0].id, sentinels.payment, sentinels.proof],
     );
 
+    const secondCsrfResponse = await fetch(`${baseUrl}/api/csrf-token`);
+    let secondCookie = cookieFrom(secondCsrfResponse);
+    const secondCsrf = (await secondCsrfResponse.json()).csrfToken;
+    assert.ok(secondCookie, "Second customer should receive a separate session cookie");
+    assert.ok(secondCsrf, "Second customer should receive a CSRF token");
+
+    const secondRegistrationResponse = await fetch(`${baseUrl}/api/customer/register`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        cookie: secondCookie,
+        "x-csrf-token": secondCsrf,
+      },
+      body: JSON.stringify({
+        username: `privacy_other_${unique}`,
+        email: `privacy-other-${unique}@example.test`,
+        password: "test-only-password-123",
+      }),
+    });
+    assert.equal(secondRegistrationResponse.status, 200, await secondRegistrationResponse.text());
+    secondCookie = cookieFrom(secondRegistrationResponse, secondCookie);
+
+    const secondCustomer = await pool.query(
+      "SELECT id FROM customers WHERE email=$1",
+      [`privacy-other-${unique}@example.test`],
+    );
+    assert.equal(secondCustomer.rowCount, 1);
+    assert.notEqual(secondCustomer.rows[0].id, customer.rows[0].id);
+
+    const secondOrder = await pool.query(
+      `INSERT INTO orders
+        (customer_id,game_name,package_name,price,player_id,server_id,payment,proof_file,status)
+       VALUES($1,'Other Game','Other Package',24.00,'other-player','other-server',
+         'OTHER_PAYMENT_SENTINEL','OTHER_PROOF_SENTINEL','Pending')
+       RETURNING id`,
+      [secondCustomer.rows[0].id],
+    );
+
     const ordersResponse = await fetch(`${baseUrl}/api/customer/orders`, {
       headers: { cookie },
     });
@@ -178,6 +216,7 @@ test("customer order history omits payment and proof storage fields", { timeout:
     const orders = await ordersResponse.json();
     assert.equal(orders.length, 1);
     assert.equal(orders[0].id, inserted.rows[0].id);
+    assert.notEqual(orders[0].id, secondOrder.rows[0].id);
     assert.deepEqual(
       Object.keys(orders[0]).sort(),
       ["created_at", "game_name", "id", "package_name", "player_id", "price", "server_id", "status"].sort(),
