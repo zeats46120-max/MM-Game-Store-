@@ -338,6 +338,48 @@ test("Supplier integration E2E (Mock Mode): PacketUP & Hexz catalog sync, pricin
   assert.equal(dupWh.res.status, 200);
   assert.equal(dupWh.data.duplicate, true);
 
+  // Webhook race: Pending -> Processing must pass through Submitted; a late
+  // Submitted event must be acknowledged without regressing Processing.
+  const raceOrder = (await pool.query(
+    `INSERT INTO orders(customer_id, game_name, package_name, price, player_id, server_id, payment, status)
+     VALUES($1, $2, $3, 7640, 'RACE_WEBHOOK', '1234', 'Wallet', 'Pending')
+     RETURNING id`,
+    [customerId, gameRow.name, pkgRow.title]
+  )).rows[0];
+  const raceSub = await req(base, `/api/admin/orders/${raceOrder.id}/supplier-submit`, {
+    method: "POST", cookie: adminSess.cookie, csrf: adminSess.csrf, ip: "10.12.1.9"
+  });
+  assert.equal(raceSub.res.status, 201);
+  const raceTimestamp = Math.floor(Date.now() / 1000);
+  for (const [eventId, eventType, expectedStatus] of [
+    ["evt-race-processing", "order.processing", "Processing"],
+    ["evt-race-late-submitted", "order.submitted", "Processing"]
+  ]) {
+    const raceBody = JSON.stringify({
+      id: eventId, type: eventType,
+      data: {
+        order_id: raceSub.data.attempt.supplier_order_id,
+        reference: raceSub.data.attempt.idempotency_key,
+        status: eventType === "order.processing" ? "processing" : "submitted"
+      }
+    });
+    const raceSig = hmacSha256Hex(puWebhookSecret, `${raceTimestamp}\\n${raceBody}`);
+    const raceWh = await req(base, "/api/webhooks/suppliers/PACKETUP", {
+      method: "POST", rawBody: raceBody, ip: "10.12.1.9",
+      headers: {
+        "x-webhook-id": eventId,
+        "x-webhook-event": eventType,
+        "x-webhook-timestamp": String(raceTimestamp),
+        "x-webhook-signature": raceSig
+      }
+    });
+    assert.equal(raceWh.res.status, 200);
+    const raceState = (await pool.query(
+      "SELECT status FROM supplier_orders WHERE id=$1", [raceSub.data.attempt.id]
+    )).rows[0];
+    assert.equal(raceState.status, expectedStatus);
+  }
+
   // 9. Timeout scenario: MUST mark attempt as Unknown and NEVER mark order Completed
   const timeoutOrder = (await pool.query(
     `INSERT INTO orders(customer_id, game_name, package_name, price, player_id, server_id, payment, status)
