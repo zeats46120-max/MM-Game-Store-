@@ -1,0 +1,75 @@
+"use strict";
+const assert=require("node:assert/strict");
+const {spawn}=require("node:child_process");
+const bcrypt=require("bcryptjs");
+const {Pool}=require("pg");
+const port=3120,base=`http://127.0.0.1:${port}`;
+const adminPassword="ci-only-admin-password-123";
+const pool=new Pool({connectionString:process.env.DATABASE_URL,max:2});
+let child,output="";
+function cookieFrom(response){
+ const all=typeof response.headers.getSetCookie==="function"?response.headers.getSetCookie():[response.headers.get("set-cookie")||""];
+ const item=all.find(v=>v.startsWith("connect.sid="));
+ assert.ok(item,"Expected connect.sid cookie");
+ return item.split(";")[0];
+}
+async function request(path,{method="GET",cookie,csrf,body}={}){
+ const headers={};if(cookie)headers.cookie=cookie;if(csrf)headers["x-csrf-token"]=csrf;if(body!==undefined)headers["content-type"]="application/json";
+ const response=await fetch(base+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(10000)});
+ const raw=await response.text();let data;try{data=raw?JSON.parse(raw):null;}catch{data=raw;}
+ return {response,data};
+}
+async function newSession(){
+ const r=await request("/api/csrf-token");assert.equal(r.response.status,200);
+ return {cookie:cookieFrom(r.response),csrf:r.data.csrfToken};
+}
+(async()=>{
+ try{
+  assert.ok(process.env.DATABASE_URL,"DATABASE_URL is required");
+  const hash=await bcrypt.hash(adminPassword,4);
+  child=spawn(process.execPath,["server.pg.js"],{env:{...process.env,PORT:String(port),NODE_ENV:"test",SESSION_SECRET:"ci-only-session-secret-not-for-production",ADMIN_USERNAME:"Amiga",ADMIN_PASSWORD_HASH:hash,PROOF_STORAGE_DRIVER:"local"},stdio:["ignore","pipe","pipe"]});
+  child.stdout.on("data",b=>output=(output+b.toString()).slice(-16000));
+  child.stderr.on("data",b=>output=(output+b.toString()).slice(-16000));
+  const deadline=Date.now()+60000;
+  while(Date.now()<deadline&&!output.includes("MM GAME STORE PostgreSQL server ready")){
+   if(child.exitCode!==null)throw new Error("Application exited early: "+child.exitCode);
+   await new Promise(r=>setTimeout(r,250));
+  }
+  assert.ok(output.includes("MM GAME STORE PostgreSQL server ready"),"Application should finish startup");
+  const unauth=await request("/api/customer/wallet/withdrawals");assert.equal(unauth.response.status,401);
+  const noCsrf=await request("/api/customer/register",{method:"POST",body:{username:"bad_csrf",email:"bad-csrf@example.invalid",password:"ci-only-password"}});assert.equal(noCsrf.response.status,403);
+  const registrationSession=await newSession();
+  const registered=await request("/api/customer/register",{method:"POST",cookie:registrationSession.cookie,csrf:registrationSession.csrf,body:{username:"ci_wallet_e2e",email:"ci-wallet-e2e@example.invalid",password:"ci-only-customer-password"}});
+  assert.equal(registered.response.status,200,"Synthetic customer registration should succeed");
+  assert.equal(registered.data.ok,true);
+  const customer={cookie:cookieFrom(registered.response),csrf:registered.data.csrfToken};
+  const customerRow=await pool.query("SELECT id FROM customers WHERE email=$1",["ci-wallet-e2e@example.invalid"]);
+  assert.equal(customerRow.rowCount,1);
+  const customerId=customerRow.rows[0].id;
+  await pool.query("INSERT INTO wallets(customer_id,balance) VALUES($1,20000) ON CONFLICT(customer_id) DO UPDATE SET balance=EXCLUDED.balance",[customerId]);
+  const adminSession=await newSession();
+  const adminLogin=await request("/api/admin/login",{method:"POST",cookie:adminSession.cookie,csrf:adminSession.csrf,body:{username:"Amiga",password:adminPassword}});
+  assert.equal(adminLogin.response.status,200,"CI admin login should succeed");
+  const admin={cookie:cookieFrom(adminLogin.response),csrf:adminLogin.data.csrfToken};
+  const rejectedRequest=await request("/api/customer/wallet/withdrawals",{method:"POST",cookie:customer.cookie,csrf:customer.csrf,body:{amount:"5000",phone_number:"09123456789",account_name:"CI Synthetic Reject"}});
+  assert.equal(rejectedRequest.response.status,201,"Authenticated withdrawal request should succeed");
+  assert.equal(rejectedRequest.data.feeAmount,"250");assert.equal(rejectedRequest.data.heldAmount,"5250");assert.equal(rejectedRequest.data.balance,"14750");
+  const rejected=await request("/api/admin/wallet/withdrawals/"+rejectedRequest.data.withdrawalId,{method:"PATCH",cookie:admin.cookie,csrf:admin.csrf,body:{status:"Rejected",rejection_reason:"CI synthetic rejection"}});
+  assert.equal(rejected.response.status,200,"Admin should reject pending withdrawal");assert.equal(rejected.data.status,"Rejected");
+  const refunded=await pool.query("SELECT balance FROM wallets WHERE customer_id=$1",[customerId]);assert.equal(String(refunded.rows[0].balance),"20000");
+  const completedRequest=await request("/api/customer/wallet/withdrawals",{method:"POST",cookie:customer.cookie,csrf:customer.csrf,body:{amount:"10000",phone_number:"09123456789",account_name:"CI Synthetic Complete"}});
+  assert.equal(completedRequest.response.status,201);assert.equal(completedRequest.data.feeAmount,"500");assert.equal(completedRequest.data.heldAmount,"10500");assert.equal(completedRequest.data.balance,"9500");
+  const completed=await request("/api/admin/wallet/withdrawals/"+completedRequest.data.withdrawalId,{method:"PATCH",cookie:admin.cookie,csrf:admin.csrf,body:{status:"Completed"}});
+  assert.equal(completed.response.status,200);assert.equal(completed.data.status,"Completed");
+  const duplicate=await request("/api/admin/wallet/withdrawals/"+completedRequest.data.withdrawalId,{method:"PATCH",cookie:admin.cookie,csrf:admin.csrf,body:{status:"Rejected",rejection_reason:"Must not be accepted twice"}});
+  assert.equal(duplicate.response.status,409,"Reviewed withdrawal must be immutable");
+  const state=await pool.query("SELECT w.balance,x.status,x.held_amount FROM wallets w JOIN wallet_withdrawals x ON x.customer_id=w.customer_id WHERE w.customer_id=$1 AND x.id=$2",[customerId,completedRequest.data.withdrawalId]);
+  assert.equal(state.rowCount,1);assert.equal(String(state.rows[0].balance),"9500");assert.equal(state.rows[0].status,"Completed");assert.equal(String(state.rows[0].held_amount),"10500");
+  process.stdout.write("AUTHENTICATED CUSTOMER + ADMIN WITHDRAWAL HTTP E2E: PASS\n");
+  process.stdout.write("CSRF, session cookies, 5% fee, full rejection refund, completion finality, duplicate-review protection: PASS\n");
+ }catch(e){process.stderr.write(output);process.stderr.write((e&&e.stack)||String(e));process.exitCode=1;}
+ finally{
+  if(child&&child.exitCode===null){child.kill("SIGTERM");await new Promise(resolve=>{const t=setTimeout(resolve,3000);child.once("exit",()=>{clearTimeout(t);resolve();});});if(child.exitCode===null)child.kill("SIGKILL");}
+  await pool.end().catch(()=>{});
+ }
+})();

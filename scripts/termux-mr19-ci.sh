@@ -64,5 +64,9 @@ echo "Disposable test database: $ACTUAL_DB"
 
 echo "=== RUN CUSTOMER ORDER PRIVACY REGRESSION TEST ==="
 node --test tests/customer-order-privacy.test.js
+echo "=== RUN WALLET FINANCE AND UI TESTS ==="
+DATABASE_URL="$TEST_DATABASE_URL" node --test tests/wallet-finance.test.js tests/wallet-ui-syntax.test.js tests/wallet-finance-postgres.test.js
+echo "=== RUN AUTHENTICATED WALLET HTTP E2E ==="
+DATABASE_URL="$TEST_DATABASE_URL" node scripts/ci-wallet-http-e2e.js
 
-echo "=== MR19 PRIVACY TEST PASSED ==="
+echo "=== MR19 PRIVACY + WALLET TESTS PASSED ==="
