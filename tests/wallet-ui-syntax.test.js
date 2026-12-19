@@ -67,3 +67,25 @@ test("withdrawal submit handler asks for confirmation only once",()=>{
  const handler=customerJs.slice(start,end);
  assert.equal(handler.split("if(!confirm(").length-1,1);
 });
+
+
+test("customer and admin pages contain no inline style or event-handler attributes",()=>{
+ for(const [file,source] of [
+  ["public/index.html",customerHtml],
+  ["public/admin.html",adminHtml],
+  ["public/js/customer-page.js",customerJs],
+  ["public/js/admin-page.js",adminJs]
+ ]){
+  assert.doesNotMatch(source, /\\sstyle\\s*=/i, file+" must not generate inline style attributes");
+  assert.doesNotMatch(source, /\\son[a-z]+\\s*=/i, file+" must not contain inline event-handler attributes");
+  assert.doesNotMatch(source, /\\.style(?:\\.|\\s*\\[)/, file+" must not mutate inline styles");
+ }
+});
+
+test("admin generated actions use delegated CSP-safe event listeners",()=>{
+ assert.ok(adminJs.includes("installCspAdminHandlers"));
+ assert.ok(adminJs.includes("data-csp-event"));
+ assert.ok(adminJs.includes("data-csp-action"));
+ assert.ok(adminJs.includes("document.addEventListener(type, dispatch)"));
+ assert.ok(adminJs.includes("reviewWalletWithdrawal"));
+});
