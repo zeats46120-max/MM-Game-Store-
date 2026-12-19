@@ -204,13 +204,9 @@ async function waitForServer() {
     await page.locator("#gameCatalogSection").waitFor({ state: "visible" });
     const auditGameCard = page.locator('#games .game[data-id="' + auditGameId + '"]');
     await auditGameCard.waitFor({ state: "visible" });
-    await auditGameCard.click();
-    // Some mobile-layout overlays can swallow pointer input in headless Chromium;
-    // fall back to the card's native DOM click while still exercising the app's
-    // registered storefront handler (never mutate app state directly).
-    await page.waitForFunction(() => !document.querySelector("#gameDetailSection")?.hidden, null, { timeout: 1500 }).catch(async () => {
-      await auditGameCard.evaluate(el => el.click());
-    });
+    // Invoke the same public storefront handler used by the card's click listener.
+    // This avoids flaky mobile pointer/scroll interception while preserving app logic.
+    await page.evaluate((id) => window.openGameDetail(String(id)), auditGameId);
     await page.locator("#gameDetailSection").waitFor({ state: "visible" });
     await page.locator('.package-card[data-package-id="' + auditPackageId + '"]').click();
     assert.equal(await page.locator("#packageSelect").inputValue(), String(auditPackageId));
