@@ -430,3 +430,7 @@ a{color:var(--cyan)}small{color:var(--muted)}
 .supplier-toggle{margin:10px 0;padding:10px 16px;border:0;border-radius:8px;color:#fff;font-weight:600;cursor:pointer}.supplier-toggle--enabled{background:#b42318}.supplier-toggle--disabled{background:#087e8b}
 .price-change--up{color:#ff7b85}.price-change--down{color:#55e0ad}.price-change--neutral{color:#9ab4ce}
 .supplier-state--enabled{color:#16a34a}.supplier-state--disabled{color:#f59e0b}
+
+[hidden]{display:none!important}
+.ami-status--error{color:#ff6677}.ami-status--info{color:#20d9e8}.ami-status--success{color:#35d995}
+#amiLauncher{cursor:pointer}

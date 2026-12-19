@@ -354,7 +354,7 @@ async function loadWalletHistory(page=1){
   const rows=data.transactions||[];
   walletHistoryTotalPages=Math.max(1,Number(data.totalPages)||1);
   $('walletHistoryPageInfo').textContent='Page '+walletHistoryPage+' / '+walletHistoryTotalPages+' · စုစုပေါင်း '+Number(data.total||0);
-  $('walletHistoryPagination').style.display=Number(data.total||0)>0?'flex':'none';
+  $('walletHistoryPagination').hidden=Number(data.total||0)<=0;
   const labels={
    DEPOSIT:'Deposit',
    REFERRAL_BONUS:'Refer Bonus',
@@ -1183,7 +1183,7 @@ function openAdminGame(id,fromPop=false){
  $('settingServerOptions').value=Array.isArray(game.server_options)?game.server_options.join('\n'):'';
  $('settingAccountVerification').checked=!!game.account_verification_enabled;
  $('gameSettingsMessage').textContent='';
- $('serverOptionsWrap').style.display=$('settingServerType').value==='select'?'block':'none';
+ $('serverOptionsWrap').hidden=$('settingServerType').value!=='select';
  document.querySelectorAll('.admin-page').forEach(section=>section.classList.add('hidden'));
  $('packageSection').classList.remove('hidden');
  renderAdminPackages();
@@ -1561,7 +1561,7 @@ async function toggleGame(id,active){
  }catch(e){alert(e.message)}
 }
 $('settingServerType').onchange=()=>{
- $('serverOptionsWrap').style.display=$('settingServerType').value==='select'?'block':'none';
+ $('serverOptionsWrap').hidden=$('settingServerType').value!=='select';
 };
 $('gameSettingsForm').onsubmit=async e=>{
  e.preventDefault();
@@ -1574,12 +1574,12 @@ $('gameSettingsForm').onsubmit=async e=>{
 
  if(type==='select'&&$('settingServerRequired').checked&&!options.length){
   status.textContent='✖ မအောင်မြင်ပါ — Server Dropdown ရွေးချယ်စရာများ ထည့်ပါ။';
-  status.style.color='#ff6677';
+  status.classList.remove('ami-status--success','ami-status--info');status.classList.add('ami-status--error');
   return;
  }
  if(btn){btn.disabled=true;btn.textContent='သိမ်းဆည်းနေသည်...';}
  status.textContent='⏳ Settings သိမ်းဆည်းနေပါသည်...';
- status.style.color='#20d9e8';
+ status.classList.remove('ami-status--success','ami-status--error');status.classList.add('ami-status--info');
 
  try{
   const currentGame=adminGames.find(g=>Number(g.id)===Number(selectedAdminGameId));
@@ -1610,10 +1610,10 @@ $('gameSettingsForm').onsubmit=async e=>{
    $('settingServerLabel').value=game.server_label||'Server ID';
    $('settingServerType').value=game.server_input_type==='select'?'select':'text';
    $('settingServerOptions').value=Array.isArray(game.server_options)?game.server_options.join('\n'):'';
-   $('serverOptionsWrap').style.display=game.server_input_type==='select'?'block':'none';
+   $('serverOptionsWrap').hidden=game.server_input_type!=='select';
   }
   status.textContent='✔ အောင်မြင်ပါသည် — Settings သိမ်းဆည်းပြီးပါပြီ။';
-  status.style.color='#35d995';
+  status.classList.remove('ami-status--error','ami-status--info');status.classList.add('ami-status--success');
  }catch(err){
   status.textContent='✖ မအောင်မြင်ပါ — '+(err.message||'သိမ်းဆည်းရာတွင် ပြဿနာရှိနေပါသည်။');
   status.style.color='#ff6677';
@@ -1740,93 +1740,17 @@ $('msg').textContent='Session စစ်ဆေးမရပါ။ Login ပြန�
  const chat=document.getElementById('amiChat');
  const close=document.getElementById('amiChatClose');
  if(!root||!launcher||!chat||!close)return;
-
- const storageKey='mmgs_ami_position_v1';
- let startX=0,startY=0,originX=0,originY=0,dragging=false,moved=false;
-
- function openChat(){
-  chat.classList.add('open');
-  chat.setAttribute('aria-hidden','false');
- }
- function closeChat(){
-  chat.classList.remove('open');
-  chat.setAttribute('aria-hidden','true');
- }
- function toggleChat(){
-  if(chat.classList.contains('open'))closeChat();
-  else openChat();
- }
- function clampPosition(x,y){
-  const maxX=Math.max(0,window.innerWidth-root.offsetWidth);
-  const maxY=Math.max(0,window.innerHeight-root.offsetHeight);
-  return {
-   x:Math.min(Math.max(0,x),maxX),
-   y:Math.min(Math.max(0,y),maxY)
-  };
- }
- function setPosition(x,y,save=true){
-  const pos=clampPosition(Number(x)||0,Number(y)||0);
-  root.style.left=pos.x+'px';
-  root.style.top=pos.y+'px';
-  root.style.right='auto';
-  root.style.bottom='auto';
-  if(save){
-   try{localStorage.setItem(storageKey,JSON.stringify(pos));}catch(e){}
-  }
- }
- window.amiSetPosition=(x,y)=>setPosition(x,y);
- window.amiReturnToPreferredPosition=()=>{
-  try{localStorage.removeItem(storageKey);}catch(e){}
-  root.style.left='';
-  root.style.top='';
-  root.style.right='';
-  root.style.bottom='';
- };
-
- try{
-  const saved=JSON.parse(localStorage.getItem(storageKey)||'null');
-  if(saved&&Number.isFinite(saved.x)&&Number.isFinite(saved.y)){
-   requestAnimationFrame(()=>setPosition(saved.x,saved.y,false));
-  }
- }catch(e){}
-
- launcher.addEventListener('pointerdown',e=>{
-  if(e.button!==undefined&&e.button!==0)return;
-  const rect=root.getBoundingClientRect();
-  startX=e.clientX;
-  startY=e.clientY;
-  originX=rect.left;
-  originY=rect.top;
-  dragging=true;
-  moved=false;
-  try{launcher.setPointerCapture(e.pointerId);}catch(err){}
- });
- launcher.addEventListener('pointermove',e=>{
-  if(!dragging)return;
-  const dx=e.clientX-startX;
-  const dy=e.clientY-startY;
-  if(Math.abs(dx)>5||Math.abs(dy)>5)moved=true;
-  if(moved)setPosition(originX+dx,originY+dy);
- });
- function finishDrag(){
-  if(!dragging)return;
-  dragging=false;
-  if(!moved)toggleChat();
- }
- launcher.addEventListener('pointerup',finishDrag);
- launcher.addEventListener('pointercancel',()=>{dragging=false;});
- launcher.addEventListener('keydown',e=>{
-  if(e.key==='Enter'||e.key===' '){
-   e.preventDefault();
-   toggleChat();
-  }
+ function openChat(){chat.classList.add('open');chat.setAttribute('aria-hidden','false');}
+ function closeChat(){chat.classList.remove('open');chat.setAttribute('aria-hidden','true');}
+ function toggleChat(){chat.classList.contains('open')?closeChat():openChat();}
+ launcher.addEventListener('click',toggleChat);
+ launcher.addEventListener('keydown',event=>{
+  if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleChat();}
  });
  close.addEventListener('click',closeChat);
- window.addEventListener('resize',()=>{
-  const left=parseFloat(root.style.left);
-  const top=parseFloat(root.style.top);
-  if(Number.isFinite(left)&&Number.isFinite(top))setPosition(left,top);
- });
+ // The companion remains in its CSS-defined corner; no inline positioning is used.
+ window.amiReturnToPreferredPosition=()=>{};
+ window.amiSetPosition=()=>{};
 })();
 
 // CSP-safe delegated handlers for static and generated admin controls.
