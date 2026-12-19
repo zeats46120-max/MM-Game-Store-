@@ -1324,6 +1324,21 @@ body:not(.light-theme) #walletSection #refreshWallet{
 <input name="proof" type="file" accept="image/jpeg,image/png,image/webp" required>
 <button type="submit">SUBMIT DEPOSIT / ငွေဖြည့်တင်မည်</button>
 </form>
+
+<div class="wallet-withdraw-panel" style="margin:18px 0;padding:16px;border:1px solid #c8def5;border-radius:12px;background:#f8fbff">
+<h4>Wallet Withdraw / ငွေထုတ်ရန်</h4>
+<p class="note">Deposit နှင့် Referral Bonus လက်ကျန်ကို ထုတ်ယူနိုင်ပါသည်။ Withdrawal Fee 5% ကို သီးခြားတွက်ပြီး တင်သည့်အချိန်တွင် စုစုပေါင်းကို ယာယီထိန်းထားပါမည်။ Reject ဖြစ်ပါက ထိန်းထားသောငွေအပြည့် ပြန်ဝင်ပါမည်။</p>
+<form id="walletWithdrawForm">
+<label>ထုတ်ယူမည့်ပမာဏ (MMK)</label><input name="amount" type="number" min="5000" max="1000000" step="1" required placeholder="5,000 မှ 1,000,000 MMK">
+<div id="withdrawFeePreview" class="note" aria-live="polite">Fee 5%: 0 MMK · စုစုပေါင်းထိန်းမည့်ငွေ: 0 MMK</div>
+<label>ငွေလက်ခံမည့် ဖုန်းနံပါတ်</label><input name="phone_number" type="tel" maxlength="30" required placeholder="KBZPay / WavePay ဖုန်းနံပါတ်">
+<label>ငွေလက်ခံအကောင့်အမည်</label><input name="account_name" maxlength="100" required placeholder="အကောင့်ပိုင်ရှင်အမည်">
+<button type="submit">SUBMIT WITHDRAWAL / ငွေထုတ်တင်မည်</button>
+</form>
+<div id="withdrawalMessage" role="status" style="margin-top:8px"></div>
+<h4>Withdrawal History / ငွေထုတ်မှတ်တမ်း</h4><div id="walletWithdrawals" class="note">Loading...</div>
+</div>
+
 <div id="walletMessage" role="status" style="margin-top:10px"></div>
 <h4>Deposit History / ငွေဖြည့်မှတ်တမ်း</h4>
 <div id="walletDeposits" class="note">Loading...</div>
@@ -1342,6 +1357,7 @@ body:not(.light-theme) #walletSection #refreshWallet{
     <h3>My Referral Code</h3>
     <strong id="referPageCode">—</strong>
     <p class="note">ဒီကုဒ်ကို မိတ်ဆွေများထံ မျှဝေပြီး ဖိတ်ခေါ်နိုင်ပါတယ်။</p>
+    <p class="note"><b>Referral Reward Levels:</b> Level 1 — 1% · Level 2 — 0.3% · Level 3 — 0.15% · Level 4 — 0.05%။ အပ်ငွေ Completed ဖြစ်ပြီးမှ Wallet ထဲသို့ ထည့်ပေးပါမည်။</p>
   </div>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0">
     <button type="button" data-ranking-period="daily">Daily</button>
@@ -1756,296 +1772,53 @@ function renderWalletPaymentDetails(){
 }
 
 async function loadWallet(){
-  try{
-    const [br,dr,tr]=await Promise.all([
-      fetch('/api/customer/wallet',{cache:'no-store'}),
-      fetch('/api/customer/wallet/deposits',{cache:'no-store'}),
-      fetch('/api/customer/wallet/transactions',{cache:'no-store'}),
-      fetch('/api/customer/wallet/payment-settings',{cache:'no-store'})
-    ]);
-    const [b,d,t,p]=await Promise.all([br.json(),dr.json(),tr.json(),fetch("/api/customer/wallet/payment-settings",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("Payment settings load failed");return r.json()})]);
-    walletPaymentSettings=p;
-    renderWalletPaymentDetails();
-    if(!br.ok||!dr.ok||!tr.ok)
-      throw Error(b.error||d.error||t.error||'Wallet load failed');
-
-    $('walletBalance').textContent=Number(b.balance).toLocaleString()+' MMK';
-
-    const statusColors={
-      Pending:'#d99000',Approved:'#15945b',
-      Completed:'#15945b',Rejected:'#d34b5b'
-    };
-
-    resetRecordPage('walletDeposits',d);
-    renderRecordPage('walletDeposits',d,x=>
-      '<div class="order-card record-reveal"><b>Deposit #'+Number(x.id)+'</b> — '+
-      Number(x.amount).toLocaleString()+' MMK<br>'+
-      esc(x.payment_method)+' · <strong style="color:'+
-      (statusColors[x.status]||'#64748b')+'">'+esc(x.status)+'</strong><br>'+
-      '<small>'+new Date(x.created_at).toLocaleString()+'</small>'+
-      '<br><a href="/api/wallet/deposits/'+Number(x.id)+'/proof" target="_blank" rel="noopener">Screenshot ကြည့်ရန်</a></div>',
-      'ငွေဖြည့်မှတ်တမ်း မရှိသေးပါ။'
-    );
-
-    resetRecordPage('walletTransactions',t);
-    renderRecordPage('walletTransactions',t,x=>{
-      const isReferral=x.transaction_type==='REFERRAL_BONUS';
-      const label=isReferral?'Refer Bonus':x.transaction_type;
-      const amount=(isReferral?'+':'')+Number(x.amount).toLocaleString();
-      return '<div class="order-card record-reveal"><b>'+label+'</b> — '+
-        amount+' MMK<br>'+
-        esc(x.description||'')+'<br><small>'+
-        new Date(x.created_at).toLocaleString()+'</small></div>';
-    },
-      'Transaction မရှိသေးပါ။'
-    );
-  }catch(e){
-    $('walletBalance').textContent='မရရှိနိုင်ပါ';
-    $('walletDeposits').textContent=e.message;
-  }
+ try{
+  const [br,dr,tr,pr,wr]=await Promise.all([
+   fetch('/api/customer/wallet',{cache:'no-store',credentials:'same-origin'}),
+   fetch('/api/customer/wallet/deposits',{cache:'no-store',credentials:'same-origin'}),
+   fetch('/api/customer/wallet/transactions',{cache:'no-store',credentials:'same-origin'}),
+   fetch('/api/customer/wallet/payment-settings',{cache:'no-store',credentials:'same-origin'}),
+   fetch('/api/customer/wallet/withdrawals',{cache:'no-store',credentials:'same-origin'})
+  ]);
+  const [b,d,t,p,w]=await Promise.all([br.json(),dr.json(),tr.json(),pr.json(),wr.json()]);
+  walletPaymentSettings=p;renderWalletPaymentDetails();
+  if(!br.ok||!dr.ok||!tr.ok||!pr.ok||!wr.ok)throw Error(b.error||d.error||t.error||p.error||w.error||'Wallet load failed');
+  $('walletBalance').textContent=Number(b.balance).toLocaleString()+' MMK';
+  const statusColors={Pending:'#d99000',Approved:'#15945b',Completed:'#15945b',Rejected:'#d34b5b'};
+  resetRecordPage('walletDeposits',d);
+  renderRecordPage('walletDeposits',d,x=>'<div class="order-card record-reveal"><b>Deposit #'+Number(x.id)+'</b> — '+Number(x.amount).toLocaleString()+' MMK<br>'+esc(x.payment_method)+' · <strong style="color:'+(statusColors[x.status]||'#64748b')+'">'+esc(x.status)+'</strong><br><small>'+new Date(x.created_at).toLocaleString()+'</small><br><a href="/api/wallet/deposits/'+Number(x.id)+'/proof" target="_blank" rel="noopener">Screenshot ကြည့်ရန်</a></div>','ငွေဖြည့်မှတ်တမ်း မရှိသေးပါ။');
+  resetRecordPage('walletTransactions',t);
+  renderRecordPage('walletTransactions',t,x=>{
+   const isReferral=x.transaction_type==='REFERRAL_BONUS',label=isReferral?'Refer Bonus':x.transaction_type;
+   const amount=(isReferral?'+':'')+Number(x.amount).toLocaleString();
+   return '<div class="order-card record-reveal"><b>'+label+'</b> — '+amount+' MMK<br>'+esc(x.description||'')+'<br><small>'+new Date(x.created_at).toLocaleString()+'</small></div>';
+  },'Transaction မရှိသေးပါ။');
+  resetRecordPage('walletWithdrawals',w);
+  renderRecordPage('walletWithdrawals',w,item=>'<div class="order-card record-reveal"><b>Withdrawal #'+Number(item.id)+'</b> — '+Number(item.amount).toLocaleString()+' MMK<br>Fee: '+Number(item.fee_amount).toLocaleString()+' MMK · Held: '+Number(item.held_amount).toLocaleString()+' MMK<br>'+esc(item.phone_number)+' · '+esc(item.account_name)+'<br>Status: <b>'+esc(item.status)+'</b>'+(item.rejection_reason?'<br>အကြောင်းရင်း: '+esc(item.rejection_reason):'')+'<br><small>'+new Date(item.created_at).toLocaleString()+'</small></div>','Withdrawal မှတ်တမ်း မရှိသေးပါ။');
+ }catch(e){$('walletBalance').textContent='မရရှိနိုင်ပါ';$('walletMessage').textContent=e.message;}
 }
-
 $('refreshWallet').onclick=loadWallet;
-
-
-document.querySelectorAll('[data-wallet-amount]').forEach(btn=>{
-  btn.addEventListener('click',()=>{
-    const input=document.querySelector('#walletDepositForm [name="amount"]');
-    input.value=btn.dataset.walletAmount;
-    document.querySelectorAll('[data-wallet-amount]').forEach(b=>b.classList.remove('active'));
-    btn.classList.add('active');
-  });
-});
-document.querySelectorAll('.wallet-pay-card input').forEach(input=>{
-  input.addEventListener('change',()=>{
-    document.querySelectorAll('.wallet-pay-card').forEach(card=>card.classList.remove('selected'));
-    input.closest('.wallet-pay-card').classList.add('selected');
-    renderWalletPaymentDetails();
-  });
-});
-
-$('walletDepositForm').onsubmit=async e=>{
-  e.preventDefault();
-  const form=e.target;
-  const amount=Number(form.elements.amount.value);
-  if(!Number.isSafeInteger(amount)||amount<5000||amount>1000000){
-    $('walletMessage').textContent='5,000 မှ 1,000,000 MMK အတွင်း ထည့်ပါ။';
-    return;
-  }
-  try{
-    await ensureCsrfToken();
-    const r=await fetch('/api/customer/wallet/deposits',{
-      method:'POST',
-      headers:{'x-csrf-token':csrfToken},
-      body:new FormData(form)
-    });
-    const d=await r.json();
-    if(!r.ok)throw Error(d.error||'Deposit တင်မရပါ။');
-    $('walletMessage').textContent='Deposit #'+d.depositId+' တင်ပြီးပါပြီ။ Admin အတည်ပြုရန် စောင့်ပါ။';
-    form.reset();
-    await loadWallet();
-  }catch(x){
-    $('walletMessage').textContent=x.message;
-  }
-};
-
-let knownOrderStatuses=null;
-
-
-async function loadMyOrders(){
-  const el=$('myOrders');
-  try{
-    const r=await fetch('/api/customer/orders',{cache:'no-store'});
-    const a=await r.json();
-    if(!r.ok)throw Error(a.error||'မရပါ');
-
-    $('totalOrders').textContent=a.length;
-    $('completedOrders').textContent=a.filter(o=>['Completed','Approved'].includes(String(o.status||''))).length;
-    $('orderNotification').style.display='none';
-
-    if(!a.length){
-      el.textContent='အော်ဒါမှတ်တမ်း မရှိသေးပါ။';
-      return;
-    }
-
-    resetRecordPage('myOrders',a);
-    renderRecordPage('myOrders',a,o=>{
-      const status=o.status==='Approved'?'Completed':(o.status||'Pending');
-      const colors={Pending:['#d99000','#fff6df'],Processing:['#2563eb','#eff6ff'],Completed:['#15945b','#e8f7ef'],Rejected:['#d34b5b','#fff0f1']};
-      const color=colors[status]||['#64748b','#f1f5f9'];
-      return '<div class="order-card record-reveal"><div class="order-top"><span class="order-id">Order #'+
-      Number(o.id)+'</span><span class="order-status" style="color:'+color[0]+';background:'+color[1]+'">'+esc(status)+'</span></div><b>'+
-      esc(o.game_name)+'</b><br>'+esc(o.package_name)+'<br><span class="order-price">'+
-      Number(o.price).toLocaleString()+' MMK</span><br>Player ID: '+esc(o.player_id)+
-      (o.server_id?'<br>Server ID: '+esc(o.server_id):'')+'<br><small>'+
-      new Date(o.created_at).toLocaleString()+'</small></div>';
-    },
-      'အော်ဒါမှတ်တမ်း မရှိသေးပါ။'
-    );
-  }catch(e){
-    el.textContent=e.message;
-  }
+const withdrawalAmountInput=document.querySelector('#walletWithdrawForm [name="amount"]');
+function updateWithdrawalFeePreview(){
+ const raw=String(withdrawalAmountInput.value);
+ if(!/^[1-9][0-9]{0,11}$/.test(raw)){$('withdrawFeePreview').textContent='Fee 5%: 0 MMK · စုစုပေါင်းထိန်းမည့်ငွေ: 0 MMK';return;}
+ const amount=BigInt(raw),fee=(amount*5n+99n)/100n;
+ $('withdrawFeePreview').textContent='Fee 5%: '+fee.toLocaleString()+' MMK · စုစုပေါင်းထိန်းမည့်ငွေ: '+(amount+fee).toLocaleString()+' MMK';
 }
-
-$('refreshOrders').onclick=loadMyOrders;
-
-$('logoutBtn').onclick=async()=>{
-  try{
-    await ensureCsrfToken();
-    const r=await fetch('/api/customer/logout',{method:'POST',headers:{'x-csrf-token':csrfToken}});
-    const d=await r.json();
-    if(!r.ok)throw Error(d.error||'Logout မအောင်မြင်ပါ');
-    csrfToken='';
-    $('accountMember').style.display='none';
-    $('accountGuest').style.display='block';
-    $('myOrders').innerHTML='';
-    knownOrderStatuses=null;
-    $('orderNotification').style.display='none';
-    accountMsg('Logout လုပ်ပြီးပါပြီ။',true);
-    await loadCustomer();
-  }catch(e){accountMsg(e.message)}
-};
-
-
-function showAppPage(page,fromPop=false){
-  if(!fromPop){
-    const state={mmCustomer:true,page,detailGameId:null};
-    if(history.state?.mmCustomer)history.pushState(state,'','#'+page);
-    else history.replaceState(state,'','#'+page);
-  }
-  const home=$('homePage');
-  const account=$('accountSection');
-  const catalog=$('gameCatalogSection');
-  const detail=$('gameDetailSection');
-  home.hidden=page!=='home';
-  account.classList.toggle('app-hidden',!['account','wallet','orders'].includes(page));
-  const refer=$('referSection');
-  refer.style.display=page==='refer'?'block':'none';
-  catalog.style.display=page==='games'?'block':'none';
-  if(page!=='games')detail.style.display='none';
-
-  const guest=$('accountGuest');
-  const member=$('accountMember');
-  const loggedIn=member.style.display!=='none';
-
-  // Account sub-sections remain in the same DOM so existing functions keep working.
-  const profile=account.querySelector('.profile-panel');
-  const stats=$('accountStats');
-  const wallet=$('walletSection');
-  const orderHeading=account.querySelector('.orders-heading');
-  const notification=$('orderNotification');
-  const orders=$('myOrders');
-  const logout=$('logoutBtn');
-  const title=account.querySelector('.section-title');
-  const note=account.querySelector(':scope > .note');
-
-  if(page==='wallet'||page==='orders'){
-    if(title)title.classList.add('app-hidden');
-    if(note)note.classList.add('app-hidden');
-    guest.classList.add('app-hidden');
-    if(profile)profile.classList.add('app-hidden');
-    if(stats)stats.classList.add('app-hidden');
-    wallet.classList.toggle('app-hidden',page!=='wallet');
-    if(orderHeading)orderHeading.classList.toggle('app-hidden',page!=='orders');
-    notification.classList.toggle('app-hidden',page!=='orders');
-    orders.classList.toggle('app-hidden',page!=='orders');
-    logout.classList.toggle('app-hidden',page==='wallet');
-
-    if(!loggedIn){guest.classList.remove('app-hidden');}
-    if(page==='wallet'&&loggedIn)loadWallet();
-    if(page==='orders'&&loggedIn)loadMyOrders();
-  }else{
-    if(title)title.classList.remove('app-hidden');
-    if(note)note.classList.remove('app-hidden');
-    guest.classList.remove('app-hidden');
-    if(profile)profile.classList.remove('app-hidden');
-    if(stats)stats.classList.remove('app-hidden');
-    wallet.classList.remove('app-hidden');
-    if(orderHeading)orderHeading.classList.remove('app-hidden');
-    notification.classList.remove('app-hidden');
-    orders.classList.remove('app-hidden');
-    logout.classList.remove('app-hidden');
-  }
-  if(page==='refer'){
-    const code=$('myReferralCode')?.textContent||'—';
-    $('referPageCode').textContent=code;
-    if(loggedIn)loadCustomerRankings('daily');
-    else $('rankingMessage').textContent='Ranking ကြည့်ရန် Login ဝင်ပါ။';
-  }
-  document.querySelectorAll('#bottomNavigation button').forEach(b=>
-    b.classList.toggle('active',b.dataset.page===page)
-  );
-  window.scrollTo({top:0,behavior:'smooth'});
-}
-document.querySelectorAll('#bottomNavigation button').forEach(b=>
-  b.addEventListener('click',()=>showAppPage(b.dataset.page))
-);
-window.addEventListener('popstate',e=>{
-  const state=e.state;
-  if(!state?.mmCustomer){
-    $('gameDetailSection').style.display='none';
-    showAppPage('home',true);
-    return;
-  }
-  showAppPage(state.page||'home',true);
-  if(state.detailGameId)openGameDetail(state.detailGameId,true);
-  else $('gameDetailSection').style.display='none';
-});
-$('viewAllGames').onclick=()=>showAppPage('games');
-$('heroExploreGames').onclick=()=>showAppPage('games');
-
-history.replaceState({mmCustomer:true,page:'home',detailGameId:null},'','#home');
-showAppPage('home',true);
-ensureCsrfToken()
-  .then(()=>loadCustomer())
-  .catch(e=>{
-    console.error('CSRF preload failed:',e);
-    loadCustomer();
-  });
-loadCatalog();
-
-/* ===== MM GAME STORE MENU + THEME CONTROLS ===== */
-(()=>{
- const menu=$('sideMenu');
- const backdrop=$('menuBackdrop');
- const openMenu=()=>{
-   menu.classList.add('open');
-   menu.setAttribute('aria-hidden','false');
-   backdrop.hidden=false;
- };
- const closeMenu=()=>{
-   menu.classList.remove('open');
-   menu.setAttribute('aria-hidden','true');
-   backdrop.hidden=true;
- };
- $('menuToggle').addEventListener('click',openMenu);
- $('menuClose').addEventListener('click',closeMenu);
- backdrop.addEventListener('click',closeMenu);
- document.querySelectorAll('[data-menu-page]').forEach(button=>{
-   button.addEventListener('click',()=>{
-     closeMenu();
-     showAppPage(button.dataset.menuPage);
-   });
- });
- document.addEventListener('keydown',event=>{
-   if(event.key==='Escape')closeMenu();
- });
-
- const themeButton=$('themeToggle');
- let savedTheme='dark';
- try{savedTheme=localStorage.getItem('mmgs-theme')||'dark';}catch(e){}
- const applyTheme=theme=>{
-   document.body.classList.toggle('light-theme',theme==='light');
-   themeButton.textContent=theme==='light'?'🌙':'☀️';
-   themeButton.setAttribute('aria-label',theme==='light'?'Switch to dark theme':'Switch to light theme');
-   try{localStorage.setItem('mmgs-theme',theme);}catch(e){}
- };
- applyTheme(savedTheme==='light'?'light':'dark');
- themeButton.addEventListener('click',()=>{
-   applyTheme(document.body.classList.contains('light-theme')?'dark':'light');
- });
-})();
-
-</script>
-<div id="globalToast" role="alert" aria-live="polite"></div>
-</body>
+withdrawalAmountInput.addEventListener('input',updateWithdrawalFeePreview);
+$('walletWithdrawForm').onsubmit=async event=>{
+ event.preventDefault();const form=event.target,button=form.querySelector('button[type="submit"]'),raw=String(form.elements.amount.value);
+ if(!/^[1-9][0-9]{0,6}$/.test(raw)||BigInt(raw)<5000n||BigInt(raw)>1000000n){$('withdrawalMessage').textContent='ငွေထုတ်ပမာဏကို 5,000 မှ 1,000,000 MMK အတွင်း ထည့်ပါ။';return;}
+ if(button.disabled)return;
+ const amount=BigInt(raw),fee=(amount*5n+99n)/100n,total=amount+fee;
+ if(!confirm('ထုတ်ယူမည့်ပမာဏ '+amount.toLocaleString()+' MMK + Fee '+fee.toLocaleString()+' MMK = စုစုပေါင်း '+total.toLocaleString()+' MMK ကို Wallet မှ ယာယီထိန်းမည်။ ဆက်လုပ်မလား?'))return;
+ button.disabled=true;button.textContent='တင်နေပါသည်…';
+ try{
+  await ensureCsrfToken();
+  const response=await fetch('/api/customer/wallet/withdrawals',{method:'POST',credentials:'same-origin',headers:{'x-csrf-token':csrfToken},body:new URLSearchParams(new FormData(form))});
+  const data=await response.json();if(!response.ok)throw Error(data.error||'Withdrawal request မအောင်မြင်ပါ။');
+  $('withdrawalMessage').textContent='Withdrawal #'+data.withdrawalId+' တင်ပြီးပါပြီ။ Admin စစ်ဆေးရန် စောင့်ပါ။';
+  form.reset();updateWithdrawalFeePreview();await loadWallet();
+ }catch(error){$('withdrawalMessage').textContent=error.message;}
+ finally{button.disabled=false;button.textContent='SUBMIT WITHDRAWAL / ငွေထုတ်တင်မည်';}
+};>

@@ -492,6 +492,7 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
   <button class="status-tab" onclick="filterWallet('Rejected',this)">Rejected <b id="walletRejectedCount">0</b></button>
  </div>
  <div id="walletDeposits">Loading wallet deposits...</div>
+ <div class="item" id="walletWithdrawalsSection"><h3>💸 Withdrawal Requests / ငွေထုတ်တောင်းဆိုမှုများ</h3><p><small>5% Fee ကို သီးခြားပြထားပြီး Reject လုပ်လျှင် Held Amount အပြည့်ပြန်အမ်းမည်။</small></p><div id="adminWalletWithdrawals">Withdrawal requests ဖတ်ရှုနေပါသည်...</div></div>
  <div class="item" id="walletHistorySection">
   <h3>📜 Wallet Transaction History</h3>
   <p><small>Deposit, Refer Bonus, Purchase, Refund မှတ်တမ်းအားလုံး</small></p>
@@ -503,6 +504,8 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
    <option value="PURCHASE">Purchase</option>
    <option value="REFUND">Refund</option>
    <option value="ADJUSTMENT">Adjustment</option>
+   <option value="WITHDRAWAL">Withdrawal</option>
+   <option value="WITHDRAWAL_REFUND">Withdrawal Refund</option>
   </select>
   <div id="walletHistoryList">မှတ်တမ်းဖတ်ရှုနေပါသည်...</div>
   <div id="walletHistoryPagination" style="display:flex;align-items:center;justify-content:center;gap:12px;margin:14px 0">
@@ -668,7 +671,7 @@ async function api(url,options={}){
   await ensureCsrfToken();
   headers['x-csrf-token']=csrfToken;
  }
- const r=await fetch(url,{...options,headers});
+ const r=await fetch(url,{...options,headers,credentials:'same-origin'});
  let d={};try{d=await r.json()}catch{}
  if(!r.ok)throw Error(d.error||'လုပ်ဆောင်မှု မအောင်မြင်ပါ');
  if(d.csrfToken)csrfToken=d.csrfToken;
@@ -932,12 +935,28 @@ function renderWalletDeposits(){
 }
 
 async function loadWalletDeposits(){
+ try{allWalletDeposits=await api('/api/admin/wallet/deposits');renderWalletDeposits();await loadWalletWithdrawals();}
+ catch(e){$('walletDeposits').textContent=e.message;}
+}
+async function loadWalletWithdrawals(){
+ const box=$('adminWalletWithdrawals');if(!box)return;
  try{
-  allWalletDeposits=await api('/api/admin/wallet/deposits');
-  renderWalletDeposits();
- }catch(e){
-  $('walletDeposits').textContent=e.message;
- }
+  const rows=await api('/api/admin/wallet/withdrawals');
+  if(!rows.length){box.innerHTML='<p class="empty-status">Withdrawal တောင်းဆိုမှု မရှိသေးပါ။</p>';return;}
+  box.innerHTML=rows.map(w=>{
+   const id=Number(w.id),pending=w.status==='Pending';
+   return '<div class="item"><b>Withdrawal #'+id+' · '+esc(w.username)+'</b><p>Customer: '+esc(w.email)+' (#'+Number(w.customer_id)+')</p><p>ထုတ်ယူမည့်ငွေ: <b>'+Number(w.amount).toLocaleString()+' MMK</b></p><p>Fee 5%: '+Number(w.fee_amount).toLocaleString()+' MMK · Held: <b>'+Number(w.held_amount).toLocaleString()+' MMK</b></p><p>ဖုန်း: '+esc(w.phone_number)+' · အကောင့်: '+esc(w.account_name)+'</p><p>Status: <b>'+esc(w.status)+'</b></p>'+(w.rejection_reason?'<p>Reject reason: '+esc(w.rejection_reason)+'</p>':'')+'<p><small>'+new Date(w.created_at).toLocaleString()+'</small></p>'+(pending?'<button onclick="reviewWalletWithdrawal('+id+',\'Completed\')">Completed / ငွေလွှဲပြီး</button> <button class="danger" onclick="reviewWalletWithdrawal('+id+',\'Rejected\')">Rejected / ပြန်အမ်း</button>':'')+'</div>';
+  }).join('');
+ }catch(e){box.textContent=e.message;}
+}
+async function reviewWalletWithdrawal(id,status){
+ let rejection_reason='';
+ if(status==='Rejected'){rejection_reason=prompt('Reject လုပ်ရသည့်အကြောင်းရင်း ထည့်ပါ။')||'';if(!rejection_reason.trim())return;}
+ const action=status==='Completed'?'ငွေလွှဲပြီးကြောင်း အတည်ပြုရန်':'ငွေအပြည့်ပြန်အမ်းရန်';
+ if(!confirm('Withdrawal #'+id+' ကို '+action+' သေချာပါသလား?'))return;
+ try{await api('/api/admin/wallet/withdrawals/'+id,{method:'PATCH',body:JSON.stringify({status,rejection_reason})});alert('Withdrawal #'+id+' ကို '+status+' လုပ်ပြီးပါပြီ။');}
+ catch(e){alert(e.message);}
+ await loadWalletWithdrawals();
 }
 
 async function reviewWalletDeposit(id,status){
