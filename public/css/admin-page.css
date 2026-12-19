@@ -325,3 +325,28 @@ a{color:var(--cyan)}small{color:var(--muted)}
 #amiChatFooter{padding:10px 13px;border-top:1px solid #4b315e;color:#bda5cc;font-size:11px}
 @media(max-width:480px){#amiCompanion{right:12px;bottom:12px}#amiChat{right:0;width:calc(100vw - 24px);height:min(440px,calc(100dvh - 100px))}}
 
+/* CSP migration: converted static inline style attributes */
+.csp-admin-inline-1{display:grid;gap:10px;margin:12px 0}
+.csp-admin-inline-2{display:flex;align-items:center;gap:9px}
+.csp-admin-inline-3{width:auto}
+.csp-admin-inline-4{margin:14px 0;padding:18px}
+.csp-admin-inline-5{display:none}
+.csp-admin-inline-6{margin:16px 0;padding:16px}
+.csp-admin-inline-7{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.csp-admin-inline-8{margin-top:18px;padding:18px}
+.csp-admin-inline-9{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.csp-admin-inline-10{max-width:220px}
+.csp-admin-inline-11{border-color:#29445e;margin:18px 0}
+.csp-admin-inline-12{display:flex;align-items:flex-end;gap:10px;height:190px;padding:15px 5px;border-bottom:1px solid #c5d9ea}
+.csp-admin-inline-13{width:100%;margin:10px 0;padding:12px;border-radius:10px}
+.csp-admin-inline-14{width:100%;margin:8px 0;padding:12px;border-radius:10px}
+.csp-admin-inline-15{display:flex;align-items:center;justify-content:center;gap:12px;margin:14px 0}
+.csp-admin-inline-16{margin:12px 0;padding:16px}
+.csp-admin-inline-17{margin:16px 0}
+.csp-admin-inline-18{margin:14px 0}
+.csp-admin-inline-19{flex:1;min-width:180px}
+.csp-admin-inline-20{flex:1;min-width:160px}
+.csp-admin-inline-21{margin-top:28px;padding-top:22px;border-top:1px solid #29445e}
+.csp-admin-inline-22{width:100%;margin:12px 0;padding:14px;border-radius:10px}
+.csp-admin-inline-23{margin-top:16px;padding:20px}
+.csp-admin-inline-24{margin-top:18px}

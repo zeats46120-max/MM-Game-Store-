@@ -1194,3 +1194,18 @@ body:not(.light-theme) #walletSection #refreshWallet{
  border-color:#365472!important;
 }
 
+/* CSP migration: converted static inline style attributes */
+.csp-customer-inline-1{display:none}
+.csp-customer-inline-2{margin:12px 0}
+.csp-customer-inline-3{margin:20px 0;padding:16px;border:1px solid #c8def5;border-radius:14px;background:#f3f8ff}
+.csp-customer-inline-4{padding:14px;background:#e1efff;border-radius:10px;margin-bottom:14px}
+.csp-customer-inline-5{margin:6px 0;color:#1263b5}
+.csp-customer-inline-6{margin:12px 0;padding:13px;background:#f0f7ff;border:1px solid #d8e9fa;border-radius:10px;color:#294b70}
+.csp-customer-inline-7{margin:18px 0;padding:16px;border:1px solid #c8def5;border-radius:12px;background:#f8fbff}
+.csp-customer-inline-8{margin-top:8px}
+.csp-customer-inline-9{margin-top:10px}
+.csp-customer-inline-10{display:none;padding:12px;border-radius:9px;margin-top:12px}
+.csp-customer-inline-11{padding:14px;margin:12px 0}
+.csp-customer-inline-12{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.csp-customer-inline-13{margin-top:22px}
+.csp-customer-inline-14{margin:14px 0;padding:12px;border-radius:9px;background:#eaf5ff;color:#17466b}
