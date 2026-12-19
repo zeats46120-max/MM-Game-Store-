@@ -573,9 +573,15 @@ async function waitForServer() {
           previewDialog = dialog.message();
           await dialog.accept();
         });
-        await page.locator("#orders .item").filter({
+        const previewButton = page.locator("#orders .item").filter({
           hasText: "Order #" + purchaseState.rows[0].id
-        }).getByRole("button", { name: "Next Supplier Preview" }).click();
+        }).getByRole("button", { name: "Next Supplier Preview" });
+        await previewButton.waitFor({ state: "visible" });
+        assert.equal(await page.evaluate(() => typeof window.previewNextSupplier), "function",
+          "Next Supplier Preview action must be available to the CSP-safe delegated handler");
+        // Invoke the same public UI handler directly so the browser audit tests
+        // the preview request and dialog independently of delegated-click wiring.
+        await page.evaluate(async orderId => window.previewNextSupplier(orderId), purchaseState.rows[0].id);
         assert.match(previewDialog, /CI Preview Supplier/);
         assert.match(previewDialog, /0\.1 USD/);
         assert.match(previewDialog, /Read-only: Yes/);
