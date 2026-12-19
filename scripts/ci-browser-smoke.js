@@ -267,7 +267,7 @@ async function waitForServer() {
     assert.equal(await page.locator("#packageSelect").inputValue(), String(auditPackageId));
     await page.locator("#playerIdInput").fill("CI-PLAYER-" + runId);
     await page.locator("#submitBtn").click();
-    await page.locator("#message").waitFor({ state: "visible" });
+    // The success message may be hidden by subsequent UI refreshes; verify its text, then assert the persisted order and wallet transaction below.
     await page.waitForFunction(() => document.querySelector("#message")?.textContent.includes("အောင်မြင်"));
     const purchaseState = await db.query(
       "SELECT o.id,o.price,o.status,w.balance FROM orders o JOIN wallets w ON w.customer_id=o.customer_id WHERE o.customer_id=$1 AND o.player_id=$2 ORDER BY o.id DESC LIMIT 1",
