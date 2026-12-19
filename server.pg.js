@@ -605,7 +605,7 @@ app.get("/api/customer/orders",customer,async(q,s)=>{
   try{
     const r=await pool.query(
       `SELECT id,game_name,package_name,price,player_id,server_id,
-       payment,proof_file,status,created_at FROM orders
+       status,created_at FROM orders
        WHERE customer_id=$1 ORDER BY id DESC`,
       [q.session.customerId]
     );

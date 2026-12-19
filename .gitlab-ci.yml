@@ -1,0 +1,18 @@
+stages:
+  - test
+
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "proposal/customer-order-privacy-main"'
+    - when: never
+
+customer-order-privacy-termux:
+  stage: test
+  tags:
+    - termux-arm64
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "proposal/customer-order-privacy-main"'
+  script:
+    - sh scripts/termux-mr19-ci.sh
