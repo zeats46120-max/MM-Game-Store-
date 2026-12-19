@@ -78,8 +78,11 @@ async function waitForServer() {
     assert.equal(response.status(), 200);
     assert.match(await page.title(), /MM GAME STORE/i);
     await page.locator("#accountSection").waitFor({ state: "attached" });
+    // The catalog is on the Games app page, not the default Home page.
+    await page.locator("#viewAllGames").click();
     await page.locator("#games").waitFor({ state: "visible" });
-    check("customer storefront and catalog render");
+    await page.locator("#games .game").first().waitFor({ state: "visible" });
+    check("customer storefront navigation and catalog render");
     await page.setViewportSize({ width: 360, height: 780 });
     await page.reload({ waitUntil: "networkidle" });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
