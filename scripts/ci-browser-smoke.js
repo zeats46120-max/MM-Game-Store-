@@ -352,7 +352,7 @@ async function waitForServer() {
         assert.match(customerDetail, new RegExp(username));
         assert.ok(customerDetail.includes(email), "Admin customer detail must show the synthetic customer email");
         assert.match(customerDetail, /49,000 MMK/);
-        assert.match(customerDetail, /PURCHASE/);
+        assert.match(customerDetail, /Purchase/);
         assert.match(customerDetail, new RegExp("CI-PLAYER-" + runId));
         assert.match(customerDetail, /CI Audit Game/);
         check("admin customer detail shows synthetic wallet balance, purchase transaction and order history");
