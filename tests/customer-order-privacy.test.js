@@ -128,6 +128,9 @@ test("customer order history is private and omits payment and proof storage fiel
       `${baseUrl}/api/csrf-token`,
       () => childOutput,
     );
+    const healthResponse = await fetch(`${baseUrl}/health`);
+    assert.equal(healthResponse.status, 200);
+    assert.deepEqual(await healthResponse.json(), { ok: true });
     let cookie = cookieFrom(csrfResponse);
     const csrf = (await csrfResponse.json()).csrfToken;
     assert.ok(cookie, "CSRF bootstrap should establish a session cookie");
