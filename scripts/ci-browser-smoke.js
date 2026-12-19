@@ -91,6 +91,12 @@ async function waitForServer() {
     page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     page.on("pageerror", error => pageErrors.push(error.message));
     page.on("requestfailed", request => failedRequests.push({ url: request.url(), error: request.failure()?.errorText }));
+    const supplierMutationRequests = [];
+    page.on("request", request => {
+      if (request.url().includes("/api/admin/suppliers/") && request.method() !== "GET") {
+        supplierMutationRequests.push({ method: request.method(), url: request.url() });
+      }
+    });
     page.setDefaultTimeout(10000);
 
     let response = await page.goto(base + "/", { waitUntil: "domcontentloaded", timeout: 30000 });
@@ -333,6 +339,53 @@ async function waitForServer() {
         status: "Pending", created_at: "2026-01-01T00:00:00.000Z"
       }])
     }));
+    // Synthetic supplier fixtures are intercepted in the browser; no supplier records or prices are written.
+    await page.route("**/api/admin/suppliers", route => route.fulfill({
+      status: 200, contentType: "application/json",
+      body: JSON.stringify({ suppliers: [{
+        id: 930001, name: "CI Audit Supplier", code: "CI-SUPPLIER",
+        base_url: "https://supplier.invalid/api", enabled: true,
+        created_at: "2026-01-01T00:00:00.000Z"
+      }] })
+    }));
+    await page.route("**/api/admin/suppliers/930001", route => route.fulfill({
+      status: 200, contentType: "application/json",
+      body: JSON.stringify({
+        supplier: {
+          id: 930001, name: "CI Audit Supplier", code: "CI-SUPPLIER",
+          base_url: "https://supplier.invalid/api", enabled: true,
+          created_at: "2026-01-01T00:00:00.000Z"
+        },
+        gameMappings: [{
+          id: 930011, game_id: auditGameId, supplier_game_id: 930012,
+          game_name: "CI Audit Game " + runId, supplier_game_name: "CI Supplier Game",
+          supplier_game_code: "CI-GAME", active: true
+        }],
+        packageMappings: [{
+          id: 930021, package_id: auditPackageId, game_id: auditGameId,
+          game_name: "CI Audit Game " + runId, package_title: "CI Test Package 1000",
+          price_usd: 0.25, supplier_cost: 0.10, supplier_currency: "USD",
+          supplier_catalog_game_name: "CI Supplier Game",
+          supplier_catalog_package_name: "CI Supplier Package",
+          mapped_supplier_package_code: "CI-PACKAGE", supplier_package_code: "CI-PACKAGE",
+          active: true
+        }]
+      })
+    }));
+    await page.route("**/api/admin/suppliers/930001/catalog", route => route.fulfill({
+      status: 200, contentType: "application/json",
+      body: JSON.stringify({
+        games: [{ id: 930012, supplier_id: 930001, name: "CI Supplier Game", supplier_game_code: "CI-GAME", active: true }],
+        packages: [{
+          id: 930013, supplier_id: 930001, supplier_game_id: 930012,
+          supplier_game_name: "CI Supplier Game", name: "CI Supplier Package",
+          supplier_package_code: "CI-PACKAGE", cost: 0.10, currency: "USD", active: true
+        }]
+      })
+    }));
+    await page.route("**/api/admin/suppliers/930001/price-history", route => route.fulfill({
+      status: 200, contentType: "application/json", body: JSON.stringify({ history: [] })
+    }));
     for (let i = 0; i < pages.length; i++) {
       const [name, selector] = pages[i];
       const navIndex = { dashboard: 0, games: 1, suppliers: 2, "supplier-cost-changes": 3, wallet: 4, customers: 5, orders: 6, reports: 7 }[name];
@@ -356,6 +409,55 @@ async function waitForServer() {
         check("admin game/package detail renders and invalid dropdown settings are blocked before save");
         await page.locator("#packageSection > button.secondary").click();
         await page.locator("#gameSection").waitFor({ state: "visible" });
+      }
+      if (name === "suppliers") {
+        const supplierCard = page.locator('#supplierList [role="button"]').filter({ hasText: "CI Audit Supplier" });
+        await supplierCard.waitFor({ state: "visible" });
+        await supplierCard.click();
+        await page.locator("#supplierDetail").waitFor({ state: "visible" });
+        await page.waitForFunction(() => document.querySelector("#supplierDetailName")?.textContent === "CI Audit Supplier");
+        const supplierDetails = await page.locator("#supplierTabDetails").innerText();
+        assert.match(supplierDetails, /CI-SUPPLIER/);
+        assert.match(supplierDetails, /Enabled/);
+        assert.match(supplierDetails, /supplier\.invalid/);
+
+        await page.locator('#supplierDetailTabs button').filter({ hasText: "Supplier Catalog" }).click();
+        await page.locator("#sourceGameList").waitFor({ state: "visible" });
+        assert.match(await page.locator("#sourceGameList").innerText(), /CI Supplier Game/);
+        assert.match(await page.locator("#sourcePackageList").innerText(), /CI Supplier Package/);
+        assert.match(await page.locator("#sourcePackageList").innerText(), /0\.100000 USD/);
+
+        await page.locator('#supplierDetailTabs button').filter({ hasText: "Game Mapping" }).click();
+        await page.locator("#supplierGameResults .item").waitFor({ state: "visible" });
+        assert.match(await page.locator("#supplierGameResults").innerText(), /CI Audit Game/);
+        assert.match(await page.locator("#supplierGameResults").innerText(), /CI-GAME/);
+        await page.locator("#supplierGameSearch").fill("not-a-real-game");
+        assert.match(await page.locator("#supplierGameResults").innerText(), /မရှိပါ/);
+        await page.locator("#supplierGameSearch").fill("CI Audit Game");
+        await page.locator("#supplierGameStatusFilter").selectOption("mapped");
+        assert.match(await page.locator("#supplierGameResultCount").innerText(), /1 \/ 1/);
+
+        await page.locator('#supplierDetailTabs button').filter({ hasText: "Package Mapping" }).click();
+        await page.locator("#supplierPackageResults .item").waitFor({ state: "visible" });
+        assert.match(await page.locator("#supplierPackageResults").innerText(), /CI Test Package 1000/);
+        assert.match(await page.locator("#supplierPackageResults").innerText(), /CI-PACKAGE/);
+        await page.locator("#supplierPackageSearch").fill("no-such-package");
+        assert.match(await page.locator("#supplierPackageResults").innerText(), /မရှိပါ/);
+        await page.locator("#supplierPackageSearch").fill("CI-PACKAGE");
+        await page.locator("#supplierPackageStatusFilter").selectOption("mapped");
+        assert.match(await page.locator("#supplierPackageResultCount").innerText(), /1 \/ 1/);
+
+        await page.locator('#supplierDetailTabs button').filter({ hasText: "Pricing" }).click();
+        const pricingPanel = await page.locator("#supplierTabPricing").innerText();
+        assert.match(pricingPanel, /CI Test Package 1000/);
+        assert.match(pricingPanel, /\$0\.2500 USD/);
+        assert.match(pricingPanel, /0\.100000 USD/);
+        assert.doesNotMatch(pricingPanel, /Supplier Cost သည် Store USD Price ထက် မြင့်နေပါသည်/);
+        assert.deepEqual(supplierMutationRequests, [], "Supplier detail/catalog/mapping/pricing audit must remain read-only");
+        check("admin supplier detail, source catalog, game/package mapping filters and USD cost comparison render without mutations");
+        await page.locator("#supplierDetailTabs button").filter({ hasText: "Supplier Details" }).click();
+        await page.locator("#supplierDetail button.supplier-toggle").waitFor({ state: "visible" });
+        // Deliberately do not click the supplier enable/disable control.
       }
       if (name === "customers") {
         await page.locator("#customers").getByRole("button", { name: /Customer အသေးစိတ်/ }).first().click();
