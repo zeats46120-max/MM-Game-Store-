@@ -1616,7 +1616,8 @@ $('gameSettingsForm').onsubmit=async e=>{
   status.classList.remove('ami-status--error','ami-status--info');status.classList.add('ami-status--success');
  }catch(err){
   status.textContent='✖ မအောင်မြင်ပါ — '+(err.message||'သိမ်းဆည်းရာတွင် ပြဿနာရှိနေပါသည်။');
-  status.style.color='#ff6677';
+  status.classList.remove('ami-status--success','ami-status--info');
+  status.classList.add('ami-status--error');
  }finally{
   if(btn){btn.disabled=false;btn.textContent='Settings သိမ်းမည်';}
  }
