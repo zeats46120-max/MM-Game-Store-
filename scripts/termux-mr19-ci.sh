@@ -1,0 +1,68 @@
+#!/bin/sh
+set -eu
+
+ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+cd "$ROOT"
+
+[ "$(node -p "require('./package.json').name")" = "mm-game-store-android" ] || {
+  echo "STOP: unexpected project directory" >&2
+  exit 1
+}
+node -e 'if(Number(process.versions.node.split(".")[0])<20) process.exit(1)'
+for command in initdb pg_ctl createdb psql npm node runuser chown; do
+  command -v "$command" >/dev/null 2>&1 || {
+    echo "STOP: required command missing: $command" >&2
+    exit 1
+  }
+done
+
+[ "$(id -u)" -eq 0 ] || {
+  echo "STOP: expected the Debian proot shell runner root user" >&2
+  exit 1
+}
+
+PG_OS_USER=nobody
+DB_USER=overflowuid
+TMP="$(mktemp -d /tmp/.mmgs-mr19-ci.XXXXXX)"
+PGDATA="$TMP/pgdata"
+PGPORT="$(node -e 'const s=require("node:net").createServer();s.listen(0,"127.0.0.1",()=>{process.stdout.write(String(s.address().port));s.close();});')"
+chown "$PG_OS_USER":"$(id -gn "$PG_OS_USER")" "$TMP"
+
+cleanup() {
+  status=$?
+  if [ -d "$PGDATA" ]; then
+    runuser -u "$PG_OS_USER" -- pg_ctl -D "$PGDATA" -m fast -w stop >/dev/null 2>&1 || true
+  fi
+  rm -rf -- "$ROOT/node_modules" "$TMP"
+  exit "$status"
+}
+trap cleanup EXIT HUP INT TERM
+
+echo "=== MR19 CUSTOMER ORDER PRIVACY CI ==="
+echo "Node: $(node --version)"
+echo "PostgreSQL: $(psql --version)"
+echo "Runner architecture: $(uname -m)"
+echo "Commit: $(git rev-parse HEAD)"
+
+echo "=== INSTALL LOCKFILE DEPENDENCIES ==="
+npm ci --no-audit --no-fund
+
+echo "=== START ISOLATED DISPOSABLE POSTGRESQL ==="
+runuser -u "$PG_OS_USER" -- initdb -D "$PGDATA" -U "$DB_USER" --no-locale -E UTF8
+runuser -u "$PG_OS_USER" -- pg_ctl -D "$PGDATA" \
+  -o "-h 127.0.0.1 -p $PGPORT -k $TMP -c shared_buffers=64MB -c max_connections=20" \
+  -l "$TMP/postgres.log" -w start
+createdb --host=127.0.0.1 --port="$PGPORT" --username="$DB_USER" customer_order_privacy_test
+
+export TEST_DATABASE_URL="postgresql://${DB_USER}@127.0.0.1:${PGPORT}/customer_order_privacy_test"
+ACTUAL_DB="$(psql "$TEST_DATABASE_URL" -XAtc 'SELECT current_database()')"
+[ "$ACTUAL_DB" = "customer_order_privacy_test" ] || {
+  echo "STOP: test selected unexpected database: $ACTUAL_DB" >&2
+  exit 1
+}
+echo "Disposable test database: $ACTUAL_DB"
+
+echo "=== RUN CUSTOMER ORDER PRIVACY REGRESSION TEST ==="
+node --test tests/customer-order-privacy.test.js
+
+echo "=== MR19 PRIVACY TEST PASSED ==="
