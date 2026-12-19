@@ -112,6 +112,13 @@ async function waitForServer() {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
     check("customer storefront has no horizontal overflow at 360px");
 
+    // Reload returns to the home page, where the account panel is intentionally hidden.
+    // Navigate through the real mobile menu before exercising registration.
+    await page.locator("#menuToggle").click();
+    await page.locator('[data-menu-page="account"]').click();
+    await page.locator("#accountSection").waitFor({ state: "visible" });
+    await page.locator("#accountGuest").waitFor({ state: "visible" });
+
     const email = "audit-" + runId + "@example.invalid";
     const username = "audit_" + runId;
     await page.locator("#showRegister").click();
