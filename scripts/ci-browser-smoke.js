@@ -159,7 +159,7 @@ async function waitForServer() {
     });
     await page.locator('#walletWithdrawForm [name="amount"]').fill("10000");
     const feePreview = await page.locator("#withdrawFeePreview").innerText();
-    assert.match(feePreview, /Fee 5%:\\s*500 MMK/);
+    assert.match(feePreview, /Fee 5%:\s*500 MMK/);
     assert.match(feePreview, /10,500 MMK/);
     await page.locator('[data-wallet-amount="10000"]').click();
     assert.equal(await page.locator('#walletDepositForm [name="amount"]').inputValue(), "10000");
