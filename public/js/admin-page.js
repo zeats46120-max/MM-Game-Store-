@@ -88,10 +88,10 @@ async function loadSalesReport(){
     const max=Math.max(1,...rows.map(d=>Number(d.revenue)));
     chart.innerHTML=rows.map(d=>{
       const amount=Number(d.revenue);
-      const height=Math.max(4,amount/max*130);
+      const heightStep=Math.min(26,Math.max(1,Math.round((amount/max*130)/5)));
       return `<div class="csp-admin-inline-3">
         <strong class="csp-admin-inline-4">${amount.toLocaleString()}<small class="csp-admin-inline-5"> MMK</small></strong>
-        <div title="${amount.toLocaleString()} MMK" style="height:${height}px;background:#5b9bd5;border-radius:6px 6px 0 0;width:100%"></div>
+        <div title="\${amount.toLocaleString()} MMK" class="sales-chart-bar sales-chart-bar--\${heightStep}"></div>
         <small class="csp-admin-inline-6">${new Date(d.day).toLocaleDateString('en-GB',{day:'2-digit',month:'2-digit'})}</small>
       </div>`;
     }).join('');
@@ -265,7 +265,7 @@ function renderWalletDeposits(){
   $('walletDeposits').innerHTML='<p class="empty-status">ဒီအမျိုးအစားမှာ မှတ်တမ်းမရှိသေးပါ။</p>';
   return;
  }
- const colors={Pending:'#d99000',Completed:'#15945b',Rejected:'#d34b5b'};
+ const statusClasses={Pending:'pending',Completed:'completed',Rejected:'rejected'};
  $('walletDeposits').innerHTML=list.map(d=>{
   const id=Number(d.id);
   const status=d.status==='Approved'?'Completed':d.status;
@@ -482,7 +482,7 @@ function renderAdminOrders(){
     <div class="csp-admin-inline-19">
      <b>Supplier Attempt History (${x.supplier_attempts.length})</b>
      ${x.supplier_attempts.map(a=>`
-      <div style="margin-top:10px;padding:10px;border-left:3px solid ${a.status==='Completed'?'#15945b':a.status==='Failed'?'#d34b5b':a.status==='Unknown'?'#d99000':'#20b8d0'};background:#102235;border-radius:6px">
+      <div class="supplier-attempt supplier-attempt--\${String(a.status||'').toLowerCase()}">
        <b>Attempt #${Number(a.attempt_number)||1} — ${esc(a.provider_name||'Unknown Supplier')}</b>
        <p class="csp-admin-inline-20">Status: <strong>${esc(a.status)}</strong> | Retry: ${Number(a.attempts)||0}</p>
        ${a.supplier_order_id?`<p class="csp-admin-inline-21">Supplier Order ID: ${esc(a.supplier_order_id)}</p>`:''}
@@ -623,7 +623,7 @@ async function openSupplierDetail(id){
    <p><b>Code:</b> ${esc(x.code)}</p>
    <p><b>API URL:</b> ${esc(x.base_url||'Not configured')}</p>
    <p><b>Status:</b> ${x.enabled?'Enabled':'Disabled'}</p>
-   <button type="button" onclick="toggleSupplierStatus()" style="margin:10px 0;padding:10px 16px;border:0;border-radius:8px;background:${x.enabled?'#b42318':'#087e8b'};color:#fff;font-weight:600;cursor:pointer">${x.enabled?'Disable Supplier':'Enable Supplier'}</button>
+   <button type="button" class="supplier-toggle \${x.enabled?'supplier-toggle--enabled':'supplier-toggle--disabled'}" onclick="toggleSupplierStatus()">${x.enabled?'Disable Supplier':'Enable Supplier'}</button>
    <p><b>Created:</b> ${esc(x.created_at?new Date(x.created_at).toLocaleString():'—')}</p>
    <p>ဤခလုတ်သည် Supplier Pricing Eligibility ကိုသာ ပြောင်းလဲပါသည်။ API ချိတ်ဆက်ခြင်း၊ Order ပို့ခြင်း မလုပ်ပါ။</p>`;
   renderSupplierSourceCatalog();
@@ -1312,11 +1312,11 @@ function renderSupplierCostChanges(){
   return `<div class="item csp-admin-inline-34" >
    <div class="csp-admin-inline-35">
     <b>${esc(h.supplier_name||'Supplier')} · ${esc(h.supplier_game_name||'Unknown Game')} — ${esc(h.package_name||'—')}</b>
-    <strong style="color:${color}">${label}</strong>
+    <strong class="price-change price-change--\${up?'up':down?'down':'neutral'}">\${label}</strong>
    </div>
    <p>Cost အဟောင်း: <b>${esc(oldText)}</b></p>
    <p>Cost အသစ်: <b>${esc(newText)}</b></p>
-   <p>ပြောင်းလဲပမာဏ: <b style="color:${color}">${esc(diff)}</b></p>
+   <p>ပြောင်းလဲပမာဏ: <b class="price-change price-change--\${up?'up':down?'down':'neutral'}">\${esc(diff)}</b></p>
    <small>${esc(h.changed_at?new Date(h.changed_at).toLocaleString():'—')}</small>
    ${h.store_package_id?`<div class="csp-admin-inline-36"><button type="button" class="secondary" onclick="reviewSupplierStorePackage(${Number(h.store_package_id)})">Review Price →</button></div>`:''}
   </div>`;
@@ -1357,7 +1357,7 @@ function renderStorePackagePriceChanges(){
   return `<div class="item csp-admin-inline-34" >
    <div class="csp-admin-inline-35">
     <b>${esc(h.game_name||'—')} — ${esc(h.package_title||'—')}</b>
-    <strong style="color:${color}">${label}</strong>
+    <strong class="price-change price-change--\${up?'up':down?'down':'neutral'}">\${label}</strong>
    </div>
    <p>Store Price: <b>${usd(h.old_price_usd)} → ${usd(h.new_price_usd)}</b></p>
    <p>Customer Price: <b>${mmk(h.old_price_mmk)} → ${mmk(h.new_price_mmk)}</b></p>
@@ -1475,7 +1475,7 @@ async function loadSuppliers(){
       <h3 class="csp-admin-inline-40">${esc(x.name)}</h3>
       <small>Code: ${esc(x.code)}</small>
      </div>
-     <strong style="color:${x.enabled?'#16a34a':'#f59e0b'}">${x.enabled?'Enabled':'Disabled'}</strong>
+     <strong class="supplier-state \${x.enabled?'supplier-state--enabled':'supplier-state--disabled'}">\${x.enabled?'Enabled':'Disabled'}</strong>
     </div>
     <p class="csp-admin-inline-41">API URL: ${esc(x.base_url||'Not configured')}</p>
     <small>Connection: ${x.enabled?'Configuration enabled':'No API connection configured'}</small>
