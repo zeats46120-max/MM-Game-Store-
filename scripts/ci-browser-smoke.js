@@ -7,6 +7,7 @@ const crypto = require("node:crypto");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { chromium } = require("playwright");
+const { Pool } = require("pg");
 
 const port = 3121;
 const base = `http://127.0.0.1:${port}`;
@@ -19,6 +20,9 @@ let child;
 let output = "";
 let browser;
 let page;
+const db = new Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
+let auditGameId;
+let auditPackageId;
 
 function check(name, details = {}) {
   report.checks.push({ name, status: "passed", ...details });
@@ -49,6 +53,21 @@ async function waitForServer() {
   const failedRequests = [];
   try {
     assert.ok(process.env.DATABASE_URL, "Isolated TEST_DATABASE_URL is required");
+    const dbUrl = new URL(process.env.DATABASE_URL);
+    assert.ok(["localhost", "127.0.0.1", "[::1]"].includes(dbUrl.hostname), "Refusing non-local test database");
+    assert.equal(decodeURIComponent(dbUrl.pathname.replace(/^\\//, "")), "customer_order_privacy_test",
+      "Refusing to seed anything except the disposable CI database");
+    await db.query("ALTER TABLE games ADD COLUMN IF NOT EXISTS name TEXT");
+    const game = await db.query(
+      "INSERT INTO games(name,active) VALUES($1,1) RETURNING id",
+      ["CI Audit Game " + runId]
+    );
+    auditGameId = game.rows[0].id;
+    const pkg = await db.query(
+      "INSERT INTO packages(game_id,title,price,active) VALUES($1,$2,1000,1) RETURNING id",
+      [auditGameId, "CI Test Package 1000"]
+    );
+    auditPackageId = pkg.rows[0].id;
     await fs.mkdir(reportDir, { recursive: true });
     const passwordHash = await bcrypt.hash(adminPassword, 4);
     child = spawn(process.execPath, ["server.pg.js"], {
@@ -137,6 +156,12 @@ async function waitForServer() {
     await page.locator("#loginForm").locator('[name="password"]').fill("ci-only-customer-password");
     await page.locator("#loginForm button[type=submit]").click();
     await page.locator("#accountMember").waitFor({ state: "visible" });
+    const customerRow = await db.query("SELECT id FROM customers WHERE email=$1", [email]);
+    assert.equal(customerRow.rowCount, 1, "Synthetic browser customer must exist in disposable DB");
+    await db.query(
+      "INSERT INTO wallets(customer_id,balance) VALUES($1,50000) ON CONFLICT(customer_id) DO UPDATE SET balance=EXCLUDED.balance",
+      [customerRow.rows[0].id]
+    );
 
     // Exercise customer wallet UI without submitting any real-money action.
     await page.locator('#bottomNavigation [data-page="wallet"]').click();
@@ -173,6 +198,33 @@ async function waitForServer() {
     await page.locator('#bottomNavigation [data-page="refer"]').click();
     await page.locator("#referSection").waitFor({ state: "visible" });
     check("customer referral and rankings page renders");
+
+    // End-to-end package purchase against the disposable database and a synthetic wallet balance.
+    await page.locator('#bottomNavigation [data-page="games"]').click();
+    await page.locator("#gameCatalogSection").waitFor({ state: "visible" });
+    await page.locator('.game[data-id="' + auditGameId + '"]').click();
+    await page.locator("#gameDetailSection").waitFor({ state: "visible" });
+    await page.locator('.package-card[data-package-id="' + auditPackageId + '"]').click();
+    assert.equal(await page.locator("#packageSelect").inputValue(), String(auditPackageId));
+    await page.locator("#playerIdInput").fill("CI-PLAYER-" + runId);
+    await page.locator("#submitBtn").click();
+    await page.locator("#message").waitFor({ state: "visible" });
+    await page.waitForFunction(() => document.querySelector("#message")?.textContent.includes("အောင်မြင်"));
+    const purchaseState = await db.query(
+      "SELECT o.id,o.price,o.status,w.balance FROM orders o JOIN wallets w ON w.customer_id=o.customer_id WHERE o.customer_id=$1 AND o.player_id=$2 ORDER BY o.id DESC LIMIT 1",
+      [customerRow.rows[0].id, "CI-PLAYER-" + runId]
+    );
+    assert.equal(purchaseState.rowCount, 1, "Successful browser purchase must create one order");
+    assert.equal(Number(purchaseState.rows[0].price), 1000);
+    assert.equal(purchaseState.rows[0].status, "Pending");
+    assert.equal(Number(purchaseState.rows[0].balance), 49000, "Purchase must debit the synthetic wallet by package price");
+    const purchaseTx = await db.query(
+      "SELECT transaction_type,amount FROM wallet_transactions WHERE customer_id=$1 AND reference_id=$2",
+      [customerRow.rows[0].id, String(purchaseState.rows[0].id)]
+    );
+    assert.deepEqual(purchaseTx.rows.map(x => [x.transaction_type, Number(x.amount)]), [["PURCHASE", 1000]]);
+    check("customer package selection and wallet purchase create pending order and debit synthetic balance exactly once");
+    await capture("customer-purchase-complete");
 
     check("customer register, authenticated account, wallet view, logout and login workflows");
     await capture("customer-authenticated");
@@ -262,6 +314,7 @@ async function waitForServer() {
     process.exitCode = 1;
   } finally {
     if (browser) await browser.close().catch(() => {});
+    await db.end().catch(() => {});
     if (child && child.exitCode === null) {
       child.kill("SIGTERM");
       await new Promise(resolve => {
