@@ -204,8 +204,18 @@ async function waitForServer() {
     await page.locator("#gameCatalogSection").waitFor({ state: "visible" });
     const auditGameCard = page.locator('#games .game[data-id="' + auditGameId + '"]');
     await auditGameCard.waitFor({ state: "visible" });
-    // Invoke the same public storefront handler used by the card's click listener.
-    // This avoids flaky mobile pointer/scroll interception while preserving app logic.
+    // Diagnose the storefront handler and its in-memory catalog before invoking it.
+    const detailDebug = await page.evaluate((id) => ({
+      handler: typeof window.openGameDetail,
+      catalogGameIds: typeof games !== "undefined" && Array.isArray(games) ? games.map(game => String(game.id)) : null,
+      requestedGameId: String(id),
+      catalogSectionHidden: document.querySelector("#gameCatalogSection")?.hidden,
+      detailSectionHidden: document.querySelector("#gameDetailSection")?.hidden
+    }), auditGameId);
+    console.log("GAME DETAIL DIAGNOSTIC: " + JSON.stringify(detailDebug));
+    assert.equal(detailDebug.handler, "function", "Storefront game detail handler must be globally callable");
+    assert.ok(detailDebug.catalogGameIds?.includes(String(auditGameId)),
+      "Seeded game must exist in the storefront's in-memory catalog");
     await page.evaluate((id) => window.openGameDetail(String(id)), auditGameId);
     await page.locator("#gameDetailSection").waitFor({ state: "visible" });
     await page.locator('.package-card[data-package-id="' + auditPackageId + '"]').click();
