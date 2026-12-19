@@ -621,6 +621,92 @@ async function waitForServer() {
         assert.equal(Number(unchangedPurchase.rows[0].balance), 49000);
         check("admin order status API rejects invalid status and nonexistent order without mutation");
 
+
+        // Supplier-attempt transition guards and rejection refunds use isolated,
+        // synthetic orders in the disposable CI database only.
+        const providerResult = await db.query(
+          "SELECT id FROM supplier_providers WHERE code='HEXZ' LIMIT 1"
+        );
+        assert.equal(providerResult.rowCount, 1, "A built-in disabled supplier slot must exist for FK-safe synthetic attempts");
+        const providerId = providerResult.rows[0].id;
+        const makeSyntheticOrder = async (suffix, attemptStatus) => {
+          const insertedOrder = await db.query(
+            `INSERT INTO orders
+              (game_name,package_name,price,player_id,server_id,payment,proof_file,customer_id,status,created_at)
+             SELECT game_name,package_name,price,$2,server_id,payment,proof_file,customer_id,'Pending',NOW()
+             FROM orders WHERE id=$1
+             RETURNING id`,
+            [purchaseState.rows[0].id, "CI-ORDER-GUARD-" + runId + "-" + suffix]
+          );
+          assert.equal(insertedOrder.rowCount, 1);
+          const orderId = insertedOrder.rows[0].id;
+          await db.query(
+            `INSERT INTO supplier_orders
+              (order_id,provider_id,idempotency_key,status,attempts,attempt_number)
+             VALUES($1,$2,$3,$4,1,1)`,
+            [orderId, providerId, "ci-order-guard-" + runId + "-" + suffix, attemptStatus]
+          );
+          return orderId;
+        };
+        const unresolvedOrderId = await makeSyntheticOrder("unresolved", "Pending");
+        const failedAttemptOrderId = await makeSyntheticOrder("failed", "Failed");
+        const requestOrderStatus = async (id, status) => page.evaluate(async ({ id, status }) => {
+          const csrfResponse = await fetch("/api/csrf-token", {
+            credentials: "same-origin", cache: "no-store"
+          });
+          const csrfData = await csrfResponse.json();
+          const response = await fetch("/api/admin/orders/" + id, {
+            method: "PATCH",
+            credentials: "same-origin",
+            headers: { "content-type": "application/json", "x-csrf-token": csrfData.csrfToken },
+            body: JSON.stringify({ status })
+          });
+          return { status: response.status, body: await response.json() };
+        }, { id, status });
+
+        const blockedCompletion = await requestOrderStatus(unresolvedOrderId, "Completed");
+        assert.equal(blockedCompletion.status, 409,
+          "An order with an unresolved supplier attempt must not be marked Completed");
+        const blockedRejection = await requestOrderStatus(unresolvedOrderId, "Rejected");
+        assert.equal(blockedRejection.status, 409,
+          "An order with an unresolved supplier attempt must not be rejected/refunded");
+        const unresolvedState = await db.query(
+          `SELECT o.status AS order_status, so.status AS supplier_status, w.balance
+           FROM orders o JOIN supplier_orders so ON so.order_id=o.id
+           JOIN wallets w ON w.customer_id=o.customer_id WHERE o.id=$1`,
+          [unresolvedOrderId]
+        );
+        assert.equal(unresolvedState.rowCount, 1);
+        assert.equal(unresolvedState.rows[0].order_status, "Pending");
+        assert.equal(unresolvedState.rows[0].supplier_status, "Pending");
+        assert.equal(Number(unresolvedState.rows[0].balance), 49000,
+          "Blocked supplier transitions must not change the synthetic wallet");
+
+        const acceptedRejection = await requestOrderStatus(failedAttemptOrderId, "Rejected");
+        assert.equal(acceptedRejection.status, 200);
+        assert.equal(acceptedRejection.body.refunded, true);
+        const duplicateRejection = await requestOrderStatus(failedAttemptOrderId, "Rejected");
+        assert.equal(duplicateRejection.status, 409,
+          "A terminal rejected order must not be refunded a second time");
+        const refundState = await db.query(
+          `SELECT o.status AS order_status, w.balance,
+                  COUNT(wt.id)::int AS refund_count,
+                  COALESCE(SUM(wt.amount),0)::bigint AS refund_total
+           FROM orders o JOIN wallets w ON w.customer_id=o.customer_id
+           LEFT JOIN wallet_transactions wt
+             ON wt.customer_id=o.customer_id AND wt.reference_id='ORDER_REFUND:'||o.id
+             AND wt.transaction_type='REFUND'
+           WHERE o.id=$1 GROUP BY o.id,o.status,w.balance`,
+          [failedAttemptOrderId]
+        );
+        assert.equal(refundState.rowCount, 1);
+        assert.equal(refundState.rows[0].order_status, "Rejected");
+        assert.equal(Number(refundState.rows[0].balance), 50000,
+          "A single synthetic rejection must refund the 1,000 MMK order exactly once");
+        assert.equal(refundState.rows[0].refund_count, 1);
+        assert.equal(Number(refundState.rows[0].refund_total), 1000);
+        check("admin order completion/rejection block unresolved supplier attempts and refund a failed attempt exactly once");
+
         check("admin orders page lists the purchased order and filters Pending/Completed correctly");
       }
       if (name === "wallet") {
