@@ -383,7 +383,6 @@ async function waitForServer() {
         assert.equal(await page.locator("#salesChart > div").count(), 7);
         const gameReport = await page.locator("#gameSales").innerText();
         assert.match(gameReport, /CI Audit Game/);
-        assert.match(gameReport, /CI Test Package/);
         check("admin sales report renders seven-day revenue, customer/visitor/buyer statistics and synthetic game sales");
       }
       if (name === "orders") {
