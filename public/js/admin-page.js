@@ -134,14 +134,14 @@ function renderCustomers(){
   <p>Wallet Balance: <b>${Number(c.wallet_balance).toLocaleString()} MMK</b></p>
   <p>Orders: ${Number(c.order_count)} ခု</p>
   <p>Completed ဝယ်ယူငွေ: ${Number(c.completed_total).toLocaleString()} MMK</p>
-  <button class="secondary" onclick="openCustomerDetail(${c.id})">Customer အသေးစိတ် ကြည့်ရန် →</button>
+  <button class="secondary" data-csp-event="click" data-csp-action='{"name":"openCustomerDetail","args":[c.id]}'>Customer အသေးစိတ် ကြည့်ရန် →</button>
  </div>`).join(''):'<p>ရှာဖွေမှုနှင့် ကိုက်ညီသော Customer မရှိပါ။</p>';
 
  box.innerHTML+=`<div class="item csp-admin-inline-15" >
   <span>စုစုပေါင်း ${Number(customerTotal).toLocaleString()} ယောက် · စာမျက်နှာ ${customerPage} / ${customerTotalPages}</span>
   <div class="csp-admin-inline-16">
-   <button class="secondary" type="button" onclick="changeCustomerPage(-1)" ${customerPage<=1?'disabled':''}>← Previous</button>
-   <button class="secondary" type="button" onclick="changeCustomerPage(1)" ${customerPage>=customerTotalPages?'disabled':''}>Next →</button>
+   <button class="secondary" type="button" data-csp-event="click" data-csp-action='{"name":"changeCustomerPage","args":[-1]}' ${customerPage<=1?'disabled':''}>← Previous</button>
+   <button class="secondary" type="button" data-csp-event="click" data-csp-action='{"name":"changeCustomerPage","args":[1]}' ${customerPage>=customerTotalPages?'disabled':''}>Next →</button>
   </div>
  </div>`;
 }
@@ -278,8 +278,8 @@ function renderWalletDeposits(){
    <p><small>${new Date(d.created_at).toLocaleString()}</small></p>
    <p><a href="/api/wallet/deposits/${id}/proof" target="_blank" rel="noopener">ငွေလွှဲ Screenshot ကြည့်ရန်</a></p>
    ${status==='Pending'?`
-    <button onclick="reviewWalletDeposit(${id},'Completed')">Completed / ငွေဖြည့်အောင်မြင်</button>
-    <button class="danger" onclick="reviewWalletDeposit(${id},'Rejected')">Rejected / ပယ်ချမည်</button>
+    <button data-csp-event="click" data-csp-action='{"name":"reviewWalletDeposit","args":[id,"Completed"]}'>Completed / ငွေဖြည့်အောင်မြင်</button>
+    <button class="danger" data-csp-event="click" data-csp-action='{"name":"reviewWalletDeposit","args":[id,"Rejected"]}'>Rejected / ပယ်ချမည်</button>
    `:''}
   </div>`;
  }).join('');
@@ -477,7 +477,7 @@ function renderAdminOrders(){
    <p>${esc(x.contact)} | ${esc(x.payment)}</p>
    <p><b>${Number(x.price).toLocaleString()} MMK</b></p>
    <p>Status: <strong>${esc(x.status)}</strong></p>
-   <button type="button" onclick="previewNextSupplier(${x.id})">Next Supplier Preview</button>
+   <button type="button" data-csp-event="click" data-csp-action='{"name":"previewNextSupplier","args":[x.id]}'>Next Supplier Preview</button>
    ${Array.isArray(x.supplier_attempts)&&x.supplier_attempts.length?`
     <div class="csp-admin-inline-19">
      <b>Supplier Attempt History (${x.supplier_attempts.length})</b>
@@ -490,7 +490,7 @@ function renderAdminOrders(){
        <small>Created: ${esc(a.created_at?new Date(a.created_at).toLocaleString():'—')}<br>Updated: ${esc(a.updated_at?new Date(a.updated_at).toLocaleString():'—')}</small>
        ${a.status==='Unknown'?`
         <p class="csp-admin-inline-23">သတိပြုရန် — Result မသေချာသေးပါ။ Failover / Refund မလုပ်ရပါ။</p>
-        <button type="button" onclick="reconcileSupplierAttempt(${x.id},${Number(a.id)},${Number(a.attempt_number)||1})">Reconcile Unknown Attempt</button>
+        <button type="button" data-csp-event="click" data-csp-action='{"name":"reconcileSupplierAttempt","args":[x.id,Number(a.id),Number(a.attempt_number)||1]}'>Reconcile Unknown Attempt</button>
        `:''}
       </div>
      `).join('')}
@@ -498,7 +498,7 @@ function renderAdminOrders(){
    `:''}
    ${x.proof_file?`<p><a href="/api/orders/${x.id}/proof" target="_blank">ငွေလွှဲ Screenshot ကြည့်ရန်</a></p>`:'<small>Screenshot မတင်ထားပါ</small>'}
    ${['Pending','Processing'].includes(x.status)?`
-    <select onchange="updateStatus(${x.id},this.value)">
+    <select data-csp-event="change" data-csp-action='{"name":"updateStatus","args":[x.id,"$value"]}'>
      ${x.status==='Pending'?'<option value="Pending" selected>Pending</option><option value="Processing">Processing</option>':'<option value="Processing" selected>Processing</option>'}
      <option value="Completed">Completed</option>
      <option value="Rejected">Rejected</option>
@@ -623,7 +623,7 @@ async function openSupplierDetail(id){
    <p><b>Code:</b> ${esc(x.code)}</p>
    <p><b>API URL:</b> ${esc(x.base_url||'Not configured')}</p>
    <p><b>Status:</b> ${x.enabled?'Enabled':'Disabled'}</p>
-   <button type="button" class="supplier-toggle \${x.enabled?'supplier-toggle--enabled':'supplier-toggle--disabled'}" onclick="toggleSupplierStatus()">${x.enabled?'Disable Supplier':'Enable Supplier'}</button>
+   <button type="button" class="supplier-toggle \${x.enabled?'supplier-toggle--enabled':'supplier-toggle--disabled'}" data-csp-event="click" data-csp-action='{"name":"toggleSupplierStatus","args":[]}'>${x.enabled?'Disable Supplier':'Enable Supplier'}</button>
    <p><b>Created:</b> ${esc(x.created_at?new Date(x.created_at).toLocaleString():'—')}</p>
    <p>ဤခလုတ်သည် Supplier Pricing Eligibility ကိုသာ ပြောင်းလဲပါသည်။ API ချိတ်ဆက်ခြင်း၊ Order ပို့ခြင်း မလုပ်ပါ။</p>`;
   renderSupplierSourceCatalog();
@@ -781,8 +781,8 @@ function renderSupplierSourceCatalog(){
    <label class="csp-admin-inline-26">
     <input id="sourceGameActive" type="checkbox"> Catalog Active
    </label>
-   <button type="button" onclick="saveSupplierSourceGame()">Save Supplier Game</button>
-   <button type="button" class="secondary" onclick="resetSupplierSourceGame()">Clear</button>
+   <button type="button" data-csp-event="click" data-csp-action='{"name":"saveSupplierSourceGame","args":[]}'>Save Supplier Game</button>
+   <button type="button" class="secondary" data-csp-event="click" data-csp-action='{"name":"resetSupplierSourceGame","args":[]}'>Clear</button>
    <p id="sourceGameMessage"></p>
   </div>
   <div id="sourceGameList">
@@ -792,8 +792,8 @@ function renderSupplierSourceCatalog(){
      <p>Code: ${esc(g.supplier_game_code||'မထည့်ရသေးပါ')}</p>
      <small>${g.active?'Active':'Inactive'}</small>
      <div class="row">
-      <button type="button" class="secondary" onclick="editSupplierSourceGame(${Number(g.id)})">Edit</button>
-      <button type="button" class="secondary" onclick="deleteSupplierSourceGame(${Number(g.id)})">Delete</button>
+      <button type="button" class="secondary" data-csp-event="click" data-csp-action='{"name":"editSupplierSourceGame","args":[Number(g.id)]}'>Edit</button>
+      <button type="button" class="secondary" data-csp-event="click" data-csp-action='{"name":"deleteSupplierSourceGame","args":[Number(g.id)]}'>Delete</button>
      </div>
     </div>`).join('')||'<p>Supplier Game မရှိသေးပါ။</p>'}
   </div>
@@ -826,8 +826,8 @@ function renderSupplierSourceCatalog(){
    <label class="csp-admin-inline-26">
     <input id="sourcePackageActive" type="checkbox"> Catalog Active
    </label>
-   <button type="button" onclick="saveSupplierSourcePackage()">Save Supplier Package</button>
-   <button type="button" class="secondary" onclick="resetSupplierSourcePackage()">Clear</button>
+   <button type="button" data-csp-event="click" data-csp-action='{"name":"saveSupplierSourcePackage","args":[]}'>Save Supplier Package</button>
+   <button type="button" class="secondary" data-csp-event="click" data-csp-action='{"name":"resetSupplierSourcePackage","args":[]}'>Clear</button>
    <p id="sourcePackageMessage"></p>
   </div>
   <div id="sourcePackageList">
@@ -838,8 +838,8 @@ function renderSupplierSourceCatalog(){
      <p>Cost: ${pkg.cost==null?'မထည့်ရသေးပါ':Number(pkg.cost).toFixed(6)} ${esc(pkg.currency)}</p>
      <small>${pkg.active?'Active':'Inactive'}</small>
      <div class="row">
-      <button type="button" class="secondary" onclick="editSupplierSourcePackage(${Number(pkg.id)})">Edit</button>
-      <button type="button" class="secondary" onclick="deleteSupplierSourcePackage(${Number(pkg.id)})">Delete</button>
+      <button type="button" class="secondary" data-csp-event="click" data-csp-action='{"name":"editSupplierSourcePackage","args":[Number(pkg.id)]}'>Edit</button>
+      <button type="button" class="secondary" data-csp-event="click" data-csp-action='{"name":"deleteSupplierSourcePackage","args":[Number(pkg.id)]}'>Delete</button>
      </div>
     </div>`).join('')||'<p>Supplier Package မရှိသေးပါ။</p>'}
   </div>`;
@@ -863,7 +863,7 @@ function renderSupplierMappingTabs(){
     ${games.map(g=>`<option value="${Number(g.id)}">${esc(g.name)}</option>`).join('')}
    </select>
    <label>Supplier Catalog Game ရွေးပါ</label>
-   <select id="supplierGameCatalogSelect" onchange="selectSupplierGameCatalogForMapping()" class="csp-admin-inline-25">
+   <select id="supplierGameCatalogSelect" data-csp-event="change" data-csp-action='{"name":"selectSupplierGameCatalogForMapping","args":[]}' class="csp-admin-inline-25">
     <option value="">-- Catalog Game မရွေးပါ (Manual Code) --</option>
     ${(currentSupplierSourceCatalog.games||[]).map(g=>`<option value="${Number(g.id)}">${esc(g.name)}${g.supplier_game_code?' — '+esc(g.supplier_game_code):' — Code မရှိသေးပါ'}</option>`).join('')}
    </select>
@@ -872,13 +872,13 @@ function renderSupplierMappingTabs(){
    <label class="csp-admin-inline-26">
     <input id="supplierGameActive" type="checkbox"> Mapping Active
    </label>
-   <button type="button" onclick="saveSupplierGameMapping()">Save Game Mapping</button>
-   <button type="button" class="secondary" onclick="resetSupplierGameForm()">Clear</button>
+   <button type="button" data-csp-event="click" data-csp-action='{"name":"saveSupplierGameMapping","args":[]}'>Save Game Mapping</button>
+   <button type="button" class="secondary" data-csp-event="click" data-csp-action='{"name":"resetSupplierGameForm","args":[]}'>Clear</button>
    <p id="supplierGameMessage"></p>
   </div>
   <h4>Game ရှာရန်</h4>
-  <input id="supplierGameSearch" type="search" placeholder="Game နာမည် ရိုက်ရှာပါ..." oninput="renderSupplierGameResults()" class="csp-admin-inline-29">
-  <select id="supplierGameStatusFilter" onchange="renderSupplierGameResults()" class="csp-admin-inline-30">
+  <input id="supplierGameSearch" type="search" placeholder="Game နာမည် ရိုက်ရှာပါ..." data-csp-event="input" data-csp-action='{"name":"renderSupplierGameResults","args":[]}' class="csp-admin-inline-29">
+  <select id="supplierGameStatusFilter" data-csp-event="change" data-csp-action='{"name":"renderSupplierGameResults","args":[]}' class="csp-admin-inline-30">
    <option value="all">All Games</option>
    <option value="mapped">Mapped သာပြရန်</option>
    <option value="unmapped">Not Mapped သာပြရန်</option>
@@ -899,7 +899,7 @@ function renderSupplierMappingTabs(){
     }).join('')}
    </select>
    <label>Supplier Catalog Package ရွေးပါ</label>
-   <select id="supplierPackageCatalogSelect" onchange="selectSupplierPackageCatalogForMapping()" class="csp-admin-inline-25">
+   <select id="supplierPackageCatalogSelect" data-csp-event="change" data-csp-action='{"name":"selectSupplierPackageCatalogForMapping","args":[]}' class="csp-admin-inline-25">
     <option value="">-- Catalog Package မရွေးပါ (Manual Code) --</option>
     ${(currentSupplierSourceCatalog.packages||[]).map(pkg=>`<option value="${Number(pkg.id)}">${esc(pkg.supplier_game_name||'Unknown Game')} — ${esc(pkg.name)} — ${pkg.cost==null?'Cost မရှိသေးပါ':Number(pkg.cost).toFixed(6)+' '+esc(pkg.currency)}${pkg.supplier_package_code?' — '+esc(pkg.supplier_package_code):' — Code မရှိသေးပါ'}</option>`).join('')}
    </select>
@@ -908,17 +908,17 @@ function renderSupplierMappingTabs(){
    <label class="csp-admin-inline-26">
     <input id="supplierPackageActive" type="checkbox"> Mapping Active
    </label>
-   <button type="button" onclick="saveSupplierPackageMapping()">Save Package Mapping</button>
-   <button type="button" class="secondary" onclick="resetSupplierPackageForm()">Clear</button>
+   <button type="button" data-csp-event="click" data-csp-action='{"name":"saveSupplierPackageMapping","args":[]}'>Save Package Mapping</button>
+   <button type="button" class="secondary" data-csp-event="click" data-csp-action='{"name":"resetSupplierPackageForm","args":[]}'>Clear</button>
    <p id="supplierPackageMessage"></p>
   </div>
   <h4>Package ရှာရန်</h4>
-  <input id="supplierPackageSearch" type="search" placeholder="Package နာမည် သို့မဟုတ် Supplier Code ရိုက်ရှာပါ..." oninput="renderSupplierPackageResults()" class="csp-admin-inline-29">
-  <select id="supplierPackageGameFilter" onchange="renderSupplierPackageResults()" class="csp-admin-inline-29">
+  <input id="supplierPackageSearch" type="search" placeholder="Package နာမည် သို့မဟုတ် Supplier Code ရိုက်ရှာပါ..." data-csp-event="input" data-csp-action='{"name":"renderSupplierPackageResults","args":[]}' class="csp-admin-inline-29">
+  <select id="supplierPackageGameFilter" data-csp-event="change" data-csp-action='{"name":"renderSupplierPackageResults","args":[]}' class="csp-admin-inline-29">
    <option value="all">Game အားလုံး</option>
    ${games.map(g=>`<option value="${Number(g.id)}">${esc(g.name)}</option>`).join('')}
   </select>
-  <select id="supplierPackageStatusFilter" onchange="renderSupplierPackageResults()" class="csp-admin-inline-30">
+  <select id="supplierPackageStatusFilter" data-csp-event="change" data-csp-action='{"name":"renderSupplierPackageResults","args":[]}' class="csp-admin-inline-30">
    <option value="all">All Packages</option>
    <option value="mapped">Mapped သာပြရန်</option>
    <option value="unmapped">Not Mapped သာပြရန်</option>
@@ -983,10 +983,10 @@ function renderSupplierGameResults(){
    <b>${esc(g.name)}</b>
    <p>Supplier Code: ${esc(m?.supplier_game_code||'Not mapped')}</p>
    <small>${m?(m.active?'Active':'Inactive'):'Mapping မရှိသေးပါ'}</small>
-   <button type="button" onclick="selectSupplierGameForMapping(${Number(g.id)})">ရွေးမည်</button>
+   <button type="button" data-csp-event="click" data-csp-action='{"name":"selectSupplierGameForMapping","args":[Number(g.id)]}'>ရွေးမည်</button>
    ${m?`<div class="row">
-    <button type="button" class="secondary" onclick="editSupplierGameMapping(${Number(g.id)})">Edit</button>
-    <button type="button" class="secondary" onclick="deleteSupplierGameMapping(${Number(m.id)})">Delete</button>
+    <button type="button" class="secondary" data-csp-event="click" data-csp-action='{"name":"editSupplierGameMapping","args":[Number(g.id)]}'>Edit</button>
+    <button type="button" class="secondary" data-csp-event="click" data-csp-action='{"name":"deleteSupplierGameMapping","args":[Number(m.id)]}'>Delete</button>
    </div>`:''}
   </div>`;
  }).join('')||'<p>ရှာဖွေမှုနှင့် ကိုက်ညီသော Game မရှိပါ။</p>';
@@ -1018,10 +1018,10 @@ function renderSupplierPackageResults(){
    <b>${esc(g?.name||'Unknown Game')} — ${esc(pkg.title)}</b>
    <p>Supplier Code: ${esc(m?.supplier_package_code||'Not mapped')}</p>
    <small>${m?(m.active?'Active':'Inactive'):'Mapping မရှိသေးပါ'}</small>
-   <button type="button" onclick="selectSupplierPackageForMapping(${Number(pkg.id)})">ရွေးမည်</button>
+   <button type="button" data-csp-event="click" data-csp-action='{"name":"selectSupplierPackageForMapping","args":[Number(pkg.id)]}'>ရွေးမည်</button>
    ${m?`<div class="row">
-    <button type="button" class="secondary" onclick="editSupplierPackageMapping(${Number(pkg.id)})">Edit</button>
-    <button type="button" class="secondary" onclick="deleteSupplierPackageMapping(${Number(m.id)})">Delete</button>
+    <button type="button" class="secondary" data-csp-event="click" data-csp-action='{"name":"editSupplierPackageMapping","args":[Number(pkg.id)]}'>Edit</button>
+    <button type="button" class="secondary" data-csp-event="click" data-csp-action='{"name":"deleteSupplierPackageMapping","args":[Number(m.id)]}'>Delete</button>
    </div>`:''}
   </div>`;
  }).join('')||'<p>ရှာဖွေမှုနှင့် ကိုက်ညီသော Package မရှိပါ။</p>';
@@ -1197,11 +1197,11 @@ function backToAdminGames(){
 
 function renderAdminPackages(){
  const list=adminPackages.filter(p=>Number(p.game_id)===Number(selectedAdminGameId));
- $('packages').innerHTML=list.length ? list.map(p=>`<div class="item" id="store-package-${Number(p.id)}"><b>${esc(p.title)}</b> — $${Number(p.price_usd||0).toFixed(6)} USD<br><strong>${Number(p.price).toLocaleString()} MMK</strong><br><small>Package ID: ${p.id} | ${p.active?'ဖွင့်ထားသည်':'ပိတ်ထားသည်'}</small><div class="row"><button onclick="editPackage(${p.id},'${esc(p.title).replace(/'/g,"&#39;")}',${Number(p.price_usd||0)})">အမည်/USD ဈေးပြင်</button><button class="secondary" onclick="togglePackage(${p.id},${!p.active})">${p.active?'ပိတ်မည်':'ပြန်ဖွင့်မည်'}</button></div></div>`).join('') : '<p>ဒီ Game အတွက် Package မရှိသေးပါ။ အပေါ်က Form မှာ အသစ်ထည့်နိုင်ပါတယ်။';
+ $('packages').innerHTML=list.length ? list.map(p=>`<div class="item" id="store-package-${Number(p.id)}"><b>${esc(p.title)}</b> — $${Number(p.price_usd||0).toFixed(6)} USD<br><strong>${Number(p.price).toLocaleString()} MMK</strong><br><small>Package ID: ${p.id} | ${p.active?'ဖွင့်ထားသည်':'ပိတ်ထားသည်'}</small><div class="row"><button onclick="editPackage(${p.id},'${esc(p.title).replace(/'/g,"&#39;")}',${Number(p.price_usd||0)})">အမည်/USD ဈေးပြင်</button><button class="secondary" data-csp-event="click" data-csp-action='{"name":"togglePackage","args":[p.id,!p.active]}'>${p.active?'ပိတ်မည်':'ပြန်ဖွင့်မည်'}</button></div></div>`).join('') : '<p>ဒီ Game အတွက် Package မရှိသေးပါ။ အပေါ်က Form မှာ အသစ်ထည့်နိုင်ပါတယ်။';
 }
 
 function renderAdminGames(){
- $('games').innerHTML=adminGames.map(g=>`<div class="game-admin-card csp-admin-inline-33" data-game-id="${g.id}" onclick="openAdminGame(${g.id})" ><div class="game-admin-icon">🎮</div><h4>${esc(g.name)}</h4><p class="game-admin-status">${Number(g.active)?'● ဖွင့်ထားသည်':'○ ပိတ်ထားသည်'}</p><button type="button" onclick="event.stopPropagation();openAdminGame(${g.id})">Game စီမံရန် →</button></div>`).join('')||'Game မရှိပါ';
+ $('games').innerHTML=adminGames.map(g=>`<div class="game-admin-card csp-admin-inline-33" data-game-id="${g.id}" data-csp-event="click" data-csp-action='{"name":"openAdminGame","args":[g.id]}' ><div class="game-admin-icon">🎮</div><h4>${esc(g.name)}</h4><p class="game-admin-status">${Number(g.active)?'● ဖွင့်ထားသည်':'○ ပိတ်ထားသည်'}</p><button type="button" data-csp-event="click" data-csp-action='{"name":"openAdminGame","args":[g.id]}' data-csp-stop="true">Game စီမံရန် →</button></div>`).join('')||'Game မရှိပါ';
 }
 
 async function loadWalletPaymentSettings(){
@@ -1318,7 +1318,7 @@ function renderSupplierCostChanges(){
    <p>Cost အသစ်: <b>${esc(newText)}</b></p>
    <p>ပြောင်းလဲပမာဏ: <b class="price-change price-change--\${up?'up':down?'down':'neutral'}">\${esc(diff)}</b></p>
    <small>${esc(h.changed_at?new Date(h.changed_at).toLocaleString():'—')}</small>
-   ${h.store_package_id?`<div class="csp-admin-inline-36"><button type="button" class="secondary" onclick="reviewSupplierStorePackage(${Number(h.store_package_id)})">Review Price →</button></div>`:''}
+   ${h.store_package_id?`<div class="csp-admin-inline-36"><button type="button" class="secondary" data-csp-event="click" data-csp-action='{"name":"reviewSupplierStorePackage","args":[Number(h.store_package_id)]}'>Review Price →</button></div>`:''}
   </div>`;
  }).join('');
 }
@@ -1469,7 +1469,7 @@ async function loadSuppliers(){
   const d=await api('/api/admin/suppliers');
   const suppliers=Array.isArray(d.suppliers)?d.suppliers:[];
   box.innerHTML=suppliers.length?suppliers.map(x=>`
-   <div class="item csp-admin-inline-38" role="button" tabindex="0" onclick="openSupplierDetail(${Number(x.id)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openSupplierDetail(${Number(x.id)})}" >
+   <div class="item csp-admin-inline-38" role="button" tabindex="0" data-csp-event="click" data-csp-action='{"name":"openSupplierDetail","args":[Number(x.id)]}' data-csp-event="keydown" data-csp-action='{"name":"openSupplierDetail","args":[Number(x.id)]}' >
     <div class="csp-admin-inline-39">
      <div>
       <h3 class="csp-admin-inline-40">${esc(x.name)}</h3>
@@ -1829,11 +1829,16 @@ $('msg').textContent='Session စစ်ဆေးမရပါ။ Login ပြန�
  });
 })();
 
-// CSP-safe delegated handlers for static admin controls.
+// CSP-safe delegated handlers for static and generated admin controls.
 (function installCspAdminHandlers(){
   const dispatch = event => {
     const target = event.target.closest('[data-csp-event][data-csp-action]');
     if (!target || target.dataset.cspEvent !== event.type) return;
+    if (event.type === 'keydown') {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+    }
+    if (target.dataset.cspStop === 'true') event.stopPropagation();
     let action;
     try { action = JSON.parse(target.dataset.cspAction); } catch { return; }
     const handler = window[action.name];
@@ -1841,8 +1846,8 @@ $('msg').textContent='Session စစ်ဆေးမရပါ။ Login ပြန�
       console.error('Missing admin handler:', action.name);
       return;
     }
-    const args = (action.args || []).map(value => value === '$this' ? target : value);
+    const args = (action.args || []).map(value => value === '$this' ? target : value === '$value' ? target.value : value);
     handler(...args);
   };
-  ['click','input','change'].forEach(type => document.addEventListener(type, dispatch));
+  ['click','input','change','keydown'].forEach(type => document.addEventListener(type, dispatch));
 })();
