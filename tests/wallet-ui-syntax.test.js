@@ -76,9 +76,9 @@ test("customer and admin pages contain no inline style or event-handler attribut
   ["public/js/customer-page.js",customerJs],
   ["public/js/admin-page.js",adminJs]
  ]){
-  assert.doesNotMatch(source, /\\sstyle\\s*=/i, file+" must not generate inline style attributes");
-  assert.doesNotMatch(source, /\\son[a-z]+\\s*=/i, file+" must not contain inline event-handler attributes");
-  assert.doesNotMatch(source, /\\.style(?:\\.|\\s*\\[)/, file+" must not mutate inline styles");
+  assert.doesNotMatch(source, /\sstyle\s*=/i, file+" must not generate inline style attributes");
+  assert.doesNotMatch(source, /\son[a-z]+\s*=/i, file+" must not contain inline event-handler attributes");
+  assert.doesNotMatch(source, /\.style(?:\.|\s*\[)/, file+" must not mutate inline styles");
  }
 });
 
