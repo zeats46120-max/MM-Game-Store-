@@ -274,7 +274,7 @@ function renderWalletDeposits(){
    <p>Customer: ${esc(d.username)} (${esc(d.email)})</p>
    <p>ပမာဏ: <b>${Number(d.amount).toLocaleString()} MMK</b></p>
    <p>Payment: ${esc(d.payment_method)}</p>
-   <p>Status: <strong style="color:${colors[status]||'#64748b'}">${status}</strong></p>
+   <p>Status: <strong class="admin-status admin-status--${statusClasses[status]||'unknown'}">${status}</strong></p>
    <p><small>${new Date(d.created_at).toLocaleString()}</small></p>
    <p><a href="/api/wallet/deposits/${id}/proof" target="_blank" rel="noopener">ငွေလွှဲ Screenshot ကြည့်ရန်</a></p>
    ${status==='Pending'?`
