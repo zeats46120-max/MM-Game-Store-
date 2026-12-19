@@ -216,7 +216,47 @@ async function waitForServer() {
     assert.equal(detailDebug.handler, "function", "Storefront game detail handler must be globally callable");
     assert.ok(detailDebug.catalogGameIds?.includes(String(auditGameId)),
       "Seeded game must exist in the storefront's in-memory catalog");
-    await page.evaluate((id) => window.openGameDetail(String(id)), auditGameId);
+    const detailTimeline = await page.evaluate(async (id) => {
+      const node = document.querySelector("#gameDetailSection");
+      const events = [];
+      const mutations = [];
+      const observer = new MutationObserver(() => mutations.push({
+        hidden: node.hidden,
+        hiddenAttribute: node.hasAttribute("hidden"),
+        at: Math.round(performance.now())
+      }));
+      observer.observe(node, { attributes: true, attributeFilter: ["hidden", "class", "style"] });
+      const originalShowAppPage = window.showAppPage;
+      const originalOpenGameDetail = window.openGameDetail;
+      window.showAppPage = function (...args) {
+        events.push({ type: "showAppPage", args, at: Math.round(performance.now()) });
+        return originalShowAppPage.apply(this, args);
+      };
+      window.openGameDetail = function (...args) {
+        events.push({ type: "openGameDetail", args, at: Math.round(performance.now()) });
+        return originalOpenGameDetail.apply(this, args);
+      };
+      window.addEventListener("popstate", () => events.push({ type: "popstate", at: Math.round(performance.now()) }), { once: true });
+      window.addEventListener("hashchange", () => events.push({ type: "hashchange", at: Math.round(performance.now()) }), { once: true });
+      window.openGameDetail(String(id));
+      const snapshot = () => ({
+        detailHidden: node.hidden,
+        catalogHidden: document.querySelector("#gameCatalogSection")?.hidden,
+        historyState: history.state,
+        hash: location.hash
+      });
+      const immediate = snapshot();
+      await new Promise(resolve => setTimeout(resolve, 750));
+      observer.disconnect();
+      window.showAppPage = originalShowAppPage;
+      window.openGameDetail = originalOpenGameDetail;
+      return { immediate, after750ms: snapshot(), events, mutations };
+    }, auditGameId);
+    console.log("GAME DETAIL TIMELINE: " + JSON.stringify(detailTimeline));
+    assert.equal(detailTimeline.immediate.detailHidden, false,
+      "openGameDetail must immediately reveal the game detail section");
+    assert.equal(detailTimeline.after750ms.detailHidden, false,
+      "game detail section must remain visible after navigation settles");
     await page.locator("#gameDetailSection").waitFor({ state: "visible" });
     await page.locator('.package-card[data-package-id="' + auditPackageId + '"]').click();
     assert.equal(await page.locator("#packageSelect").inputValue(), String(auditPackageId));
