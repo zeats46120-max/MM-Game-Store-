@@ -1501,13 +1501,14 @@ app.patch("/api/admin/orders/:id",admin,async(q,s)=>{
         });
       }
 
-      if(!order.customer_id || !Number.isSafeInteger(Number(order.price)) || Number(order.price)<=0){
+      const refundAmount=Number(order.price);
+      if(!order.customer_id || !Number.isSafeInteger(refundAmount) || refundAmount<=0){
         throw new Error("Invalid order refund data");
       }
 
       const refund=await client.query(
         "UPDATE wallets SET balance=balance+$1,updated_at=NOW() WHERE customer_id=$2 RETURNING balance",
-        [order.price,order.customer_id]
+        [refundAmount,order.customer_id]
       );
 
       if(!refund.rowCount){
@@ -1520,7 +1521,7 @@ app.patch("/api/admin/orders/:id",admin,async(q,s)=>{
          VALUES($1,'REFUND',$2,$3,$4)`,
         [
           order.customer_id,
-          order.price,
+          refundAmount,
           "ORDER_REFUND:"+order.id,
           "Refund for rejected game order #"+order.id
         ]
