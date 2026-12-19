@@ -30,7 +30,29 @@ fs.mkdirSync(uploadDir,{recursive:true});
 
 pool.on("error",e=>console.error("PostgreSQL pool error:",e.message));
 
-app.use(helmet({contentSecurityPolicy:false}));
+app.use(helmet({
+  contentSecurityPolicy:{
+    reportOnly:true,
+    useDefaults:false,
+    directives:{
+      defaultSrc:["'self'"],
+      baseUri:["'self'"],
+      connectSrc:["'self'"],
+      fontSrc:["'self'","data:"],
+      formAction:["'self'"],
+      frameAncestors:["'self'"],
+      imgSrc:["'self'","data:","https://play-lh.googleusercontent.com"],
+      manifestSrc:["'self'"],
+      mediaSrc:["'self'"],
+      objectSrc:["'none'"],
+      scriptSrc:["'self'"],
+      scriptSrcAttr:["'none'"],
+      styleSrc:["'self'"],
+      styleSrcAttr:["'none'"],
+      workerSrc:["'self'"]
+    }
+  }
+}));
 app.use(express.json());
 app.use(express.urlencoded({extended:true}));
 

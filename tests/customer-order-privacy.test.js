@@ -128,6 +128,14 @@ test("customer order history is private and omits payment and proof storage fiel
       `${baseUrl}/api/csrf-token`,
       () => childOutput,
     );
+    const reportOnlyPolicy = csrfResponse.headers.get("content-security-policy-report-only") || "";
+    assert.ok(reportOnlyPolicy, "CSP report-only header should be present");
+    assert.match(reportOnlyPolicy, /default-src 'self'/);
+    assert.match(reportOnlyPolicy, /script-src-attr 'none'/);
+    assert.match(reportOnlyPolicy, /style-src-attr 'none'/);
+    assert.match(reportOnlyPolicy, /https:\/\/play-lh\.googleusercontent\.com/);
+    assert.equal(csrfResponse.headers.get("content-security-policy"), null, "CSP must remain report-only, not enforced");
+
     const healthResponse = await fetch(`${baseUrl}/health`);
     assert.equal(healthResponse.status, 200);
     assert.deepEqual(await healthResponse.json(), { ok: true });
