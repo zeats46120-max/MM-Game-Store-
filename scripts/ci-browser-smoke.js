@@ -78,8 +78,10 @@ async function waitForServer() {
     assert.equal(response.status(), 200);
     assert.match(await page.title(), /MM GAME STORE/i);
     await page.locator("#accountSection").waitFor({ state: "attached" });
-    // The catalog is on the Games app page, not the default Home page.
-    await page.locator("#viewAllGames").click();
+    // Exercise the visible storefront CTA; verify its navigation state before catalog assertions.
+    await page.locator("#heroExploreGames").click();
+    await page.waitForURL(/#games$/);
+    await page.locator("#gameCatalogSection").waitFor({ state: "visible" });
     await page.locator("#games").waitFor({ state: "visible" });
     await page.locator("#games .game").first().waitFor({ state: "visible" });
     check("customer storefront navigation and catalog render");
