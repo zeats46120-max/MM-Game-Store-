@@ -165,9 +165,11 @@ async function waitForServer() {
     assert.equal(await page.locator('#walletDepositForm [name="amount"]').inputValue(), "10000");
     check("customer wallet navigation, deposit/withdraw form rules and 5% fee preview");
 
-    await page.locator('#bottomNavigation [data-page="orders"]').click();
+    await page.locator('#bottomNavigation [data-page="account"]').click();
+    await page.locator("#accountSection").waitFor({ state: "visible" });
     await page.locator("#myOrders").waitFor({ state: "visible" });
-    check("customer orders navigation and history panel render");
+    await page.locator("#refreshOrders").click();
+    check("customer account order history panel and refresh control render");
     await page.locator('#bottomNavigation [data-page="refer"]').click();
     await page.locator("#referSection").waitFor({ state: "visible" });
     check("customer referral and rankings page renders");
