@@ -51,8 +51,8 @@ test("canceling withdrawal confirmation does not leave submit disabled",()=>{
 });
 
 test("withdrawal amount selector uses querySelector rather than the id-only helper",()=>{
- assert.ok(customerJs.includes('document.querySelector(\'#walletWithdrawForm [name="amount"]\')'));
- assert.ok(!customerJs.includes("$('#walletWithdrawForm [name=\\"amount\\"]')"));
+ assert.ok(customerJs.includes(`document.querySelector('#walletWithdrawForm [name="amount"]')`));
+ assert.ok(!customerJs.includes(`$('#walletWithdrawForm [name="amount"]')`));
 });
 
 test("withdrawal fee validates decimal digit strings before converting to BigInt",()=>{
