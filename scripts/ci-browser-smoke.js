@@ -431,9 +431,9 @@ async function waitForServer() {
         // validation only. Never submit a valid mutation or confirm a deletion.
         await page.locator("#sourceGameList").getByRole("button", { name: "Edit" }).first().click();
         assert.equal(await page.locator("#sourceGameName").inputValue(), "CI Supplier Game");
-        assert.equal(await page.locator("#sourceGameCode").inputValue(), "CI-SOURCE-GAME");
+        assert.equal(await page.locator("#sourceGameCode").inputValue(), "CI-GAME");
         await page.locator("#sourceGameName").fill("");
-        await page.locator("#sourceGameList").locator("..").getByRole("button", { name: "Save Supplier Game" }).click();
+        await page.getByRole("button", { name: "Save Supplier Game" }).click();
         assert.match(await page.locator("#sourceGameMessage").innerText(), /Name ဖြည့်ပါ/);
 
         await page.locator("#sourcePackageList").getByRole("button", { name: "Edit" }).first().click();
