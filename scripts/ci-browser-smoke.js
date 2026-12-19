@@ -589,6 +589,38 @@ async function waitForServer() {
           "Next Supplier Preview must not issue a supplier mutation or dispatch request");
         check("admin order next-supplier preview displays synthetic supplier details using GET only");
 
+        // Order status API guards: invalid states and unknown IDs must be rejected
+        // without changing the synthetic purchase or its wallet balance.
+        const statusGuardResults = await page.evaluate(async orderId => {
+          const csrfResponse = await fetch("/api/csrf-token", { credentials: "same-origin", cache: "no-store" });
+          const csrfData = await csrfResponse.json();
+          const send = async (id, status) => {
+            const response = await fetch("/api/admin/orders/" + id, {
+              method: "PATCH",
+              credentials: "same-origin",
+              headers: { "content-type": "application/json", "x-csrf-token": csrfData.csrfToken },
+              body: JSON.stringify({ status })
+            });
+            return { status: response.status, body: await response.json() };
+          };
+          return {
+            invalidStatus: await send(orderId, "Unknown"),
+            missingOrder: await send(2147483000, "Rejected")
+          };
+        }, purchaseState.rows[0].id);
+        assert.equal(statusGuardResults.invalidStatus.status, 400,
+          "Invalid order status must be rejected before any database mutation");
+        assert.equal(statusGuardResults.missingOrder.status, 404,
+          "Unknown order ID must not be refunded or changed");
+        const unchangedPurchase = await db.query(
+          "SELECT o.status,w.balance FROM orders o JOIN wallets w ON w.customer_id=o.customer_id WHERE o.id=$1",
+          [purchaseState.rows[0].id]
+        );
+        assert.equal(unchangedPurchase.rowCount, 1);
+        assert.equal(unchangedPurchase.rows[0].status, "Pending");
+        assert.equal(Number(unchangedPurchase.rows[0].balance), 49000);
+        check("admin order status API rejects invalid status and nonexistent order without mutation");
+
         check("admin orders page lists the purchased order and filters Pending/Completed correctly");
       }
       if (name === "wallet") {
