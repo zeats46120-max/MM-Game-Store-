@@ -545,6 +545,44 @@ async function waitForServer() {
         assert.match(await page.locator("#orders").innerText(), /ဒီအမျိုးအစားမှာ Order မရှိသေးပါ/);
         await page.locator('#orderTabs [data-csp-action*="Pending"]').click();
         assert.match(await page.locator("#orders").innerText(), new RegExp("Order #" + purchaseState.rows[0].id));
+
+        // The next-supplier preview must remain a GET-only, read-only UI action.
+        const previewRequests = [];
+        await page.route("**/api/admin/orders/" + purchaseState.rows[0].id + "/next-supplier-preview", async route => {
+          previewRequests.push({ method: route.request().method(), url: route.request().url() });
+          await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+              order_id: purchaseState.rows[0].id,
+              reason: "eligible_supplier",
+              attempt_number: 1,
+              supplier: {
+                provider_id: 940001, provider_code: "CI-ONLY",
+                provider_name: "CI Preview Supplier",
+                supplier_game_code: "CI-GAME",
+                supplier_package_code: "CI-PACKAGE",
+                cost: 0.1, currency: "USD"
+              },
+              read_only: true
+            })
+          });
+        });
+        let previewDialog = "";
+        page.once("dialog", async dialog => {
+          previewDialog = dialog.message();
+          await dialog.accept();
+        });
+        await page.locator("#orders .item").filter({
+          hasText: "Order #" + purchaseState.rows[0].id
+        }).getByRole("button", { name: "Next Supplier Preview" }).click();
+        assert.match(previewDialog, /CI Preview Supplier/);
+        assert.match(previewDialog, /0\.1 USD/);
+        assert.match(previewDialog, /Read-only: Yes/);
+        assert.deepEqual(previewRequests.map(x => x.method), ["GET"],
+          "Next Supplier Preview must not issue a supplier mutation or dispatch request");
+        check("admin order next-supplier preview displays synthetic supplier details using GET only");
+
         check("admin orders page lists the purchased order and filters Pending/Completed correctly");
       }
       if (name === "wallet") {
