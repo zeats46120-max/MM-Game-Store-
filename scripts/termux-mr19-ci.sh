@@ -67,6 +67,18 @@ node --test tests/customer-order-privacy.test.js
 DATABASE_URL="$TEST_DATABASE_URL" node --test tests/wallet-finance.test.js tests/wallet-ui-syntax.test.js tests/wallet-finance-postgres.test.js
 DATABASE_URL="$TEST_DATABASE_URL" node scripts/ci-wallet-http-e2e.js
 
+echo "=== PREPARE ISOLATED STOREFRONT SCHEMA FOR BROWSER AUDIT ==="
+# Earlier API privacy tests create deliberately minimal games/packages tables.
+# Add only the catalog columns required by the real application; this database is disposable.
+psql "$TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
+ALTER TABLE games
+  ADD COLUMN IF NOT EXISTS active INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE packages
+  ADD COLUMN IF NOT EXISTS game_id INTEGER,
+  ADD COLUMN IF NOT EXISTS title TEXT,
+  ADD COLUMN IF NOT EXISTS active INTEGER NOT NULL DEFAULT 1;
+SQL
+
 echo "=== PREPARE PERSISTENT HEADLESS PLAYWRIGHT CACHE ==="
 # /runner is the Termux host bind mount; preserve only browser binaries between jobs.
 export PLAYWRIGHT_BROWSERS_PATH="/runner/.cache/ms-playwright"
