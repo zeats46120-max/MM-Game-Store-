@@ -342,6 +342,12 @@ async function waitForServer() {
       if (name === "customers") {
         await page.locator("#customers").getByRole("button", { name: /Customer အသေးစိတ်/ }).first().click();
         await page.locator("#customerDetail").waitFor({ state: "visible" });
+        // openCustomerDetail performs two asynchronous API reads; wait for the
+        // loading placeholder to be replaced before asserting rendered details.
+        await page.waitForFunction(() => {
+          const content = document.querySelector("#customerDetailContent");
+          return !!content && !content.innerText.includes("Customer အသေးစိတ် ဖတ်ရှုနေပါသည်...");
+        });
         const customerDetail = await page.locator("#customerDetailContent").innerText();
         assert.match(customerDetail, new RegExp(username));
         assert.ok(customerDetail.includes(email), "Admin customer detail must show the synthetic customer email");
