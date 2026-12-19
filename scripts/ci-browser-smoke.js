@@ -239,12 +239,17 @@ async function waitForServer() {
       window.addEventListener("popstate", () => events.push({ type: "popstate", at: Math.round(performance.now()) }), { once: true });
       window.addEventListener("hashchange", () => events.push({ type: "hashchange", at: Math.round(performance.now()) }), { once: true });
       window.openGameDetail(String(id));
-      const snapshot = () => ({
-        detailHidden: node.hidden,
-        catalogHidden: document.querySelector("#gameCatalogSection")?.hidden,
-        historyState: history.state,
-        hash: location.hash
-      });
+      const snapshot = () => {
+        const chain = [];
+        for (let el = node; el; el = el.parentElement) {
+          const css = getComputedStyle(el);
+          const rect = el.getBoundingClientRect();
+          chain.push({tag:el.tagName,id:el.id,classes:String(el.className||""),hidden:el.hidden,display:css.display,visibility:css.visibility,opacity:css.opacity,width:Math.round(rect.width),height:Math.round(rect.height)});
+        }
+        const css = getComputedStyle(node);
+        const rect = node.getBoundingClientRect();
+        return {detailHidden:node.hidden,catalogHidden:document.querySelector("#gameCatalogSection")?.hidden,detailComputed:{display:css.display,visibility:css.visibility,opacity:css.opacity,x:rect.x,y:rect.y,width:rect.width,height:rect.height},ancestorChain:chain,historyState:history.state,hash:location.hash};
+      };
       const immediate = snapshot();
       await new Promise(resolve => setTimeout(resolve, 750));
       observer.disconnect();
