@@ -3548,8 +3548,13 @@ async function start(){
     ON CONFLICT(game_id) DO NOTHING
   `);
 
-  app.listen(Number(process.env.PORT||3000),()=>{
-    console.log("MM GAME STORE PostgreSQL server ready at http://127.0.0.1:3000");
+  app.get("/health",(_req,res)=>{
+    res.status(200).json({ok:true});
+  });
+
+  const port=Number(process.env.PORT||3000);
+  app.listen(port,"0.0.0.0",()=>{
+    console.log(`MM GAME STORE PostgreSQL server ready on 0.0.0.0:${port}`);
   });
 }
 
