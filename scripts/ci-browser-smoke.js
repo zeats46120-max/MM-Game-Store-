@@ -339,6 +339,24 @@ async function waitForServer() {
       await page.locator(".nav-item").nth(navIndex).click();
       await page.locator(selector).waitFor({ state: "visible" });
       check("admin navigation: " + name);
+      if (name === "games") {
+        // Open the synthetic game and exercise settings validation without saving.
+        const gameCard = page.locator('#games .game-admin-card[data-game-id="' + auditGameId + '"]');
+        await gameCard.waitFor({ state: "visible" });
+        await gameCard.click();
+        await page.locator("#packageSection").waitFor({ state: "visible" });
+        assert.match(await page.locator("#adminGameTitle").innerText(), /CI Audit Game/);
+        await page.locator("#store-package-" + auditPackageId).waitFor({ state: "visible" });
+        await page.locator("#settingServerType").selectOption("select");
+        await page.locator("#settingServerRequired").check();
+        await page.locator("#settingServerOptions").fill("");
+        await page.locator('#gameSettingsForm button[type="submit"]').click();
+        assert.match(await page.locator("#gameSettingsMessage").innerText(), /ရွေးချယ်စရာများ ထည့်ပါ/);
+        assert.equal(await page.locator('#gameSettingsForm button[type="submit"]').isDisabled(), false);
+        check("admin game/package detail renders and invalid dropdown settings are blocked before save");
+        await page.locator("#packageSection > button.secondary").click();
+        await page.locator("#gameSection").waitFor({ state: "visible" });
+      }
       if (name === "customers") {
         await page.locator("#customers").getByRole("button", { name: /Customer အသေးစိတ်/ }).first().click();
         await page.locator("#customerDetail").waitFor({ state: "visible" });
@@ -416,7 +434,38 @@ async function waitForServer() {
         assert.match(await page.locator("#walletDeposits").innerText(), /မှတ်တမ်းမရှိသေးပါ/);
         await page.locator('#walletTabs [data-csp-action*="Pending"]').click();
         assert.equal(await page.locator("#walletDeposits .item").count(), 1);
+        await page.locator("#walletHistoryType").selectOption("PURCHASE");
+        await page.locator("#walletHistoryList .item").waitFor({ state: "visible" });
+        const purchaseHistory = await page.locator("#walletHistoryList").innerText();
+        assert.match(purchaseHistory, /Purchase/);
+        assert.match(purchaseHistory, new RegExp(username));
+        await page.locator("#walletHistorySearch").fill(email);
+        await page.waitForFunction(value => {
+          const text = document.querySelector("#walletHistoryList")?.innerText || "";
+          return text.includes(value) && !text.includes("Wallet မှတ်တမ်းဖတ်ရှုနေပါသည်...");
+        }, email, { timeout: 10000 });
+        assert.match(await page.locator("#walletHistoryList").innerText(), /Purchase/);
+        check("admin wallet history filters synthetic purchase transactions by type and customer email");
         check("admin deposit and withdrawal review queues render synthetic pending records and safe review controls");
+      }
+      if (name === "supplier-cost-changes") {
+        await page.waitForFunction(() => {
+          const ids = ["supplierCostChangesList", "storePackagePriceChangesList",
+            "manualPackagePriceChangesList", "pricingSettingsHistoryList"];
+          return ids.every(id => {
+            const text = document.getElementById(id)?.innerText || "";
+            return !text.includes("ဖတ်ရှုနေပါသည်...");
+          });
+        }, { timeout: 15000 });
+        for (const id of ["supplierCostChangesList", "storePackagePriceChangesList",
+          "manualPackagePriceChangesList", "pricingSettingsHistoryList"]) {
+          const text = await page.locator("#" + id).innerText();
+          assert.doesNotMatch(text, /ဖတ်မရပါ|Error:/, id + " should load without an error");
+        }
+        await page.locator("#supplierCostTypeFilter").selectOption("increase");
+        await page.locator("#supplierCostTypeFilter").selectOption("decrease");
+        await page.locator("#supplierCostTypeFilter").selectOption("all");
+        check("admin supplier, store package, manual package and pricing history panels load and cost filters respond");
       }
     }
     await capture("admin-pages");
