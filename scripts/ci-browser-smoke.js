@@ -339,6 +339,35 @@ async function waitForServer() {
       await page.locator(".nav-item").nth(navIndex).click();
       await page.locator(selector).waitFor({ state: "visible" });
       check("admin navigation: " + name);
+      if (name === "customers") {
+        await page.locator("#customers").getByRole("button", { name: /Customer အသေးစိတ်/ }).first().click();
+        await page.locator("#customerDetail").waitFor({ state: "visible" });
+        const customerDetail = await page.locator("#customerDetailContent").innerText();
+        assert.match(customerDetail, new RegExp(username));
+        assert.match(customerDetail, new RegExp(email.replace(/[.*+?^${}()|[\]\\]/g, "\\      check("admin navigation: " + name);
+      if (name === "wallet") {")));
+        assert.match(customerDetail, /49,000 MMK/);
+        assert.match(customerDetail, /PURCHASE/);
+        assert.match(customerDetail, new RegExp("CI-PLAYER-" + runId));
+        assert.match(customerDetail, /CI Audit Game/);
+        check("admin customer detail shows synthetic wallet balance, purchase transaction and order history");
+        await page.locator("#customerDetail button").click();
+        await page.locator("#customers").waitFor({ state: "visible" });
+      }
+      if (name === "orders") {
+        await page.locator("#orders").getByText("Order #" + purchaseState.rows[0].id, { exact: true }).waitFor({ state: "visible" });
+        const orderList = await page.locator("#orders").innerText();
+        assert.match(orderList, /CI Audit Game/);
+        assert.match(orderList, /CI Test Package 1000/);
+        assert.match(orderList, new RegExp("CI-PLAYER-" + runId));
+        assert.match(orderList, /1,000 MMK/);
+        assert.match(await page.locator("#orderPendingCount").innerText(), /^1$/);
+        await page.locator('#orderTabs [data-csp-action*="Completed"]').click();
+        assert.match(await page.locator("#orders").innerText(), /ဒီအမျိုးအစားမှာ Order မရှိသေးပါ/);
+        await page.locator('#orderTabs [data-csp-action*="Pending"]').click();
+        assert.match(await page.locator("#orders").innerText(), new RegExp("Order #" + purchaseState.rows[0].id));
+        check("admin orders page lists the purchased order and filters Pending/Completed correctly");
+      }
       if (name === "wallet") {
         await page.locator("#walletDeposits .item").waitFor({ state: "visible" });
         await page.locator("#adminWalletWithdrawals .item").waitFor({ state: "visible" });
