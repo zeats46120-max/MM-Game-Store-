@@ -202,7 +202,7 @@ async function waitForServer() {
     // End-to-end package purchase against the disposable database and a synthetic wallet balance.
     await page.locator('#bottomNavigation [data-page="games"]').click();
     await page.locator("#gameCatalogSection").waitFor({ state: "visible" });
-    await page.locator('.game[data-id="' + auditGameId + '"]').click();
+    await page.locator('#games .game[data-id="' + auditGameId + '"]').click();
     await page.locator("#gameDetailSection").waitFor({ state: "visible" });
     await page.locator('.package-card[data-package-id="' + auditPackageId + '"]').click();
     assert.equal(await page.locator("#packageSelect").inputValue(), String(auditPackageId));
