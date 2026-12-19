@@ -31,14 +31,14 @@ const playerRequired=selectedGameInfo?.player_id_required!==false;
 const serverRequired=selectedGameInfo?.server_id_required===true;
 const serverType=selectedGameInfo?.server_input_type==='select'?'select':'text';
 const serverOptions=Array.isArray(selectedGameInfo?.server_options)?selectedGameInfo.server_options:[];
-$('playerIdLabel').style.display=playerRequired?'':'none';
-$('playerIdInput').style.display=playerRequired?'':'none';
+$('playerIdLabel').hidden=!playerRequired;
+$('playerIdInput').hidden=!playerRequired;
 $('playerIdInput').required=playerRequired;
-$('serverIdField').style.display=serverRequired?'block':'none';
+$('serverIdField').hidden=!serverRequired;
 $('serverIdLabel').textContent=selectedGameInfo?.server_label||'Server ID / ဆာဗာ ID';
-$('serverIdInput').style.display=serverType==='text'?'':'none';
+$('serverIdInput').hidden=serverType!=='text';
 $('serverIdInput').required=serverRequired&&serverType==='text';
-$('serverIdSelect').style.display=serverType==='select'?'':'none';
+$('serverIdSelect').hidden=serverType!=='select';
 $('serverIdSelect').required=serverRequired&&serverType==='select';
 $('serverIdSelect').innerHTML='<option value="">Server ရွေးပါ / Select server</option>'+serverOptions.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');
 $('serverIdInput').value='';
@@ -96,8 +96,8 @@ if(!game)return;
 const currentPage=document.querySelector('#bottomNavigation button.active')?.dataset.page||'games';
 if(!fromPop)history.pushState({mmCustomer:true,page:currentPage,detailGameId:String(id)},'','#game-'+id);
 chooseGame(id);
-$('gameCatalogSection').style.display='none';
-$('gameDetailSection').style.display='block';
+$('gameCatalogSection').hidden=true;
+$('gameDetailSection').hidden=false;
 $('gameDetailTitle').textContent=game.name+' — Top Up';
 $('serverIdInput').value='';
 $('serverIdSelect').value='';
@@ -106,7 +106,7 @@ $('gameDetailSection').scrollIntoView({behavior:'smooth',block:'start'});
 }
 $('backToGames').onclick=()=>{
 if(history.state?.mmCustomer)history.back();
-else{$('gameDetailSection').style.display='none';showAppPage('games');}
+else{$('gameDetailSection').hidden=true;showAppPage('games');}
 };
 
 $('orderForm').onsubmit=async e=>{
@@ -118,7 +118,7 @@ const user=await auth.json();
 
 if(!user.loggedIn){
  showAppPage('account');
- $('accountGuest').style.display='block';
+ $('accountGuest').hidden=false;
  accountMode('register');
  accountMsg('Order တင်ရန် Account ဖွင့်ပါ။ Account ရှိပြီးသားဆိုရင် Login ဝင်နိုင်ပါတယ်။');
  return;
@@ -134,7 +134,7 @@ const data={
  gameId:selectedGame,
  packageId:form.packageId.value,
  playerId:form.playerId.value,
- serverId:$('serverIdSelect').style.display!=='none' ? $('serverIdSelect').value : form.serverId.value,
+ serverId:!$('serverIdSelect').hidden ? $('serverIdSelect').value : form.serverId.value,
 };
 
 if(!selectedGame){
@@ -144,7 +144,7 @@ return;
 
 btn.disabled=true;
 btn.textContent='တင်နေသည်... / SUBMITTING';
-msg.style.display='none';
+msg.hidden=true;
 
 try{
 await ensureCsrfToken();
@@ -161,7 +161,7 @@ const r=await fetch('/api/orders',{
 const d=await r.json();
 if(!r.ok){
  if(d.code==='WALLET_INSUFFICIENT'){
-  msg.style.display='block';
+  msg.hidden=false;
   showAppPage('wallet');
   await loadWallet();
   showGlobalToast('ငွေမလောက်ပါ။ ကျေးဇူးပြု၍ ငွေဖြည့်ပြီး ထပ်ကြိုးစားပါ။');
@@ -170,9 +170,9 @@ if(!r.ok){
  throw Error(d.error||'အော်ဒါတင်မရပါ');
 }
 
-msg.style.display='block';
-msg.style.background='#173d32';
-msg.style.color='#aaffd8';
+msg.hidden=false;
+msg.classList.remove('message--error');
+msg.classList.add('message--success');
 msg.textContent='အော်ဒါတင်ခြင်း အောင်မြင်ပါသည်။';
 
 form.reset();
@@ -186,9 +186,9 @@ await loadWallet();
 await loadMyOrders();
 
 }catch(err){
-msg.style.display='block';
-msg.style.background='#4b202e';
-msg.style.color='#ffd5df';
+msg.hidden=false;
+msg.classList.remove('message--success');
+msg.classList.add('message--error');
 msg.textContent=err.message;
 }finally{
 btn.disabled=false;
@@ -211,7 +211,7 @@ async function ensureCsrfToken(){
  try{return await csrfPromise}
  finally{csrfPromise=null}
 }
-const accountMsg=(t,ok=false)=>{let e=$('accountMessage');e.style.display='block';e.style.background=ok?'#173d32':'#4b202e';e.style.color=ok?'#aaffd8':'#ffd5df';e.textContent=t};
+const accountMsg=(t,ok=false)=>{let e=$('accountMessage');e.hidden=false;e.classList.toggle('message--success',ok);e.classList.toggle('message--error',!ok);e.textContent=t};
 
 let globalToastTimer=null;
 function showGlobalToast(message){
@@ -233,7 +233,7 @@ async function accountPost(url,data){
   if(d.csrfToken)csrfToken=d.csrfToken;
   return d;
 }
-function accountMode(m){$('loginForm').style.display=m==='login'?'block':'none';$('registerForm').style.display=m==='register'?'block':'none';$('accountMessage').style.display='none'}
+function accountMode(m){$('loginForm').hidden=m!=='login';$('registerForm').hidden=m!=='register';$('accountMessage').hidden=true}
 $('showLogin').onclick=()=>accountMode('login');
 $('showRegister').onclick=()=>accountMode('register');
 $('loginForm').onsubmit=async e=>{e.preventDefault();try{await accountPost('/api/customer/login',Object.fromEntries(new FormData(e.target)));e.target.reset();accountMsg('Login အောင်မြင်ပါပြီ။',true);await loadCustomer()}catch(x){accountMsg(x.message)}};
@@ -288,8 +288,8 @@ async function loadCustomer(){
     const d=await r.json();
     if(!r.ok)throw Error(d.error||'Account load failed');
 
-    $('accountGuest').style.display=d.loggedIn?'none':'block';
-    $('accountMember').style.display=d.loggedIn?'block':'none';
+    $('accountGuest').hidden=!!d.loggedIn;
+    $('accountMember').hidden=!d.loggedIn;
 
     if(d.loggedIn){
       $('accountWelcome').textContent='မင်္ဂလာပါ၊ '+d.customer.username; $('myReferralCode').textContent=d.customer.referral_code||'—';
@@ -448,7 +448,7 @@ async function loadMyOrders(){
 
     $('totalOrders').textContent=a.length;
     $('completedOrders').textContent=a.filter(o=>['Completed','Approved'].includes(String(o.status||''))).length;
-    $('orderNotification').style.display='none';
+    $('orderNotification').hidden=true;
 
     if(!a.length){
       el.textContent='အော်ဒါမှတ်တမ်း မရှိသေးပါ။';
@@ -482,11 +482,11 @@ $('logoutBtn').onclick=async()=>{
     const d=await r.json();
     if(!r.ok)throw Error(d.error||'Logout မအောင်မြင်ပါ');
     csrfToken='';
-    $('accountMember').style.display='none';
-    $('accountGuest').style.display='block';
+    $('accountMember').hidden=true;
+    $('accountGuest').hidden=false;
     $('myOrders').innerHTML='';
     knownOrderStatuses=null;
-    $('orderNotification').style.display='none';
+    $('orderNotification').hidden=true;
     accountMsg('Logout လုပ်ပြီးပါပြီ။',true);
     await loadCustomer();
   }catch(e){accountMsg(e.message)}
@@ -506,13 +506,13 @@ function showAppPage(page,fromPop=false){
   home.hidden=page!=='home';
   account.classList.toggle('app-hidden',!['account','wallet','orders'].includes(page));
   const refer=$('referSection');
-  refer.style.display=page==='refer'?'block':'none';
-  catalog.style.display=page==='games'?'block':'none';
-  if(page!=='games')detail.style.display='none';
+  refer.hidden=page!=='refer';
+  catalog.hidden=page!=='games';
+  if(page!=='games')detail.hidden=true;
 
   const guest=$('accountGuest');
   const member=$('accountMember');
-  const loggedIn=member.style.display!=='none';
+  const loggedIn=!member.hidden;
 
   // Account sub-sections remain in the same DOM so existing functions keep working.
   const profile=account.querySelector('.profile-panel');
@@ -569,13 +569,13 @@ document.querySelectorAll('#bottomNavigation button').forEach(b=>
 window.addEventListener('popstate',e=>{
   const state=e.state;
   if(!state?.mmCustomer){
-    $('gameDetailSection').style.display='none';
+    $('gameDetailSection').hidden=true;
     showAppPage('home',true);
     return;
   }
   showAppPage(state.page||'home',true);
   if(state.detailGameId)openGameDetail(state.detailGameId,true);
-  else $('gameDetailSection').style.display='none';
+  else $('gameDetailSection').hidden=true;
 });
 $('viewAllGames').onclick=()=>showAppPage('games');
 $('heroExploreGames').onclick=()=>showAppPage('games');

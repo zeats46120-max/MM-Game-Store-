@@ -1223,3 +1223,7 @@ body:not(.light-theme) #walletSection #refreshWallet{
 .order-status--unknown{color:#64748b;background:#f1f5f9}
 
 .wallet-status--pending{color:#d99000}.wallet-status--completed{color:#15945b}.wallet-status--rejected{color:#d34b5b}.wallet-status--unknown{color:#64748b}
+
+[hidden]{display:none!important}
+.message--success{background:#173d32!important;color:#aaffd8!important}
+.message--error{background:#4b202e!important;color:#ffd5df!important}
