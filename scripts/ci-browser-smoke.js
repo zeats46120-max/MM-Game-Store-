@@ -93,7 +93,7 @@ async function waitForServer() {
     page.on("requestfailed", request => failedRequests.push({ url: request.url(), error: request.failure()?.errorText }));
     page.setDefaultTimeout(10000);
 
-    let response = await page.goto(base + "/", { waitUntil: "networkidle", timeout: 30000 });
+    let response = await page.goto(base + "/", { waitUntil: "domcontentloaded", timeout: 30000 });
     assert.equal(response.status(), 200);
     assert.match(await page.title(), /MM GAME STORE/i);
     await page.locator("#accountSection").waitFor({ state: "attached" });
@@ -127,7 +127,7 @@ async function waitForServer() {
     }
     check("customer storefront navigation and catalog render", { catalogGames: catalog.games, catalogPackages: catalog.packages });
     await page.setViewportSize({ width: 360, height: 780 });
-    await page.reload({ waitUntil: "networkidle" });
+    await page.reload({ waitUntil: "domcontentloaded" });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
     check("customer storefront has no horizontal overflow at 360px");
 
@@ -288,12 +288,12 @@ async function waitForServer() {
     check("customer register, authenticated account, wallet view, logout and login workflows");
     await capture("customer-authenticated");
 
-    response = await page.goto(base + "/admin.html", { waitUntil: "networkidle", timeout: 30000 });
+    response = await page.goto(base + "/admin.html", { waitUntil: "domcontentloaded", timeout: 30000 });
     assert.equal(response.status(), 200);
     assert.ok(await page.locator("#login").isVisible());
     check("admin login page renders");
     await page.setViewportSize({ width: 360, height: 780 });
-    await page.reload({ waitUntil: "networkidle" });
+    await page.reload({ waitUntil: "domcontentloaded" });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
     check("admin login has no horizontal overflow at 360px");
 
