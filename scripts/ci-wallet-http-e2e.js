@@ -3,10 +3,16 @@ const assert=require("node:assert/strict");
 const {spawn}=require("node:child_process");
 const bcrypt=require("bcryptjs");
 const {Pool}=require("pg");
+const crypto=require("node:crypto");
+const fs=require("node:fs/promises");
+const path=require("node:path");
 const port=3120,base=`http://127.0.0.1:${port}`;
 const adminPassword="ci-only-admin-password-123";
 const pool=new Pool({connectionString:process.env.DATABASE_URL,max:2});
-let child,output="";
+let child,output="",customerId=null;
+const testRunId=crypto.randomBytes(6).toString("hex");
+const testEmail="ci-wallet-"+testRunId+"@example.invalid";
+const testUsername="ci_wallet_"+testRunId;
 function cookieFrom(response){
  const all=typeof response.headers.getSetCookie==="function"?response.headers.getSetCookie():[response.headers.get("set-cookie")||""];
  const item=all.find(v=>v.startsWith("connect.sid="));
@@ -19,6 +25,17 @@ async function request(path,{method="GET",cookie,csrf,body}={}){
  const raw=await response.text();let data;try{data=raw?JSON.parse(raw):null;}catch{data=raw;}
  return {response,data};
 }
+
+async function uploadRequest(path,{cookie,csrf,amount,payment,bytes}={}){
+ const form=new FormData();
+ form.append("amount",String(amount));
+ form.append("payment",payment);
+ form.append("proof",new Blob([bytes],{type:"image/png"}),"ci-deposit-proof.png");
+ const response=await fetch(base+path,{method:"POST",headers:{cookie,"x-csrf-token":csrf},body:form,signal:AbortSignal.timeout(10000)});
+ const raw=await response.text();let data;try{data=raw?JSON.parse(raw):null;}catch{data=raw;}
+ return {response,data};
+}
+
 async function newSession(){
  const r=await request("/api/csrf-token");assert.equal(r.response.status,200);
  return {cookie:cookieFrom(r.response),csrf:r.data.csrfToken};
@@ -39,13 +56,13 @@ async function newSession(){
   const unauth=await request("/api/customer/wallet/withdrawals");assert.equal(unauth.response.status,401);
   const noCsrf=await request("/api/customer/register",{method:"POST",body:{username:"bad_csrf",email:"bad-csrf@example.invalid",password:"ci-only-password"}});assert.equal(noCsrf.response.status,403);
   const registrationSession=await newSession();
-  const registered=await request("/api/customer/register",{method:"POST",cookie:registrationSession.cookie,csrf:registrationSession.csrf,body:{username:"ci_wallet_e2e",email:"ci-wallet-e2e@example.invalid",password:"ci-only-customer-password"}});
+  const registered=await request("/api/customer/register",{method:"POST",cookie:registrationSession.cookie,csrf:registrationSession.csrf,body:{username:testUsername,email:testEmail,password:"ci-only-customer-password"}});
   assert.equal(registered.response.status,200,"Synthetic customer registration should succeed");
   assert.equal(registered.data.ok,true);
   const customer={cookie:cookieFrom(registered.response),csrf:registered.data.csrfToken};
-  const customerRow=await pool.query("SELECT id FROM customers WHERE email=$1",["ci-wallet-e2e@example.invalid"]);
+  const customerRow=await pool.query("SELECT id FROM customers WHERE email=$1",[testEmail]);
   assert.equal(customerRow.rowCount,1);
-  const customerId=customerRow.rows[0].id;
+  customerId=customerRow.rows[0].id;
   await pool.query("INSERT INTO wallets(customer_id,balance) VALUES($1,20000) ON CONFLICT(customer_id) DO UPDATE SET balance=EXCLUDED.balance",[customerId]);
   const adminSession=await newSession();
   const adminLogin=await request("/api/admin/login",{method:"POST",cookie:adminSession.cookie,csrf:adminSession.csrf,body:{username:"Amiga",password:adminPassword}});
@@ -65,11 +82,61 @@ async function newSession(){
   assert.equal(duplicate.response.status,409,"Reviewed withdrawal must be immutable");
   const state=await pool.query("SELECT w.balance,x.status,x.held_amount FROM wallets w JOIN wallet_withdrawals x ON x.customer_id=w.customer_id WHERE w.customer_id=$1 AND x.id=$2",[customerId,completedRequest.data.withdrawalId]);
   assert.equal(state.rowCount,1);assert.equal(String(state.rows[0].balance),"9500");assert.equal(state.rows[0].status,"Completed");assert.equal(String(state.rows[0].held_amount),"10500");
+
+  // Synthetic Deposit upload + customer/admin review E2E. Uses a tiny PNG-signature fixture only.
+  const pngFixture=Buffer.from([137,80,78,71,13,10,26,10,0,0,0,0]);
+  const depositUpload=await uploadRequest("/api/customer/wallet/deposits",{
+   cookie:customer.cookie,csrf:customer.csrf,amount:5000,payment:"KBZPay",bytes:pngFixture
+  });
+  assert.equal(depositUpload.response.status,200,"Customer should submit a valid synthetic deposit proof");
+  assert.equal(depositUpload.data.ok,true);
+  const depositId=depositUpload.data.depositId;
+  const customerDeposits=await request("/api/customer/wallet/deposits",{cookie:customer.cookie});
+  assert.equal(customerDeposits.response.status,200);
+  assert.ok(customerDeposits.data.some(d=>Number(d.id)===Number(depositId)&&d.status==="Pending"&&Number(d.amount)===5000));
+  const adminDeposits=await request("/api/admin/wallet/deposits",{cookie:admin.cookie});
+  assert.equal(adminDeposits.response.status,200,"Admin should list pending deposits");
+  assert.ok(adminDeposits.data.some(d=>Number(d.id)===Number(depositId)));
+  const customerProof=await request("/api/wallet/deposits/"+depositId+"/proof",{cookie:customer.cookie});
+  assert.equal(customerProof.response.status,200,"Customer should view own private proof");
+  const completedDeposit=await request("/api/admin/wallet/deposits/"+depositId,{method:"PATCH",cookie:admin.cookie,csrf:admin.csrf,body:{status:"Completed"}});
+  assert.equal(completedDeposit.response.status,200);
+  assert.equal(completedDeposit.data.status,"Completed");
+  const depositWallet=await pool.query("SELECT balance FROM wallets WHERE customer_id=$1",[customerId]);
+  assert.equal(String(depositWallet.rows[0].balance),"14500","Completed deposit should credit exactly 5000 MMK");
+  const depositTx=await pool.query("SELECT transaction_type,amount FROM wallet_transactions WHERE customer_id=$1 AND deposit_id=$2",[customerId,depositId]);
+  assert.deepEqual(depositTx.rows.map(x=>[x.transaction_type,String(x.amount)]),[["DEPOSIT","5000"]]);
+  const duplicateDeposit=await request("/api/admin/wallet/deposits/"+depositId,{method:"PATCH",cookie:admin.cookie,csrf:admin.csrf,body:{status:"Rejected"}});
+  assert.equal(duplicateDeposit.response.status,409,"Reviewed deposit must not be reviewed twice");
+
+  const rejectedUpload=await uploadRequest("/api/customer/wallet/deposits",{
+   cookie:customer.cookie,csrf:customer.csrf,amount:5000,payment:"WavePay",bytes:pngFixture
+  });
+  assert.equal(rejectedUpload.response.status,200);
+  const rejectedDeposit=await request("/api/admin/wallet/deposits/"+rejectedUpload.data.depositId,{method:"PATCH",cookie:admin.cookie,csrf:admin.csrf,body:{status:"Rejected"}});
+  assert.equal(rejectedDeposit.response.status,200);
+  assert.equal(rejectedDeposit.data.status,"Rejected");
+  const afterRejected=await pool.query("SELECT balance FROM wallets WHERE customer_id=$1",[customerId]);
+  assert.equal(String(afterRejected.rows[0].balance),"14500","Rejected deposit must not credit wallet");
+  process.stdout.write("AUTHENTICATED CUSTOMER + ADMIN DEPOSIT HTTP E2E: PASS\n");
+  process.stdout.write("Multipart proof upload, customer history, admin queue, private proof, completed credit, rejected no-credit, duplicate-review protection: PASS\n");
+
   process.stdout.write("AUTHENTICATED CUSTOMER + ADMIN WITHDRAWAL HTTP E2E: PASS\n");
   process.stdout.write("CSRF, session cookies, 5% fee, full rejection refund, completion finality, duplicate-review protection: PASS\n");
  }catch(e){process.stderr.write(output);process.stderr.write((e&&e.stack)||String(e));process.exitCode=1;}
  finally{
   if(child&&child.exitCode===null){child.kill("SIGTERM");await new Promise(resolve=>{const t=setTimeout(resolve,3000);child.once("exit",()=>{clearTimeout(t);resolve();});});if(child.exitCode===null)child.kill("SIGKILL");}
+  if(customerId){
+   try{
+    const proofs=await pool.query("SELECT proof_file FROM wallet_deposits WHERE customer_id=$1",[customerId]);
+    await Promise.all(proofs.rows.map(row=>fs.unlink(path.join(__dirname,"..","uploads",row.proof_file)).catch(()=>{})));
+    await pool.query("DELETE FROM wallet_transactions WHERE customer_id=$1",[customerId]);
+    await pool.query("DELETE FROM wallet_deposits WHERE customer_id=$1",[customerId]);
+    await pool.query("DELETE FROM wallet_withdrawals WHERE customer_id=$1",[customerId]);
+    await pool.query("DELETE FROM wallets WHERE customer_id=$1",[customerId]);
+    await pool.query("DELETE FROM customers WHERE id=$1",[customerId]);
+   }catch(cleanupError){process.stderr.write("CI fixture cleanup warning: "+cleanupError.message+"\n");process.exitCode=1;}
+  }
   await pool.end().catch(()=>{});
  }
 })();
