@@ -69,10 +69,13 @@ DATABASE_URL="$TEST_DATABASE_URL" node scripts/ci-wallet-http-e2e.js
 
 echo "=== INSTALL TEMPORARY PLAYWRIGHT BROWSER ==="
 export PLAYWRIGHT_BROWSERS_PATH="$TMP/playwright-browsers"
+# The Debian proot image is ARM64 but Playwright's distro detection returned <unknown>.
+# Pin the official Debian 13 ARM64 browser build for install and launch.
+export PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=debian13-arm64
 npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.58.2
 npx playwright install chromium
 
 echo "=== RUN AUTOMATED CUSTOMER + ADMIN BROWSER QA ==="
-DATABASE_URL="$TEST_DATABASE_URL" PLAYWRIGHT_BROWSERS_PATH="$PLAYWRIGHT_BROWSERS_PATH" node scripts/ci-browser-smoke.js
+DATABASE_URL="$TEST_DATABASE_URL" PLAYWRIGHT_BROWSERS_PATH="$PLAYWRIGHT_BROWSERS_PATH" PLAYWRIGHT_HOST_PLATFORM_OVERRIDE="$PLAYWRIGHT_HOST_PLATFORM_OVERRIDE" node scripts/ci-browser-smoke.js
 
 echo "=== ALL MMGS API + DATABASE + BROWSER TESTS PASSED ==="
