@@ -82,9 +82,31 @@ async function waitForServer() {
     await page.locator("#heroExploreGames").click();
     await page.waitForURL(/#games$/);
     await page.locator("#gameCatalogSection").waitFor({ state: "visible" });
-    await page.locator("#games").waitFor({ state: "visible" });
-    await page.locator("#games .game").first().waitFor({ state: "visible" });
-    check("customer storefront navigation and catalog render");
+    await page.locator("#games").waitFor({ state: "attached" });
+    // The disposable CI database may intentionally contain no catalog rows.
+    // Wait until loadCatalog replaces its initial loading placeholder, then
+    // validate either populated cards or the legitimate empty-catalog state.
+    await page.waitForFunction(() => {
+      const el = document.querySelector("#games");
+      return !!el && !el.innerText.includes("Loading games");
+    });
+    const catalog = await page.evaluate(async () => {
+      const response = await fetch("/api/catalog");
+      if (!response.ok) throw new Error("Catalog API returned HTTP " + response.status);
+      const data = await response.json();
+      return { games: Array.isArray(data.games) ? data.games.length : -1,
+        packages: Array.isArray(data.packages) ? data.packages.length : -1,
+        renderedGames: document.querySelectorAll("#games .game").length,
+        errorText: document.querySelector("#games")?.innerText || "" };
+    });
+    assert.ok(catalog.games >= 0 && catalog.packages >= 0, "Catalog API must return games and packages arrays");
+    assert.equal(catalog.renderedGames, catalog.games, "Visible catalog cards must match the API game count");
+    if (catalog.games > 0) {
+      await page.locator("#games .game").first().waitFor({ state: "visible" });
+    } else {
+      assert.equal(catalog.errorText.trim(), "", "An empty catalog must not be shown as a load error");
+    }
+    check("customer storefront navigation and catalog render", { catalogGames: catalog.games, catalogPackages: catalog.packages });
     await page.setViewportSize({ width: 360, height: 780 });
     await page.reload({ waitUntil: "networkidle" });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
