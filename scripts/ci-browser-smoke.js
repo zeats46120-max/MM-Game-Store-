@@ -344,8 +344,7 @@ async function waitForServer() {
         await page.locator("#customerDetail").waitFor({ state: "visible" });
         const customerDetail = await page.locator("#customerDetailContent").innerText();
         assert.match(customerDetail, new RegExp(username));
-        assert.match(customerDetail, new RegExp(email.replace(/[.*+?^${}()|[\]\\]/g, "\\      check("admin navigation: " + name);
-      if (name === "wallet") {")));
+        assert.ok(customerDetail.includes(email), "Admin customer detail must show the synthetic customer email");
         assert.match(customerDetail, /49,000 MMK/);
         assert.match(customerDetail, /PURCHASE/);
         assert.match(customerDetail, new RegExp("CI-PLAYER-" + runId));
