@@ -359,6 +359,33 @@ async function waitForServer() {
         await page.locator("#customerDetail button").click();
         await page.locator("#customers").waitFor({ state: "visible" });
       }
+      if (name === "reports") {
+        // The report page loads two authenticated, read-only analytics endpoints.
+        await page.waitForFunction(() => {
+          const summary = document.querySelector("#salesSummary")?.innerText || "";
+          const daily = document.querySelectorAll("#dailySales p").length;
+          const chartBars = document.querySelectorAll("#salesChart > div").length;
+          const games = document.querySelector("#gameSales")?.innerText || "";
+          return summary.includes("Sales Overview")
+            && summary.includes("Customer & Website Statistics")
+            && daily === 7
+            && chartBars === 7
+            && games.includes("CI Audit Game");
+        }, { timeout: 15000 });
+        const reportSummary = await page.locator("#salesSummary").innerText();
+        assert.match(reportSummary, /Today Orders/);
+        assert.match(reportSummary, /Today Revenue/);
+        assert.match(reportSummary, /စုစုပေါင်း Orders/);
+        assert.match(reportSummary, /စုစုပေါင်း Registered Customers/);
+        assert.match(reportSummary, /Unique Website Visitors/);
+        assert.match(reportSummary, /Unique Package Buyers/);
+        assert.equal(await page.locator("#dailySales p").count(), 7);
+        assert.equal(await page.locator("#salesChart > div").count(), 7);
+        const gameReport = await page.locator("#gameSales").innerText();
+        assert.match(gameReport, /CI Audit Game/);
+        assert.match(gameReport, /CI Test Package/);
+        check("admin sales report renders seven-day revenue, customer/visitor/buyer statistics and synthetic game sales");
+      }
       if (name === "orders") {
         await page.locator("#orders").getByText("Order #" + purchaseState.rows[0].id, { exact: true }).waitFor({ state: "visible" });
         const orderList = await page.locator("#orders").innerText();
