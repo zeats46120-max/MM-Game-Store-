@@ -55,7 +55,7 @@ async function waitForServer() {
     assert.ok(process.env.DATABASE_URL, "Isolated TEST_DATABASE_URL is required");
     const dbUrl = new URL(process.env.DATABASE_URL);
     assert.ok(["localhost", "127.0.0.1", "[::1]"].includes(dbUrl.hostname), "Refusing non-local test database");
-    assert.equal(decodeURIComponent(dbUrl.pathname.replace(/^\\//, "")), "customer_order_privacy_test",
+    assert.equal(decodeURIComponent(dbUrl.pathname.replace(/^\//, "")), "customer_order_privacy_test",
       "Refusing to seed anything except the disposable CI database");
     await db.query("ALTER TABLE games ADD COLUMN IF NOT EXISTS name TEXT");
     const game = await db.query(
