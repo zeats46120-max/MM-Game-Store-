@@ -137,6 +137,41 @@ async function waitForServer() {
     await page.locator("#loginForm").locator('[name="password"]').fill("ci-only-customer-password");
     await page.locator("#loginForm button[type=submit]").click();
     await page.locator("#accountMember").waitFor({ state: "visible" });
+
+    // Exercise customer wallet UI without submitting any real-money action.
+    await page.locator('#bottomNavigation [data-page="wallet"]').click();
+    await page.locator("#walletSection").waitFor({ state: "visible" });
+    await page.locator("#walletDepositForm").waitFor({ state: "visible" });
+    await page.locator("#walletWithdrawForm").waitFor({ state: "visible" });
+    const walletFormRules = await page.evaluate(() => {
+      const deposit = document.querySelector("#walletDepositForm [name=amount]");
+      const withdraw = document.querySelector("#walletWithdrawForm [name=amount]");
+      return {
+        depositMin: deposit?.min, depositMax: deposit?.max, depositRequired: deposit?.required,
+        withdrawMin: withdraw?.min, withdrawMax: withdraw?.max, withdrawRequired: withdraw?.required,
+        paymentRequired: [...document.querySelectorAll("#walletDepositForm [name=payment]")].every(x => x.required)
+      };
+    });
+    assert.deepEqual(walletFormRules, {
+      depositMin: "5000", depositMax: "1000000", depositRequired: true,
+      withdrawMin: "5000", withdrawMax: "1000000", withdrawRequired: true,
+      paymentRequired: true
+    });
+    await page.locator('#walletWithdrawForm [name="amount"]').fill("10000");
+    const feePreview = await page.locator("#withdrawFeePreview").innerText();
+    assert.match(feePreview, /Fee 5%:\\s*500 MMK/);
+    assert.match(feePreview, /10,500 MMK/);
+    await page.locator('[data-wallet-amount="10000"]').click();
+    assert.equal(await page.locator('#walletDepositForm [name="amount"]').inputValue(), "10000");
+    check("customer wallet navigation, deposit/withdraw form rules and 5% fee preview");
+
+    await page.locator('#bottomNavigation [data-page="orders"]').click();
+    await page.locator("#myOrders").waitFor({ state: "visible" });
+    check("customer orders navigation and history panel render");
+    await page.locator('#bottomNavigation [data-page="refer"]').click();
+    await page.locator("#referSection").waitFor({ state: "visible" });
+    check("customer referral and rankings page renders");
+
     check("customer register, authenticated account, wallet view, logout and login workflows");
     await capture("customer-authenticated");
 
