@@ -135,7 +135,7 @@ async function newSession(){
     await pool.query("DELETE FROM wallet_withdrawals WHERE customer_id=$1",[customerId]);
     await pool.query("DELETE FROM wallets WHERE customer_id=$1",[customerId]);
     await pool.query("DELETE FROM customers WHERE id=$1",[customerId]);
-   }catch(cleanupError){process.stderr.write("CI fixture cleanup warning: "+cleanupError.message+"\\n");process.exitCode=1;}
+   }catch(cleanupError){process.stderr.write("CI fixture cleanup warning: "+cleanupError.message+"\n");process.exitCode=1;}
   }
   await pool.end().catch(()=>{});
  }
