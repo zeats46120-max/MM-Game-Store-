@@ -15,10 +15,10 @@ try{
 const r=await fetch('/api/catalog');
 if(!r.ok)throw Error('Catalog မရရှိပါ');
 const data=await r.json();games=data.games;packages=data.packages;
-$('games').innerHTML=games.map(g=>`<div class="game" data-id="${g.id}">${icons[Number(g.id)-1]?`<img src="${icons[Number(g.id)-1]}" alt="" onerror="this.style.display='none'">`:'<span class="game-fallback-icon">🎮</span>'}<b>${esc(g.name)}</b></div>`).join('');
+$('games').innerHTML=games.map(g=>`<div class="game" data-id="${g.id}">${icons[Number(g.id)-1]?`<img src="${icons[Number(g.id)-1]}" alt="" class="game-icon-image">`:'<span class="game-fallback-icon">🎮</span>'}<b>${esc(g.name)}</b></div>`).join('');
 $('gameSelect').innerHTML='<option value="">ဂိမ်းရွေးပါ / Select game</option>'+games.map(g=>`<option value="${g.id}">${esc(g.name)}</option>`).join('');
 $('games').querySelectorAll('.game').forEach(el=>el.onclick=()=>openGameDetail(el.dataset.id));
-$('homeGames').innerHTML=games.slice(0,4).map(g=>`<div class="game" data-id="${g.id}">${icons[Number(g.id)-1]?`<img src="${icons[Number(g.id)-1]}" alt="" onerror="this.style.display='none'">`:'<span class="game-fallback-icon">🎮</span>'}<b>${esc(g.name)}</b></div>`).join('');
+$('homeGames').innerHTML=games.slice(0,4).map(g=>`<div class="game" data-id="${g.id}">${icons[Number(g.id)-1]?`<img src="${icons[Number(g.id)-1]}" alt="" class="game-icon-image">`:'<span class="game-fallback-icon">🎮</span>'}<b>${esc(g.name)}</b></div>`).join('');
 $('homeGames').querySelectorAll('.game').forEach(el=>el.onclick=()=>{showAppPage('games');openGameDetail(el.dataset.id)});
 
 $('gameSelect').onchange=()=>chooseGame($('gameSelect').value);
@@ -67,9 +67,9 @@ const packageVisuals = {
 const packageVisual=packageVisuals[selectedGame]||{icon:'🎮',label:'GAME PACKAGE'};
 $('packageCards').innerHTML=list.map(p=>{
  const qty=Number((p.title.match(/[\d,]+/)||[])[0]?.replace(/,/g,''))||0;
- const imageSize=qty>=1000?132:qty>=500?112:90;
+ const imageSizeClass=qty>=1000?'currency-image--large':qty>=500?'currency-image--medium':'currency-image--small';
  const image=currencyImages[selectedGame]
-  ? '<img class="currency-image" src="/images/currency/'+currencyImages[selectedGame]+'" alt="'+packageVisual.label+'" style="width:'+imageSize+'px;height:'+imageSize+'px" loading="lazy">'
+  ? '<img class="currency-image '+imageSizeClass+'" src="/images/currency/'+currencyImages[selectedGame]+'" alt="'+packageVisual.label+'" loading="lazy">'
   : '<div class="package-art-placeholder">'+packageVisual.icon+'<small>'+packageVisual.label+'</small></div>';
  return '<button type="button" class="package-card" data-package-id="'+p.id+'">'+
   '<div class="package-art">'+image+
@@ -458,10 +458,9 @@ async function loadMyOrders(){
     resetRecordPage('myOrders',a);
     renderRecordPage('myOrders',a,o=>{
       const status=o.status==='Approved'?'Completed':(o.status||'Pending');
-      const colors={Pending:['#d99000','#fff6df'],Processing:['#2563eb','#eff6ff'],Completed:['#15945b','#e8f7ef'],Rejected:['#d34b5b','#fff0f1']};
-      const color=colors[status]||['#64748b','#f1f5f9'];
+      const statusClass=({Pending:'pending',Processing:'processing',Completed:'completed',Rejected:'rejected'})[status]||'unknown';
       return '<div class="order-card record-reveal"><div class="order-top"><span class="order-id">Order #'+
-      Number(o.id)+'</span><span class="order-status" style="color:'+color[0]+';background:'+color[1]+'">'+esc(status)+'</span></div><b>'+
+      Number(o.id)+'</span><span class="order-status order-status--'+statusClass+'">'+esc(status)+'</span></div><b>'+
       esc(o.game_name)+'</b><br>'+esc(o.package_name)+'<br><span class="order-price">'+
       Number(o.price).toLocaleString()+' MMK</span><br>Player ID: '+esc(o.player_id)+
       (o.server_id?'<br>Server ID: '+esc(o.server_id):'')+'<br><small>'+
@@ -633,3 +632,10 @@ loadCatalog();
  });
 })();
 
+
+
+// Hide broken game icon images without inline onerror attributes.
+document.addEventListener('error',event=>{
+  const image=event.target;
+  if(image instanceof HTMLImageElement && image.classList.contains('game-icon-image')) image.hidden=true;
+},true);
