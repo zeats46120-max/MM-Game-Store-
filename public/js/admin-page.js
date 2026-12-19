@@ -482,7 +482,7 @@ function renderAdminOrders(){
     <div class="csp-admin-inline-19">
      <b>Supplier Attempt History (${x.supplier_attempts.length})</b>
      ${x.supplier_attempts.map(a=>`
-      <div class="supplier-attempt supplier-attempt--${String(a.status||'').toLowerCase()}">
+      <div class="supplier-attempt supplier-attempt--${({Completed:'completed',Failed:'failed',Unknown:'unknown'})[a.status]||'default'}">
        <b>Attempt #${Number(a.attempt_number)||1} — ${esc(a.provider_name||'Unknown Supplier')}</b>
        <p class="csp-admin-inline-20">Status: <strong>${esc(a.status)}</strong> | Retry: ${Number(a.attempts)||0}</p>
        ${a.supplier_order_id?`<p class="csp-admin-inline-21">Supplier Order ID: ${esc(a.supplier_order_id)}</p>`:''}
@@ -1197,7 +1197,7 @@ function backToAdminGames(){
 
 function renderAdminPackages(){
  const list=adminPackages.filter(p=>Number(p.game_id)===Number(selectedAdminGameId));
- $('packages').innerHTML=list.length ? list.map(p=>`<div class="item" id="store-package-${Number(p.id)}"><b>${esc(p.title)}</b> — $${Number(p.price_usd||0).toFixed(6)} USD<br><strong>${Number(p.price).toLocaleString()} MMK</strong><br><small>Package ID: ${p.id} | ${p.active?'ဖွင့်ထားသည်':'ပိတ်ထားသည်'}</small><div class="row"><button data-csp-event="click" data-csp-action='{"name":"editPackage","args":[${p.id},${JSON.stringify(String(p.title))},${Number(p.price_usd||0)}]}'>အမည်/USD ဈေးပြင်</button><button class="secondary" data-csp-event="click" data-csp-action='{"name":"togglePackage","args":[${p.id},${!p.active}]}'>${p.active?'ပိတ်မည်':'ပြန်ဖွင့်မည်'}</button></div></div>`).join('') : '<p>ဒီ Game အတွက် Package မရှိသေးပါ။ အပေါ်က Form မှာ အသစ်ထည့်နိုင်ပါတယ်။';
+ $('packages').innerHTML=list.length ? list.map(p=>`<div class="item" id="store-package-${Number(p.id)}"><b>${esc(p.title)}</b> — $${Number(p.price_usd||0).toFixed(6)} USD<br><strong>${Number(p.price).toLocaleString()} MMK</strong><br><small>Package ID: ${p.id} | ${p.active?'ဖွင့်ထားသည်':'ပိတ်ထားသည်'}</small><div class="row"><button data-csp-event="click" data-csp-action='{"name":"editPackage","args":[${p.id},${esc(JSON.stringify(String(p.title)))},${Number(p.price_usd||0)}]}'>အမည်/USD ဈေးပြင်</button><button class="secondary" data-csp-event="click" data-csp-action='{"name":"togglePackage","args":[${p.id},${!p.active}]}'>${p.active?'ပိတ်မည်':'ပြန်ဖွင့်မည်'}</button></div></div>`).join('') : '<p>ဒီ Game အတွက် Package မရှိသေးပါ။ အပေါ်က Form မှာ အသစ်ထည့်နိုင်ပါတယ်။';
 }
 
 function renderAdminGames(){
