@@ -1197,7 +1197,7 @@ function backToAdminGames(){
 
 function renderAdminPackages(){
  const list=adminPackages.filter(p=>Number(p.game_id)===Number(selectedAdminGameId));
- $('packages').innerHTML=list.length ? list.map(p=>`<div class="item" id="store-package-${Number(p.id)}"><b>${esc(p.title)}</b> — $${Number(p.price_usd||0).toFixed(6)} USD<br><strong>${Number(p.price).toLocaleString()} MMK</strong><br><small>Package ID: ${p.id} | ${p.active?'ဖွင့်ထားသည်':'ပိတ်ထားသည်'}</small><div class="row"><button onclick="editPackage(${p.id},'${esc(p.title).replace(/'/g,"&#39;")}',${Number(p.price_usd||0)})">အမည်/USD ဈေးပြင်</button><button class="secondary" data-csp-event="click" data-csp-action='{"name":"togglePackage","args":[p.id,!p.active]}'>${p.active?'ပိတ်မည်':'ပြန်ဖွင့်မည်'}</button></div></div>`).join('') : '<p>ဒီ Game အတွက် Package မရှိသေးပါ။ အပေါ်က Form မှာ အသစ်ထည့်နိုင်ပါတယ်။';
+ $('packages').innerHTML=list.length ? list.map(p=>`<div class="item" id="store-package-${Number(p.id)}"><b>${esc(p.title)}</b> — $${Number(p.price_usd||0).toFixed(6)} USD<br><strong>${Number(p.price).toLocaleString()} MMK</strong><br><small>Package ID: ${p.id} | ${p.active?'ဖွင့်ထားသည်':'ပိတ်ထားသည်'}</small><div class="row"><button data-csp-event="click" data-csp-action='{"name":"editPackage","args":[${p.id},${JSON.stringify(String(p.title))},${Number(p.price_usd||0)}]}'>အမည်/USD ဈေးပြင်</button><button class="secondary" data-csp-event="click" data-csp-action='{"name":"togglePackage","args":[${p.id},${!p.active}]}'>${p.active?'ပိတ်မည်':'ပြန်ဖွင့်မည်'}</button></div></div>`).join('') : '<p>ဒီ Game အတွက် Package မရှိသေးပါ။ အပေါ်က Form မှာ အသစ်ထည့်နိုင်ပါတယ်။';
 }
 
 function renderAdminGames(){
