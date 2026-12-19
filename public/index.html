@@ -1821,4 +1821,247 @@ $('walletWithdrawForm').onsubmit=async event=>{
   form.reset();updateWithdrawalFeePreview();await loadWallet();
  }catch(error){$('withdrawalMessage').textContent=error.message;}
  finally{button.disabled=false;button.textContent='SUBMIT WITHDRAWAL / ငွေထုတ်တင်မည်';}
-};>
+};
+
+
+document.querySelectorAll('[data-wallet-amount]').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const input=document.querySelector('#walletDepositForm [name="amount"]');
+    input.value=btn.dataset.walletAmount;
+    document.querySelectorAll('[data-wallet-amount]').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+  });
+});
+document.querySelectorAll('.wallet-pay-card input').forEach(input=>{
+  input.addEventListener('change',()=>{
+    document.querySelectorAll('.wallet-pay-card').forEach(card=>card.classList.remove('selected'));
+    input.closest('.wallet-pay-card').classList.add('selected');
+    renderWalletPaymentDetails();
+  });
+});
+
+$('walletDepositForm').onsubmit=async e=>{
+  e.preventDefault();
+  const form=e.target;
+  const amount=Number(form.elements.amount.value);
+  if(!Number.isSafeInteger(amount)||amount<5000||amount>1000000){
+    $('walletMessage').textContent='5,000 မှ 1,000,000 MMK အတွင်း ထည့်ပါ။';
+    return;
+  }
+  try{
+    await ensureCsrfToken();
+    const r=await fetch('/api/customer/wallet/deposits',{
+      method:'POST',
+      headers:{'x-csrf-token':csrfToken},
+      body:new FormData(form)
+    });
+    const d=await r.json();
+    if(!r.ok)throw Error(d.error||'Deposit တင်မရပါ။');
+    $('walletMessage').textContent='Deposit #'+d.depositId+' တင်ပြီးပါပြီ။ Admin အတည်ပြုရန် စောင့်ပါ။';
+    form.reset();
+    await loadWallet();
+  }catch(x){
+    $('walletMessage').textContent=x.message;
+  }
+};
+
+let knownOrderStatuses=null;
+
+
+async function loadMyOrders(){
+  const el=$('myOrders');
+  try{
+    const r=await fetch('/api/customer/orders',{cache:'no-store'});
+    const a=await r.json();
+    if(!r.ok)throw Error(a.error||'မရပါ');
+
+    $('totalOrders').textContent=a.length;
+    $('completedOrders').textContent=a.filter(o=>['Completed','Approved'].includes(String(o.status||''))).length;
+    $('orderNotification').style.display='none';
+
+    if(!a.length){
+      el.textContent='အော်ဒါမှတ်တမ်း မရှိသေးပါ။';
+      return;
+    }
+
+    resetRecordPage('myOrders',a);
+    renderRecordPage('myOrders',a,o=>{
+      const status=o.status==='Approved'?'Completed':(o.status||'Pending');
+      const colors={Pending:['#d99000','#fff6df'],Processing:['#2563eb','#eff6ff'],Completed:['#15945b','#e8f7ef'],Rejected:['#d34b5b','#fff0f1']};
+      const color=colors[status]||['#64748b','#f1f5f9'];
+      return '<div class="order-card record-reveal"><div class="order-top"><span class="order-id">Order #'+
+      Number(o.id)+'</span><span class="order-status" style="color:'+color[0]+';background:'+color[1]+'">'+esc(status)+'</span></div><b>'+
+      esc(o.game_name)+'</b><br>'+esc(o.package_name)+'<br><span class="order-price">'+
+      Number(o.price).toLocaleString()+' MMK</span><br>Player ID: '+esc(o.player_id)+
+      (o.server_id?'<br>Server ID: '+esc(o.server_id):'')+'<br><small>'+
+      new Date(o.created_at).toLocaleString()+'</small></div>';
+    },
+      'အော်ဒါမှတ်တမ်း မရှိသေးပါ။'
+    );
+  }catch(e){
+    el.textContent=e.message;
+  }
+}
+
+$('refreshOrders').onclick=loadMyOrders;
+
+$('logoutBtn').onclick=async()=>{
+  try{
+    await ensureCsrfToken();
+    const r=await fetch('/api/customer/logout',{method:'POST',headers:{'x-csrf-token':csrfToken}});
+    const d=await r.json();
+    if(!r.ok)throw Error(d.error||'Logout မအောင်မြင်ပါ');
+    csrfToken='';
+    $('accountMember').style.display='none';
+    $('accountGuest').style.display='block';
+    $('myOrders').innerHTML='';
+    knownOrderStatuses=null;
+    $('orderNotification').style.display='none';
+    accountMsg('Logout လုပ်ပြီးပါပြီ။',true);
+    await loadCustomer();
+  }catch(e){accountMsg(e.message)}
+};
+
+
+function showAppPage(page,fromPop=false){
+  if(!fromPop){
+    const state={mmCustomer:true,page,detailGameId:null};
+    if(history.state?.mmCustomer)history.pushState(state,'','#'+page);
+    else history.replaceState(state,'','#'+page);
+  }
+  const home=$('homePage');
+  const account=$('accountSection');
+  const catalog=$('gameCatalogSection');
+  const detail=$('gameDetailSection');
+  home.hidden=page!=='home';
+  account.classList.toggle('app-hidden',!['account','wallet','orders'].includes(page));
+  const refer=$('referSection');
+  refer.style.display=page==='refer'?'block':'none';
+  catalog.style.display=page==='games'?'block':'none';
+  if(page!=='games')detail.style.display='none';
+
+  const guest=$('accountGuest');
+  const member=$('accountMember');
+  const loggedIn=member.style.display!=='none';
+
+  // Account sub-sections remain in the same DOM so existing functions keep working.
+  const profile=account.querySelector('.profile-panel');
+  const stats=$('accountStats');
+  const wallet=$('walletSection');
+  const orderHeading=account.querySelector('.orders-heading');
+  const notification=$('orderNotification');
+  const orders=$('myOrders');
+  const logout=$('logoutBtn');
+  const title=account.querySelector('.section-title');
+  const note=account.querySelector(':scope > .note');
+
+  if(page==='wallet'||page==='orders'){
+    if(title)title.classList.add('app-hidden');
+    if(note)note.classList.add('app-hidden');
+    guest.classList.add('app-hidden');
+    if(profile)profile.classList.add('app-hidden');
+    if(stats)stats.classList.add('app-hidden');
+    wallet.classList.toggle('app-hidden',page!=='wallet');
+    if(orderHeading)orderHeading.classList.toggle('app-hidden',page!=='orders');
+    notification.classList.toggle('app-hidden',page!=='orders');
+    orders.classList.toggle('app-hidden',page!=='orders');
+    logout.classList.toggle('app-hidden',page==='wallet');
+
+    if(!loggedIn){guest.classList.remove('app-hidden');}
+    if(page==='wallet'&&loggedIn)loadWallet();
+    if(page==='orders'&&loggedIn)loadMyOrders();
+  }else{
+    if(title)title.classList.remove('app-hidden');
+    if(note)note.classList.remove('app-hidden');
+    guest.classList.remove('app-hidden');
+    if(profile)profile.classList.remove('app-hidden');
+    if(stats)stats.classList.remove('app-hidden');
+    wallet.classList.remove('app-hidden');
+    if(orderHeading)orderHeading.classList.remove('app-hidden');
+    notification.classList.remove('app-hidden');
+    orders.classList.remove('app-hidden');
+    logout.classList.remove('app-hidden');
+  }
+  if(page==='refer'){
+    const code=$('myReferralCode')?.textContent||'—';
+    $('referPageCode').textContent=code;
+    if(loggedIn)loadCustomerRankings('daily');
+    else $('rankingMessage').textContent='Ranking ကြည့်ရန် Login ဝင်ပါ။';
+  }
+  document.querySelectorAll('#bottomNavigation button').forEach(b=>
+    b.classList.toggle('active',b.dataset.page===page)
+  );
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+document.querySelectorAll('#bottomNavigation button').forEach(b=>
+  b.addEventListener('click',()=>showAppPage(b.dataset.page))
+);
+window.addEventListener('popstate',e=>{
+  const state=e.state;
+  if(!state?.mmCustomer){
+    $('gameDetailSection').style.display='none';
+    showAppPage('home',true);
+    return;
+  }
+  showAppPage(state.page||'home',true);
+  if(state.detailGameId)openGameDetail(state.detailGameId,true);
+  else $('gameDetailSection').style.display='none';
+});
+$('viewAllGames').onclick=()=>showAppPage('games');
+$('heroExploreGames').onclick=()=>showAppPage('games');
+
+history.replaceState({mmCustomer:true,page:'home',detailGameId:null},'','#home');
+showAppPage('home',true);
+ensureCsrfToken()
+  .then(()=>loadCustomer())
+  .catch(e=>{
+    console.error('CSRF preload failed:',e);
+    loadCustomer();
+  });
+loadCatalog();
+
+/* ===== MM GAME STORE MENU + THEME CONTROLS ===== */
+(()=>{
+ const menu=$('sideMenu');
+ const backdrop=$('menuBackdrop');
+ const openMenu=()=>{
+   menu.classList.add('open');
+   menu.setAttribute('aria-hidden','false');
+   backdrop.hidden=false;
+ };
+ const closeMenu=()=>{
+   menu.classList.remove('open');
+   menu.setAttribute('aria-hidden','true');
+   backdrop.hidden=true;
+ };
+ $('menuToggle').addEventListener('click',openMenu);
+ $('menuClose').addEventListener('click',closeMenu);
+ backdrop.addEventListener('click',closeMenu);
+ document.querySelectorAll('[data-menu-page]').forEach(button=>{
+   button.addEventListener('click',()=>{
+     closeMenu();
+     showAppPage(button.dataset.menuPage);
+   });
+ });
+ document.addEventListener('keydown',event=>{
+   if(event.key==='Escape')closeMenu();
+ });
+
+ const themeButton=$('themeToggle');
+ let savedTheme='dark';
+ try{savedTheme=localStorage.getItem('mmgs-theme')||'dark';}catch(e){}
+ const applyTheme=theme=>{
+   document.body.classList.toggle('light-theme',theme==='light');
+   themeButton.textContent=theme==='light'?'🌙':'☀️';
+   themeButton.setAttribute('aria-label',theme==='light'?'Switch to dark theme':'Switch to light theme');
+   try{localStorage.setItem('mmgs-theme',theme);}catch(e){}
+ };
+ applyTheme(savedTheme==='light'?'light':'dark');
+ themeButton.addEventListener('click',()=>{
+   applyTheme(document.body.classList.contains('light-theme')?'dark':'light');
+ });
+})();
+
+</script>
+<div id="globalToast" role="alert" aria-live="polite"></div>
+</body>

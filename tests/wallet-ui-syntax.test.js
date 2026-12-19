@@ -8,7 +8,7 @@ const vm=require("node:vm");
 for(const file of ["public/index.html","public/admin.html"]){
  test(file+" inline JavaScript parses without syntax errors",()=>{
   const html=fs.readFileSync(path.join(__dirname,"..",file),"utf8");
-  const scripts=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)];
+  const scripts=[...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)];
   assert.ok(scripts.length>0,"expected at least one inline script");
   for(let i=0;i<scripts.length;i++){
    const source=scripts[i][1].trim();
@@ -27,7 +27,7 @@ test("customer wallet contains the withdrawal form and fee breakdown",()=>{
 test("withdrawal form enforces the 5,000 to 1,000,000 MMK range",()=>{
  const html=fs.readFileSync(path.join(__dirname,"..","public/index.html"),"utf8");
  assert.match(html,/<input name="amount" type="number" min="5000" max="1000000" step="1"/);
- assert.match(html,/BigInt\(rawAmount\)<5000n\|\|BigInt\(rawAmount\)>1000000n/);
+ assert.ok(html.includes("BigInt(raw)<5000n||BigInt(raw)>1000000n"));
 });
 
 test("admin wallet contains a withdrawal review queue",()=>{
@@ -39,13 +39,11 @@ test("admin wallet contains a withdrawal review queue",()=>{
 test("canceling withdrawal confirmation does not leave submit disabled",()=>{
  const html=fs.readFileSync(path.join(__dirname,"..","public/index.html"),"utf8");
  const start=html.indexOf("$('walletWithdrawForm').onsubmit");
- const end=html.indexOf("\n\n\ndocument.querySelectorAll('[data-wallet-amount]')",start);
+ const end=html.indexOf("\\n};",start);
  assert.ok(start>=0&&end>start,"expected withdrawal submit handler");
  const handler=html.slice(start,end);
- assert.ok(handler.indexOf("if(!confirm(")<handler.indexOf("submitButton.disabled=true"),
-   "confirmation must happen before disabling the submit button");
+ assert.ok(handler.indexOf("if(!confirm(")<handler.indexOf("button.disabled=true"));
 });
-
 
 test("withdrawal amount selector uses querySelector rather than the id-only helper",()=>{
  const html=fs.readFileSync(path.join(__dirname,"..","public/index.html"),"utf8");
@@ -56,15 +54,14 @@ test("withdrawal amount selector uses querySelector rather than the id-only help
 test("withdrawal fee validates decimal digit strings before converting to BigInt",()=>{
  const html=fs.readFileSync(path.join(__dirname,"..","public/index.html"),"utf8");
  assert.ok(html.includes("if(!/^[1-9][0-9]{0,11}$/.test(raw))"));
- assert.ok(html.includes("if(!/^[1-9][0-9]{0,6}$/.test(rawAmount)||BigInt(rawAmount)<5000n||BigInt(rawAmount)>1000000n)"));
+ assert.ok(html.includes("if(!/^[1-9][0-9]{0,6}$/.test(raw)||BigInt(raw)<5000n||BigInt(raw)>1000000n)"));
 });
-
 
 test("withdrawal submit handler asks for confirmation only once",()=>{
  const html=fs.readFileSync(path.join(__dirname,"..","public/index.html"),"utf8");
  const start=html.indexOf("$('walletWithdrawForm').onsubmit");
- const end=html.indexOf("\n};",start);
+ const end=html.indexOf("\\n};",start);
  assert.ok(start>=0&&end>start);
  const handler=html.slice(start,end);
- assert.equal((handler.match(/if\(!confirm\(/g)||[]).length,1);
+ assert.equal((handler.match(/if\\(!confirm\\(/g)||[]).length,1);
 });
