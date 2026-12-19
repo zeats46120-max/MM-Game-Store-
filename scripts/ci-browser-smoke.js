@@ -135,7 +135,8 @@ async function waitForServer() {
     ];
     for (let i = 0; i < pages.length; i++) {
       const [name, selector] = pages[i];
-      await page.locator(".nav-item").nth(i + 1).click();
+      const navIndex = { dashboard: 0, games: 1, suppliers: 2, "supplier-cost-changes": 3, wallet: 4, customers: 5, orders: 6, reports: 7 }[name];
+      await page.locator(".nav-item").nth(navIndex).click();
       await page.locator(selector).waitFor({ state: "visible" });
       check("admin navigation: " + name);
     }
