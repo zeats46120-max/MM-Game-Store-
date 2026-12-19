@@ -1469,7 +1469,7 @@ async function loadSuppliers(){
   const d=await api('/api/admin/suppliers');
   const suppliers=Array.isArray(d.suppliers)?d.suppliers:[];
   box.innerHTML=suppliers.length?suppliers.map(x=>`
-   <div class="item csp-admin-inline-38" role="button" tabindex="0" data-csp-event="click" data-csp-action='{"name":"openSupplierDetail","args":[${Number(x.id)}]}' data-csp-event="keydown" data-csp-action='{"name":"openSupplierDetail","args":[${Number(x.id)}]}' >
+   <div class="item csp-admin-inline-38" role="button" tabindex="0" data-csp-event="click" data-csp-action='{"name":"openSupplierDetail","args":[${Number(x.id)}]}' data-csp-keydown-action='{"name":"openSupplierDetail","args":[${Number(x.id)}]}' >
     <div class="csp-admin-inline-39">
      <div>
       <h3 class="csp-admin-inline-40">${esc(x.name)}</h3>
@@ -1757,15 +1757,17 @@ $('msg').textContent='Session စစ်ဆေးမရပါ။ Login ပြန�
 // CSP-safe delegated handlers for static and generated admin controls.
 (function installCspAdminHandlers(){
   const dispatch = event => {
-    const target = event.target.closest('[data-csp-event][data-csp-action]');
-    if (!target || target.dataset.cspEvent !== event.type) return;
+    const target = event.type === 'keydown'
+      ? event.target.closest('[data-csp-keydown-action]')
+      : event.target.closest('[data-csp-event][data-csp-action]');
+    if (!target || (event.type !== 'keydown' && target.dataset.cspEvent !== event.type)) return;
     if (event.type === 'keydown') {
       if (event.key !== 'Enter' && event.key !== ' ') return;
       event.preventDefault();
     }
     if (target.dataset.cspStop === 'true') event.stopPropagation();
     let action;
-    try { action = JSON.parse(target.dataset.cspAction); } catch { return; }
+    try { action = JSON.parse(event.type === 'keydown' ? target.dataset.cspKeydownAction : target.dataset.cspAction); } catch { return; }
     const handler = window[action.name];
     if (typeof handler !== 'function') {
       console.error('Missing admin handler:', action.name);
