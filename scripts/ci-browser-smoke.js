@@ -3,20 +3,38 @@
 const assert = require("node:assert/strict");
 const { spawn } = require("node:child_process");
 const bcrypt = require("bcryptjs");
+const crypto = require("node:crypto");
+const fs = require("node:fs/promises");
+const path = require("node:path");
 const { chromium } = require("playwright");
 
 const port = 3121;
 const base = `http://127.0.0.1:${port}`;
+const adminUsername = "Amiga";
+const adminPassword = "ci-only-browser-admin-password";
+const runId = crypto.randomBytes(6).toString("hex");
+const reportDir = process.env.MMGS_AUDIT_REPORT_DIR || "test-results/mmgs-audit";
+const report = { suite: "MMGS automated browser audit", target: "isolated CI database", startedAt: new Date().toISOString(), checks: [], errors: [], screenshots: [] };
 let child;
 let output = "";
-const pageErrors = [];
+let browser;
+let page;
 
+function check(name, details = {}) {
+  report.checks.push({ name, status: "passed", ...details });
+  console.log("AUDIT PASS: " + name);
+}
+async function capture(name) {
+  if (!page) return;
+  await fs.mkdir(reportDir, { recursive: true });
+  const file = path.join(reportDir, name + ".png");
+  await page.screenshot({ path: file, fullPage: true }).catch(() => {});
+  report.screenshots.push(file);
+}
 async function waitForServer() {
   const deadline = Date.now() + 60000;
   while (Date.now() < deadline) {
-    if (child.exitCode !== null) {
-      throw new Error("Application exited before browser tests: " + child.exitCode + "\n" + output);
-    }
+    if (child.exitCode !== null) throw new Error("Application exited before browser tests: " + child.exitCode + "\n" + output);
     try {
       const response = await fetch(base + "/health", { signal: AbortSignal.timeout(1500) });
       if (response.ok) return;
@@ -27,17 +45,19 @@ async function waitForServer() {
 }
 
 (async () => {
-  let browser;
+  const pageErrors = [];
+  const failedRequests = [];
   try {
     assert.ok(process.env.DATABASE_URL, "Isolated TEST_DATABASE_URL is required");
-    const passwordHash = await bcrypt.hash("ci-only-browser-admin-password", 4);
+    await fs.mkdir(reportDir, { recursive: true });
+    const passwordHash = await bcrypt.hash(adminPassword, 4);
     child = spawn(process.execPath, ["server.pg.js"], {
       env: {
         ...process.env,
         PORT: String(port),
         NODE_ENV: "test",
         SESSION_SECRET: "ci-only-browser-session-secret",
-        ADMIN_USERNAME: "Amiga",
+        ADMIN_USERNAME: adminUsername,
         ADMIN_PASSWORD_HASH: passwordHash,
         PROOF_STORAGE_DRIVER: "local"
       },
@@ -46,41 +66,89 @@ async function waitForServer() {
     child.stdout.on("data", chunk => output = (output + chunk.toString()).slice(-12000));
     child.stderr.on("data", chunk => output = (output + chunk.toString()).slice(-12000));
     await waitForServer();
+    check("isolated application starts with disposable PostgreSQL");
 
     browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
-    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     page.on("pageerror", error => pageErrors.push(error.message));
+    page.on("requestfailed", request => failedRequests.push({ url: request.url(), error: request.failure()?.errorText }));
+    page.setDefaultTimeout(10000);
 
-    const customerResponse = await page.goto(base + "/", { waitUntil: "networkidle", timeout: 30000 });
-    assert.equal(customerResponse.status(), 200, "Customer storefront must return HTTP 200");
-    assert.match(await page.title(), /MM GAME STORE/i, "Customer page title must identify MM Game Store");
-    assert.ok(await page.locator("body").innerText().then(text => /MM GAME STORE/i.test(text)), "Customer storefront brand must render");
-    assert.ok(await page.locator("#accountSection").count(), "Customer account section must exist");
-    console.log("BROWSER PASS: customer storefront loads and account section renders");
-
+    let response = await page.goto(base + "/", { waitUntil: "networkidle", timeout: 30000 });
+    assert.equal(response.status(), 200);
+    assert.match(await page.title(), /MM GAME STORE/i);
+    await page.locator("#accountSection").waitFor({ state: "attached" });
+    await page.locator("#games").waitFor({ state: "visible" });
+    check("customer storefront and catalog render");
     await page.setViewportSize({ width: 360, height: 780 });
     await page.reload({ waitUntil: "networkidle" });
-    const customerOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
-    assert.equal(customerOverflow, false, "Customer storefront must not overflow a 360px mobile viewport");
-    console.log("BROWSER PASS: customer storefront mobile layout at 360px");
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
+    check("customer storefront has no horizontal overflow at 360px");
 
-    const adminResponse = await page.goto(base + "/admin.html", { waitUntil: "networkidle", timeout: 30000 });
-    assert.equal(adminResponse.status(), 200, "Admin page must return HTTP 200");
-    assert.match(await page.title(), /MM GAME STORE Admin/i, "Admin page title must render");
-    assert.ok(await page.locator("#login").count(), "Admin login form must exist");
-    assert.ok(await page.locator("#loginBox").isVisible(), "Admin login panel must be visible while unauthenticated");
-    console.log("BROWSER PASS: admin login screen loads without authenticating");
+    const email = "audit-" + runId + "@example.invalid";
+    const username = "audit_" + runId;
+    await page.locator("#showRegister").click();
+    await page.locator("#registerForm").locator('[name="username"]').fill(username);
+    await page.locator("#registerForm").locator('[name="email"]').fill(email);
+    await page.locator("#registerForm").locator('[name="password"]').fill("ci-only-customer-password");
+    await page.locator("#registerForm button[type=submit]").click();
+    await page.locator("#accountMember").waitFor({ state: "visible" });
+    await page.locator("#accountWelcome").waitFor({ state: "visible" });
+    assert.match(await page.locator("#accountWelcome").innerText(), new RegExp(username));
+    await page.locator("#walletBalance").waitFor({ state: "visible" });
+    await page.locator("#logoutBtn").click();
+    await page.locator("#accountGuest").waitFor({ state: "visible" });
+    await page.locator("#showLogin").click();
+    await page.locator("#loginForm").locator('[name="email"]').fill(email);
+    await page.locator("#loginForm").locator('[name="password"]').fill("ci-only-customer-password");
+    await page.locator("#loginForm button[type=submit]").click();
+    await page.locator("#accountMember").waitFor({ state: "visible" });
+    check("customer register, authenticated account, wallet view, logout and login workflows");
+    await capture("customer-authenticated");
 
+    response = await page.goto(base + "/admin.html", { waitUntil: "networkidle", timeout: 30000 });
+    assert.equal(response.status(), 200);
+    assert.ok(await page.locator("#login").isVisible());
+    check("admin login page renders");
     await page.setViewportSize({ width: 360, height: 780 });
     await page.reload({ waitUntil: "networkidle" });
-    const adminOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
-    assert.equal(adminOverflow, false, "Admin login screen must not overflow a 360px mobile viewport");
-    console.log("BROWSER PASS: admin login mobile layout at 360px");
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
+    check("admin login has no horizontal overflow at 360px");
+
+    await page.locator('#login [name="username"]').fill(adminUsername);
+    await page.locator('#login [name="password"]').fill(adminPassword);
+    await page.locator("#login button").click();
+    await page.locator("#panel").waitFor({ state: "visible" });
+    await page.locator("#dashboardPage").waitFor({ state: "visible" });
+    check("admin authentication and dashboard render");
+    await capture("admin-dashboard");
+
+    const pages = [
+      ["games", "#gameSection"],
+      ["suppliers", "#suppliersPage"],
+      ["supplier-cost-changes", "#supplierCostChangesPage"],
+      ["wallet", "#walletPage"],
+      ["customers", "#customersPage"],
+      ["orders", "#ordersPage"],
+      ["reports", "#reportsPage"],
+      ["dashboard", "#dashboardPage"]
+    ];
+    for (let i = 0; i < pages.length; i++) {
+      const [name, selector] = pages[i];
+      await page.locator(".nav-item").nth(i + 1).click();
+      await page.locator(selector).waitFor({ state: "visible" });
+      check("admin navigation: " + name);
+    }
+    await capture("admin-pages");
 
     assert.deepEqual(pageErrors, [], "Browser pages must not emit uncaught JavaScript errors");
-    console.log("BROWSER PASS: no uncaught JavaScript page errors");
-    console.log("MMGS CUSTOMER + ADMIN BROWSER QA: PASS");
+    check("no uncaught browser JavaScript exceptions");
+    const appFailures = failedRequests.filter(x => new URL(x.url).origin === base);
+    assert.deepEqual(appFailures, [], "Application requests must not fail in the browser");
+    check("no failed same-origin browser requests");
   } catch (error) {
+    report.errors.push({ message: error.message, stack: error.stack });
+    await capture("failure");
     process.stderr.write(output);
     process.stderr.write((error && error.stack) || String(error));
     process.exitCode = 1;
@@ -94,5 +162,12 @@ async function waitForServer() {
       });
       if (child.exitCode === null) child.kill("SIGKILL");
     }
+    report.finishedAt = new Date().toISOString();
+    report.status = report.errors.length ? "failed" : "passed";
+    report.checkCount = report.checks.length;
+    await fs.mkdir(reportDir, { recursive: true });
+    await fs.writeFile(path.join(reportDir, "report.json"), JSON.stringify(report, null, 2));
+    console.log("MMGS AUTOMATED CUSTOMER + ADMIN BROWSER AUDIT: " + report.status.toUpperCase());
+    console.log("Audit report: " + path.join(reportDir, "report.json"));
   }
 })();
