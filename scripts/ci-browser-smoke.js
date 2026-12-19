@@ -204,12 +204,48 @@ async function waitForServer() {
       ["reports", "#reportsPage"],
       ["dashboard", "#dashboardPage"]
     ];
+    // Use synthetic pending records in the browser only. Never approve/reject or mutate a real wallet.
+    await page.route("**/api/admin/wallet/deposits", route => route.fulfill({
+      status: 200, contentType: "application/json",
+      body: JSON.stringify([{
+        id: 910001, username: "audit_customer", email: "audit@example.invalid",
+        amount: 10000, payment_method: "KBZPay", status: "Pending",
+        created_at: "2026-01-01T00:00:00.000Z"
+      }])
+    }));
+    await page.route("**/api/admin/wallet/withdrawals", route => route.fulfill({
+      status: 200, contentType: "application/json",
+      body: JSON.stringify([{
+        id: 920001, customer_id: 910001, username: "audit_customer",
+        email: "audit@example.invalid", amount: 10000, fee_amount: 500,
+        held_amount: 10500, phone_number: "09-000000000", account_name: "Audit Customer",
+        status: "Pending", created_at: "2026-01-01T00:00:00.000Z"
+      }])
+    }));
     for (let i = 0; i < pages.length; i++) {
       const [name, selector] = pages[i];
       const navIndex = { dashboard: 0, games: 1, suppliers: 2, "supplier-cost-changes": 3, wallet: 4, customers: 5, orders: 6, reports: 7 }[name];
       await page.locator(".nav-item").nth(navIndex).click();
       await page.locator(selector).waitFor({ state: "visible" });
       check("admin navigation: " + name);
+      if (name === "wallet") {
+        await page.locator("#walletDeposits .item").waitFor({ state: "visible" });
+        await page.locator("#adminWalletWithdrawals .item").waitFor({ state: "visible" });
+        assert.match(await page.locator("#walletDeposits").innerText(), /Deposit #910001/);
+        assert.match(await page.locator("#walletDeposits").innerText(), /10,000 MMK/);
+        assert.equal(await page.locator("#walletDeposits button").count(), 2,
+          "Pending synthetic deposit must expose Completed and Rejected controls");
+        assert.match(await page.locator("#adminWalletWithdrawals").innerText(), /Withdrawal #920001/);
+        assert.match(await page.locator("#adminWalletWithdrawals").innerText(), /Fee 5%: 500 MMK/);
+        assert.match(await page.locator("#adminWalletWithdrawals").innerText(), /Held: 10,500 MMK/);
+        assert.equal(await page.locator("#adminWalletWithdrawals button").count(), 2,
+          "Pending synthetic withdrawal must expose Completed and Rejected controls");
+        await page.locator('#walletTabs [data-csp-action*="Completed"]').click();
+        assert.match(await page.locator("#walletDeposits").innerText(), /မှတ်တမ်းမရှိသေးပါ/);
+        await page.locator('#walletTabs [data-csp-action*="Pending"]').click();
+        assert.equal(await page.locator("#walletDeposits .item").count(), 1);
+        check("admin deposit and withdrawal review queues render synthetic pending records and safe review controls");
+      }
     }
     await capture("admin-pages");
 
