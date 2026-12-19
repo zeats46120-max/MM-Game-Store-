@@ -427,6 +427,33 @@ async function waitForServer() {
         assert.match(await page.locator("#sourcePackageList").innerText(), /CI Supplier Package/);
         assert.match(await page.locator("#sourcePackageList").innerText(), /0\.100000 USD/);
 
+        // Supplier catalog CRUD safety: exercise edit rendering and client-side
+        // validation only. Never submit a valid mutation or confirm a deletion.
+        await page.locator("#sourceGameList").getByRole("button", { name: "Edit" }).first().click();
+        assert.equal(await page.locator("#sourceGameName").inputValue(), "CI Supplier Game");
+        assert.equal(await page.locator("#sourceGameCode").inputValue(), "CI-SOURCE-GAME");
+        await page.locator("#sourceGameName").fill("");
+        await page.locator("#sourceGameList").locator("..").getByRole("button", { name: "Save Supplier Game" }).click();
+        assert.match(await page.locator("#sourceGameMessage").innerText(), /Name ဖြည့်ပါ/);
+
+        await page.locator("#sourcePackageList").getByRole("button", { name: "Edit" }).first().click();
+        assert.equal(await page.locator("#sourcePackageName").inputValue(), "CI Supplier Package");
+        assert.equal(await page.locator("#sourcePackageCost").inputValue(), "0.1");
+        await page.locator("#sourcePackageName").fill("");
+        await page.getByRole("button", { name: "Save Supplier Package" }).click();
+        assert.match(await page.locator("#sourcePackageMessage").innerText(), /Name ဖြည့်ပါ/);
+        await page.locator("#sourcePackageName").fill("CI Supplier Package");
+        await page.locator("#sourcePackageCost").fill("-1");
+        await page.getByRole("button", { name: "Save Supplier Package" }).click();
+        assert.match(await page.locator("#sourcePackageMessage").innerText(), /Cost မှန်ကန်စွာ/);
+
+        page.once("dialog", dialog => dialog.dismiss());
+        await page.locator("#sourceGameList").getByRole("button", { name: "Delete" }).first().click();
+        page.once("dialog", dialog => dialog.dismiss());
+        await page.locator("#sourcePackageList").getByRole("button", { name: "Delete" }).first().click();
+        assert.deepEqual(supplierMutationRequests, [], "Supplier catalog validation/edit/delete-cancel checks must not send mutation requests");
+        check("admin supplier catalog edit forms, required-name and nonnegative-cost validation, and cancelled deletes remain read-only");
+
         await page.locator('#supplierDetailTabs button').filter({ hasText: "Game Mapping" }).click();
         await page.locator("#supplierGameResults .item").waitFor({ state: "visible" });
         assert.match(await page.locator("#supplierGameResults").innerText(), /CI Audit Game/);
