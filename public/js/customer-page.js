@@ -355,9 +355,9 @@ async function loadWallet(){
   walletPaymentSettings=p;renderWalletPaymentDetails();
   if(!br.ok||!dr.ok||!tr.ok||!pr.ok||!wr.ok)throw Error(b.error||d.error||t.error||p.error||w.error||'Wallet load failed');
   $('walletBalance').textContent=Number(b.balance).toLocaleString()+' MMK';
-  const statusColors={Pending:'#d99000',Approved:'#15945b',Completed:'#15945b',Rejected:'#d34b5b'};
+  const statusClasses={Pending:'pending',Approved:'completed',Completed:'completed',Rejected:'rejected'};
   resetRecordPage('walletDeposits',d);
-  renderRecordPage('walletDeposits',d,x=>'<div class="order-card record-reveal"><b>Deposit #'+Number(x.id)+'</b> — '+Number(x.amount).toLocaleString()+' MMK<br>'+esc(x.payment_method)+' · <strong style="color:'+(statusColors[x.status]||'#64748b')+'">'+esc(x.status)+'</strong><br><small>'+new Date(x.created_at).toLocaleString()+'</small><br><a href="/api/wallet/deposits/'+Number(x.id)+'/proof" target="_blank" rel="noopener">Screenshot ကြည့်ရန်</a></div>','ငွေဖြည့်မှတ်တမ်း မရှိသေးပါ။');
+  renderRecordPage('walletDeposits',d,x=>'<div class="order-card record-reveal"><b>Deposit #'+Number(x.id)+'</b> — '+Number(x.amount).toLocaleString()+' MMK<br>'+esc(x.payment_method)+' · <strong class="wallet-status wallet-status--'+(statusClasses[x.status]||'unknown')+'">'+esc(x.status)+'</strong><br><small>'+new Date(x.created_at).toLocaleString()+'</small><br><a href="/api/wallet/deposits/'+Number(x.id)+'/proof" target="_blank" rel="noopener">Screenshot ကြည့်ရန်</a></div>','ငွေဖြည့်မှတ်တမ်း မရှိသေးပါ။');
   resetRecordPage('walletTransactions',t);
   renderRecordPage('walletTransactions',t,x=>{
    const isReferral=x.transaction_type==='REFERRAL_BONUS',label=isReferral?'Refer Bonus':x.transaction_type;
