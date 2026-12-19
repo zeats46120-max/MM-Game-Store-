@@ -1829,3 +1829,20 @@ $('msg').textContent='Session စစ်ဆေးမရပါ။ Login ပြန�
  });
 })();
 
+// CSP-safe delegated handlers for static admin controls.
+(function installCspAdminHandlers(){
+  const dispatch = event => {
+    const target = event.target.closest('[data-csp-event][data-csp-action]');
+    if (!target || target.dataset.cspEvent !== event.type) return;
+    let action;
+    try { action = JSON.parse(target.dataset.cspAction); } catch { return; }
+    const handler = window[action.name];
+    if (typeof handler !== 'function') {
+      console.error('Missing admin handler:', action.name);
+      return;
+    }
+    const args = (action.args || []).map(value => value === '$this' ? target : value);
+    handler(...args);
+  };
+  ['click','input','change'].forEach(type => document.addEventListener(type, dispatch));
+})();

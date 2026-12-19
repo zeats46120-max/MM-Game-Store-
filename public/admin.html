@@ -21,22 +21,22 @@
 <aside class="admin-sidebar">
  <div class="admin-brand"><span>MM</span> GAME STORE<small>ADMIN CONTROL PANEL</small></div>
  <div class="sidebar-label">MAIN MENU</div>
- <button class="nav-item active" onclick="showAdminPage('dashboard',this)">▦ Dashboard</button>
- <button class="nav-item" onclick="showAdminPage('games',this)">🎮 Games</button>
- <button class="nav-item" onclick="showAdminPage('suppliers',this)">🔌 Suppliers</button>
- <button class="nav-item" onclick="showAdminPage('supplier-cost-changes',this)">📉 Supplier Cost Changes</button>
- <button class="nav-item" onclick="showAdminPage('wallet',this)">💰 Wallet</button>
- <button class="nav-item" onclick="showAdminPage('customers',this)">👥 Customers</button>
- <button class="nav-item" onclick="showAdminPage('orders',this)">📦 Orders</button>
- <button class="nav-item" onclick="showAdminPage('reports',this)">📊 Sales Reports</button>
+ <button class="nav-item active" data-csp-event="click" data-csp-action="{&quot;name&quot;:&quot;showAdminPage&quot;,&quot;args&quot;:[&quot;dashboard&quot;,&quot;$this&quot;]}">▦ Dashboard</button>
+ <button class="nav-item" data-csp-event="click" data-csp-action="{&quot;name&quot;:&quot;showAdminPage&quot;,&quot;args&quot;:[&quot;games&quot;,&quot;$this&quot;]}">🎮 Games</button>
+ <button class="nav-item" data-csp-event="click" data-csp-action="{&quot;name&quot;:&quot;showAdminPage&quot;,&quot;args&quot;:[&quot;suppliers&quot;,&quot;$this&quot;]}">🔌 Suppliers</button>
+ <button class="nav-item" data-csp-event="click" data-csp-action="{&quot;name&quot;:&quot;showAdminPage&quot;,&quot;args&quot;:[&quot;supplier-cost-changes&quot;,&quot;$this&quot;]}">📉 Supplier Cost Changes</button>
+ <button class="nav-item" data-csp-event="click" data-csp-action="{&quot;name&quot;:&quot;showAdminPage&quot;,&quot;args&quot;:[&quot;wallet&quot;,&quot;$this&quot;]}">💰 Wallet</button>
+ <button class="nav-item" data-csp-event="click" data-csp-action="{&quot;name&quot;:&quot;showAdminPage&quot;,&quot;args&quot;:[&quot;customers&quot;,&quot;$this&quot;]}">👥 Customers</button>
+ <button class="nav-item" data-csp-event="click" data-csp-action="{&quot;name&quot;:&quot;showAdminPage&quot;,&quot;args&quot;:[&quot;orders&quot;,&quot;$this&quot;]}">📦 Orders</button>
+ <button class="nav-item" data-csp-event="click" data-csp-action="{&quot;name&quot;:&quot;showAdminPage&quot;,&quot;args&quot;:[&quot;reports&quot;,&quot;$this&quot;]}">📊 Sales Reports</button>
  <div class="sidebar-footer">MM GAME STORE<br><small>Admin Panel</small></div>
 </aside>
 <div class="admin-main">
 <header class="admin-topbar">
  <div><small>WELCOME BACK</small><h2>Admin Control Panel</h2></div>
  <div class="top-actions">
-  <button class="secondary refresh-btn" onclick="loadAll()">↻ Refresh</button>
-  <button class="danger logout-btn" onclick="logout()">Logout</button>
+  <button class="secondary refresh-btn" data-csp-event="click" data-csp-action="{&quot;name&quot;:&quot;loadAll&quot;,&quot;args&quot;:[]}">↻ Refresh</button>
+  <button class="danger logout-btn" data-csp-event="click" data-csp-action="{&quot;name&quot;:&quot;logout&quot;,&quot;args&quot;:[]}">Logout</button>
  </div>
 </header>
 <section class="card admin-page hidden" id="gameSection">
@@ -62,7 +62,7 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
 <div id="games"></div>
 </section>
 <section class="card admin-page hidden" id="packageSection">
-<button type="button" class="secondary" onclick="backToAdminGames()">← Game စာရင်းသို့ပြန်သွားမည်</button>
+<button type="button" class="secondary" data-csp-event="click" data-csp-action="{&quot;name&quot;:&quot;backToAdminGames&quot;,&quot;args&quot;:[]}">← Game စာရင်းသို့ပြန်သွားမည်</button>
 <h3 id="adminGameTitle">Game Management</h3>
 <div class="item csp-admin-inline-4" id="gameSettingsPanel">
  <h3>⚙️ Game Settings</h3>
@@ -99,11 +99,11 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
  <div class="item csp-admin-inline-6" id="dashboardQuickActions">
   <h3>⚡ Quick Actions</h3>
   <div class="stats-grid csp-admin-inline-7">
-   <button type="button" onclick="showAdminPage('orders',null)">📦 Orders Management</button>
-   <button type="button" onclick="showAdminPage('customers',null)">👥 Customers</button>
-   <button type="button" onclick="showAdminPage('wallet',null)">💰 Wallet Management</button>
-   <button type="button" onclick="showAdminPage('games',null)">🎮 Game Management</button>
-   <button type="button" onclick="showAdminPage('reports',null)">📊 Sales Reports</button>
+   <button type="button" data-csp-event="click" data-csp-action="{&quot;name&quot;:&quot;showAdminPage&quot;,&quot;args&quot;:[&quot;orders&quot;,null]}">📦 Orders Management</button>
+   <button type="button" data-csp-event="click" data-csp-action="{&quot;name&quot;:&quot;showAdminPage&quot;,&quot;args&quot;:[&quot;customers&quot;,null]}">👥 Customers</button>
+   <button type="button" data-csp-event="click" data-csp-action="{&quot;name&quot;:&quot;showAdminPage&quot;,&quot;args&quot;:[&quot;wallet&quot;,null]}">💰 Wallet Management</button>
+   <button type="button" data-csp-event="click" data-csp-action="{&quot;name&quot;:&quot;showAdminPage&quot;,&quot;args&quot;:[&quot;games&quot;,null]}">🎮 Game Management</button>
+   <button type="button" data-csp-event="click" data-csp-action="{&quot;name&quot;:&quot;showAdminPage&quot;,&quot;args&quot;:[&quot;reports&quot;,null]}">📊 Sales Reports</button>
   </div>
  </div>
  <div id="salesSummary">Loading sales report...</div>
@@ -155,21 +155,21 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
   <input id="adminWaveName" maxlength="100" placeholder="WavePay အကောင့်အမည်">
   <label>WavePay Phone Number</label>
   <input id="adminWavePhone" maxlength="30" inputmode="tel" placeholder="WavePay ဖုန်းနံပါတ်">
-  <button type="button" id="saveWalletPaymentSettings" onclick="saveWalletPaymentSettings()">Save Payment Settings</button>
+  <button type="button" id="saveWalletPaymentSettings" data-csp-event="click" data-csp-action="{&quot;name&quot;:&quot;saveWalletPaymentSettings&quot;,&quot;args&quot;:[]}">Save Payment Settings</button>
   <div id="walletPaymentSettingsMessage" role="status"></div>
  </div>
  <div class="status-tabs" id="walletTabs">
-  <button class="status-tab active" onclick="filterWallet('Pending',this)">Pending <b id="walletPendingCount">0</b></button>
-  <button class="status-tab" onclick="filterWallet('Completed',this)">Completed <b id="walletCompletedCount">0</b></button>
-  <button class="status-tab" onclick="filterWallet('Rejected',this)">Rejected <b id="walletRejectedCount">0</b></button>
+  <button class="status-tab active" data-csp-event="click" data-csp-action="{&quot;name&quot;:&quot;filterWallet&quot;,&quot;args&quot;:[&quot;Pending&quot;,&quot;$this&quot;]}">Pending <b id="walletPendingCount">0</b></button>
+  <button class="status-tab" data-csp-event="click" data-csp-action="{&quot;name&quot;:&quot;filterWallet&quot;,&quot;args&quot;:[&quot;Completed&quot;,&quot;$this&quot;]}">Completed <b id="walletCompletedCount">0</b></button>
+  <button class="status-tab" data-csp-event="click" data-csp-action="{&quot;name&quot;:&quot;filterWallet&quot;,&quot;args&quot;:[&quot;Rejected&quot;,&quot;$this&quot;]}">Rejected <b id="walletRejectedCount">0</b></button>
  </div>
  <div id="walletDeposits">Loading wallet deposits...</div>
  <div class="item" id="walletWithdrawalsSection"><h3>💸 Withdrawal Requests / ငွေထုတ်တောင်းဆိုမှုများ</h3><p><small>5% Fee ကို သီးခြားပြထားပြီး Reject လုပ်လျှင် Held Amount အပြည့်ပြန်အမ်းမည်။</small></p><div id="adminWalletWithdrawals">Withdrawal requests ဖတ်ရှုနေပါသည်...</div></div>
  <div class="item" id="walletHistorySection">
   <h3>📜 Wallet Transaction History</h3>
   <p><small>Deposit, Refer Bonus, Purchase, Refund မှတ်တမ်းအားလုံး</small></p>
-  <input class="csp-admin-inline-13" id="walletHistorySearch" type="search" placeholder="Customer ID, Username, Email ရှာရန်..." oninput="walletHistorySearchChanged()">
-  <select class="csp-admin-inline-14" id="walletHistoryType" onchange="loadWalletHistory(1)">
+  <input class="csp-admin-inline-13" id="walletHistorySearch" type="search" placeholder="Customer ID, Username, Email ရှာရန်..." data-csp-event="input" data-csp-action="{&quot;name&quot;:&quot;walletHistorySearchChanged&quot;,&quot;args&quot;:[]}">
+  <select class="csp-admin-inline-14" id="walletHistoryType" data-csp-event="change" data-csp-action="{&quot;name&quot;:&quot;loadWalletHistory&quot;,&quot;args&quot;:[1]}">
    <option value="">Transaction အားလုံး</option>
    <option value="DEPOSIT">Deposit</option>
    <option value="REFERRAL_BONUS">Refer Bonus</option>
@@ -181,9 +181,9 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
   </select>
   <div id="walletHistoryList">မှတ်တမ်းဖတ်ရှုနေပါသည်...</div>
   <div class="csp-admin-inline-15" id="walletHistoryPagination">
-   <button type="button" onclick="changeWalletHistoryPage(-1)">အရင်</button>
+   <button type="button" data-csp-event="click" data-csp-action="{&quot;name&quot;:&quot;changeWalletHistoryPage&quot;,&quot;args&quot;:[-1]}">အရင်</button>
    <span id="walletHistoryPageInfo">Page 1</span>
-   <button type="button" onclick="changeWalletHistoryPage(1)">နောက်</button>
+   <button type="button" data-csp-event="click" data-csp-action="{&quot;name&quot;:&quot;changeWalletHistoryPage&quot;,&quot;args&quot;:[1]}">နောက်</button>
   </div>
  </div>
 </section>
@@ -202,16 +202,16 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
  </div>
  <div id="supplierList">Supplier စာရင်းဖတ်ရှုနေပါသည်...</div>
  <div id="supplierDetail" class="hidden">
-  <button type="button" class="secondary" onclick="closeSupplierDetail()">← Supplier စာရင်းသို့ ပြန်သွားမည်</button>
+  <button type="button" class="secondary" data-csp-event="click" data-csp-action="{&quot;name&quot;:&quot;closeSupplierDetail&quot;,&quot;args&quot;:[]}">← Supplier စာရင်းသို့ ပြန်သွားမည်</button>
   <div class="item csp-admin-inline-4">
    <h2 id="supplierDetailName">Supplier</h2>
    <p id="supplierDetailCode"></p>
    <div class="status-tabs csp-admin-inline-17" id="supplierDetailTabs">
-    <button type="button" class="status-tab active" onclick="showSupplierTab('details',this)">Supplier Details</button>
-    <button type="button" class="status-tab" onclick="showSupplierTab('catalog',this)">Supplier Catalog</button>
-    <button type="button" class="status-tab" onclick="showSupplierTab('games',this)">Game Mapping</button>
-    <button type="button" class="status-tab" onclick="showSupplierTab('packages',this)">Package Mapping</button>
-    <button type="button" class="status-tab" onclick="showSupplierTab('pricing',this)">Pricing</button>
+    <button type="button" class="status-tab active" data-csp-event="click" data-csp-action="{&quot;name&quot;:&quot;showSupplierTab&quot;,&quot;args&quot;:[&quot;details&quot;,&quot;$this&quot;]}">Supplier Details</button>
+    <button type="button" class="status-tab" data-csp-event="click" data-csp-action="{&quot;name&quot;:&quot;showSupplierTab&quot;,&quot;args&quot;:[&quot;catalog&quot;,&quot;$this&quot;]}">Supplier Catalog</button>
+    <button type="button" class="status-tab" data-csp-event="click" data-csp-action="{&quot;name&quot;:&quot;showSupplierTab&quot;,&quot;args&quot;:[&quot;games&quot;,&quot;$this&quot;]}">Game Mapping</button>
+    <button type="button" class="status-tab" data-csp-event="click" data-csp-action="{&quot;name&quot;:&quot;showSupplierTab&quot;,&quot;args&quot;:[&quot;packages&quot;,&quot;$this&quot;]}">Package Mapping</button>
+    <button type="button" class="status-tab" data-csp-event="click" data-csp-action="{&quot;name&quot;:&quot;showSupplierTab&quot;,&quot;args&quot;:[&quot;pricing&quot;,&quot;$this&quot;]}">Pricing</button>
    </div>
    <div id="supplierTabDetails"></div>
    <div id="supplierTabCatalog" class="hidden"></div>
@@ -229,13 +229,13 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
    <h2>Supplier Cost Changes</h2>
    <p>Supplier Cost တက်/ကျ မှတ်တမ်း (နောက်ဆုံး ၂၀၀ ခုအထိ)</p>
   </div>
-  <button type="button" class="secondary" onclick="loadSupplierCostChanges()">↻ Refresh</button>
+  <button type="button" class="secondary" data-csp-event="click" data-csp-action="{&quot;name&quot;:&quot;loadSupplierCostChanges&quot;,&quot;args&quot;:[]}">↻ Refresh</button>
  </div>
  <div class="row csp-admin-inline-18">
-  <select class="csp-admin-inline-19" id="supplierCostSupplierFilter" onchange="renderSupplierCostChanges()">
+  <select class="csp-admin-inline-19" id="supplierCostSupplierFilter" data-csp-event="change" data-csp-action="{&quot;name&quot;:&quot;renderSupplierCostChanges&quot;,&quot;args&quot;:[]}">
    <option value="all">Supplier အားလုံး</option>
   </select>
-  <select class="csp-admin-inline-20" id="supplierCostTypeFilter" onchange="renderSupplierCostChanges()">
+  <select class="csp-admin-inline-20" id="supplierCostTypeFilter" data-csp-event="change" data-csp-action="{&quot;name&quot;:&quot;renderSupplierCostChanges&quot;,&quot;args&quot;:[]}">
    <option value="all">တက်/ကျ အားလုံး</option>
    <option value="increase">Cost တက်</option>
    <option value="decrease">Cost ကျ</option>
@@ -250,7 +250,7 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
     <h2>Store Package Price Changes</h2>
     <p>Supplier Cost နှင့် Store Package Price အဟောင်း/အသစ် နှိုင်းယှဉ်မှတ်တမ်း (နောက်ဆုံး ၂၀၀ ခု)</p>
    </div>
-   <button type="button" class="secondary" onclick="loadStorePackagePriceChanges()">↻ Refresh</button>
+   <button type="button" class="secondary" data-csp-event="click" data-csp-action="{&quot;name&quot;:&quot;loadStorePackagePriceChanges&quot;,&quot;args&quot;:[]}">↻ Refresh</button>
   </div>
   <div id="storePackagePriceChangesList">Store Package Price History ဖတ်ရှုနေပါသည်...</div>
  </div>
@@ -261,7 +261,7 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
     <h2>Manual Package Price Changes</h2>
     <p>Admin ကိုယ်တိုင် ပြင်ဆင်ခဲ့သော Package USD/MMK ဈေးနှုန်းမှတ်တမ်း</p>
    </div>
-   <button type="button" class="secondary" onclick="loadManualPackagePriceChanges()">↻ Refresh</button>
+   <button type="button" class="secondary" data-csp-event="click" data-csp-action="{&quot;name&quot;:&quot;loadManualPackagePriceChanges&quot;,&quot;args&quot;:[]}">↻ Refresh</button>
   </div>
   <div id="manualPackagePriceChangesList">Manual Package Price History ဖတ်ရှုနေပါသည်...</div>
  </div>
@@ -272,7 +272,7 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
     <h2>Pricing Settings Changes</h2>
     <p>USD/MMK Rate နှင့် Profit Margin အဟောင်း/အသစ် မှတ်တမ်း</p>
    </div>
-   <button type="button" class="secondary" onclick="loadPricingSettingsHistory()">↻ Refresh</button>
+   <button type="button" class="secondary" data-csp-event="click" data-csp-action="{&quot;name&quot;:&quot;loadPricingSettingsHistory&quot;,&quot;args&quot;:[]}">↻ Refresh</button>
   </div>
   <div id="pricingSettingsHistoryList">Pricing Settings History ဖတ်ရှုနေပါသည်...</div>
  </div>
@@ -280,20 +280,20 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
 
 <section class="card admin-page hidden" id="customersPage">
  <div class="page-heading"><div><small>USER MANAGEMENT</small><h2>Customers</h2><p>Customer စာရင်းနှင့် ဝယ်ယူမှုမှတ်တမ်း</p></div></div>
- <input class="csp-admin-inline-22" id="customerSearch" type="search" placeholder="🔍 Customer ID, Username သို့မဟုတ် Email ရှာရန်..." oninput="customerSearchChanged()">
+ <input class="csp-admin-inline-22" id="customerSearch" type="search" placeholder="🔍 Customer ID, Username သို့မဟုတ် Email ရှာရန်..." data-csp-event="input" data-csp-action="{&quot;name&quot;:&quot;customerSearchChanged&quot;,&quot;args&quot;:[]}">
 <div id="customers">Loading customers...</div>
 <div id="customerDetail" class="item hidden csp-admin-inline-23">
- <button type="button" class="secondary" onclick="closeCustomerDetail()">← Customer စာရင်းသို့ ပြန်သွားမည်</button>
+ <button type="button" class="secondary" data-csp-event="click" data-csp-action="{&quot;name&quot;:&quot;closeCustomerDetail&quot;,&quot;args&quot;:[]}">← Customer စာရင်းသို့ ပြန်သွားမည်</button>
  <div class="csp-admin-inline-24" id="customerDetailContent"></div>
 </div>
 </section>
 <section class="card admin-page hidden" id="ordersPage">
 <div class="page-heading"><div><small>ORDER MANAGEMENT</small><h2>Customer Orders</h2><p>Order များကို အခြေအနေအလိုက် သီးခြားစစ်ဆေးရန်</p></div></div>
 <div class="status-tabs" id="orderTabs">
- <button class="status-tab active" onclick="filterOrders('Pending',this)">Pending <b id="orderPendingCount">0</b></button>
- <button class="status-tab" onclick="filterOrders('Processing',this)">Processing <b id="orderProcessingCount">0</b></button>
- <button class="status-tab" onclick="filterOrders('Completed',this)">Completed <b id="orderCompletedCount">0</b></button>
- <button class="status-tab" onclick="filterOrders('Rejected',this)">Rejected <b id="orderRejectedCount">0</b></button>
+ <button class="status-tab active" data-csp-event="click" data-csp-action="{&quot;name&quot;:&quot;filterOrders&quot;,&quot;args&quot;:[&quot;Pending&quot;,&quot;$this&quot;]}">Pending <b id="orderPendingCount">0</b></button>
+ <button class="status-tab" data-csp-event="click" data-csp-action="{&quot;name&quot;:&quot;filterOrders&quot;,&quot;args&quot;:[&quot;Processing&quot;,&quot;$this&quot;]}">Processing <b id="orderProcessingCount">0</b></button>
+ <button class="status-tab" data-csp-event="click" data-csp-action="{&quot;name&quot;:&quot;filterOrders&quot;,&quot;args&quot;:[&quot;Completed&quot;,&quot;$this&quot;]}">Completed <b id="orderCompletedCount">0</b></button>
+ <button class="status-tab" data-csp-event="click" data-csp-action="{&quot;name&quot;:&quot;filterOrders&quot;,&quot;args&quot;:[&quot;Rejected&quot;,&quot;$this&quot;]}">Rejected <b id="orderRejectedCount">0</b></button>
 </div>
 <div id="orders">Loading...</div>
 </section>
