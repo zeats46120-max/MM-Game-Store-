@@ -68,7 +68,7 @@ async function reviewWithdrawal(pool,{withdrawalId,status,rejectionReason="",rev
       await client.query(
         `INSERT INTO wallet_transactions(customer_id,transaction_type,amount,reference_id,description)
          VALUES($1,'WITHDRAWAL_REFUND',$2::bigint,$3,$4)`,
-        [withdrawal.customer_id,String(withdrawal.held_amount),"WITHDRAWAL_REFUND:"+withdrawal.id,"Full refund for rejected withdrawal #"+withdrawal.id]
+        [withdrawal.customer_id,String(withdrawal.total_debit),"WITHDRAWAL_REFUND:"+withdrawal.id,"Full refund for rejected withdrawal #"+withdrawal.id]
       );
     }
     const updated=await client.query(
