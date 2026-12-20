@@ -1606,7 +1606,7 @@ async function connectOwnerControlCenter(options={}){
   $('ownerOverviewPending').textContent=String(pending)+' Pending';
   $('ownerOverviewHistory').textContent=String(approvalData.total)+' Records';
   if(requests.length){
-   queue.innerHTML=requests.map(item=>'<div class="item csp-inline-8q454e"><strong>'+esc(item.action||'Owner Request')+'</strong><p class="csp-inline-1ly0f0n">'+esc(item.scope||'')+'</p><small>'+esc(item.status||'unknown')+' · '+esc(item.createdAt||'')+'</small></div>').join('');
+   queue.innerHTML=requests.map(item=>'<div class="item csp-inline-8q454e"><strong>'+esc(item.action||'Owner Request')+'</strong><p class="csp-inline-1ly0f0n">'+esc(item.scope||'')+'</p><small>'+esc(item.status||'unknown')+' · '+esc(item.createdAt||'')+'</small>'+(item.status==='pending'?'<p><a class="owner-connect-button" href="http://127.0.0.1:41738/#'+esc(encodeURIComponent(item.id))+'" target="_blank" rel="noopener noreferrer">Review this request in Secure Inbox →</a></p>':'')+'</div>').join('');
   }else queue.textContent='Approval Request မရှိသေးပါ။';
   const cp=checkpointData.checkpoint;
   const rec=recoveryData.recoveryRecord;
