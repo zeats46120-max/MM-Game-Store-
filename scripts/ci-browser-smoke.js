@@ -247,6 +247,7 @@ async function waitForServer() {
       });
     });
     await page.locator('#walletWithdrawForm [name="amount"]').fill("10000");
+    await page.locator('#walletWithdrawForm [name="payment_method"]').selectOption("WavePay");
     await page.locator('#walletWithdrawForm [name="phone_number"]').fill("09123456789");
     await page.locator('#walletWithdrawForm [name="account_name"]').fill("CI Synthetic Account");
     page.once("dialog", dialog => dialog.accept());
@@ -256,9 +257,10 @@ async function waitForServer() {
     assert.match(withdrawalUiRequest?.headers?.["x-csrf-token"] || "", /^[a-f0-9]{64}$/i);
     const withdrawalBody = new URLSearchParams(withdrawalUiRequest?.body || "");
     assert.equal(withdrawalBody.get("amount"), "10000");
+    assert.equal(withdrawalBody.get("payment_method"), "WavePay");
     assert.equal(withdrawalBody.get("phone_number"), "09123456789");
     assert.equal(withdrawalBody.get("account_name"), "CI Synthetic Account");
-    check("customer withdrawal form confirms and submits amount, contact details and CSRF; API response is rendered");
+    check("customer withdrawal form selects WavePay and submits payout method, amount, contact details and CSRF; API response is rendered");
 
 
     await page.locator('#bottomNavigation [data-page="account"]').click();
