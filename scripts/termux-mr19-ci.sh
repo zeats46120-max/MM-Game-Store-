@@ -53,6 +53,11 @@ runuser -u "$PG_OS_USER" -- pg_ctl -D "$PGDATA" \
   -o "-h 127.0.0.1 -p $PGPORT -k $TMP -c shared_buffers=64MB -c max_connections=20" \
   -l "$TMP/postgres.log" -w start
 createdb --host=127.0.0.1 --port="$PGPORT" --username="$DB_USER" customer_order_privacy_test
+createdb --host=127.0.0.1 --port="$PGPORT" --username="$DB_USER" customer_order_bootstrap_test
+
+export FRESH_BOOTSTRAP_DATABASE_URL="postgresql://${DB_USER}@127.0.0.1:${PGPORT}/customer_order_bootstrap_test"
+echo "=== VERIFY FRESH DATABASE BOOTSTRAP (NO PRE-CREATED TABLES) ==="
+node scripts/ci-fresh-db-bootstrap.js
 
 export TEST_DATABASE_URL="postgresql://${DB_USER}@127.0.0.1:${PGPORT}/customer_order_privacy_test"
 ACTUAL_DB="$(psql "$TEST_DATABASE_URL" -XAtc 'SELECT current_database()')"

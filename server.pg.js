@@ -3153,6 +3153,55 @@ app.get("/admin",(q,s)=>{
 async function start(){
   await pool.query("SELECT 1");
 
+  // Create the four core tables before dependent feature tables. These definitions
+  // are for genuinely fresh databases; existing tables and their data are untouched.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS customers (
+      id SERIAL PRIMARY KEY,
+      username TEXT NOT NULL UNIQUE,
+      email TEXT NOT NULL UNIQUE,
+      password_hash TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      referral_code TEXT UNIQUE,
+      referred_by_customer_id INTEGER REFERENCES customers(id)
+    )
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS games (
+      id SERIAL PRIMARY KEY,
+      name TEXT NOT NULL,
+      active INTEGER NOT NULL DEFAULT 1
+    )
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS packages (
+      id SERIAL PRIMARY KEY,
+      game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      price NUMERIC(14,2) NOT NULL DEFAULT 0,
+      active INTEGER NOT NULL DEFAULT 1
+    )
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS orders (
+      id SERIAL PRIMARY KEY,
+      game_name TEXT NOT NULL,
+      package_name TEXT NOT NULL,
+      price NUMERIC(14,2) NOT NULL,
+      player_id TEXT,
+      server_id TEXT,
+      contact TEXT NOT NULL DEFAULT '',
+      payment TEXT,
+      proof_file TEXT,
+      customer_id INTEGER REFERENCES customers(id) ON DELETE SET NULL,
+      status TEXT NOT NULL DEFAULT 'Pending',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+
   await pool.query(`
     CREATE TABLE IF NOT EXISTS customer_daily_visits (
       id BIGSERIAL PRIMARY KEY,
