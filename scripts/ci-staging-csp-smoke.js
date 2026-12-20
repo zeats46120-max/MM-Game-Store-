@@ -59,6 +59,48 @@ async function inspectPage(page, path, width) {
     await inspectPage(page, "/admin.html", 1280);
     await inspectPage(page, "/admin.html", 360);
 
+    // Read-only authenticated-boundary checks against live staging.
+    // Registration POSTs are deliberately sent without a CSRF token and must
+    // be rejected before the customer creation handler can run.
+    const securityChecks = await page.evaluate(async () => {
+      const csrfResponse = await fetch("/api/csrf-token", { credentials: "same-origin" });
+      const csrfBody = await csrfResponse.json();
+      const meResponse = await fetch("/api/customer/me", { credentials: "same-origin" });
+      const meBody = await meResponse.json();
+      const registerResponse = await fetch("/api/customer/register", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: "blocked_audit_probe",
+          email: "blocked-audit-probe@example.invalid",
+          password: "not-a-real-account-password"
+        })
+      });
+      const registerBody = await registerResponse.json().catch(() => ({}));
+      const walletResponse = await fetch("/api/customer/wallet", { credentials: "same-origin" });
+      return {
+        csrfStatus: csrfResponse.status,
+        csrfTokenPresent: typeof csrfBody.csrfToken === "string" && csrfBody.csrfToken.length >= 32,
+        meStatus: meResponse.status,
+        loggedIn: meBody.loggedIn,
+        registerWithoutCsrfStatus: registerResponse.status,
+        registerError: registerBody.error || "",
+        walletStatus: walletResponse.status
+      };
+    });
+    assert.equal(securityChecks.csrfStatus, 200, "Staging CSRF token endpoint must respond");
+    assert.equal(securityChecks.csrfTokenPresent, true, "Staging must issue a session CSRF token");
+    assert.equal(securityChecks.meStatus, 200, "Unauthenticated customer session check must respond");
+    assert.equal(securityChecks.loggedIn, false, "Staging browser context must remain unauthenticated");
+    assert.equal(securityChecks.registerWithoutCsrfStatus, 403,
+      "Registration without CSRF must be rejected before creating any account");
+    assert.match(securityChecks.registerError, /security token/i);
+    assert.ok([401, 404].includes(securityChecks.walletStatus),
+      "Unauthenticated wallet endpoint must not disclose protected data");
+    console.log("STAGING AUTH BOUNDARY PASS: " + JSON.stringify(securityChecks));
+    console.log("STAGING AUTH ACCOUNT CREATION SKIPPED: no persistent staging test account was created");
+
     if (violations.length || cspConsole.length) {
       console.error("STAGING CSP VIOLATIONS:", JSON.stringify(violations, null, 2));
       console.error("STAGING CSP CONSOLE:", JSON.stringify(cspConsole, null, 2));
