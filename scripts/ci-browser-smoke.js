@@ -863,9 +863,16 @@ async function waitForServer() {
         // The synthetic pending rows remain unchanged in the disposable DB.
         const adminReviewRequests = [];
         const adminReviewDialogs = [];
+        let adminReviewDialogMode = "accept";
         const adminWalletDialogHandler = async dialog => {
-          adminReviewDialogs.push(dialog.message());
-          await dialog.accept();
+          adminReviewDialogs.push({ type: dialog.type(), message: dialog.message() });
+          if (dialog.type() === "prompt" && adminReviewDialogMode === "accept") {
+            await dialog.accept("CI-only synthetic rejection reason");
+          } else if (adminReviewDialogMode === "dismiss") {
+            await dialog.dismiss();
+          } else {
+            await dialog.accept();
+          }
         };
         page.on("dialog", adminWalletDialogHandler);
         await page.route("**/api/admin/wallet/deposits/910001", async route => {
@@ -904,6 +911,48 @@ async function waitForServer() {
         assert.ok(adminReviewDialogs.some(x => x.includes("လုပ်ပြီးပါပြီ")),
           "Admin review must render its success alert");
         check("admin deposit and withdrawal Completed controls submit CSRF-protected PATCH requests and confirm success without mutating test rows");
+
+        // Rejected actions are tested with intercepted PATCH responses only.
+        // Dismiss each prompt/confirmation first to prove cancellation is inert.
+        adminReviewDialogMode = "dismiss";
+        const requestsBeforeCancelledDeposit = adminReviewRequests.length;
+        await page.locator("#walletDeposits .item").getByRole("button", { name: /Rejected/ }).click();
+        assert.equal(adminReviewRequests.length, requestsBeforeCancelledDeposit,
+          "Cancelling deposit rejection must not send a PATCH request");
+
+        adminReviewDialogMode = "accept";
+        await page.locator("#walletDeposits .item").getByRole("button", { name: /Rejected/ }).click();
+        const requestsBeforeCancelledWithdrawal = adminReviewRequests.length;
+
+        adminReviewDialogMode = "dismiss";
+        await page.locator("#adminWalletWithdrawals .item").getByRole("button", { name: /Rejected/ }).click();
+        assert.equal(adminReviewRequests.length, requestsBeforeCancelledWithdrawal,
+          "Cancelling withdrawal rejection prompt must not send a PATCH request");
+
+        adminReviewDialogMode = "accept";
+        await page.locator("#adminWalletWithdrawals .item").getByRole("button", { name: /Rejected/ }).click();
+
+        const rejectedRequests = adminReviewRequests.slice(2);
+        assert.deepEqual(rejectedRequests.map(x => x.endpoint).sort(), ["deposit", "withdrawal"]);
+        const rejectedDeposit = rejectedRequests.find(x => x.endpoint === "deposit");
+        const rejectedWithdrawal = rejectedRequests.find(x => x.endpoint === "withdrawal");
+        assert.equal(JSON.parse(rejectedDeposit.body).status, "Rejected");
+        assert.equal(JSON.parse(rejectedWithdrawal.body).status, "Rejected");
+        assert.equal(JSON.parse(rejectedWithdrawal.body).rejection_reason, "CI-only synthetic rejection reason");
+        for (const request of rejectedRequests) {
+          assert.equal(request.method, "PATCH");
+          assert.match(request.headers["x-csrf-token"] || "", /^[a-f0-9]{64}$/i,
+            request.endpoint + " rejection must include CSRF");
+        }
+        assert.ok(adminReviewDialogs.some(x => x.type === "confirm" && x.message.includes("Deposit #910001")),
+          "Deposit rejection must ask for confirmation");
+        assert.ok(adminReviewDialogs.some(x => x.type === "prompt" && x.message.includes("Reject လုပ်ရသည့်အကြောင်းရင်း")),
+          "Withdrawal rejection must ask for a reason");
+        assert.ok(adminReviewDialogs.some(x => x.type === "confirm" && x.message.includes("Withdrawal #920001")),
+          "Withdrawal rejection must ask for confirmation");
+        assert.ok(adminReviewDialogs.some(x => x.type === "alert" && x.message.includes("Rejected")),
+          "Rejected review must render a success alert");
+        check("admin deposit/withdrawal Rejected controls require confirmation, collect withdrawal reason, submit CSRF-protected PATCH requests, and send no request when cancelled; responses intercepted without mutating test rows");
         page.off("dialog", adminWalletDialogHandler);
       }
       if (name === "supplier-cost-changes") {
