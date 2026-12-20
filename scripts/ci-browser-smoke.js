@@ -196,6 +196,69 @@ async function waitForServer() {
     assert.equal(await page.locator('#walletDepositForm [name="amount"]').inputValue(), "10000");
     check("customer wallet navigation, deposit/withdraw form rules and 5% fee preview");
 
+    // Exercise the customer deposit/withdrawal submit handlers with intercepted
+    // responses. These browser checks verify request payloads and CSRF wiring
+    // without creating real wallet requests or changing even the disposable DB.
+    let depositUiRequest = null;
+    await page.route("**/api/customer/wallet/deposits", async route => {
+      const request = route.request();
+      depositUiRequest = {
+        method: request.method(),
+        headers: await request.allHeaders(),
+        body: request.postData() || ""
+      };
+      await route.fulfill({
+        status: 201,
+        contentType: "application/json",
+        body: JSON.stringify({ depositId: 987001 })
+      });
+    });
+    await page.locator('#walletDepositForm [name="amount"]').fill("10000");
+    await page.locator('#walletDepositForm [name="payment"][value="KBZPay"]').check();
+    await page.locator('#walletDepositForm [name="proof"]').setInputFiles({
+      name: "ci-proof.png",
+      mimeType: "image/png",
+      buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/WioAAAAASUVORK5CYII=", "base64")
+    });
+    await page.locator('#walletDepositForm button[type="submit"]').click();
+    await page.waitForFunction(() => document.querySelector("#walletMessage")?.textContent.includes("Deposit #987001"));
+    assert.equal(depositUiRequest?.method, "POST");
+    assert.match(depositUiRequest?.headers?.["x-csrf-token"] || "", /^[a-f0-9]{64}$/i);
+    assert.match(depositUiRequest?.headers?.["content-type"] || "", /^multipart\/form-data;/i);
+    assert.match(depositUiRequest?.body || "", /name="amount"\r\n\r\n10000/);
+    assert.match(depositUiRequest?.body || "", /name="payment"\r\n\r\nKBZPay/);
+    assert.match(depositUiRequest?.body || "", /filename="ci-proof\.png"/);
+    check("customer deposit form submits amount, payment method and proof with CSRF; API response is rendered");
+
+    let withdrawalUiRequest = null;
+    await page.route("**/api/customer/wallet/withdrawals", async route => {
+      const request = route.request();
+      withdrawalUiRequest = {
+        method: request.method(),
+        headers: await request.allHeaders(),
+        body: request.postData() || ""
+      };
+      await route.fulfill({
+        status: 201,
+        contentType: "application/json",
+        body: JSON.stringify({ withdrawalId: 987002 })
+      });
+    });
+    await page.locator('#walletWithdrawForm [name="amount"]').fill("10000");
+    await page.locator('#walletWithdrawForm [name="phone_number"]').fill("09123456789");
+    await page.locator('#walletWithdrawForm [name="account_name"]').fill("CI Synthetic Account");
+    page.once("dialog", dialog => dialog.accept());
+    await page.locator('#walletWithdrawForm button[type="submit"]').click();
+    await page.waitForFunction(() => document.querySelector("#withdrawalMessage")?.textContent.includes("Withdrawal #987002"));
+    assert.equal(withdrawalUiRequest?.method, "POST");
+    assert.match(withdrawalUiRequest?.headers?.["x-csrf-token"] || "", /^[a-f0-9]{64}$/i);
+    const withdrawalBody = new URLSearchParams(withdrawalUiRequest?.body || "");
+    assert.equal(withdrawalBody.get("amount"), "10000");
+    assert.equal(withdrawalBody.get("phone_number"), "09123456789");
+    assert.equal(withdrawalBody.get("account_name"), "CI Synthetic Account");
+    check("customer withdrawal form confirms and submits amount, contact details and CSRF; API response is rendered");
+
+
     await page.locator('#bottomNavigation [data-page="account"]').click();
     await page.locator("#accountSection").waitFor({ state: "visible" });
     await page.locator("#myOrders").waitFor({ state: "visible" });
