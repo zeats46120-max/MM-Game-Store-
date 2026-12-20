@@ -487,11 +487,13 @@ async function waitForServer() {
 
         // Exercise the confirmation dialog but cancel it. This verifies the
         // safety gate without sending any supplier status mutation.
-        const confirmPromise = page.waitForEvent("dialog");
+        let supplierConfirmType = null;
+        page.once("dialog", async (dialog) => {
+          supplierConfirmType = dialog.type();
+          await dialog.dismiss();
+        });
         await page.locator("#supplierDetail button.supplier-toggle").click();
-        const confirmDialog = await confirmPromise;
-        assert.equal(confirmDialog.type(), "confirm");
-        await confirmDialog.dismiss();
+        assert.equal(supplierConfirmType, "confirm");
         assert.deepEqual(supplierMutationRequests, [], "Cancelling supplier status confirmation must not send a mutation");
         check("supplier enable/disable confirmation can be cancelled without sending a mutation");
 
