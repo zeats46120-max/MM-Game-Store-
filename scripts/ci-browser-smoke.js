@@ -858,7 +858,55 @@ async function waitForServer() {
         }, email, { timeout: 10000 });
         assert.match(await page.locator("#walletHistoryList").innerText(), /Purchase/);
         check("admin wallet history filters synthetic purchase transactions by type and customer email");
-        check("admin deposit and withdrawal review queues render synthetic pending records and safe review controls");
+
+        // Exercise the real admin review buttons while intercepting PATCH requests.
+        // The synthetic pending rows remain unchanged in the disposable DB.
+        const adminReviewRequests = [];
+        const adminReviewDialogs = [];
+        await page.evaluate(() => { window.__mmgsAdminReviewDialogs = []; });
+        page.on("dialog", async dialog => {
+          adminReviewDialogs.push(dialog.message());
+          await page.evaluate(message => window.__mmgsAdminReviewDialogs.push(message), dialog.message()).catch(() => {});
+          await dialog.accept();
+        });
+        await page.route("**/api/admin/wallet/deposits/910001", async route => {
+          if (route.request().method() !== "PATCH") return route.continue();
+          adminReviewRequests.push({
+            endpoint: "deposit",
+            method: route.request().method(),
+            headers: await route.request().allHeaders(),
+            body: route.request().postData() || ""
+          });
+          await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true }) });
+        });
+        await page.route("**/api/admin/wallet/withdrawals/920001", async route => {
+          if (route.request().method() !== "PATCH") return route.continue();
+          adminReviewRequests.push({
+            endpoint: "withdrawal",
+            method: route.request().method(),
+            headers: await route.request().allHeaders(),
+            body: route.request().postData() || ""
+          });
+          await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true }) });
+        });
+        await page.locator("#walletDeposits .item").getByRole("button", { name: /Completed/ }).click();
+        await page.waitForFunction(() => window.__mmgsAdminReviewDialogs?.some(x => x.includes("Deposit #910001")));
+        await page.locator("#adminWalletWithdrawals .item").getByRole("button", { name: /Completed/ }).click();
+        await page.waitForFunction(() => window.__mmgsAdminReviewDialogs?.some(x => x.includes("Withdrawal #920001")));
+        assert.deepEqual(adminReviewRequests.map(x => x.endpoint).sort(), ["deposit", "withdrawal"]);
+        for (const request of adminReviewRequests) {
+          assert.equal(request.method, "PATCH");
+          assert.match(request.headers["x-csrf-token"] || "", /^[a-f0-9]{64}$/i,
+            request.endpoint + " review must include CSRF");
+          assert.equal(JSON.parse(request.body).status, "Completed");
+        }
+        assert.ok(adminReviewDialogs.some(x => x.includes("Deposit #910001")),
+          "Deposit review must ask for confirmation");
+        assert.ok(adminReviewDialogs.some(x => x.includes("Withdrawal #920001")),
+          "Withdrawal review must ask for confirmation");
+        assert.ok(adminReviewDialogs.some(x => x.includes("လုပ်ပြီးပါပြီ")),
+          "Admin review must render its success alert");
+        check("admin deposit and withdrawal Completed controls submit CSRF-protected PATCH requests and confirm success without mutating test rows");
       }
       if (name === "supplier-cost-changes") {
         await page.waitForFunction(() => {
