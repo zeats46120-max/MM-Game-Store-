@@ -106,6 +106,8 @@ test("customer order history is private and omits payment and proof storage fiel
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       )
     `);
+    // Match the legacy orders schema used by the application in this disposable test database.
+    await pool.query("ALTER TABLE orders ADD COLUMN IF NOT EXISTS contact TEXT NOT NULL DEFAULT ''");
 
     const port = await freePort();
     const baseUrl = `http://127.0.0.1:${port}`;

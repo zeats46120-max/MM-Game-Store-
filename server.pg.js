@@ -1087,9 +1087,9 @@ app.post("/api/orders",customer,async(q,s)=>{
 
     const order=await client.query(
       `INSERT INTO orders
-       (game_name,package_name,price,player_id,server_id,payment,
+       (game_name,package_name,price,player_id,server_id,contact,payment,
         proof_file,customer_id,status,created_at)
-       VALUES($1,$2,$3,$4,$5,'Wallet',NULL,$6,'Pending',NOW())
+       VALUES($1,$2,$3,$4,$5,'','Wallet',NULL,$6,'Pending',NOW())
        RETURNING id`,
       [
         g.rows[0].name,
