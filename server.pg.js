@@ -1439,7 +1439,7 @@ app.patch("/api/admin/orders/:id",admin,async(q,s)=>{
     inTransaction=true;
 
     const found=await client.query(
-      "SELECT id,customer_id,price,status FROM orders WHERE id=$1 FOR UPDATE",
+      "SELECT id,customer_id,price,status,payment FROM orders WHERE id=$1 FOR UPDATE",
       [orderId]
     );
 
@@ -1501,31 +1501,36 @@ app.patch("/api/admin/orders/:id",admin,async(q,s)=>{
         });
       }
 
-      const refundAmount=Number(order.price);
-      if(!order.customer_id || !Number.isSafeInteger(refundAmount) || refundAmount<=0){
-        throw new Error("Invalid order refund data");
+      // Only Wallet-paid orders may receive an in-app wallet refund.
+      // KBZPay/WavePay were external payments in the legacy checkout and
+      // require a separately verified, manual external refund by the owner.
+      if(order.payment==="Wallet"){
+        const refundAmount=Number(order.price);
+        if(!order.customer_id || !Number.isSafeInteger(refundAmount) || refundAmount<=0){
+          throw new Error("Invalid wallet order refund data");
+        }
+
+        const refund=await client.query(
+          "UPDATE wallets SET balance=balance+$1,updated_at=NOW() WHERE customer_id=$2 RETURNING balance",
+          [refundAmount,order.customer_id]
+        );
+
+        if(!refund.rowCount){
+          throw new Error("Wallet not found for order refund");
+        }
+
+        await client.query(
+          `INSERT INTO wallet_transactions
+           (customer_id,transaction_type,amount,reference_id,description)
+           VALUES($1,'REFUND',$2,$3,$4)`,
+          [
+            order.customer_id,
+            refundAmount,
+            "ORDER_REFUND:"+order.id,
+            "Refund for rejected game order #"+order.id
+          ]
+        );
       }
-
-      const refund=await client.query(
-        "UPDATE wallets SET balance=balance+$1,updated_at=NOW() WHERE customer_id=$2 RETURNING balance",
-        [refundAmount,order.customer_id]
-      );
-
-      if(!refund.rowCount){
-        throw new Error("Wallet not found for order refund");
-      }
-
-      await client.query(
-        `INSERT INTO wallet_transactions
-         (customer_id,transaction_type,amount,reference_id,description)
-         VALUES($1,'REFUND',$2,$3,$4)`,
-        [
-          order.customer_id,
-          refundAmount,
-          "ORDER_REFUND:"+order.id,
-          "Refund for rejected game order #"+order.id
-        ]
-      );
     }
 
     await client.query(
@@ -1536,7 +1541,11 @@ app.patch("/api/admin/orders/:id",admin,async(q,s)=>{
     await client.query("COMMIT");
     inTransaction=false;
 
-    s.json({ok:true,refunded:status==="Rejected"});
+    s.json({
+      ok:true,
+      refunded:status==="Rejected"&&order.payment==="Wallet",
+      refund_mode:status!=="Rejected"?"none":order.payment==="Wallet"?"wallet":"manual_external"
+    });
   }catch(e){
     if(client&&inTransaction){
       try{await client.query("ROLLBACK");}catch(_){}

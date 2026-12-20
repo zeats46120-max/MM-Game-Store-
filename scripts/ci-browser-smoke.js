@@ -785,6 +785,34 @@ async function waitForServer() {
         assert.equal(refundState.rows[0].refund_count, 1);
         assert.equal(Number(refundState.rows[0].refund_total), 1000);
 
+        // Legacy KBZPay/WavePay orders are external payments: rejecting one
+        // must never mint an in-app wallet credit. The owner handles any
+        // legitimate external refund manually after verifying receipt.
+        const externalOrderId = await makeSyntheticOrder("external-kpay", "Failed");
+        await db.query("UPDATE orders SET payment='KBZPay' WHERE id=$1", [externalOrderId]);
+        const externalRejection = await requestOrderStatus(externalOrderId, "Rejected");
+        assert.equal(externalRejection.status, 200);
+        assert.equal(externalRejection.body.refunded, false);
+        assert.equal(externalRejection.body.refund_mode, "manual_external");
+        const externalRefundState = await db.query(
+          `SELECT o.status AS order_status, w.balance,
+                  COUNT(wt.id)::int AS refund_count,
+                  COALESCE(SUM(wt.amount),0)::bigint AS refund_total
+           FROM orders o JOIN wallets w ON w.customer_id=o.customer_id
+           LEFT JOIN wallet_transactions wt
+             ON wt.customer_id=o.customer_id AND wt.reference_id='ORDER_REFUND:'||o.id
+             AND wt.transaction_type='REFUND'
+           WHERE o.id=$1 GROUP BY o.id,o.status,w.balance`,
+          [externalOrderId]
+        );
+        assert.equal(externalRefundState.rowCount, 1);
+        assert.equal(externalRefundState.rows[0].order_status, "Rejected");
+        assert.equal(Number(externalRefundState.rows[0].balance), 49000,
+          "Rejecting an external-payment order must not credit the in-app wallet");
+        assert.equal(externalRefundState.rows[0].refund_count, 0);
+        assert.equal(Number(externalRefundState.rows[0].refund_total), 0);
+        check("legacy KBZPay/WavePay order rejection does not create an in-app wallet refund");
+
         // Synthetic supplier-attempt reconciliation checks (disposable CI database only).
         const getAttemptId = async orderId => (await db.query(
           "SELECT id FROM supplier_orders WHERE order_id=$1 ORDER BY id DESC LIMIT 1", [orderId]
