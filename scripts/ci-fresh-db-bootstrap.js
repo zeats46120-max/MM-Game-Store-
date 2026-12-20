@@ -86,6 +86,57 @@ async function freePort() {
       const actual = new Set(result.rows.map(row => row.column_name));
       for (const column of columns) assert.ok(actual.has(column), table + "." + column + " must exist");
     }
+    // Restart against the same populated disposable database to verify repeatable startup DDL.
+    child.kill("SIGTERM");
+    await Promise.race([
+      new Promise(resolve => child.once("exit", resolve)),
+      new Promise(resolve => setTimeout(resolve, 3000))
+    ]);
+    if (child.exitCode === null) child.kill("SIGKILL");
+    child = null;
+
+    child = spawn(process.execPath, ["server.pg.js"], {
+      cwd: path.resolve(__dirname, ".."),
+      env: {
+        ...process.env,
+        DATABASE_URL: databaseUrl,
+        PORT: String(port),
+        NODE_ENV: "test",
+        SESSION_SECRET: "ci-only-fresh-bootstrap-session-secret",
+        ADMIN_PASSWORD_HASH: ""
+      },
+      stdio: ["ignore", "pipe", "pipe"]
+    });
+    child.stdout.setEncoding("utf8").on("data", chunk => output += chunk);
+    child.stderr.setEncoding("utf8").on("data", chunk => output += chunk);
+    let restarted = false;
+    const restartDeadline = Date.now() + 30000;
+    while (Date.now() < restartDeadline) {
+      if (child.exitCode !== null) throw new Error("Second startup exited early");
+      try {
+        const response = await fetch(base + "/health", { signal: AbortSignal.timeout(1000) });
+        if (response.status === 200 && (await response.json()).ok === true) {
+          restarted = true;
+          break;
+        }
+      } catch {}
+      await new Promise(resolve => setTimeout(resolve, 200));
+    }
+    assert.ok(restarted, "Application must restart against its existing schema. Output: " + output);
+    const afterRestart = await pool.query(
+      "SELECT COUNT(*)::int AS count FROM information_schema.tables WHERE table_schema='public'"
+    );
+    assert.equal(afterRestart.rows[0].count, before.rows[0].count,
+      "Second startup must not add or remove public tables");
+    const seeded = await pool.query(
+      "SELECT (SELECT COUNT(*)::int FROM supplier_providers) AS providers, " +
+      "(SELECT COUNT(*)::int FROM wallet_payment_settings) AS payment_methods"
+    );
+    assert.equal(seeded.rows[0].providers, 3, "Supplier provider seed rows must not duplicate");
+    assert.equal(seeded.rows[0].payment_methods, 2, "Wallet payment settings must not duplicate");
+    const catalogAfterRestart = await fetch(base + "/api/catalog");
+    assert.equal(catalogAfterRestart.status, 200);
+    assert.deepEqual(await catalogAfterRestart.json(), { games: [], packages: [] });
     process.stdout.write("FRESH DATABASE BOOTSTRAP: PASS (empty database -> app ready, core schema + catalog API)\n");
   } catch (error) {
     process.stderr.write(output);
