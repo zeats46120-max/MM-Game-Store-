@@ -3243,7 +3243,7 @@ async function start(){
     ADD COLUMN IF NOT EXISTS price_usd NUMERIC(18,6)
   `);
   await pool.query(`
-    DO $$
+    DO $migration$$
     BEGIN
       IF EXISTS (
         SELECT 1 FROM information_schema.columns
@@ -3628,7 +3628,7 @@ async function start(){
          AND NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='wallet_withdrawals' AND column_name='account_number') THEN
         ALTER TABLE wallet_withdrawals RENAME COLUMN phone_number TO account_number;
       END IF;
-    END $;
+    END $migration$;
   `);
   await pool.query(`
     ALTER TABLE wallet_withdrawals
