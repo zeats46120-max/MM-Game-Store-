@@ -3243,7 +3243,7 @@ async function start(){
     ADD COLUMN IF NOT EXISTS price_usd NUMERIC(18,6)
   `);
   await pool.query(`
-    DO $migration$$
+    DO $
     BEGIN
       IF EXISTS (
         SELECT 1 FROM information_schema.columns
@@ -3614,7 +3614,7 @@ async function start(){
   `);
   // Upgrade the older wallet schema in place without deleting financial rows.
   await pool.query(`
-    DO $
+    DO $migration$
     BEGIN
       IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='wallet_withdrawals' AND column_name='amount')
          AND NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='wallet_withdrawals' AND column_name='payout_amount') THEN
