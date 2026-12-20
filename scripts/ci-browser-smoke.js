@@ -863,10 +863,11 @@ async function waitForServer() {
         // The synthetic pending rows remain unchanged in the disposable DB.
         const adminReviewRequests = [];
         const adminReviewDialogs = [];
-        page.on("dialog", async dialog => {
+        const adminWalletDialogHandler = async dialog => {
           adminReviewDialogs.push(dialog.message());
           await dialog.accept();
-        });
+        };
+        page.on("dialog", adminWalletDialogHandler);
         await page.route("**/api/admin/wallet/deposits/910001", async route => {
           if (route.request().method() !== "PATCH") return route.continue();
           adminReviewRequests.push({
@@ -903,6 +904,7 @@ async function waitForServer() {
         assert.ok(adminReviewDialogs.some(x => x.includes("လုပ်ပြီးပါပြီ")),
           "Admin review must render its success alert");
         check("admin deposit and withdrawal Completed controls submit CSRF-protected PATCH requests and confirm success without mutating test rows");
+        page.off("dialog", adminWalletDialogHandler);
       }
       if (name === "supplier-cost-changes") {
         await page.waitForFunction(() => {
