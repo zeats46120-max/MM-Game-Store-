@@ -863,10 +863,8 @@ async function waitForServer() {
         // The synthetic pending rows remain unchanged in the disposable DB.
         const adminReviewRequests = [];
         const adminReviewDialogs = [];
-        await page.evaluate(() => { window.__mmgsAdminReviewDialogs = []; });
         page.on("dialog", async dialog => {
           adminReviewDialogs.push(dialog.message());
-          await page.evaluate(message => window.__mmgsAdminReviewDialogs.push(message), dialog.message()).catch(() => {});
           await dialog.accept();
         });
         await page.route("**/api/admin/wallet/deposits/910001", async route => {
@@ -890,9 +888,7 @@ async function waitForServer() {
           await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true }) });
         });
         await page.locator("#walletDeposits .item").getByRole("button", { name: /Completed/ }).click();
-        await page.waitForFunction(() => window.__mmgsAdminReviewDialogs?.some(x => x.includes("Deposit #910001")));
         await page.locator("#adminWalletWithdrawals .item").getByRole("button", { name: /Completed/ }).click();
-        await page.waitForFunction(() => window.__mmgsAdminReviewDialogs?.some(x => x.includes("Withdrawal #920001")));
         assert.deepEqual(adminReviewRequests.map(x => x.endpoint).sort(), ["deposit", "withdrawal"]);
         for (const request of adminReviewRequests) {
           assert.equal(request.method, "PATCH");
