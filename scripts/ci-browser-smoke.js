@@ -705,6 +705,50 @@ async function waitForServer() {
           "A single synthetic rejection must refund the 1,000 MMK order exactly once");
         assert.equal(refundState.rows[0].refund_count, 1);
         assert.equal(Number(refundState.rows[0].refund_total), 1000);
+
+        // Synthetic supplier-attempt reconciliation checks (disposable CI database only).
+        const getAttemptId = async orderId => (await db.query(
+          "SELECT id FROM supplier_orders WHERE order_id=$1 ORDER BY id DESC LIMIT 1", [orderId]
+        )).rows[0].id;
+        const reconcile = async (orderId, attemptId, status, reason) => page.evaluate(async args => {
+          const token = await (await fetch("/api/csrf-token", { credentials:"same-origin" })).json();
+          const response = await fetch("/api/admin/orders/" + args.orderId +
+            "/supplier-attempts/" + args.attemptId + "/reconcile", {
+              method:"POST", credentials:"same-origin",
+              headers:{"content-type":"application/json","x-csrf-token":token.csrfToken},
+              body:JSON.stringify({status:args.status,reason:args.reason})
+            });
+          return {status:response.status,body:await response.json()};
+        }, {orderId,attemptId,status,reason});
+        const unknownFailedOrder = await makeSyntheticOrder("reconcile-failed","Unknown");
+        const unknownFailedAttempt = await getAttemptId(unknownFailedOrder);
+        assert.equal((await reconcile(unknownFailedOrder,unknownFailedAttempt,"Pending","invalid status test")).status,400);
+        assert.equal((await reconcile(unknownFailedOrder,unknownFailedAttempt,"Failed","valid CI failure reason")).status,200);
+        assert.equal((await reconcile(unknownFailedOrder,unknownFailedAttempt,"Failed","duplicate CI failure reason")).status,409);
+        const failedAudit = await db.query(
+          "SELECT COUNT(*)::int AS n FROM supplier_attempt_reconciliations WHERE supplier_order_id=$1",
+          [unknownFailedAttempt]
+        );
+        assert.equal(failedAudit.rows[0].n,1,"Reconciliation audit must be written exactly once");
+
+        const blockedUnknownOrder = await makeSyntheticOrder("reconcile-blocked","Unknown");
+        const blockedUnknownAttempt = await getAttemptId(blockedUnknownOrder);
+        await db.query(
+          "INSERT INTO supplier_orders (order_id,provider_id,idempotency_key,status,attempts,attempt_number) VALUES($1,$2,$3,'Pending',1,2)",
+          [blockedUnknownOrder,providerId,"ci-reconcile-blocker-"+runId]
+        );
+        assert.equal((await reconcile(blockedUnknownOrder,blockedUnknownAttempt,"Completed","blocked completion CI reason")).status,409);
+        const completedUnknownOrder = await makeSyntheticOrder("reconcile-completed","Unknown");
+        const completedUnknownAttempt = await getAttemptId(completedUnknownOrder);
+        assert.equal((await reconcile(completedUnknownOrder,completedUnknownAttempt,"Completed","supplier fulfillment verified by CI")).status,200);
+        const completedState = await db.query(
+          "SELECT o.status AS order_status,so.status AS attempt_status FROM orders o JOIN supplier_orders so ON so.order_id=o.id WHERE so.id=$1",
+          [completedUnknownAttempt]
+        );
+        assert.equal(completedState.rows[0].order_status,"Completed");
+        assert.equal(completedState.rows[0].attempt_status,"Completed");
+        check("supplier-attempt reconciliation validates status, prevents duplicate audit, blocks unresolved siblings, and completes verified attempts");
+
         check("admin order completion/rejection block unresolved supplier attempts and refund a failed attempt exactly once");
 
         check("admin orders page lists the purchased order and filters Pending/Completed correctly");
