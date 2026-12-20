@@ -1,6 +1,8 @@
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let csrfToken='';
+let ownerBridgeRefreshTimer=null;
+let ownerBridgeInFlight=false;
 // Delegated event listeners for CSP-safe static admin markup.
 document.addEventListener('click', event => {
  const el=event.target.closest('[data-admin-action]'); if(!el)return;
@@ -1562,16 +1564,19 @@ async function loadAdminOrders(){
  renderDashboardRecentOrders();
 }
 
-async function connectOwnerControlCenter(){
+async function connectOwnerControlCenter(options={}){
  const button=$('ownerBridgeConnect');
  const status=$('ownerServerStatus');
  const message=$('ownerBridgeMessage');
  const queue=$('ownerApprovalQueue');
  const recovery=$('ownerRecoveryHistory');
- if(!button||!status||!message||!queue||!recovery)return;
+ if(!button||!status||!message||!queue||!recovery||ownerBridgeInFlight)return;
+ ownerBridgeInFlight=true;
  button.disabled=true;
- status.textContent='Connecting…';
- message.textContent='Admin Session နှင့် Local Bridge ကို စစ်ဆေးနေသည်…';
+ if(options.silent!==true){
+  status.textContent='Connecting…';
+  message.textContent='Admin Session နှင့် Local Bridge ကို စစ်ဆေးနေသည်…';
+ }
  try{
   const sessionResponse=await fetch('/api/admin/me',{credentials:'same-origin',cache:'no-store'});
   const session=await sessionResponse.json();
@@ -1592,10 +1597,10 @@ async function connectOwnerControlCenter(){
   if(!connection.connected||connection.readOnly!==true||!Array.isArray(approvalData.requests))throw Error('Local Bridge response ကို အတည်မပြုနိုင်ပါ။');
   const requests=approvalData.requests;
   const pending=requests.filter(item=>item.status==='pending').length;
-  status.textContent='Connected · Read-only';
+  status.textContent='Connected · Auto refresh';
   status.style.color='var(--cyan)';
   $('ownerHeroState').textContent='Connected';
-  $('ownerOverviewConnection').textContent='Connected · Read-only';
+  $('ownerOverviewConnection').textContent='Connected · Auto refresh';
   $('ownerPendingCount').textContent=String(pending);
   $('ownerHistoryCount').textContent=String(approvalData.total);
   $('ownerOverviewPending').textContent=String(pending)+' Pending';
@@ -1606,17 +1611,30 @@ async function connectOwnerControlCenter(){
   const cp=checkpointData.checkpoint;
   const rec=recoveryData.recoveryRecord;
   recovery.innerHTML='<p>Checkpoint v'+esc(cp.version)+' · Sequence '+esc(cp.sequence)+'</p><p>Digest: <code>'+esc(cp.digest)+'</code></p>'+(rec?'<p>နောက်ဆုံး consumed Approval: '+esc(rec.approvalId)+'</p><p>ယခင် Sequence: '+esc(rec.previousCheckpoint.sequence)+' → လက်ရှိ Sequence: '+esc(rec.checkpoint.sequence)+'</p>':'<p>Recovery Record မရှိသေးပါ။ (ပုံမှန်အခြေအနေ)</p>')+(approvalData.truncated?'<p>နောက်ဆုံး Request ၅၀ ခုသာ ပြထားသည်။</p>':'');
-  message.textContent='Owner Server ချိတ်ဆက်မှု အောင်မြင်သည်။ Request များကို ဒီစာမျက်နှာတွင်ဖတ်ရှုပြီး Local Approval Inbox မှသာ Owner Access Code ဖြင့် ဆုံးဖြတ်ပါ။';
+  message.textContent='ချိတ်ဆက်ထားပါသည်။ ဒီစာမျက်နှာကို ဖွင့်ထားချိန် ၃၀ စက္ကန့်တိုင်း အလိုအလျောက် update လုပ်ပြီး ချိတ်ဆက်မှုပြတ်လျှင် ပြန်ချိတ်ပါမည်။ Approve / Reject ကို Secure Local Approval Inbox မှသာ ဆောင်ရွက်ပါ။';
  }catch(error){
   status.textContent='Not Connected';
   status.style.color='var(--gold)';
   $('ownerHeroState').textContent='Not Connected';
   $('ownerOverviewConnection').textContent='Not Connected';
-  message.textContent=error.message||'Owner Server ချိတ်ဆက်မှု မအောင်မြင်ပါ။';
+  message.textContent=(error.message||'Owner Server ချိတ်ဆက်မှု မအောင်မြင်ပါ။')+' · အလိုအလျောက် ပြန်ချိတ်ရန် ကြိုးစားနေပါမည်။';
  }finally{
   button.disabled=false;
+  ownerBridgeInFlight=false;
+  if(!ownerBridgeRefreshTimer){
+   ownerBridgeRefreshTimer=setInterval(()=>{
+    if(currentAdminPage==='owner-control'&&!document.hidden)connectOwnerControlCenter({silent:true});
+   },30000);
+  }
  }
 }
+
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden&&currentAdminPage==='owner-control')connectOwnerControlCenter({silent:true});
+});
+window.addEventListener('online',()=>{
+ if(currentAdminPage==='owner-control')connectOwnerControlCenter({silent:true});
+});
 
 async function loadAdminPageData(name=currentAdminPage){
  try{
@@ -1653,6 +1671,9 @@ async function loadAdminPageData(name=currentAdminPage){
     break;
    case 'reports':
     await loadSalesReport();
+    break;
+   case 'owner-control':
+    await connectOwnerControlCenter({silent:true});
     break;
   }
  }catch(e){
