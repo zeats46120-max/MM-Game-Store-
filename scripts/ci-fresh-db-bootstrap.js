@@ -86,6 +86,10 @@ async function freePort() {
       const actual = new Set(result.rows.map(row => row.column_name));
       for (const column of columns) assert.ok(actual.has(column), table + "." + column + " must exist");
     }
+    const schemaAfterFirstStartup = await pool.query(
+      "SELECT COUNT(*)::int AS count FROM information_schema.tables WHERE table_schema='public'"
+    );
+
     // Restart against the same populated disposable database to verify repeatable startup DDL.
     child.kill("SIGTERM");
     await Promise.race([
@@ -126,7 +130,7 @@ async function freePort() {
     const afterRestart = await pool.query(
       "SELECT COUNT(*)::int AS count FROM information_schema.tables WHERE table_schema='public'"
     );
-    assert.equal(afterRestart.rows[0].count, before.rows[0].count,
+    assert.equal(afterRestart.rows[0].count, schemaAfterFirstStartup.rows[0].count,
       "Second startup must not add or remove public tables");
     const seeded = await pool.query(
       "SELECT (SELECT COUNT(*)::int FROM supplier_providers) AS providers, " +
