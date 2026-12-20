@@ -68,13 +68,13 @@ async function newSession(){
   const adminLogin=await request("/api/admin/login",{method:"POST",cookie:adminSession.cookie,csrf:adminSession.csrf,body:{username:"Amiga",password:adminPassword}});
   assert.equal(adminLogin.response.status,200,"CI admin login should succeed");
   const admin={cookie:cookieFrom(adminLogin.response),csrf:adminLogin.data.csrfToken};
-  const rejectedRequest=await request("/api/customer/wallet/withdrawals",{method:"POST",cookie:customer.cookie,csrf:customer.csrf,body:{amount:"5000",phone_number:"09123456789",account_name:"CI Synthetic Reject"}});
+  const rejectedRequest=await request("/api/customer/wallet/withdrawals",{method:"POST",cookie:customer.cookie,csrf:customer.csrf,body:{amount:"5000",payment_method:"WavePay",phone_number:"09123456789",account_name:"CI Synthetic Reject"}});
   assert.equal(rejectedRequest.response.status,201,"Authenticated withdrawal request should succeed");
   assert.equal(rejectedRequest.data.feeAmount,"250");assert.equal(rejectedRequest.data.heldAmount,"5250");assert.equal(rejectedRequest.data.balance,"14750");
   const rejected=await request("/api/admin/wallet/withdrawals/"+rejectedRequest.data.withdrawalId,{method:"PATCH",cookie:admin.cookie,csrf:admin.csrf,body:{status:"Rejected",rejection_reason:"CI synthetic rejection"}});
   assert.equal(rejected.response.status,200,"Admin should reject pending withdrawal");assert.equal(rejected.data.status,"Rejected");
   const refunded=await pool.query("SELECT balance FROM wallets WHERE customer_id=$1",[customerId]);assert.equal(String(refunded.rows[0].balance),"20000");
-  const completedRequest=await request("/api/customer/wallet/withdrawals",{method:"POST",cookie:customer.cookie,csrf:customer.csrf,body:{amount:"10000",phone_number:"09123456789",account_name:"CI Synthetic Complete"}});
+  const completedRequest=await request("/api/customer/wallet/withdrawals",{method:"POST",cookie:customer.cookie,csrf:customer.csrf,body:{amount:"10000",payment_method:"KBZPay",phone_number:"09123456789",account_name:"CI Synthetic Complete"}});
   assert.equal(completedRequest.response.status,201);assert.equal(completedRequest.data.feeAmount,"500");assert.equal(completedRequest.data.heldAmount,"10500");assert.equal(completedRequest.data.balance,"9500");
   const completed=await request("/api/admin/wallet/withdrawals/"+completedRequest.data.withdrawalId,{method:"PATCH",cookie:admin.cookie,csrf:admin.csrf,body:{status:"Completed"}});
   assert.equal(completed.response.status,200);assert.equal(completed.data.status,"Completed");

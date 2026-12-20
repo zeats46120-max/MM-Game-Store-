@@ -98,6 +98,7 @@ test("withdrawal request and review transactions hold, refund, and finalize bala
         amount BIGINT NOT NULL CHECK(amount > 0),
         fee_amount BIGINT NOT NULL CHECK(fee_amount >= 0),
         held_amount BIGINT NOT NULL CHECK(held_amount = amount + fee_amount),
+        payment_method TEXT CHECK(payment_method IS NULL OR payment_method IN ('KBZPay','WavePay')),
         phone_number TEXT NOT NULL,
         account_name TEXT NOT NULL,
         status TEXT NOT NULL DEFAULT 'Pending' CHECK(status IN ('Pending','Completed','Rejected')),
@@ -124,6 +125,7 @@ test("withdrawal request and review transactions hold, refund, and finalize bala
     const rejectedRequest = await createWithdrawalRequest(pool, {
       customerId: 101,
       amount: "5000",
+      paymentMethod: "WavePay",
       phoneNumber: "09-test",
       accountName: "Synthetic Reject"
     });
@@ -143,6 +145,7 @@ test("withdrawal request and review transactions hold, refund, and finalize bala
     const completedRequest = await createWithdrawalRequest(pool, {
       customerId: 102,
       amount: "10000",
+      paymentMethod: "KBZPay",
       phoneNumber: "09-test",
       accountName: "Synthetic Complete"
     });

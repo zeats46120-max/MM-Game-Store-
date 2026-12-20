@@ -134,7 +134,8 @@
 <form id="walletWithdrawForm">
 <label>ထုတ်ယူမည့်ပမာဏ (MMK)</label><input name="amount" type="number" min="5000" max="1000000" step="1" required placeholder="5,000 မှ 1,000,000 MMK">
 <div id="withdrawFeePreview" class="note" aria-live="polite">Fee 5%: 0 MMK · စုစုပေါင်းထိန်းမည့်ငွေ: 0 MMK</div>
-<label>ငွေလက်ခံမည့် ဖုန်းနံပါတ်</label><input name="phone_number" type="tel" maxlength="30" required placeholder="KBZPay / WavePay ဖုန်းနံပါတ်">
+<label>ငွေလက်ခံမည့် နည်းလမ်း</label><select name="payment_method" required><option value="">နည်းလမ်းရွေးပါ</option><option value="KBZPay">KBZPay</option><option value="WavePay">WavePay</option></select>
+<label>ငွေလက်ခံမည့် ဖုန်းနံပါတ်</label><input name="phone_number" type="tel" maxlength="30" required placeholder="KPay / WavePay ဖုန်းနံပါတ်">
 <label>ငွေလက်ခံအကောင့်အမည်</label><input name="account_name" maxlength="100" required placeholder="အကောင့်ပိုင်ရှင်အမည်">
 <button type="submit">SUBMIT WITHDRAWAL / ငွေထုတ်တင်မည်</button>
 </form>

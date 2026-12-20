@@ -365,7 +365,7 @@ async function loadWallet(){
    return '<div class="order-card record-reveal"><b>'+label+'</b> — '+amount+' MMK<br>'+esc(x.description||'')+'<br><small>'+new Date(x.created_at).toLocaleString()+'</small></div>';
   },'Transaction မရှိသေးပါ။');
   resetRecordPage('walletWithdrawals',w);
-  renderRecordPage('walletWithdrawals',w,item=>'<div class="order-card record-reveal"><b>Withdrawal #'+Number(item.id)+'</b> — '+Number(item.amount).toLocaleString()+' MMK<br>Fee: '+Number(item.fee_amount).toLocaleString()+' MMK · Held: '+Number(item.held_amount).toLocaleString()+' MMK<br>'+esc(item.phone_number)+' · '+esc(item.account_name)+'<br>Status: <b>'+esc(item.status)+'</b>'+(item.rejection_reason?'<br>အကြောင်းရင်း: '+esc(item.rejection_reason):'')+'<br><small>'+new Date(item.created_at).toLocaleString()+'</small></div>','Withdrawal မှတ်တမ်း မရှိသေးပါ။');
+  renderRecordPage('walletWithdrawals',w,item=>'<div class="order-card record-reveal"><b>Withdrawal #'+Number(item.id)+'</b> — '+Number(item.amount).toLocaleString()+' MMK<br>Fee: '+Number(item.fee_amount).toLocaleString()+' MMK · Held: '+Number(item.held_amount).toLocaleString()+' MMK<br>'+esc(item.payment_method||'မသတ်မှတ်ထား')+' · '+esc(item.phone_number)+' · '+esc(item.account_name)+'<br>Status: <b>'+esc(item.status)+'</b>'+(item.rejection_reason?'<br>အကြောင်းရင်း: '+esc(item.rejection_reason):'')+'<br><small>'+new Date(item.created_at).toLocaleString()+'</small></div>','Withdrawal မှတ်တမ်း မရှိသေးပါ။');
  }catch(e){$('walletBalance').textContent='မရရှိနိုင်ပါ';$('walletMessage').textContent=e.message;}
 }
 $('refreshWallet').onclick=loadWallet;

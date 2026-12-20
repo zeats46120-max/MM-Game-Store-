@@ -57,17 +57,24 @@ function mockPool({balance="20000",withdrawal={id:"7",customer_id:4,amount:"1000
 test("withdrawal request atomically holds requested amount plus fee",async()=>{
  const {createWithdrawalRequest}=require("../wallet-finance");
  const pool=mockPool({balance:"20000"});
- const result=await createWithdrawalRequest(pool,{customerId:4,amount:"10000",phoneNumber:"0912345678",accountName:"Test Account"});
+ const result=await createWithdrawalRequest(pool,{customerId:4,amount:"10000",paymentMethod:"KBZPay",phoneNumber:"0912345678",accountName:"Test Account"});
  assert.deepEqual(result,{withdrawalId:7,amount:"10000",feeAmount:"500",heldAmount:"10500",balance:"9500"});
  assert.ok(pool.calls.some(x=>x.q.startsWith("UPDATE wallets SET balance=balance-")&&x.values[0]==="10500"));
  assert.ok(pool.calls.some(x=>x.q.startsWith("INSERT INTO wallet_transactions")&&x.values[1]==="10500"));
  assert.equal(pool.calls.at(-2).q,"COMMIT");
 });
 
+test("invalid withdrawal payout method is rejected before opening a DB connection",async()=>{
+ const {createWithdrawalRequest}=require("../wallet-finance");let connected=false;
+ const pool={connect:async()=>{connected=true;throw new Error("should not connect");}};
+ await assert.rejects(createWithdrawalRequest(pool,{customerId:4,amount:"5000",paymentMethod:"Other",phoneNumber:"0912345678",accountName:"Test"}),e=>e.code==="INVALID_WITHDRAWAL_METHOD");
+ assert.equal(connected,false);
+});
+
 test("insufficient withdrawal balance rolls back before creating a request",async()=>{
  const {createWithdrawalRequest}=require("../wallet-finance");
  const pool=mockPool({balance:"10499"});
- await assert.rejects(createWithdrawalRequest(pool,{customerId:4,amount:"10000",phoneNumber:"0912345678",accountName:"Test"}),e=>e.code==="INSUFFICIENT_BALANCE");
+ await assert.rejects(createWithdrawalRequest(pool,{customerId:4,amount:"10000",paymentMethod:"WavePay",phoneNumber:"0912345678",accountName:"Test"}),e=>e.code==="INSUFFICIENT_BALANCE");
  assert.ok(pool.calls.some(x=>x.q==="ROLLBACK"));
  assert.equal(pool.calls.some(x=>x.q.startsWith("INSERT INTO wallet_withdrawals")),false);
 });

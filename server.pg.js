@@ -846,7 +846,7 @@ app.get("/api/customer/wallet/deposits",customer,async(q,s)=>{
 app.get("/api/customer/wallet/withdrawals",customer,async(q,s)=>{
   try{
     const result=await pool.query(
-      `SELECT id,amount,fee_amount,held_amount,phone_number,account_name,status,rejection_reason,created_at,reviewed_at
+      `SELECT id,amount,fee_amount,held_amount,payment_method,phone_number,account_name,status,rejection_reason,created_at,reviewed_at
        FROM wallet_withdrawals WHERE customer_id=$1 ORDER BY id DESC`,
       [q.session.customerId]
     );
@@ -854,11 +854,11 @@ app.get("/api/customer/wallet/withdrawals",customer,async(q,s)=>{
   }catch(e){console.error("Customer withdrawals load failed:",e);s.status(500).json({error:"Withdrawal history load failed"});}
 });
 app.post("/api/customer/wallet/withdrawals",customer,customerLimiter,async(q,s)=>{
-  const amount=String(q.body.amount??""),phone=String(q.body.phone_number??"").trim(),account=String(q.body.account_name??"").trim();
-  if(!/^[1-9][0-9]{0,6}$/.test(amount)||BigInt(amount)<5000n||BigInt(amount)>1000000n||!phone||phone.length>30||!/^[+0-9() -]{5,30}$/.test(phone)||!account||account.length>100)
-    return s.status(400).json({error:"ငွေထုတ်ပမာဏ၊ ဖုန်းနံပါတ် သို့မဟုတ် အကောင့်အမည် မမှန်ပါ။"});
+  const amount=String(q.body.amount??""),paymentMethod=String(q.body.payment_method??""),phone=String(q.body.phone_number??"").trim(),account=String(q.body.account_name??"").trim();
+  if(!/^[1-9][0-9]{0,6}$/.test(amount)||BigInt(amount)<5000n||BigInt(amount)>1000000n||!["KBZPay","WavePay"].includes(paymentMethod)||!phone||phone.length>30||!/^[+0-9() -]{5,30}$/.test(phone)||!account||account.length>100)
+    return s.status(400).json({error:"ငွေထုတ်ပမာဏ၊ ငွေလက်ခံနည်းလမ်း၊ ဖုန်းနံပါတ် သို့မဟုတ် အကောင့်အမည် မမှန်ပါ။"});
   try{
-    const result=await createWithdrawalRequest(pool,{customerId:q.session.customerId,amount,phoneNumber:phone,accountName:account});
+    const result=await createWithdrawalRequest(pool,{customerId:q.session.customerId,amount,paymentMethod,phoneNumber:phone,accountName:account});
     s.status(201).json({ok:true,...result});
   }catch(e){
     if(e.code==="INSUFFICIENT_BALANCE")return s.status(400).json({error:"Wallet လက်ကျန်ငွေ မလုံလောက်ပါ။"});
@@ -1237,7 +1237,7 @@ app.get("/api/admin/wallet/transactions",admin,async(q,s)=>{
 // Admin withdrawal queue and one-time review.
 app.get("/api/admin/wallet/withdrawals",admin,async(q,s)=>{
  try{
-  const result=await pool.query(`SELECT w.id,w.customer_id,c.username,c.email,w.amount,w.fee_amount,w.held_amount,w.phone_number,w.account_name,w.status,w.rejection_reason,w.created_at,w.reviewed_at FROM wallet_withdrawals w JOIN customers c ON c.id=w.customer_id ORDER BY CASE WHEN w.status='Pending' THEN 0 ELSE 1 END,w.id DESC`);
+  const result=await pool.query(`SELECT w.id,w.customer_id,c.username,c.email,w.amount,w.fee_amount,w.held_amount,w.payment_method,w.phone_number,w.account_name,w.status,w.rejection_reason,w.created_at,w.reviewed_at FROM wallet_withdrawals w JOIN customers c ON c.id=w.customer_id ORDER BY CASE WHEN w.status='Pending' THEN 0 ELSE 1 END,w.id DESC`);
   s.json(result.rows);
  }catch(e){console.error("Admin withdrawals load failed:",e);s.status(500).json({error:"Withdrawal queue load failed"});}
 });
@@ -3543,6 +3543,7 @@ async function start(){
       amount BIGINT NOT NULL CHECK(amount > 0),
       fee_amount BIGINT NOT NULL CHECK(fee_amount >= 0),
       held_amount BIGINT NOT NULL CHECK(held_amount = amount + fee_amount),
+      payment_method TEXT CHECK(payment_method IS NULL OR payment_method IN ('KBZPay','WavePay')),
       phone_number TEXT NOT NULL,
       account_name TEXT NOT NULL,
       status TEXT NOT NULL DEFAULT 'Pending' CHECK(status IN ('Pending','Completed','Rejected')),
@@ -3551,6 +3552,10 @@ async function start(){
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       reviewed_at TIMESTAMPTZ
     )
+  `);
+  await pool.query(`
+    ALTER TABLE wallet_withdrawals
+    ADD COLUMN IF NOT EXISTS payment_method TEXT CHECK(payment_method IS NULL OR payment_method IN ('KBZPay','WavePay'))
   `);
   await pool.query(`
     CREATE INDEX IF NOT EXISTS wallet_withdrawals_customer_idx

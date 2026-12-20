@@ -15,7 +15,8 @@ function calculateWithdrawal(amountInput) {
   return {amount:amount.toString(),feeAmount:fee.toString(),heldAmount:(amount+fee).toString()};
 }
 
-async function createWithdrawalRequest(pool,{customerId,amount,phoneNumber,accountName}) {
+async function createWithdrawalRequest(pool,{customerId,amount,paymentMethod,phoneNumber,accountName}) {
+  if(!["KBZPay","WavePay"].includes(paymentMethod)) { const error=new Error("INVALID_WITHDRAWAL_METHOD"); error.code="INVALID_WITHDRAWAL_METHOD"; throw error; }
   const calculated=calculateWithdrawal(amount);
   const client=await pool.connect();
   try {
@@ -31,10 +32,10 @@ async function createWithdrawalRequest(pool,{customerId,amount,phoneNumber,accou
     );
     if(updated.rowCount!==1){const error=new Error("INSUFFICIENT_BALANCE");error.code="INSUFFICIENT_BALANCE";throw error;}
     const inserted=await client.query(
-      `INSERT INTO wallet_withdrawals(customer_id,amount,fee_amount,held_amount,phone_number,account_name)
-       VALUES($1,$2::bigint,$3::bigint,$4::bigint,$5,$6)
-       RETURNING id,amount,fee_amount,held_amount,status,created_at`,
-      [customerId,calculated.amount,calculated.feeAmount,calculated.heldAmount,phoneNumber,accountName]
+      `INSERT INTO wallet_withdrawals(customer_id,amount,fee_amount,held_amount,payment_method,phone_number,account_name)
+       VALUES($1,$2::bigint,$3::bigint,$4::bigint,$5,$6,$7)
+       RETURNING id,amount,fee_amount,held_amount,payment_method,status,created_at`,
+      [customerId,calculated.amount,calculated.feeAmount,calculated.heldAmount,paymentMethod,phoneNumber,accountName]
     );
     const withdrawal=inserted.rows[0];
     await client.query(
