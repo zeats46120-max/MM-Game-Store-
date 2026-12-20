@@ -202,6 +202,7 @@ async function waitForServer() {
     let depositUiRequest = null;
     await page.route("**/api/customer/wallet/deposits", async route => {
       const request = route.request();
+      if (request.method() !== "POST") return route.continue();
       depositUiRequest = {
         method: request.method(),
         headers: await request.allHeaders(),
@@ -233,6 +234,7 @@ async function waitForServer() {
     let withdrawalUiRequest = null;
     await page.route("**/api/customer/wallet/withdrawals", async route => {
       const request = route.request();
+      if (request.method() !== "POST") return route.continue();
       withdrawalUiRequest = {
         method: request.method(),
         headers: await request.allHeaders(),
