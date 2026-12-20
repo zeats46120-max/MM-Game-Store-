@@ -493,7 +493,7 @@ async function waitForServer() {
         assert.equal(confirmDialog.type(), "confirm");
         await confirmDialog.dismiss();
         assert.deepEqual(supplierMutationRequests, [], "Cancelling supplier status confirmation must not send a mutation");
-        check("supplier enable/disable confirmation can be cancelled without sending a mutation"); a real mutation");
+        check("supplier enable/disable confirmation can be cancelled without sending a mutation");
 
       }
       if (name === "customers") {
