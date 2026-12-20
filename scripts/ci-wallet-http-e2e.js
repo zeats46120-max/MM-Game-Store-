@@ -118,6 +118,65 @@ async function newSession(){
   assert.equal(rejectedDeposit.data.status,"Rejected");
   const afterRejected=await pool.query("SELECT balance FROM wallets WHERE customer_id=$1",[customerId]);
   assert.equal(String(afterRejected.rows[0].balance),"14500","Rejected deposit must not credit wallet");
+
+  // Synthetic legacy order rejection E2E: external payments must never credit the in-app wallet.
+  const orderWalletBefore = await pool.query("SELECT balance FROM wallets WHERE customer_id=$1",[customerId]);
+  const externalBaseline = String(orderWalletBefore.rows[0].balance);
+  for (const payment of ["KBZPay","WavePay"]) {
+    const externalOrder = await pool.query(
+      `INSERT INTO orders(customer_id,game_name,package_name,price,player_id,server_id,payment,status)
+       VALUES($1,'CI Test Game','CI External Order',7500,'ci-player','ci-server',$2,'Pending')
+       RETURNING id`,
+      [customerId,payment],
+    );
+    const rejectedExternal = await request("/api/admin/orders/"+externalOrder.rows[0].id,{
+      method:"PATCH",cookie:admin.cookie,csrf:admin.csrf,body:{status:"Rejected"}
+    });
+    assert.equal(rejectedExternal.response.status,200,"Admin should reject pending "+payment+" order");
+    assert.equal(rejectedExternal.data.refunded,false,payment+" order must not report wallet refund");
+    assert.equal(rejectedExternal.data.refund_mode,"manual_external",payment+" order must require manual external refund");
+    const externalAfter = await pool.query("SELECT balance FROM wallets WHERE customer_id=$1",[customerId]);
+    assert.equal(String(externalAfter.rows[0].balance),externalBaseline,payment+" rejection must not credit wallet");
+    const externalRefundTx = await pool.query(
+      "SELECT id FROM wallet_transactions WHERE customer_id=$1 AND reference_id=$2",
+      [customerId,"ORDER_REFUND:"+externalOrder.rows[0].id],
+    );
+    assert.equal(externalRefundTx.rowCount,0,payment+" rejection must not create wallet REFUND transaction");
+  }
+
+  // Wallet-paid order rejection must credit exactly once; repeated review is blocked.
+  const walletOrderPrice = 6000;
+  const walletOrder = await pool.query(
+    `INSERT INTO orders(customer_id,game_name,package_name,price,player_id,server_id,payment,status)
+     VALUES($1,'CI Test Game','CI Wallet Order',$2,'ci-player','ci-server','Wallet','Pending')
+     RETURNING id`,
+    [customerId,walletOrderPrice],
+  );
+  const rejectedWalletOrder = await request("/api/admin/orders/"+walletOrder.rows[0].id,{
+    method:"PATCH",cookie:admin.cookie,csrf:admin.csrf,body:{status:"Rejected"}
+  });
+  assert.equal(rejectedWalletOrder.response.status,200);
+  assert.equal(rejectedWalletOrder.data.refunded,true);
+  assert.equal(rejectedWalletOrder.data.refund_mode,"wallet");
+  const walletAfterReject = await pool.query("SELECT balance FROM wallets WHERE customer_id=$1",[customerId]);
+  assert.equal(String(walletAfterReject.rows[0].balance),String(BigInt(externalBaseline)+BigInt(walletOrderPrice)));
+  const walletRefundTx = await pool.query(
+    "SELECT transaction_type,amount FROM wallet_transactions WHERE customer_id=$1 AND reference_id=$2",
+    [customerId,"ORDER_REFUND:"+walletOrder.rows[0].id],
+  );
+  assert.deepEqual(walletRefundTx.rows.map(x=>[x.transaction_type,String(x.amount)]),[["REFUND",String(walletOrderPrice)]]);
+  const duplicateWalletReject = await request("/api/admin/orders/"+walletOrder.rows[0].id,{
+    method:"PATCH",cookie:admin.cookie,csrf:admin.csrf,body:{status:"Rejected"}
+  });
+  assert.equal(duplicateWalletReject.response.status,409,"Rejected wallet order must not be refunded twice");
+  const walletRefundTxAfterDuplicate = await pool.query(
+    "SELECT id FROM wallet_transactions WHERE customer_id=$1 AND reference_id=$2",
+    [customerId,"ORDER_REFUND:"+walletOrder.rows[0].id],
+  );
+  assert.equal(walletRefundTxAfterDuplicate.rowCount,1,"Wallet order must have exactly one refund transaction");
+  process.stdout.write("LEGACY ORDER REJECTION HTTP E2E: PASS\\n");
+  process.stdout.write("KBZPay/WavePay reject = no wallet credit; Wallet reject = exact one-time refund; duplicate reject blocked: PASS\\n");
+
   process.stdout.write("AUTHENTICATED CUSTOMER + ADMIN DEPOSIT HTTP E2E: PASS\n");
   process.stdout.write("Multipart proof upload, customer history, admin queue, private proof, completed credit, rejected no-credit, duplicate-review protection: PASS\n");
 
