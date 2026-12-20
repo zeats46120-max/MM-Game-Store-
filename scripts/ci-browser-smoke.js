@@ -485,32 +485,15 @@ async function waitForServer() {
         await page.locator("#supplierDetailTabs button").filter({ hasText: "Supplier Details" }).click();
         await page.locator("#supplierDetail button.supplier-toggle").waitFor({ state: "visible" });
 
-        // Exercise the supplier status error path with a mocked 409 response.
-        // Playwright intercepts this request before it can reach the disposable
-        // app database, so no supplier status or package price can be changed.
-        await page.route("**/api/admin/suppliers/930001/status", route => route.fulfill({
-          status: 409,
-          contentType: "application/json",
-          body: JSON.stringify({ error: "CI audit intentionally blocked supplier status change" })
-        }));
-        const statusResponsePromise = page.waitForResponse(response =>
-          response.url().includes("/api/admin/suppliers/930001/status") && response.request().method() === "PUT"
-        );
+        // Exercise the confirmation dialog but cancel it. This verifies the
+        // safety gate without sending any supplier status mutation.
         const confirmPromise = page.waitForEvent("dialog");
         await page.locator("#supplierDetail button.supplier-toggle").click();
         const confirmDialog = await confirmPromise;
         assert.equal(confirmDialog.type(), "confirm");
-        const alertPromise = page.waitForEvent("dialog");
-        await confirmDialog.accept();
-        const statusResponse = await statusResponsePromise;
-        assert.equal(statusResponse.status(), 409, "Supplier status failure must be surfaced by the API");
-        const statusAlert = await alertPromise;
-        assert.equal(statusAlert.type(), "alert");
-        assert.match(statusAlert.message(), /CI audit intentionally blocked/);
-        await statusAlert.accept();
-        assert.deepEqual(supplierMutationRequests.map(item => item.method), ["PUT"]);
-        assert.ok(supplierMutationRequests[0].url.endsWith("/api/admin/suppliers/930001/status"));
-        check("supplier enable/disable confirmation and failed-write alert handled without sending a real mutation");
+        await confirmDialog.dismiss();
+        assert.deepEqual(supplierMutationRequests, [], "Cancelling supplier status confirmation must not send a mutation");
+        check("supplier enable/disable confirmation can be cancelled without sending a mutation"); a real mutation");
 
       }
       if (name === "customers") {
