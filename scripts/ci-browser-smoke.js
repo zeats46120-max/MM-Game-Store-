@@ -807,7 +807,7 @@ async function waitForServer() {
         );
         assert.equal(externalRefundState.rowCount, 1);
         assert.equal(externalRefundState.rows[0].order_status, "Rejected");
-        assert.equal(Number(externalRefundState.rows[0].balance), 49000,
+        assert.equal(Number(externalRefundState.rows[0].balance), 50000,
           "Rejecting an external-payment order must not credit the in-app wallet");
         assert.equal(externalRefundState.rows[0].refund_count, 0);
         assert.equal(Number(externalRefundState.rows[0].refund_total), 0);
