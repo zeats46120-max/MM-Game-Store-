@@ -846,7 +846,7 @@ app.get("/api/customer/wallet/deposits",customer,async(q,s)=>{
 app.get("/api/customer/wallet/withdrawals",customer,async(q,s)=>{
   try{
     const result=await pool.query(
-      `SELECT id,amount,fee_amount,held_amount,payment_method,phone_number,account_name,status,rejection_reason,created_at,reviewed_at
+      `SELECT id,payout_amount AS amount,fee_amount,total_debit AS held_amount,payment_method,account_number AS phone_number,account_name,status,rejection_reason,created_at,reviewed_at
        FROM wallet_withdrawals WHERE customer_id=$1 ORDER BY id DESC`,
       [q.session.customerId]
     );
@@ -1237,7 +1237,7 @@ app.get("/api/admin/wallet/transactions",admin,async(q,s)=>{
 // Admin withdrawal queue and one-time review.
 app.get("/api/admin/wallet/withdrawals",admin,async(q,s)=>{
  try{
-  const result=await pool.query(`SELECT w.id,w.customer_id,c.username,c.email,w.amount,w.fee_amount,w.held_amount,w.payment_method,w.phone_number,w.account_name,w.status,w.rejection_reason,w.created_at,w.reviewed_at FROM wallet_withdrawals w JOIN customers c ON c.id=w.customer_id ORDER BY CASE WHEN w.status='Pending' THEN 0 ELSE 1 END,w.id DESC`);
+  const result=await pool.query(`SELECT w.id,w.customer_id,c.username,c.email,w.payout_amount AS amount,w.fee_amount,w.total_debit AS held_amount,w.payment_method,w.account_number AS phone_number,w.account_name,w.status,w.rejection_reason,w.created_at,w.reviewed_at FROM wallet_withdrawals w JOIN customers c ON c.id=w.customer_id ORDER BY CASE WHEN w.status='Pending' THEN 0 ELSE 1 END,w.id DESC`);
   s.json(result.rows);
  }catch(e){console.error("Admin withdrawals load failed:",e);s.status(500).json({error:"Withdrawal queue load failed"});}
 });
@@ -3591,19 +3591,20 @@ async function start(){
   await pool.query(`
     ALTER TABLE wallet_transactions
     ADD CONSTRAINT wallet_transactions_transaction_type_check
-    CHECK(transaction_type IN ('DEPOSIT','PURCHASE','REFUND','ADJUSTMENT','REFERRAL_BONUS','WITHDRAWAL','WITHDRAWAL_REFUND'))
+    CHECK(transaction_type IN ('DEPOSIT','PURCHASE','REFUND','ADJUSTMENT','REFERRAL_BONUS','WITHDRAWAL','WITHDRAWAL_DEBIT','WITHDRAWAL_PAYOUT','WITHDRAWAL_FEE','WITHDRAWAL_REFUND'))
   `);
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS wallet_withdrawals (
       id BIGSERIAL PRIMARY KEY,
       customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
-      amount BIGINT NOT NULL CHECK(amount > 0),
+      payout_amount BIGINT NOT NULL CHECK(payout_amount > 0),
       fee_amount BIGINT NOT NULL CHECK(fee_amount >= 0),
-      held_amount BIGINT NOT NULL CHECK(held_amount = amount + fee_amount),
-      payment_method TEXT CHECK(payment_method IS NULL OR payment_method IN ('KBZPay','WavePay')),
-      phone_number TEXT NOT NULL,
+      total_debit BIGINT NOT NULL CHECK(total_debit = payout_amount + fee_amount),
+      payment_method TEXT NOT NULL CHECK(payment_method IN ('KBZPay','WavePay')),
       account_name TEXT NOT NULL,
+      account_number TEXT NOT NULL,
+      request_key TEXT,
       status TEXT NOT NULL DEFAULT 'Pending' CHECK(status IN ('Pending','Completed','Rejected')),
       rejection_reason TEXT,
       reviewed_by TEXT,
@@ -3611,9 +3612,33 @@ async function start(){
       reviewed_at TIMESTAMPTZ
     )
   `);
+  // Upgrade the older wallet schema in place without deleting financial rows.
+  await pool.query(`
+    DO $
+    BEGIN
+      IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='wallet_withdrawals' AND column_name='amount')
+         AND NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='wallet_withdrawals' AND column_name='payout_amount') THEN
+        ALTER TABLE wallet_withdrawals RENAME COLUMN amount TO payout_amount;
+      END IF;
+      IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='wallet_withdrawals' AND column_name='held_amount')
+         AND NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='wallet_withdrawals' AND column_name='total_debit') THEN
+        ALTER TABLE wallet_withdrawals RENAME COLUMN held_amount TO total_debit;
+      END IF;
+      IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='wallet_withdrawals' AND column_name='phone_number')
+         AND NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='wallet_withdrawals' AND column_name='account_number') THEN
+        ALTER TABLE wallet_withdrawals RENAME COLUMN phone_number TO account_number;
+      END IF;
+    END $;
+  `);
   await pool.query(`
     ALTER TABLE wallet_withdrawals
-    ADD COLUMN IF NOT EXISTS payment_method TEXT CHECK(payment_method IS NULL OR payment_method IN ('KBZPay','WavePay'))
+      ADD COLUMN IF NOT EXISTS rejection_reason TEXT,
+      ADD COLUMN IF NOT EXISTS reviewed_by TEXT,
+      ADD COLUMN IF NOT EXISTS request_key TEXT
+  `);
+  await pool.query(`
+    CREATE UNIQUE INDEX IF NOT EXISTS wallet_withdrawals_customer_request_key_uidx
+    ON wallet_withdrawals(customer_id,request_key) WHERE request_key IS NOT NULL
   `);
   await pool.query(`
     CREATE INDEX IF NOT EXISTS wallet_withdrawals_customer_idx

@@ -95,11 +95,11 @@ test("withdrawal request and review transactions hold, refund, and finalize bala
       CREATE TEMP TABLE wallet_withdrawals (
         id BIGSERIAL PRIMARY KEY,
         customer_id BIGINT NOT NULL,
-        amount BIGINT NOT NULL CHECK(amount > 0),
+        payout_amount BIGINT NOT NULL CHECK(payout_amount > 0),
         fee_amount BIGINT NOT NULL CHECK(fee_amount >= 0),
-        held_amount BIGINT NOT NULL CHECK(held_amount = amount + fee_amount),
-        payment_method TEXT CHECK(payment_method IS NULL OR payment_method IN ('KBZPay','WavePay')),
-        phone_number TEXT NOT NULL,
+        total_debit BIGINT NOT NULL CHECK(total_debit = payout_amount + fee_amount),
+        payment_method TEXT NOT NULL CHECK(payment_method IN ('KBZPay','WavePay')),
+        account_number TEXT NOT NULL,
         account_name TEXT NOT NULL,
         status TEXT NOT NULL DEFAULT 'Pending' CHECK(status IN ('Pending','Completed','Rejected')),
         rejection_reason TEXT,
@@ -110,7 +110,7 @@ test("withdrawal request and review transactions hold, refund, and finalize bala
       CREATE TEMP TABLE wallet_transactions (
         id BIGSERIAL PRIMARY KEY,
         customer_id BIGINT NOT NULL,
-        transaction_type TEXT NOT NULL CHECK(transaction_type IN ('WITHDRAWAL','WITHDRAWAL_REFUND')),
+        transaction_type TEXT NOT NULL CHECK(transaction_type IN ('WITHDRAWAL_DEBIT','WITHDRAWAL_REFUND')),
         amount BIGINT NOT NULL CHECK(amount > 0),
         reference_id TEXT,
         description TEXT
@@ -173,9 +173,9 @@ test("withdrawal request and review transactions hold, refund, and finalize bala
       "SELECT transaction_type,amount FROM wallet_transactions ORDER BY id"
     );
     assert.deepEqual(tx.rows.map(row => [row.transaction_type,String(row.amount)]), [
-      ["WITHDRAWAL","5250"],
+      ["WITHDRAWAL_DEBIT","5250"],
       ["WITHDRAWAL_REFUND","5250"],
-      ["WITHDRAWAL","10500"]
+      ["WITHDRAWAL_DEBIT","10500"]
     ]);
   } finally {
     await pool.end();
