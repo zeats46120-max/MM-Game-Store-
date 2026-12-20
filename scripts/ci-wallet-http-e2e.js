@@ -80,7 +80,7 @@ async function newSession(){
   assert.equal(completed.response.status,200);assert.equal(completed.data.status,"Completed");
   const duplicate=await request("/api/admin/wallet/withdrawals/"+completedRequest.data.withdrawalId,{method:"PATCH",cookie:admin.cookie,csrf:admin.csrf,body:{status:"Rejected",rejection_reason:"Must not be accepted twice"}});
   assert.equal(duplicate.response.status,409,"Reviewed withdrawal must be immutable");
-  const state=await pool.query("SELECT w.balance,x.status,x.held_amount FROM wallets w JOIN wallet_withdrawals x ON x.customer_id=w.customer_id WHERE w.customer_id=$1 AND x.id=$2",[customerId,completedRequest.data.withdrawalId]);
+  const state=await pool.query("SELECT w.balance,x.status,x.total_debit AS held_amount FROM wallets w JOIN wallet_withdrawals x ON x.customer_id=w.customer_id WHERE w.customer_id=$1 AND x.id=$2",[customerId,completedRequest.data.withdrawalId]);
   assert.equal(state.rowCount,1);assert.equal(String(state.rows[0].balance),"9500");assert.equal(state.rows[0].status,"Completed");assert.equal(String(state.rows[0].held_amount),"10500");
 
   // Synthetic Deposit upload + customer/admin review E2E. Uses a tiny PNG-signature fixture only.

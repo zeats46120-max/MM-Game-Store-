@@ -32,15 +32,15 @@ async function createWithdrawalRequest(pool,{customerId,amount,paymentMethod,pho
     );
     if(updated.rowCount!==1){const error=new Error("INSUFFICIENT_BALANCE");error.code="INSUFFICIENT_BALANCE";throw error;}
     const inserted=await client.query(
-      `INSERT INTO wallet_withdrawals(customer_id,amount,fee_amount,held_amount,payment_method,phone_number,account_name)
+      `INSERT INTO wallet_withdrawals(customer_id,payout_amount,fee_amount,total_debit,payment_method,account_number,account_name)
        VALUES($1,$2::bigint,$3::bigint,$4::bigint,$5,$6,$7)
-       RETURNING id,amount,fee_amount,held_amount,payment_method,status,created_at`,
+       RETURNING id,payout_amount AS amount,fee_amount,total_debit AS held_amount,payment_method,account_number AS phone_number,status,created_at`,
       [customerId,calculated.amount,calculated.feeAmount,calculated.heldAmount,paymentMethod,phoneNumber,accountName]
     );
     const withdrawal=inserted.rows[0];
     await client.query(
       `INSERT INTO wallet_transactions(customer_id,transaction_type,amount,reference_id,description)
-       VALUES($1,'WITHDRAWAL',$2::bigint,$3,$4)`,
+       VALUES($1,'WITHDRAWAL_DEBIT',$2::bigint,$3,$4)`,
       [customerId,calculated.heldAmount,"WITHDRAWAL:"+withdrawal.id,"Withdrawal request #"+withdrawal.id+" (amount + 5% fee held)"]
     );
     await client.query("COMMIT");
@@ -64,16 +64,16 @@ async function reviewWithdrawal(pool,{withdrawalId,status,rejectionReason="",rev
     if(withdrawal.status!=="Pending"){const error=new Error("WITHDRAWAL_ALREADY_REVIEWED");error.code="WITHDRAWAL_ALREADY_REVIEWED";throw error;}
     if(status==="Rejected"){
       await client.query("INSERT INTO wallets(customer_id) VALUES($1) ON CONFLICT(customer_id) DO NOTHING",[withdrawal.customer_id]);
-      await client.query("UPDATE wallets SET balance=balance+$1::bigint,updated_at=NOW() WHERE customer_id=$2",[String(withdrawal.held_amount),withdrawal.customer_id]);
+      await client.query("UPDATE wallets SET balance=balance+$1::bigint,updated_at=NOW() WHERE customer_id=$2",[String(withdrawal.total_debit),withdrawal.customer_id]);
       await client.query(
         `INSERT INTO wallet_transactions(customer_id,transaction_type,amount,reference_id,description)
          VALUES($1,'WITHDRAWAL_REFUND',$2::bigint,$3,$4)`,
-        [withdrawal.customer_id,String(withdrawal.held_amount),"WITHDRAWAL_REFUND:"+withdrawal.id,"Full refund for rejected withdrawal #"+withdrawal.id]
+        [withdrawal.customer_id,String(withdrawal.total_debit),"WITHDRAWAL_REFUND:"+withdrawal.id,"Full refund for rejected withdrawal #"+withdrawal.id]
       );
     }
     const updated=await client.query(
       `UPDATE wallet_withdrawals SET status=$1,rejection_reason=$2,reviewed_by=$3,reviewed_at=NOW()
-       WHERE id=$4 AND status='Pending' RETURNING id,status,amount,fee_amount,held_amount`,
+       WHERE id=$4 AND status='Pending' RETURNING id,status,payout_amount AS amount,fee_amount,total_debit AS held_amount`,
       [status,status==="Rejected"?rejectionReason:null,reviewedBy,withdrawalId]
     );
     if(updated.rowCount!==1){const error=new Error("WITHDRAWAL_ALREADY_REVIEWED");error.code="WITHDRAWAL_ALREADY_REVIEWED";throw error;}

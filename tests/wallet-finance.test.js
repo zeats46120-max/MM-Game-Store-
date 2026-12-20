@@ -33,7 +33,7 @@ test("withdrawal rejects zero, negative, fractional, unsafe and malformed amount
   }
 });
 
-function mockPool({balance="20000",withdrawal={id:"7",customer_id:4,amount:"10000",fee_amount:"500",held_amount:"10500",status:"Pending"}}={}){
+function mockPool({balance="20000",withdrawal={id:"7",customer_id:4,payout_amount:"10000",fee_amount:"500",total_debit:"10500",status:"Pending"}}={}){
  const calls=[];
  const client={
   async query(sql,values=[]){
@@ -60,7 +60,7 @@ test("withdrawal request atomically holds requested amount plus fee",async()=>{
  const result=await createWithdrawalRequest(pool,{customerId:4,amount:"10000",paymentMethod:"KBZPay",phoneNumber:"0912345678",accountName:"Test Account"});
  assert.deepEqual(result,{withdrawalId:7,amount:"10000",feeAmount:"500",heldAmount:"10500",balance:"9500"});
  assert.ok(pool.calls.some(x=>x.q.startsWith("UPDATE wallets SET balance=balance-")&&x.values[0]==="10500"));
- assert.ok(pool.calls.some(x=>x.q.startsWith("INSERT INTO wallet_transactions")&&x.values[1]==="10500"));
+ assert.ok(pool.calls.some(x=>x.q.startsWith("INSERT INTO wallet_transactions")&&x.q.includes("WITHDRAWAL_DEBIT")&&x.values[1]==="10500"));
  assert.equal(pool.calls.at(-2).q,"COMMIT");
 });
 
