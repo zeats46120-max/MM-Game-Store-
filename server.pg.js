@@ -3243,7 +3243,8 @@ async function start(){
     ADD COLUMN IF NOT EXISTS price_usd NUMERIC(18,6)
   `);
   await pool.query(`
-    DO $1
+    DO $
+    BEGIN
       IF EXISTS (
         SELECT 1 FROM information_schema.columns
         WHERE table_schema=current_schema()
