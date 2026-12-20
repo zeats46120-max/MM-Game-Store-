@@ -863,9 +863,11 @@ async function waitForServer() {
         // The synthetic pending rows remain unchanged in the disposable DB.
         const adminReviewRequests = [];
         const adminReviewDialogs = [];
+        const adminReviewDialogDetails = [];
         let adminReviewDialogMode = "accept";
         const adminWalletDialogHandler = async dialog => {
-          adminReviewDialogs.push({ type: dialog.type(), message: dialog.message() });
+          adminReviewDialogs.push(dialog.message());
+          adminReviewDialogDetails.push({ type: dialog.type(), message: dialog.message() });
           if (dialog.type() === "prompt" && adminReviewDialogMode === "accept") {
             await dialog.accept("CI-only synthetic rejection reason");
           } else if (adminReviewDialogMode === "dismiss") {
@@ -944,13 +946,13 @@ async function waitForServer() {
           assert.match(request.headers["x-csrf-token"] || "", /^[a-f0-9]{64}$/i,
             request.endpoint + " rejection must include CSRF");
         }
-        assert.ok(adminReviewDialogs.some(x => x.type === "confirm" && x.message.includes("Deposit #910001")),
+        assert.ok(adminReviewDialogDetails.some(x => x.type === "confirm" && x.message.includes("Deposit #910001")),
           "Deposit rejection must ask for confirmation");
-        assert.ok(adminReviewDialogs.some(x => x.type === "prompt" && x.message.includes("Reject လုပ်ရသည့်အကြောင်းရင်း")),
+        assert.ok(adminReviewDialogDetails.some(x => x.type === "prompt" && x.message.includes("Reject လုပ်ရသည့်အကြောင်းရင်း")),
           "Withdrawal rejection must ask for a reason");
-        assert.ok(adminReviewDialogs.some(x => x.type === "confirm" && x.message.includes("Withdrawal #920001")),
+        assert.ok(adminReviewDialogDetails.some(x => x.type === "confirm" && x.message.includes("Withdrawal #920001")),
           "Withdrawal rejection must ask for confirmation");
-        assert.ok(adminReviewDialogs.some(x => x.type === "alert" && x.message.includes("Rejected")),
+        assert.ok(adminReviewDialogDetails.some(x => x.type === "alert" && x.message.includes("Rejected")),
           "Rejected review must render a success alert");
         check("admin deposit/withdrawal Rejected controls require confirmation, collect withdrawal reason, submit CSRF-protected PATCH requests, and send no request when cancelled; responses intercepted without mutating test rows");
         page.off("dialog", adminWalletDialogHandler);
