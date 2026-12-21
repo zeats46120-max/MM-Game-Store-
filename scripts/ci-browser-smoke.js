@@ -87,8 +87,11 @@ async function waitForServer() {
     await waitForServer();
     check("isolated application starts with disposable PostgreSQL");
 
-    browser = await chromium.launch({ headless: true, args: ["--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"] });
+    console.log("BROWSER DIAGNOSTIC: launching headless Chromium (45s limit)");
+    browser = await chromium.launch({ headless: true, timeout: 45000, args: ["--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"] });
+    console.log("BROWSER DIAGNOSTIC: Chromium launch succeeded");
     page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    console.log("BROWSER DIAGNOSTIC: browser page created");
     page.on("pageerror", error => pageErrors.push(error.message));
     page.on("requestfailed", request => failedRequests.push({ url: request.url(), error: request.failure()?.errorText }));
     const supplierMutationRequests = [];
@@ -99,7 +102,9 @@ async function waitForServer() {
     });
     page.setDefaultTimeout(10000);
 
+    console.log("BROWSER DIAGNOSTIC: opening customer storefront");
     let response = await page.goto(base + "/", { waitUntil: "domcontentloaded", timeout: 30000 });
+    console.log("BROWSER DIAGNOSTIC: customer storefront navigation completed");
     assert.equal(response.status(), 200);
     assert.match(await page.title(), /MM GAME STORE/i);
     await page.locator("#accountSection").waitFor({ state: "attached" });
