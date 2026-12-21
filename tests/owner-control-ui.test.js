@@ -52,5 +52,5 @@ test('Admin approval links open the local inbox with the encoded request id', ()
 test('Admin Owner Control never handles Owner access codes, signing keys, or approval tokens', () => {
   const source = ownerConnectSource();
   assert.doesNotMatch(source, /sessionToken|accessCode|privateKey|approvedToken|signature/);
-  assert.match(adminHtml, /Approve \/ Reject ကို Secure Local Approval Inbox မှသာ/);
+  assert.match(adminHtml, /ဤ UI တွင် Approve \/ Reject လုပ်ဆောင်ချက်များ ပိတ်ထားသည်။/);
 });
