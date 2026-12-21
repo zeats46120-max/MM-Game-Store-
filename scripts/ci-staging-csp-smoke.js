@@ -34,7 +34,7 @@ async function inspectPage(page, path, width) {
 (async () => {
   let browser;
   try {
-    browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+    browser = await chromium.launch({ headless: true, args: ["--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"] });
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 
     await page.addInitScript(() => {
