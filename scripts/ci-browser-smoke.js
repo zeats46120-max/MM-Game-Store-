@@ -88,7 +88,7 @@ async function waitForServer() {
     check("isolated application starts with disposable PostgreSQL");
 
     console.log("BROWSER DIAGNOSTIC: launching headless Chromium (45s limit)");
-    browser = await chromium.launch({ headless: true, timeout: 45000, args: ["--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"] });
+    browser = await chromium.launch({ headless: true, timeout: 45000, args: ["--no-sandbox", "--disable-gpu", "--disable-gpu-sandbox", "--disable-dev-shm-usage", "--disable-crashpad-for-testing"] });
     console.log("BROWSER DIAGNOSTIC: Chromium launch succeeded");
     page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     console.log("BROWSER DIAGNOSTIC: browser page created");
