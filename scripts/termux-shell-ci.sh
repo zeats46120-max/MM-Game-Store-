@@ -61,6 +61,9 @@ echo "Commit: $(git rev-parse HEAD)"
 echo "=== INSTALL LOCKFILE DEPENDENCIES ==="
 npm ci --no-audit --no-fund --cache "$TMP/npm-cache"
 
+echo "=== ADMIN PAGE JAVASCRIPT SYNTAX ==="
+node --check public/js/admin-page.js
+
 echo "=== START ISOLATED TEMPORARY POSTGRESQL ==="
 pg_run initdb -D "$PGDATA" -U "$DB_USER" --no-locale -E UTF8
 if ! pg_run pg_ctl -D "$PGDATA" \
