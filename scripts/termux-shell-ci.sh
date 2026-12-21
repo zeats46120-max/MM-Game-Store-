@@ -63,9 +63,17 @@ npm ci --no-audit --no-fund --cache "$TMP/npm-cache"
 
 echo "=== START ISOLATED TEMPORARY POSTGRESQL ==="
 pg_run initdb -D "$PGDATA" -U "$DB_USER" --no-locale -E UTF8
-pg_run pg_ctl -D "$PGDATA" \
+if ! pg_run pg_ctl -D "$PGDATA" \
   -o "-h 127.0.0.1 -p $PGPORT -k $TMP -c shared_buffers=64MB -c max_connections=30" \
-  -l "$TMP/postgres.log" -w start
+  -l "$TMP/postgres.log" -w start; then
+  echo "STOP: PostgreSQL failed to start; diagnostic log follows:" >&2
+  if [ -f "$TMP/postgres.log" ]; then
+    cat "$TMP/postgres.log" >&2
+  else
+    echo "PostgreSQL log file was not created: $TMP/postgres.log" >&2
+  fi
+  exit 1
+fi
 
 for db in mmgs_schema_test mmgs_outbox_test mmgs_wallet_http_test mmgs_wallet_finance_test; do
   createdb --host=127.0.0.1 --port="$PGPORT" --username="$DB_USER" "$db"
