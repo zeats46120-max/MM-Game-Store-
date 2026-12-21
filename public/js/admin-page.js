@@ -1,6 +1,8 @@
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let csrfToken='';
+let ownerBridgeRefreshTimer=null;
+let ownerBridgeInFlight=false;
 let csrfPromise=null;
 async function ensureCsrfToken(){
  if(csrfToken)return csrfToken;
@@ -523,7 +525,8 @@ function showAdminPage(name,button,fromPop=false){
   wallet:'walletPage',
   customers:'customersPage',
   orders:'ordersPage',
-  reports:'reportsPage'
+  reports:'reportsPage',
+  'owner-control':'ownerControlPage'
  };
  document.querySelectorAll('.admin-page').forEach(el=>el.classList.add('hidden'));
  const target=$(pages[name]);
@@ -533,7 +536,7 @@ function showAdminPage(name,button,fromPop=false){
  if(button)button.classList.add('active');
  else{
   const nav=[...document.querySelectorAll('.nav-item')];
-  const index={dashboard:0,games:1,suppliers:2,'supplier-cost-changes':3,wallet:4,customers:5,orders:6,reports:7}[name];
+  const index={dashboard:0,games:1,suppliers:2,'supplier-cost-changes':3,wallet:4,customers:5,orders:6,reports:7,'owner-control':8}[name];
   if(nav[index])nav[index].classList.add('active');
  }
 }
@@ -1508,6 +1511,44 @@ async function loadAdminOrders(){
  renderDashboardRecentOrders();
 }
 
+
+function showOwnerTab(tab,button){
+ const ids={overview:'ownerTabOverview',approvals:'ownerTabApprovals',history:'ownerTabHistory',security:'ownerTabSecurity'};
+ Object.entries(ids).forEach(([key,id])=>{const panel=$(id);if(panel)panel.classList.toggle('hidden',key!==tab);});
+ document.querySelectorAll('.owner-app-tab').forEach(el=>el.classList.toggle('active',el===button));
+}
+async function connectOwnerControlCenter(options={}){
+ const button=$('ownerBridgeConnect'),status=$('ownerServerStatus'),message=$('ownerBridgeMessage'),queue=$('ownerApprovalQueue'),recovery=$('ownerRecoveryHistory');
+ if(!button||!status||!message||!queue||!recovery||ownerBridgeInFlight)return;
+ ownerBridgeInFlight=true;button.disabled=true;
+ if(options.silent!==true){status.textContent='Connecting…';message.textContent='Admin Session နှင့် Local Bridge ကို စစ်ဆေးနေသည်…';}
+ try{
+  const sessionResponse=await fetch('/api/admin/me',{credentials:'same-origin',cache:'no-store'}),session=await sessionResponse.json();
+  if(!sessionResponse.ok||!session.loggedIn)throw Error('Admin Login မဝင်ရသေးပါ။ ပြန်လည် Login ဝင်ပါ။');
+  const base='http://127.0.0.1:41737';
+  async function read(path){
+   const response=await fetch(base+path,{method:'GET',mode:'cors',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer'});
+   let data={};try{data=await response.json()}catch{}
+   if(!response.ok||data.ok!==true)throw Error(data.error||'Local Owner Bridge မှ အချက်အလက်မရပါ။');
+   return data;
+  }
+  const results=await Promise.all([read('/api/owner/status'),read('/api/owner/approvals'),read('/api/owner/checkpoint'),read('/api/owner/recovery')]);
+  const connection=results[0],approvalData=results[1],checkpointData=results[2],recoveryData=results[3];
+  if(!connection.connected||connection.readOnly!==true||!Array.isArray(approvalData.requests))throw Error('Local Bridge response ကို အတည်မပြုနိုင်ပါ။');
+  const requests=approvalData.requests,pending=requests.filter(item=>item.status==='pending').length,total=approvalData.total??requests.length;
+  status.textContent='Connected · Auto refresh';$('ownerHeroState').textContent='Connected';$('ownerOverviewConnection').textContent='Connected · Auto refresh';
+  $('ownerPendingCount').textContent=String(pending);$('ownerHistoryCount').textContent=String(total);
+  $('ownerOverviewPending').textContent=String(pending)+' Pending';$('ownerOverviewHistory').textContent=String(total)+' Records';
+  queue.innerHTML=requests.length?requests.map(item=>'<div class="item"><strong>'+esc(item.action||'Owner Request')+'</strong><p>'+esc(item.scope||'')+'</p><small>'+esc(item.status||'unknown')+' · '+esc(item.createdAt||'')+'</small>'+(item.status==='pending'?'<p><a class="owner-connect-button" href="http://127.0.0.1:41738/#'+esc(encodeURIComponent(item.id))+'" target="_blank" rel="noopener noreferrer">Review this request in Secure Inbox →</a></p>':'')+'</div>').join(''):'Approval Request မရှိသေးပါ။';
+  const cp=checkpointData.checkpoint||{},rec=recoveryData.recoveryRecord;
+  recovery.innerHTML='<p>Checkpoint v'+esc(cp.version??'—')+' · Sequence '+esc(cp.sequence??'—')+'</p><p>Digest: <code>'+esc(cp.digest??'—')+'</code></p>'+(rec?'<p>နောက်ဆုံး consumed Approval: '+esc(rec.approvalId)+'</p><p>ယခင် Sequence: '+esc(rec.previousCheckpoint?.sequence??'—')+' → လက်ရှိ Sequence: '+esc(rec.checkpoint?.sequence??'—')+'</p>':'<p>Recovery Record မရှိသေးပါ။ (ပုံမှန်အခြေအနေ)</p>')+(approvalData.truncated?'<p>နောက်ဆုံး Request ၅၀ ခုသာ ပြထားသည်။</p>':'');
+  message.textContent='ချိတ်ဆက်ထားပါသည်။ ဖွင့်ထားချိန် ၃၀ စက္ကန့်တိုင်း update လုပ်ပြီး ပြတ်တောက်လျှင် ပြန်ချိတ်ပါမည်။ Approve / Reject ကို Secure Local Approval Inbox မှသာ ဆောင်ရွက်ပါ။';
+ }catch(error){status.textContent='Not Connected';$('ownerHeroState').textContent='Not Connected';$('ownerOverviewConnection').textContent='Not Connected';message.textContent=(error.message||'Owner Server ချိတ်ဆက်မှု မအောင်မြင်ပါ။')+' · အလိုအလျောက် ပြန်ချိတ်ရန် ကြိုးစားနေပါမည်။';}
+ finally{button.disabled=false;ownerBridgeInFlight=false;if(!ownerBridgeRefreshTimer)ownerBridgeRefreshTimer=setInterval(()=>{if(currentAdminPage==='owner-control'&&!document.hidden)connectOwnerControlCenter({silent:true});},30000);}
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&currentAdminPage==='owner-control')connectOwnerControlCenter({silent:true});});
+window.addEventListener('online',()=>{if(currentAdminPage==='owner-control')connectOwnerControlCenter({silent:true});});
+
 async function loadAdminPageData(name=currentAdminPage){
  try{
   switch(name){
@@ -1543,6 +1584,9 @@ async function loadAdminPageData(name=currentAdminPage){
     break;
    case 'reports':
     await loadSalesReport();
+    break;
+   case 'owner-control':
+    await connectOwnerControlCenter({silent:true});
     break;
   }
  }catch(e){
