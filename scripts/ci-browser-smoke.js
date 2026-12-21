@@ -89,22 +89,10 @@ async function waitForServer() {
 
     console.log("BROWSER DIAGNOSTIC: launching headless Chromium (45s limit)");
     browser = await chromium.launch({ headless: true, timeout: 45000, dumpio: true, args: ["--no-sandbox", "--disable-gpu", "--disable-gpu-sandbox", "--disable-dev-shm-usage", "--disable-crashpad-for-testing"] });
-    const browserProcess = browser.process();
     browser.on("disconnected", () => {
-      console.error("BROWSER DIAGNOSTIC: Chromium disconnected; process=" +
-        JSON.stringify(browserProcess ? { pid: browserProcess.pid, exitCode: browserProcess.exitCode, signalCode: browserProcess.signalCode } : null));
+      console.error("BROWSER DIAGNOSTIC: Chromium browser disconnected unexpectedly");
     });
-    if (browserProcess) {
-      browserProcess.on("exit", (code, signal) => {
-        console.error("BROWSER DIAGNOSTIC: Chromium process exited; code=" + code + " signal=" + signal);
-      });
-      if (browserProcess.stderr) {
-        browserProcess.stderr.on("data", chunk => {
-          process.stderr.write("CHROMIUM STDERR: " + chunk.toString());
-        });
-      }
-    }
-    console.log("BROWSER DIAGNOSTIC: Chromium launch succeeded; pid=" + (browserProcess?.pid ?? "unknown"));
+    console.log("BROWSER DIAGNOSTIC: Chromium launch succeeded; dumpio enabled for native process diagnostics");
     page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     console.log("BROWSER DIAGNOSTIC: browser page created");
     page.on("pageerror", error => pageErrors.push(error.message));
