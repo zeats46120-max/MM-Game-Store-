@@ -7,6 +7,37 @@ const base = (process.env.STAGING_BASE_URL || "https://mm-game-store-staging.onr
 const violations = [];
 const cspConsole = [];
 
+async function launchStagingPage() {
+  const args = [
+    "--no-sandbox",
+    "--disable-gpu",
+    "--disable-gpu-sandbox",
+    "--disable-dev-shm-usage",
+    "--disable-crashpad-for-testing",
+    "--disable-background-networking",
+    "--disable-extensions"
+  ];
+  let lastError;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    let candidate;
+    try {
+      candidate = await chromium.launch({ headless: true, timeout: 45000, args });
+      candidate.on("disconnected", () => {
+        console.warn("STAGING BROWSER: Chromium disconnected (attempt " + attempt + ")");
+      });
+      const page = await candidate.newPage({ viewport: { width: 1280, height: 800 } });
+      console.log("STAGING BROWSER: page created on launch attempt " + attempt);
+      return { browser: candidate, page };
+    } catch (error) {
+      lastError = error;
+      if (candidate) await candidate.close().catch(() => {});
+      console.warn("STAGING BROWSER: launch/page attempt " + attempt + " failed: " + error.message);
+      if (attempt < 3) await new Promise(resolve => setTimeout(resolve, attempt * 1500));
+    }
+  }
+  throw lastError || new Error("Unable to create staging browser page");
+}
+
 async function inspectPage(page, path, width) {
   await page.setViewportSize({ width, height: 800 });
   const response = await page.goto(base + path, { waitUntil: "networkidle", timeout: 60000 });
@@ -34,8 +65,9 @@ async function inspectPage(page, path, width) {
 (async () => {
   let browser;
   try {
-    browser = await chromium.launch({ headless: true, args: ["--no-sandbox", "--disable-gpu", "--disable-gpu-sandbox", "--disable-dev-shm-usage", "--disable-crashpad-for-testing"] });
-    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    const launched = await launchStagingPage();
+    browser = launched.browser;
+    const page = launched.page;
 
     await page.addInitScript(() => {
       window.__mmgsCspViolations = [];
