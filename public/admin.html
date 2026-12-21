@@ -29,6 +29,7 @@
  <button class="nav-item" data-csp-event="click" data-csp-action="{&quot;name&quot;:&quot;showAdminPage&quot;,&quot;args&quot;:[&quot;customers&quot;,&quot;$this&quot;]}">👥 Customers</button>
  <button class="nav-item" data-csp-event="click" data-csp-action="{&quot;name&quot;:&quot;showAdminPage&quot;,&quot;args&quot;:[&quot;orders&quot;,&quot;$this&quot;]}">📦 Orders</button>
  <button class="nav-item" data-csp-event="click" data-csp-action="{&quot;name&quot;:&quot;showAdminPage&quot;,&quot;args&quot;:[&quot;reports&quot;,&quot;$this&quot;]}">📊 Sales Reports</button>
+ <button class="nav-item" data-csp-event="click" data-csp-action='{"name":"showAdminPage","args":["owner-control","$this"]}'>🛡️ Owner Control Center</button>
  <div class="sidebar-footer">MM GAME STORE<br><small>Admin Panel</small></div>
 </aside>
 <div class="admin-main">
@@ -127,6 +128,67 @@ API ချိတ်ပြီးနောက် Account Name စစ်ဆေး�
    <button type="submit">Profit Margin သိမ်းမည်</button>
   </form>
   <small id="profitMarginMessage">လက်ရှိ Margin ကို ဖတ်နေသည်...</small>
+ </div>
+</section>
+
+<section class="card admin-page hidden owner-app" id="ownerControlPage">
+ <div class="owner-app-hero">
+  <div class="owner-app-brand"><span class="owner-app-icon">🛡️</span><div><small>AMI SECURITY</small><h2>Owner Control</h2><p>AMI အတွက် Owner ထိန်းချုပ်မှုနှင့် လုံခြုံရေးအခြေအနေ</p></div></div>
+  <div class="owner-live-pill"><i></i><span id="ownerHeroState">Local Bridge</span></div>
+ </div>
+ <div class="owner-stat-grid">
+  <article class="owner-stat owner-connection"><span>SERVER STATUS</span><strong id="ownerServerStatus">Not Connected</strong><small>Termux · 127.0.0.1</small></article>
+  <article class="owner-stat"><span>PENDING</span><strong id="ownerPendingCount">—</strong><small>စောင့်ဆိုင်းနေသော Request</small></article>
+  <article class="owner-stat"><span>HISTORY</span><strong id="ownerHistoryCount">—</strong><small>မှတ်တမ်းရရှိမှု</small></article>
+ </div>
+ <nav class="owner-app-tabs" aria-label="Owner Control sections">
+  <button type="button" class="owner-app-tab active" data-csp-event="click" data-csp-action='{"name":"showOwnerTab","args":["overview","$this"]}'>⌂ Overview</button>
+  <button type="button" class="owner-app-tab" data-csp-event="click" data-csp-action='{"name":"showOwnerTab","args":["approvals","$this"]}'>▤ Approvals</button>
+  <button type="button" class="owner-app-tab" data-csp-event="click" data-csp-action='{"name":"showOwnerTab","args":["history","$this"]}'>◷ History</button>
+  <button type="button" class="owner-app-tab" data-csp-event="click" data-csp-action='{"name":"showOwnerTab","args":["security","$this"]}'>♢ Security</button>
+ </nav>
+ <div class="owner-tab-panel" id="ownerTabOverview">
+  <article class="owner-app-card owner-connect-card">
+   <div class="owner-card-heading"><span class="owner-card-icon">🔐</span><div><h3>Owner Server ချိတ်ဆက်မှု</h3><p>သင့်ဖုန်း၏ Local Read-only Bridge ကိုသာ ချိတ်ဆက်ပါမည်။</p></div></div>
+   <div class="owner-connect-note"><span>●</span> အင်တာနက်မှ Owner Server ကို တိုက်ရိုက်ဖွင့်မထားပါ။</div>
+   <button type="button" class="owner-connect-button" id="ownerBridgeConnect" data-csp-event="click" data-csp-action='{"name":"connectOwnerControlCenter","args":[]}'>Connect Owner Server <span>→</span></button>
+   <p id="ownerBridgeMessage" class="owner-status-message" role="status" aria-live="polite">မချိတ်ဆက်ရသေးပါ။ Owner Control ကိုဖွင့်သောအခါ အလိုအလျောက်ချိတ်ဆက်ပြီး ဖွင့်ထားချိန် ၃၀ စက္ကန့်တိုင်း update လုပ်ပါမည်။</p>
+  </article>
+  <article class="owner-app-card">
+   <div class="owner-card-heading"><span class="owner-card-icon">⚡</span><div><h3>Quick Overview</h3><p>အရေးကြီးအခြေအနေများကို တစ်ချက်ကြည့်ပါ။</p></div></div>
+   <div class="owner-overview-list">
+    <div><span>Connection</span><b id="ownerOverviewConnection">Not Connected</b></div>
+    <div><span>Approval Queue</span><b id="ownerOverviewPending">— Pending</b></div>
+    <div><span>Approval History</span><b id="ownerOverviewHistory">— Records</b></div>
+   </div>
+  </article>
+ </div>
+ <div class="owner-tab-panel hidden" id="ownerTabApprovals">
+  <article class="owner-app-card">
+   <div class="owner-card-heading"><span class="owner-card-icon">📥</span><div><h3>Approval Queue</h3><p>Owner approval request များကို ရွေးချယ်ကြည့်ရှုစစ်ဆေးရန်</p></div></div>
+   <div id="ownerApprovalQueue" class="owner-data-list empty-status">ချိတ်ဆက်ပြီးမှ Request များကို ဖတ်ရှုနိုင်ပါမည်။</div>
+   <a class="owner-connect-button csp-inline-6nfrks" href="http://127.0.0.1:41738/" target="_blank" rel="noopener noreferrer">Open Secure Local Approval Inbox <span>→</span></a>
+   <small class="owner-readonly-hint">Local Inbox ကိုဖွင့်ပြီး Termux မှာပြထားတဲ့ Access Code ဖြင့် အတည်ပြုပါ။ Request တစ်ခုချင်းစီကိုသာ Approve / Reject လုပ်နိုင်ပါသည်။</small>
+  </article>
+ </div>
+ <div class="owner-tab-panel hidden" id="ownerTabHistory">
+  <article class="owner-app-card">
+   <div class="owner-card-heading"><span class="owner-card-icon">📜</span><div><h3>Approval & Recovery History</h3><p>Checkpoint နှင့် Recovery အချက်အလက်များ</p></div></div>
+   <div id="ownerRecoveryHistory" class="owner-history-content empty-status">Checkpoint နှင့် Recovery Record ကို ချိတ်ဆက်ပြီးမှ ပြသပါမည်။</div>
+  </article>
+ </div>
+ <div class="owner-tab-panel hidden" id="ownerTabSecurity">
+  <article class="owner-app-card">
+   <div class="owner-card-heading"><span class="owner-card-icon">🔒</span><div><h3>Security & Permissions</h3><p>Owner Server ချိတ်ဆက်မှု၏ လုံခြုံရေးစည်းမျဉ်းများ</p></div></div>
+   <div class="owner-security-list">
+    <div><b>01</b><span>Admin Session အတည်ပြုပြီးမှ Local Bridge ကို ချိတ်ဆက်သည်။</span></div>
+    <div><b>02</b><span>Bridge သည် 127.0.0.1 ပေါ်တွင်သာ နားထောင်ပြီး GET / OPTIONS ကိုသာ လက်ခံသည်။</span></div>
+    <div><b>03</b><span>Owner approval သည် Ed25519 challenge signature ဖြင့်သာ အတည်ပြုရမည်။</span></div>
+    <div><b>04</b><span>ဤ UI တွင် Approve / Reject လုပ်ဆောင်ချက်များ ပိတ်ထားသည်။</span></div>
+    <div><b>05</b><span>Wallet, refund, supplier, payment နှင့် deployment လုပ်ဆောင်ချက်များကို ဤ UI မှ တိုက်ရိုက်မလုပ်ဆောင်ရ။</span></div>
+   </div>
+   <div class="owner-security-footer">🛡️ Protected · Local-only · Read-only</div>
+  </article>
  </div>
 </section>
 
