@@ -38,9 +38,34 @@ async function launchStagingPage() {
   throw lastError || new Error("Unable to create staging browser page");
 }
 
+async function navigateWithTransientRetry(page, path) {
+  let lastError;
+  for (let attempt = 1; attempt <= 4; attempt++) {
+    try {
+      const response = await page.goto(base + path, {
+        waitUntil: "networkidle",
+        timeout: 120000
+      });
+      if (response && response.status() >= 500 && attempt < 4) {
+        console.warn("STAGING HTTP: " + path + " returned " + response.status() +
+          " (attempt " + attempt + "); retrying after possible free-instance cold start");
+        await new Promise(resolve => setTimeout(resolve, 5000 * attempt));
+        continue;
+      }
+      return response;
+    } catch (error) {
+      lastError = error;
+      if (attempt === 4) throw error;
+      console.warn("STAGING HTTP: navigation attempt " + attempt + " failed: " + error.message);
+      await new Promise(resolve => setTimeout(resolve, 5000 * attempt));
+    }
+  }
+  throw lastError || new Error("Staging navigation exhausted retries for " + path);
+}
+
 async function inspectPage(page, path, width) {
   await page.setViewportSize({ width, height: 800 });
-  const response = await page.goto(base + path, { waitUntil: "networkidle", timeout: 60000 });
+  const response = await navigateWithTransientRetry(page, path);
   assert.ok(response, path + " navigation must return a response");
   assert.equal(response.status(), 200, path + " must return HTTP 200");
 
