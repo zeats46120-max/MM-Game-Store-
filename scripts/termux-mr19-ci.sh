@@ -67,6 +67,10 @@ ACTUAL_DB="$(psql "$TEST_DATABASE_URL" -XAtc 'SELECT current_database()')"
 }
 echo "Disposable test database: $ACTUAL_DB"
 
+echo "=== RUN OWNER CONTROL CENTER SECURITY + UI REGRESSION TESTS ==="
+node --check public/js/admin-page.js
+node --test tests/owner-control-ui.test.js
+
 echo "=== RUN EXISTING API + DATABASE REGRESSION TESTS ==="
 node --test tests/customer-order-privacy.test.js
 DATABASE_URL="$TEST_DATABASE_URL" node --test tests/wallet-finance.test.js tests/wallet-ui-syntax.test.js tests/wallet-finance-postgres.test.js
