@@ -63,6 +63,7 @@ npm ci --no-audit --no-fund --cache "$TMP/npm-cache"
 
 echo "=== ADMIN PAGE JAVASCRIPT SYNTAX ==="
 node --check public/js/admin-page.js
+node --test tests/owner-control-ui.test.js
 
 echo "=== START ISOLATED TEMPORARY POSTGRESQL ==="
 pg_run initdb -D "$PGDATA" -U "$DB_USER" --no-locale -E UTF8
