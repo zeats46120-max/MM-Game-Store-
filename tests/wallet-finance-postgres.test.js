@@ -88,8 +88,10 @@ test("concurrent withdrawal rejection refunds the held amount exactly once under
   const schema = "wallet_race_" + crypto.randomBytes(8).toString("hex");
   const admin = new Client({ connectionString: process.env.DATABASE_URL });
   let pool;
+  let adminConnected = false;
   try {
     await admin.connect();
+    adminConnected = true;
     await admin.query('CREATE SCHEMA "' + schema + '"');
     pool = new Pool({
       connectionString: process.env.DATABASE_URL,
@@ -172,7 +174,7 @@ test("concurrent withdrawal rejection refunds the held amount exactly once under
     assert.equal(status.rows[0].status, "Rejected");
   } finally {
     if (pool) await pool.end();
-    if (admin.connected) {
+    if (adminConnected) {
       await admin.query('DROP SCHEMA IF EXISTS "' + schema + '" CASCADE');
       await admin.end();
     }
