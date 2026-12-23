@@ -191,6 +191,7 @@ async function newSession(){
    try{
     const proofs=await pool.query("SELECT proof_file FROM wallet_deposits WHERE customer_id=$1",[customerId]);
     await Promise.all(proofs.rows.map(row=>fs.unlink(path.join(__dirname,"..","uploads",row.proof_file)).catch(()=>{})));
+    await pool.query("DELETE FROM orders WHERE customer_id=$1",[customerId]);
     await pool.query("DELETE FROM wallet_transactions WHERE customer_id=$1",[customerId]);
     await pool.query("DELETE FROM wallet_deposits WHERE customer_id=$1",[customerId]);
     await pool.query("DELETE FROM wallet_withdrawals WHERE customer_id=$1",[customerId]);
