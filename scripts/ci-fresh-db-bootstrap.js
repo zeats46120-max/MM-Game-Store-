@@ -26,14 +26,16 @@ async function freePort() {
 }
 
 (async () => {
-  const pool = new Pool({ connectionString: databaseUrl, max: 2 });
+  const pool = new Pool({ connectionString: databaseUrl, max: 2, connectionTimeoutMillis: 5000, query_timeout: 10000 });
   let child;
   let output = "";
   try {
+    process.stdout.write("BOOTSTRAP DIAGNOSTIC: checking disposable PostgreSQL connection\\n");
     const before = await pool.query(
       "SELECT COUNT(*)::int AS count FROM information_schema.tables WHERE table_schema='public'"
     );
     assert.equal(before.rows[0].count, 0, "Bootstrap test database must start with zero tables");
+    process.stdout.write("BOOTSTRAP DIAGNOSTIC: empty database confirmed\\n");
 
     const port = await freePort();
     child = spawn(process.execPath, ["server.pg.js"], {
@@ -48,9 +50,10 @@ async function freePort() {
       },
       stdio: ["ignore", "pipe", "pipe"]
     });
-    child.stdout.setEncoding("utf8").on("data", chunk => output += chunk);
-    child.stderr.setEncoding("utf8").on("data", chunk => output += chunk);
+    child.stdout.setEncoding("utf8").on("data", chunk => { output = (output + chunk).slice(-20000); process.stdout.write("[bootstrap-app] " + chunk); });
+    child.stderr.setEncoding("utf8").on("data", chunk => { output = (output + chunk).slice(-20000); process.stderr.write("[bootstrap-app] " + chunk); });
 
+    process.stdout.write("BOOTSTRAP DIAGNOSTIC: application spawned on port " + port + "; waiting for health\\n");
     const base = "http://127.0.0.1:" + port;
     const deadline = Date.now() + 30000;
     let ready = false;
@@ -66,6 +69,7 @@ async function freePort() {
       await new Promise(resolve => setTimeout(resolve, 200));
     }
     assert.ok(ready, "Application must start successfully against an empty database. Output: " + output);
+    process.stdout.write("BOOTSTRAP DIAGNOSTIC: first startup healthy\\n");
 
     const catalogResponse = await fetch(base + "/api/catalog");
     assert.equal(catalogResponse.status, 200);
@@ -86,6 +90,7 @@ async function freePort() {
       const actual = new Set(result.rows.map(row => row.column_name));
       for (const column of columns) assert.ok(actual.has(column), table + "." + column + " must exist");
     }
+    process.stdout.write("BOOTSTRAP DIAGNOSTIC: required core schema verified\\n");
     const schemaAfterFirstStartup = await pool.query(
       "SELECT COUNT(*)::int AS count FROM information_schema.tables WHERE table_schema='public'"
     );
@@ -113,6 +118,7 @@ async function freePort() {
     });
     child.stdout.setEncoding("utf8").on("data", chunk => output += chunk);
     child.stderr.setEncoding("utf8").on("data", chunk => output += chunk);
+    process.stdout.write("BOOTSTRAP DIAGNOSTIC: restarted app; waiting for repeatable startup\\n");
     let restarted = false;
     const restartDeadline = Date.now() + 30000;
     while (Date.now() < restartDeadline) {
@@ -127,6 +133,7 @@ async function freePort() {
       await new Promise(resolve => setTimeout(resolve, 200));
     }
     assert.ok(restarted, "Application must restart against its existing schema. Output: " + output);
+    process.stdout.write("BOOTSTRAP DIAGNOSTIC: second startup healthy\\n");
     const afterRestart = await pool.query(
       "SELECT COUNT(*)::int AS count FROM information_schema.tables WHERE table_schema='public'"
     );
