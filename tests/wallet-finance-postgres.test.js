@@ -2,7 +2,8 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { Pool } = require("pg");
+const { Pool, Client } = require("pg");
+const crypto = require("node:crypto");
 const {
   creditReferralRewards,
   createWithdrawalRequest,
@@ -77,6 +78,104 @@ test("referral rewards execute against PostgreSQL, pay four levels once, and sto
     assert.equal(cycleRefs.rowCount, 2);
   } finally {
     await client.end();
+  }
+});
+
+
+test("concurrent withdrawal rejection refunds the held amount exactly once under PostgreSQL row locking", {
+  skip: !process.env.DATABASE_URL && "DATABASE_URL is required for PostgreSQL integration coverage"
+}, async () => {
+  const schema = "wallet_race_" + crypto.randomBytes(8).toString("hex");
+  const admin = new Client({ connectionString: process.env.DATABASE_URL });
+  let pool;
+  try {
+    await admin.connect();
+    await admin.query('CREATE SCHEMA "' + schema + '"');
+    pool = new Pool({
+      connectionString: process.env.DATABASE_URL,
+      max: 4,
+      options: "-c search_path=" + schema,
+    });
+    await pool.query(`
+      CREATE TABLE wallets (
+        customer_id BIGINT PRIMARY KEY,
+        balance BIGINT NOT NULL DEFAULT 0 CHECK(balance >= 0),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE TABLE wallet_withdrawals (
+        id BIGSERIAL PRIMARY KEY,
+        customer_id BIGINT NOT NULL,
+        payout_amount BIGINT NOT NULL CHECK(payout_amount > 0),
+        fee_amount BIGINT NOT NULL CHECK(fee_amount >= 0),
+        total_debit BIGINT NOT NULL CHECK(total_debit = payout_amount + fee_amount),
+        payment_method TEXT NOT NULL CHECK(payment_method IN ('KBZPay','WavePay')),
+        account_number TEXT NOT NULL,
+        account_name TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'Pending' CHECK(status IN ('Pending','Completed','Rejected')),
+        rejection_reason TEXT,
+        reviewed_by TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        reviewed_at TIMESTAMPTZ
+      );
+      CREATE TABLE wallet_transactions (
+        id BIGSERIAL PRIMARY KEY,
+        customer_id BIGINT NOT NULL,
+        transaction_type TEXT NOT NULL CHECK(transaction_type IN ('WITHDRAWAL_DEBIT','WITHDRAWAL_REFUND')),
+        amount BIGINT NOT NULL CHECK(amount > 0),
+        reference_id TEXT,
+        description TEXT
+      );
+      INSERT INTO wallets(customer_id,balance) VALUES (103,20000);
+    `);
+
+    const request = await createWithdrawalRequest(pool, {
+      customerId: 103,
+      amount: "5000",
+      paymentMethod: "KBZPay",
+      phoneNumber: "09-concurrent-test",
+      accountName: "Synthetic Concurrent Reject"
+    });
+    assert.equal(request.heldAmount, "5250");
+    assert.equal(request.balance, "14750");
+
+    const reviews = await Promise.allSettled([
+      reviewWithdrawal(pool, {
+        withdrawalId: request.withdrawalId,
+        status: "Rejected",
+        rejectionReason: "Concurrent synthetic review A",
+        reviewedBy: "ci-test-A"
+      }),
+      reviewWithdrawal(pool, {
+        withdrawalId: request.withdrawalId,
+        status: "Rejected",
+        rejectionReason: "Concurrent synthetic review B",
+        reviewedBy: "ci-test-B"
+      })
+    ]);
+    assert.equal(reviews.filter(result => result.status === "fulfilled").length, 1);
+    const rejected = reviews.find(result => result.status === "rejected");
+    assert.equal(rejected.reason.code, "WITHDRAWAL_ALREADY_REVIEWED");
+
+    const wallet = await pool.query("SELECT balance FROM wallets WHERE customer_id=103");
+    assert.equal(String(wallet.rows[0].balance), "20000");
+    const transactions = await pool.query(
+      "SELECT transaction_type,amount FROM wallet_transactions ORDER BY id"
+    );
+    assert.deepEqual(transactions.rows.map(row => [row.transaction_type,String(row.amount)]), [
+      ["WITHDRAWAL_DEBIT","5250"],
+      ["WITHDRAWAL_REFUND","5250"]
+    ]);
+    const status = await pool.query(
+      "SELECT status FROM wallet_withdrawals WHERE id=$1",
+      [request.withdrawalId]
+    );
+    assert.equal(status.rows[0].status, "Rejected");
+  } finally {
+    if (pool) await pool.end();
+    if (admin.connected) {
+      await admin.query('DROP SCHEMA IF EXISTS "' + schema + '" CASCADE');
+      await admin.end();
+    }
   }
 });
 
