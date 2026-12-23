@@ -142,6 +142,18 @@ test("withdrawal request and review transactions hold, refund, and finalize bala
     const refunded = await pool.query("SELECT balance FROM wallets WHERE customer_id=101");
     assert.equal(String(refunded.rows[0].balance), "20000");
 
+    await assert.rejects(
+      reviewWithdrawal(pool, {
+        withdrawalId: rejectedRequest.withdrawalId,
+        status: "Rejected",
+        rejectionReason: "Duplicate synthetic review",
+        reviewedBy: "ci-test"
+      }),
+      error => error.code === "WITHDRAWAL_ALREADY_REVIEWED"
+    );
+    const stillRefunded = await pool.query("SELECT balance FROM wallets WHERE customer_id=101");
+    assert.equal(String(stillRefunded.rows[0].balance), "20000");
+
     const completedRequest = await createWithdrawalRequest(pool, {
       customerId: 102,
       amount: "10000",
