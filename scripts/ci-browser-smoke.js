@@ -142,7 +142,28 @@ async function waitForServer() {
     check("customer storefront navigation and catalog render", { catalogGames: catalog.games, catalogPackages: catalog.packages });
     await page.setViewportSize({ width: 360, height: 780 });
     await page.reload({ waitUntil: "domcontentloaded" });
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
+    const mobileOverflow = await page.evaluate(() => {
+      const offenders = [...document.querySelectorAll("body *")].map(el => {
+        const rect = el.getBoundingClientRect();
+        const css = getComputedStyle(el);
+        return {
+          tag: el.tagName, id: el.id, className: String(el.className || "").slice(0, 120),
+          left: Math.round(rect.left * 100) / 100, right: Math.round(rect.right * 100) / 100,
+          width: Math.round(rect.width * 100) / 100, position: css.position,
+          overflowX: css.overflowX
+        };
+      }).filter(el => el.width > 0 && (el.left < -1 || el.right > innerWidth + 1))
+        .sort((a, b) => b.right - a.right).slice(0, 25);
+      return {
+        viewportWidth: innerWidth,
+        documentWidth: document.documentElement.scrollWidth,
+        bodyWidth: document.body.scrollWidth,
+        offenders
+      };
+    });
+    console.log("LOCAL MOBILE OVERFLOW DETAILS: " + JSON.stringify(mobileOverflow));
+    assert.equal(mobileOverflow.documentWidth > mobileOverflow.viewportWidth + 1, false,
+      "Customer storefront must not overflow 360px viewport: " + JSON.stringify(mobileOverflow));
     check("customer storefront has no horizontal overflow at 360px");
 
     // Reload returns to the home page, where the account panel is intentionally hidden.
