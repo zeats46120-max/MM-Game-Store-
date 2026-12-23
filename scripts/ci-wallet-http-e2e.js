@@ -118,6 +118,8 @@ async function newSession(){
   assert.equal(rejectedDeposit.data.status,"Rejected");
   const afterRejected=await pool.query("SELECT balance FROM wallets WHERE customer_id=$1",[customerId]);
   assert.equal(String(afterRejected.rows[0].balance),"14500","Rejected deposit must not credit wallet");
+  const rejectedDepositTx=await pool.query("SELECT id FROM wallet_transactions WHERE customer_id=$1 AND deposit_id=$2",[customerId,rejectedUpload.data.depositId]);
+  assert.equal(rejectedDepositTx.rowCount,0,"Rejected deposit must not create a Wallet credit transaction");
 
   // Synthetic legacy order rejection E2E: external payments must never credit the in-app wallet.
   const orderWalletBefore = await pool.query("SELECT balance FROM wallets WHERE customer_id=$1",[customerId]);
