@@ -155,3 +155,24 @@ test("referral recursive CTE seeds its cycle path from the customers primary key
   assert.ok(sql.includes("ARRAY[id,referred_by_customer_id]"));
   assert.ok(!sql.includes("ARRAY[customer_id,referred_by_customer_id]"));
 });
+
+test("withdrawal rejection refunds the full held amount to Wallet for both KBZPay and WavePay",async()=>{
+ const {createWithdrawalRequest,reviewWithdrawal}=require("../wallet-finance");
+ for(const paymentMethod of ["KBZPay","WavePay"]){
+  const pool=mockPool({balance:"20000"});
+  const request=await createWithdrawalRequest(pool,{
+   customerId:4,amount:"10000",paymentMethod,phoneNumber:"0912345678",accountName:"Synthetic "+paymentMethod
+  });
+  assert.equal(request.feeAmount,"500");
+  assert.equal(request.heldAmount,"10500");
+  const insert=pool.calls.find(x=>x.q.startsWith("INSERT INTO wallet_withdrawals"));
+  assert.equal(insert.values[4],paymentMethod,"Payout channel should be recorded without changing the refund destination");
+  await reviewWithdrawal(pool,{withdrawalId:7,status:"Rejected",rejectionReason:"Synthetic rejection"});
+  assert.ok(pool.calls.some(x=>x.q.startsWith("UPDATE wallets SET balance=balance+")&&x.values[0]==="10500"),
+   paymentMethod+" rejection must return amount plus fee to Wallet Amount");
+  assert.ok(pool.calls.some(x=>x.q.startsWith("INSERT INTO wallet_transactions")&&
+   x.q.includes("WITHDRAWAL_REFUND")&&x.values[1]==="10500"&&x.values[2]==="WITHDRAWAL_REFUND:7"),
+   paymentMethod+" rejection must record the full Wallet refund");
+ }
+});
+
