@@ -118,6 +118,14 @@ async function newSession(){
   assert.equal(rejectedDeposit.data.status,"Rejected");
   const afterRejected=await pool.query("SELECT balance FROM wallets WHERE customer_id=$1",[customerId]);
   assert.equal(String(afterRejected.rows[0].balance),"14500","Rejected deposit must not credit wallet");
+  const rejectedDepositTx=await pool.query("SELECT id FROM wallet_transactions WHERE customer_id=$1 AND deposit_id=$2",[customerId,rejectedUpload.data.depositId]);
+  assert.equal(rejectedDepositTx.rowCount,0,"Rejected deposit must not create a Wallet credit transaction");
+  const duplicateRejectedDeposit=await request("/api/admin/wallet/deposits/"+rejectedUpload.data.depositId,{method:"PATCH",cookie:admin.cookie,csrf:admin.csrf,body:{status:"Completed"}});
+  assert.equal(duplicateRejectedDeposit.response.status,409,"Rejected deposit must remain terminal and cannot be credited later");
+  const rejectedDepositState=await pool.query("SELECT status FROM wallet_deposits WHERE id=$1",[rejectedUpload.data.depositId]);
+  assert.equal(rejectedDepositState.rows[0].status,"Rejected");
+  const stillNoRejectedCredit=await pool.query("SELECT id FROM wallet_transactions WHERE customer_id=$1 AND deposit_id=$2",[customerId,rejectedUpload.data.depositId]);
+  assert.equal(stillNoRejectedCredit.rowCount,0,"A later duplicate review must not create a deposit credit");
 
   // Synthetic legacy order rejection E2E: external payments must never credit the in-app wallet.
   const orderWalletBefore = await pool.query("SELECT balance FROM wallets WHERE customer_id=$1",[customerId]);
@@ -189,6 +197,7 @@ async function newSession(){
    try{
     const proofs=await pool.query("SELECT proof_file FROM wallet_deposits WHERE customer_id=$1",[customerId]);
     await Promise.all(proofs.rows.map(row=>fs.unlink(path.join(__dirname,"..","uploads",row.proof_file)).catch(()=>{})));
+    await pool.query("DELETE FROM orders WHERE customer_id=$1",[customerId]);
     await pool.query("DELETE FROM wallet_transactions WHERE customer_id=$1",[customerId]);
     await pool.query("DELETE FROM wallet_deposits WHERE customer_id=$1",[customerId]);
     await pool.query("DELETE FROM wallet_withdrawals WHERE customer_id=$1",[customerId]);

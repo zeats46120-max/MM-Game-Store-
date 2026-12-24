@@ -46,7 +46,7 @@ function mockPool({balance="20000",withdrawal={id:"7",customer_id:4,payout_amoun
    if(q.startsWith("INSERT INTO wallet_transactions"))return {rowCount:1,rows:[]};
    if(q.startsWith("SELECT * FROM wallet_withdrawals"))return withdrawal?{rowCount:1,rows:[withdrawal]}:{rowCount:0,rows:[]};
    if(q.startsWith("UPDATE wallets SET balance=balance+"))return {rowCount:1,rows:[]};
-   if(q.startsWith("UPDATE wallet_withdrawals SET status="))return {rowCount:1,rows:[{id:7,status:values[0],amount:"10000",fee_amount:"500",held_amount:"10500"}]};
+   if(q.startsWith("UPDATE wallet_withdrawals SET status=")){withdrawal.status=values[0];return {rowCount:1,rows:[{id:7,status:values[0],amount:"10000",fee_amount:"500",held_amount:"10500"}]};}
    throw new Error("Unexpected SQL: "+q);
   },
   release(){calls.push({q:"RELEASE",values:[]});}
@@ -95,6 +95,18 @@ test("rejected withdrawal refunds the entire held amount including fee",async()=
  assert.equal(result.status,"Rejected");
  assert.ok(pool.calls.some(x=>x.q.startsWith("UPDATE wallets SET balance=balance+")&&x.values[0]==="10500"));
  assert.ok(pool.calls.some(x=>x.q.startsWith("INSERT INTO wallet_transactions")&&x.values[1]==="10500"&&x.values[2]==="WITHDRAWAL_REFUND:7"));
+});
+
+test("rejected withdrawal can refund the held amount only once",async()=>{
+ const {reviewWithdrawal}=require("../wallet-finance");
+ const pool=mockPool();
+ await reviewWithdrawal(pool,{withdrawalId:7,status:"Rejected",rejectionReason:"First review"});
+ await assert.rejects(
+  reviewWithdrawal(pool,{withdrawalId:7,status:"Rejected",rejectionReason:"Duplicate review"}),
+  error=>error.code==="WITHDRAWAL_ALREADY_REVIEWED"
+ );
+ assert.equal(pool.calls.filter(x=>x.q.startsWith("UPDATE wallets SET balance=balance+")).length,1);
+ assert.equal(pool.calls.filter(x=>x.q.startsWith("INSERT INTO wallet_transactions")&&x.values[2]==="WITHDRAWAL_REFUND:7").length,1);
 });
 
 test("completed withdrawal is final and does not refund held balance",async()=>{
@@ -155,3 +167,24 @@ test("referral recursive CTE seeds its cycle path from the customers primary key
   assert.ok(sql.includes("ARRAY[id,referred_by_customer_id]"));
   assert.ok(!sql.includes("ARRAY[customer_id,referred_by_customer_id]"));
 });
+
+test("withdrawal rejection refunds the full held amount to Wallet for both KBZPay and WavePay",async()=>{
+ const {createWithdrawalRequest,reviewWithdrawal}=require("../wallet-finance");
+ for(const paymentMethod of ["KBZPay","WavePay"]){
+  const pool=mockPool({balance:"20000"});
+  const request=await createWithdrawalRequest(pool,{
+   customerId:4,amount:"10000",paymentMethod,phoneNumber:"0912345678",accountName:"Synthetic "+paymentMethod
+  });
+  assert.equal(request.feeAmount,"500");
+  assert.equal(request.heldAmount,"10500");
+  const insert=pool.calls.find(x=>x.q.startsWith("INSERT INTO wallet_withdrawals"));
+  assert.equal(insert.values[4],paymentMethod,"Payout channel should be recorded without changing the refund destination");
+  await reviewWithdrawal(pool,{withdrawalId:7,status:"Rejected",rejectionReason:"Synthetic rejection"});
+  assert.ok(pool.calls.some(x=>x.q.startsWith("UPDATE wallets SET balance=balance+")&&x.values[0]==="10500"),
+   paymentMethod+" rejection must return amount plus fee to Wallet Amount");
+  assert.ok(pool.calls.some(x=>x.q.startsWith("INSERT INTO wallet_transactions")&&
+   x.q.includes("WITHDRAWAL_REFUND")&&x.values[1]==="10500"&&x.values[2]==="WITHDRAWAL_REFUND:7"),
+   paymentMethod+" rejection must record the full Wallet refund");
+ }
+});
+

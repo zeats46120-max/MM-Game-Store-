@@ -78,7 +78,9 @@ async function inspectPage(page, path, width) {
   }
 
   if (width === 360) {
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+    const overflowDetails = await page.evaluate(() => ({ viewport: window.innerWidth, documentWidth: document.documentElement.scrollWidth, bodyWidth: document.body.scrollWidth, offenders: Array.from(document.querySelectorAll("body *")).map(element => { const rect = element.getBoundingClientRect(); const style = getComputedStyle(element); return { tag: element.tagName, id: element.id, className: typeof element.className === "string" ? element.className.slice(0, 120) : "", left: Math.round(rect.left), right: Math.round(rect.right), width: Math.round(rect.width), position: style.position, overflowX: style.overflowX }; }).filter(item => item.right > window.innerWidth + 1 || item.left < -1).slice(0, 20) }));
+    const overflow = overflowDetails.documentWidth > overflowDetails.viewport + 1;
+    if (overflow) console.error("STAGING MOBILE OVERFLOW DETAILS: " + JSON.stringify(overflowDetails));
     assert.equal(overflow, false, path + " must not overflow a 360px viewport");
   }
 
