@@ -9,7 +9,7 @@ cd "$ROOT"
   exit 1
 }
 node -e 'if(Number(process.versions.node.split(".")[0])<20) process.exit(1)'
-for command in initdb pg_ctl createdb psql npm node runuser chown; do
+for command in initdb pg_ctl createdb psql npm node runuser chown timeout; do
   command -v "$command" >/dev/null 2>&1 || {
     echo "STOP: required command missing: $command" >&2
     exit 1
@@ -94,8 +94,20 @@ export PLAYWRIGHT_BROWSERS_PATH="/runner/.cache/ms-playwright"
 mkdir -p "$PLAYWRIGHT_BROWSERS_PATH"
 # The browser test uses headless:true, so the full headed Chromium build is unnecessary.
 export PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=debian13-arm64
-npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.58.2
-npx playwright install --only-shell chromium
+echo "=== INSTALL PLAYWRIGHT PACKAGE (300s LIMIT) ==="
+if ! timeout 300s npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.58.2; then
+  echo "STOP: Playwright npm install failed or exceeded 300 seconds." >&2
+  exit 1
+fi
+echo "=== PLAYWRIGHT PACKAGE INSTALL COMPLETE ==="
+echo "=== INSTALL HEADLESS CHROMIUM (600s LIMIT) ==="
+if ! timeout 600s npx playwright install --only-shell chromium; then
+  echo "STOP: headless Chromium install failed or exceeded 600 seconds." >&2
+  echo "Browser cache contents:" >&2
+  find "$PLAYWRIGHT_BROWSERS_PATH" -maxdepth 2 -mindepth 1 -type d -print >&2 || true
+  exit 1
+fi
+echo "=== HEADLESS CHROMIUM INSTALL COMPLETE ==="
 
 echo "=== RUN AUTOMATED CUSTOMER + ADMIN BROWSER QA ==="
 DATABASE_URL="$TEST_DATABASE_URL" PLAYWRIGHT_BROWSERS_PATH="$PLAYWRIGHT_BROWSERS_PATH" PLAYWRIGHT_HOST_PLATFORM_OVERRIDE="$PLAYWRIGHT_HOST_PLATFORM_OVERRIDE" node scripts/ci-browser-smoke.js
