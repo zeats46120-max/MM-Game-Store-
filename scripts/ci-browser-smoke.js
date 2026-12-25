@@ -554,6 +554,24 @@ async function launchBrowserPage() {
       await page.locator(".nav-item").nth(navIndex).click();
       await page.locator(selector).waitFor({ state: "visible" });
       check("admin navigation: " + name);
+      // Verify every admin section remains within the viewport at common phone, tablet and desktop widths.
+      for (const width of [320, 360, 390, 768, 1280, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        const layout = await page.evaluate(selector => ({
+          viewport: innerWidth,
+          documentWidth: document.documentElement.scrollWidth,
+          bodyWidth: document.body.scrollWidth,
+          sectionVisible: !!document.querySelector(selector) &&
+            getComputedStyle(document.querySelector(selector)).display !== "none"
+        }), selector);
+        assert.ok(layout.sectionVisible, "Admin " + name + " section must remain visible at " + width + "px");
+        assert.ok(layout.documentWidth <= layout.viewport + 1,
+          "Admin " + name + " section must not overflow " + width + "px viewport: " + JSON.stringify(layout));
+        check("admin " + name + " responsive layout at " + width + "px", layout);
+      }
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       if (name === "games") {
         // Open the synthetic game and exercise settings validation without saving.
         const gameCard = page.locator('#games .game-admin-card[data-game-id="' + auditGameId + '"]');
