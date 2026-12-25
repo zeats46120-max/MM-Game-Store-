@@ -194,6 +194,10 @@ test("upgrades the existing staging outbox schema and preserves retry scheduling
   let legacyPool;
   try {
     await rootPool.query('CREATE SCHEMA "' + schema + '"');
+    await rootPool.query('CREATE TABLE "' + schema + '".orders (' +
+      "id BIGSERIAL PRIMARY KEY,status TEXT NOT NULL,proof_file TEXT,created_at TIMESTAMPTZ DEFAULT NOW())");
+    await rootPool.query('CREATE TABLE "' + schema + '".wallet_deposits (' +
+      "id BIGSERIAL PRIMARY KEY,status TEXT NOT NULL,proof_file TEXT,reviewed_at TIMESTAMPTZ,created_at TIMESTAMPTZ DEFAULT NOW())");
     await rootPool.query('CREATE TABLE "' + schema + '".proof_deletion_outbox (' +
       "id BIGSERIAL PRIMARY KEY," +
       "source_table TEXT NOT NULL CHECK (source_table IN ('orders','wallet_deposits'))," +
@@ -215,6 +219,7 @@ test("upgrades the existing staging outbox schema and preserves retry scheduling
       options: "-c search_path=" + schema
     });
     await ensureProofDeletionOutboxSchema(legacyPool);
+    await ensureProofRetentionSchema(legacyPool);
     const columns = await legacyPool.query(
       "SELECT column_name FROM information_schema.columns WHERE table_schema=$1 AND table_name='proof_deletion_outbox'",
       [schema]
@@ -233,7 +238,16 @@ test("upgrades the existing staging outbox schema and preserves retry scheduling
     assert.equal(row.rows[0].storage_ref, "legacy-proof-reference");
     assert.ok(Math.abs(new Date(row.rows[0].available_at).getTime() - scheduledAt.getTime()) < 1000,
       "legacy next_attempt_at must be preserved as available_at");
-    await legacyPool.query("SELECT pg_advisory_xact_lock(74125, 2)");
+    const statusConstraint = await legacyPool.query(
+      "SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conrelid='proof_deletion_outbox'::regclass AND conname='proof_deletion_outbox_status_check'"
+    );
+    assert.match(statusConstraint.rows[0].definition, /cancelled/,
+      "retention migration must permit cancellation of a stale deletion job");
+    const retentionColumns = await legacyPool.query(
+      "SELECT table_name,column_name FROM information_schema.columns WHERE table_schema=$1 AND column_name='proof_retention_at'",
+      [schema]
+    );
+    assert.deepEqual(new Set(retentionColumns.rows.map(row => row.table_name)), new Set(["orders","wallet_deposits"]));
   } finally {
     await legacyPool?.end().catch(() => {});
     await rootPool.query('DROP SCHEMA IF EXISTS "' + schema + '" CASCADE').catch(() => {});
