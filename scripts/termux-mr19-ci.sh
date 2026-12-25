@@ -47,6 +47,12 @@ echo "Commit: $(git rev-parse HEAD)"
 echo "=== INSTALL LOCKFILE DEPENDENCIES ==="
 npm ci --no-audit --no-fund
 
+export PROOF_STORAGE_DRIVER=local PROOF_RETENTION_CLEANUP_ENABLED=false
+echo "=== RUN PRIVATE PROOF STORAGE + ROUTE REGRESSION TESTS ==="
+node --test tests/proof-storage.test.js tests/proof-storage-runtime.test.js tests/proof-upload-compensation.test.js tests/proof-storage-fixes.test.js tests/proof-http.test.js tests/proof-route-integration.test.js tests/proof-retention-config.test.js tests/proof-storage-server-config.test.js tests/multer-v2-compat.test.js
+echo "=== RUN LEGACY-COMPATIBLE PROOF DELETION OUTBOX POSTGRES TESTS ==="
+DATABASE_URL="postgresql://${DB_USER}@127.0.0.1:${PGPORT}/customer_order_outbox_test" node --test --test-concurrency=1 tests/proof-deletion-outbox.test.js
+
 echo "=== START ISOLATED DISPOSABLE POSTGRESQL ==="
 runuser -u "$PG_OS_USER" -- initdb -D "$PGDATA" -U "$DB_USER" --no-locale -E UTF8
 runuser -u "$PG_OS_USER" -- pg_ctl -D "$PGDATA" \
@@ -55,6 +61,7 @@ runuser -u "$PG_OS_USER" -- pg_ctl -D "$PGDATA" \
 createdb --host=127.0.0.1 --port="$PGPORT" --username="$DB_USER" customer_order_privacy_test
 createdb --host=127.0.0.1 --port="$PGPORT" --username="$DB_USER" customer_order_bootstrap_test
 createdb --host=127.0.0.1 --port="$PGPORT" --username="$DB_USER" customer_order_existing_schema_test
+createdb --host=127.0.0.1 --port="$PGPORT" --username="$DB_USER" customer_order_outbox_test
 
 export EXISTING_SCHEMA_DATABASE_URL="postgresql://${DB_USER}@127.0.0.1:${PGPORT}/customer_order_existing_schema_test"
 echo "=== VERIFY EXISTING STAGING-SHAPED SCHEMA COMPATIBILITY (SYNTHETIC ONLY) ==="
