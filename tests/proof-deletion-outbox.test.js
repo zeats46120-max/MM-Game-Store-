@@ -94,6 +94,37 @@ test("PostgreSQL retention queues only finalized proofs after 15 days and revali
     assert.equal(queued.rowCount, 2);
     assert.equal(queued.rows.some(row => row.storage_ref === pendingRef), false);
 
+    // Replacing a proof on an already-finalized record must restart its own
+    // retention window; an old timestamp must not delete a newly uploaded file.
+    const replacementOldRef = "s3:v1:proofs/v1/" + crypto.randomBytes(24).toString("hex") + ".jpg";
+    const replacementNewRef = "s3:v1:proofs/v1/" + crypto.randomBytes(24).toString("hex") + ".jpg";
+    const replacement = await pool.query(
+      `INSERT INTO orders(game_name,package_name,price,player_id,payment,proof_file,status)
+       VALUES('Retention Test','Replacement Package',1000,'replacement-player','Wallet',$1,'Completed')
+       RETURNING id`,
+      [replacementOldRef]
+    );
+    const replacementOrderId = replacement.rows[0].id;
+    await pool.query(
+      "UPDATE orders SET proof_retention_at=NOW()-INTERVAL '16 days' WHERE id=$1",
+      [replacementOrderId]
+    );
+    await pool.query(
+      "UPDATE orders SET proof_file=$1 WHERE id=$2",
+      [replacementNewRef, replacementOrderId]
+    );
+    const replacementTimestamp = await pool.query(
+      "SELECT proof_retention_at FROM orders WHERE id=$1",
+      [replacementOrderId]
+    );
+    assert.ok(new Date(replacementTimestamp.rows[0].proof_retention_at).getTime() > Date.now() - 60000,
+      "replacing a finalized proof must restart the 15-day retention window");
+    const replacementQueue = await pool.query(
+      "SELECT id FROM proof_deletion_outbox WHERE storage_ref=$1",
+      [replacementNewRef]
+    );
+    assert.equal(replacementQueue.rowCount, 0);
+
     // If a record becomes pending again after it was queued, the worker must
     // cancel that job instead of deleting the proof.
     await pool.query("UPDATE wallet_deposits SET status='Pending' WHERE id=$1", [depositId]);
@@ -117,6 +148,7 @@ test("PostgreSQL retention queues only finalized proofs after 15 days and revali
     await pool.query("DELETE FROM proof_deletion_outbox WHERE storage_ref=ANY($1::text[])", [
       [orderRef, depositRef, pendingRef]
     ]).catch(() => {});
+    await pool.query("DELETE FROM orders WHERE proof_file LIKE 's3:v1:proofs/v1/%' AND player_id='replacement-player'").catch(() => {});
     if (orderId) await pool.query("DELETE FROM orders WHERE id=$1", [orderId]).catch(() => {});
     if (depositId) await pool.query("DELETE FROM wallet_deposits WHERE id=$1", [depositId]).catch(() => {});
     if (pendingId) await pool.query("DELETE FROM wallet_deposits WHERE id=$1", [pendingId]).catch(() => {});
