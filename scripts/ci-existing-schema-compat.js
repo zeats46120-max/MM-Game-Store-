@@ -76,7 +76,8 @@ async function waitForHealth(child, base, output) {
         game_id INTEGER REFERENCES games(id),
         title TEXT NOT NULL,
         price INTEGER NOT NULL,
-        active INTEGER DEFAULT 1
+        active INTEGER DEFAULT 1,
+        price_usd NUMERIC(18,6)
       );
 
       CREATE TABLE orders (
@@ -164,9 +165,10 @@ async function waitForHealth(child, base, output) {
       SELECT table_name,column_name,data_type,is_nullable
       FROM information_schema.columns
       WHERE table_schema='public'
-        AND ((table_name='packages' AND column_name IN ('game_id','price','price_usd'))
-          OR (table_name='orders' AND column_name IN ('player_id','contact','payment','customer_id'))
-          OR (table_name='customers' AND column_name IN ('username','referral_code')))
+        AND ((table_name='packages' AND column_name IN ('game_id','price','price_usd','active'))
+          OR (table_name='games' AND column_name='active')
+          OR (table_name='orders' AND column_name IN ('price','player_id','contact','payment','customer_id','status','created_at'))
+          OR (table_name='customers' AND column_name IN ('username','referral_code','created_at')))
       ORDER BY table_name,column_name
     `);
     const actual = new Map(shape.rows.map(row => [
@@ -176,12 +178,29 @@ async function waitForHealth(child, base, output) {
     assert.equal(actual.get("packages.game_id"), "integer:YES");
     assert.equal(actual.get("packages.price"), "integer:NO");
     assert.equal(actual.get("packages.price_usd"), "numeric:YES");
+    assert.equal(actual.get("packages.active"), "integer:YES");
+    assert.equal(actual.get("games.active"), "integer:YES");
+    assert.equal(actual.get("orders.price"), "integer:NO");
     assert.equal(actual.get("orders.player_id"), "text:NO");
     assert.equal(actual.get("orders.contact"), "text:NO");
     assert.equal(actual.get("orders.payment"), "text:NO");
     assert.equal(actual.get("orders.customer_id"), "integer:YES");
+    assert.equal(actual.get("orders.status"), "text:YES");
+    assert.equal(actual.get("orders.created_at"), "timestamp with time zone:YES");
     assert.equal(actual.get("customers.username"), "text:NO");
     assert.equal(actual.get("customers.referral_code"), "text:NO");
+    assert.equal(actual.get("customers.created_at"), "timestamp with time zone:YES");
+
+    const foreignKeys = await pool.query(
+      "SELECT conrelid::regclass::text AS table_name, pg_get_constraintdef(oid,true) AS definition " +
+      "FROM pg_constraint WHERE contype='f' AND conrelid IN ('public.packages'::regclass,'public.orders'::regclass)"
+    );
+    const packageGameFk = foreignKeys.rows.find(row => row.table_name === "packages");
+    const orderCustomerFk = foreignKeys.rows.find(row => row.table_name === "orders");
+    assert.match(packageGameFk.definition, /REFERENCES games\\(id\\)/);
+    assert.doesNotMatch(packageGameFk.definition, /ON DELETE CASCADE/i);
+    assert.match(orderCustomerFk.definition, /REFERENCES customers\\(id\\)/);
+    assert.doesNotMatch(orderCustomerFk.definition, /ON DELETE SET NULL/i);
 
     const usernameIndex = await pool.query(
       "SELECT indexdef FROM pg_indexes WHERE schemaname='public' AND tablename='customers' AND indexname='customers_username_lower_idx'"
