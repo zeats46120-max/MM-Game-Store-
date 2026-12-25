@@ -44,8 +44,8 @@ test("wallet reference migration replaces broad uniqueness with referral-only id
     assert.equal(indexes.rows.some(row => row.indexname === "wallet_transactions_type_ref_unique"), false);
     const referralIndex = indexes.rows.find(row => row.indexname === "wallet_referral_reference_unique");
     assert.ok(referralIndex, "referral-only unique index must be created");
-    assert.match(referralIndex.indexdef, /\\(reference_id\\)/);
-    assert.match(referralIndex.indexdef, /transaction_type = 'REFERRAL_BONUS'/);
+    assert.ok(referralIndex.indexdef.includes("(reference_id)"));
+    assert.ok(referralIndex.indexdef.includes("transaction_type = 'REFERRAL_BONUS'"));
 
     await pool.query(
       "INSERT INTO wallet_transactions(transaction_type,reference_id) VALUES ('DEPOSIT','shared-ref'),('DEPOSIT','shared-ref')"
