@@ -11,7 +11,7 @@ const path=require("path");
 const fs=require("fs");
 const crypto=require("crypto");
 const {Pool}=require("pg");
-const { calculateWithdrawal, createWithdrawalRequest, reviewWithdrawal, creditReferralRewards }=require("./wallet-finance");
+const { calculateWithdrawal, createWithdrawalRequest, reviewWithdrawal, creditReferralRewards, ensureWalletTransactionReferenceSchema }=require("./wallet-finance");
 const { createProofStorageRuntime }=require("./proof-storage-runtime");
 const { ensureProofDeletionOutboxSchema, ensureProofRetentionSchema, enqueueExpiredProofDeletions, processProofDeletionBatch }=require("./proof-deletion-outbox");
 const { registerPrivateProofRoutes }=require("./proof-routes");
@@ -3558,6 +3558,9 @@ async function start(){
     SELECT id FROM games
     ON CONFLICT(game_id) DO NOTHING
   `);
+
+  // Enforce referral ledger idempotency before accepting wallet operations.
+  await ensureWalletTransactionReferenceSchema(pool);
 
   // Prepare durable proof retention state. The deletion worker is opt-in only.
   await ensureProofDeletionOutboxSchema(pool);

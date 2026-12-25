@@ -1,5 +1,8 @@
 "use strict";
 
+const fs = require("node:fs");
+const path = require("node:path");
+
 const REFERRAL_RATES_BPS = Object.freeze([100, 30, 15, 5]);
 
 function calculateWithdrawal(amountInput) {
@@ -85,6 +88,28 @@ async function reviewWithdrawal(pool,{withdrawalId,status,rejectionReason="",rev
   } finally { client.release(); }
 }
 
+async function ensureWalletTransactionReferenceSchema(pool) {
+  if (!pool || typeof pool.connect !== "function") {
+    throw new TypeError("A PostgreSQL pool is required");
+  }
+  const sql = fs.readFileSync(
+    path.join(__dirname, "migrations", "0004_wallet_transaction_reference_unique.sql"),
+    "utf8"
+  );
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(74125, 4)");
+    await client.query(sql);
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 async function creditReferralRewards(client,{depositId,customerId,depositAmount}) {
   const chain=await client.query(
     `WITH RECURSIVE referral_chain(customer_id,level,path) AS (
@@ -118,4 +143,4 @@ async function creditReferralRewards(client,{depositId,customerId,depositAmount}
   }
 }
 
-module.exports={REFERRAL_RATES_BPS,calculateWithdrawal,createWithdrawalRequest,reviewWithdrawal,creditReferralRewards};
+module.exports={REFERRAL_RATES_BPS,calculateWithdrawal,createWithdrawalRequest,reviewWithdrawal,creditReferralRewards,ensureWalletTransactionReferenceSchema};

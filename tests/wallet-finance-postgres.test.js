@@ -6,9 +6,65 @@ const { Pool, Client } = require("pg");
 const crypto = require("node:crypto");
 const {
   creditReferralRewards,
+  ensureWalletTransactionReferenceSchema,
   createWithdrawalRequest,
   reviewWithdrawal
 } = require("../wallet-finance");
+
+
+test("wallet reference migration replaces broad uniqueness with referral-only idempotency", {
+  skip: !process.env.DATABASE_URL && "DATABASE_URL is required for PostgreSQL migration coverage"
+}, async () => {
+  const schema = "wallet_reference_" + crypto.randomBytes(8).toString("hex");
+  const admin = new Client({ connectionString: process.env.DATABASE_URL });
+  let pool;
+  try {
+    await admin.connect();
+    await admin.query('CREATE SCHEMA "' + schema + '"');
+    pool = new Pool({
+      connectionString: process.env.DATABASE_URL,
+      max: 2,
+      options: "-c search_path=" + schema
+    });
+    await pool.query(`
+      CREATE TABLE wallet_transactions (
+        id BIGSERIAL PRIMARY KEY,
+        transaction_type TEXT NOT NULL,
+        reference_id TEXT
+      );
+      CREATE UNIQUE INDEX wallet_transactions_type_ref_unique
+        ON wallet_transactions(transaction_type, reference_id);
+    `);
+
+    await ensureWalletTransactionReferenceSchema(pool);
+    const indexes = await pool.query(
+      "SELECT indexname,indexdef FROM pg_indexes WHERE schemaname=$1 AND tablename='wallet_transactions'",
+      [schema]
+    );
+    assert.equal(indexes.rows.some(row => row.indexname === "wallet_transactions_type_ref_unique"), false);
+    assert.match(
+      indexes.rows.find(row => row.indexname === "wallet_referral_reference_unique")?.indexdef || "",
+      /UNIQUE INDEX.*\(reference_id\).*WHERE \(transaction_type = 'REFERRAL_BONUS'\)/i
+    );
+
+    await pool.query(
+      "INSERT INTO wallet_transactions(transaction_type,reference_id) VALUES ('DEPOSIT','shared-ref'),('DEPOSIT','shared-ref')"
+    );
+    await pool.query(
+      "INSERT INTO wallet_transactions(transaction_type,reference_id) VALUES ('REFERRAL_BONUS','referral-ref')"
+    );
+    await assert.rejects(
+      pool.query(
+        "INSERT INTO wallet_transactions(transaction_type,reference_id) VALUES ('REFERRAL_BONUS','referral-ref')"
+      ),
+      error => error.code === "23505"
+    );
+  } finally {
+    await pool?.end().catch(() => {});
+    await admin.query('DROP SCHEMA IF EXISTS "' + schema + '" CASCADE').catch(() => {});
+    await admin.end().catch(() => {});
+  }
+});
 
 test("referral rewards execute against PostgreSQL, pay four levels once, and stop cycles", {
   skip: !process.env.DATABASE_URL && "DATABASE_URL is required for PostgreSQL integration coverage"
