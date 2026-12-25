@@ -40,7 +40,7 @@ async function waitForHealth(child, base, output) {
 }
 
 async function fetchChecked(label, url, options = {}) {
-  process.stdout.write("[existing-schema] " + label + "\\n");
+  process.stdout.write("[existing-schema] " + label + "\n");
   try {
     return await fetch(url, {
       ...options,
