@@ -60,8 +60,8 @@ async function loadSalesReport(){
       <small>Customer တစ်ယောက်ကို ကာလတစ်ခုအတွင်း တစ်ကြိမ်သာ ရေတွက်ထားသည်။ Rejected Orders များကို ဝယ်ယူသူစာရင်းမှ ဖယ်ထားသည်။</small>
     `;
     box.innerHTML=`
-      <div class="item csp-admin-inline-1" >
-        <h3 class="csp-admin-inline-2">📅 Today's Summary</h3>
+      <div class="item csp-admin-generated-1" >
+        <h3 class="csp-admin-generated-2">📅 Today's Summary</h3>
         <div class="stats-grid">
           <div class="stat-card"><span>📦 Today Orders</span><h2>${Number(x.today_orders||0).toLocaleString()}</h2></div>
           <div class="stat-card"><span>💰 Today Revenue</span><h2>${Number(x.today_revenue||0).toLocaleString()} MMK</h2></div>
@@ -91,28 +91,28 @@ async function loadSalesReport(){
     chart.innerHTML=rows.map(d=>{
       const amount=Number(d.revenue);
       const heightStep=Math.min(26,Math.max(1,Math.round((amount/max*130)/5)));
-      return `<div class="csp-admin-inline-3">
-        <strong class="csp-admin-inline-4">${amount.toLocaleString()}<small class="csp-admin-inline-5"> MMK</small></strong>
+      return `<div class="csp-admin-generated-3">
+        <strong class="csp-admin-generated-4">${amount.toLocaleString()}<small class="csp-admin-generated-5"> MMK</small></strong>
         <div title="${amount.toLocaleString()} MMK" class="sales-chart-bar sales-chart-bar--${heightStep}"></div>
-        <small class="csp-admin-inline-6">${new Date(d.day).toLocaleDateString('en-GB',{day:'2-digit',month:'2-digit'})}</small>
+        <small class="csp-admin-generated-6">${new Date(d.day).toLocaleDateString('en-GB',{day:'2-digit',month:'2-digit'})}</small>
       </div>`;
     }).join('');
 
     gameSales.innerHTML=(r.byGame||[]).length?`
-      <div class="csp-admin-inline-7">
-      <table class="csp-admin-inline-8">
+      <div class="csp-admin-generated-7">
+      <table class="csp-admin-generated-8">
         <thead><tr>
-          <th class="csp-admin-inline-9">Game</th>
-          <th class="csp-admin-inline-10">Orders</th>
-          <th class="csp-admin-inline-10">Completed</th>
-          <th class="csp-admin-inline-11">Revenue (MMK)</th>
+          <th class="csp-admin-generated-9">Game</th>
+          <th class="csp-admin-generated-10">Orders</th>
+          <th class="csp-admin-generated-10">Completed</th>
+          <th class="csp-admin-generated-11">Revenue (MMK)</th>
         </tr></thead>
         <tbody>${r.byGame.map(g=>`
           <tr>
-            <td class="csp-admin-inline-12">${esc(g.game_name)}</td>
-            <td class="csp-admin-inline-13">${Number(g.total_orders)}</td>
-            <td class="csp-admin-inline-13">${Number(g.completed_orders)}</td>
-            <td class="csp-admin-inline-14">${Number(g.revenue).toLocaleString()} MMK</td>
+            <td class="csp-admin-generated-12">${esc(g.game_name)}</td>
+            <td class="csp-admin-generated-13">${Number(g.total_orders)}</td>
+            <td class="csp-admin-generated-13">${Number(g.completed_orders)}</td>
+            <td class="csp-admin-generated-14">${Number(g.revenue).toLocaleString()} MMK</td>
           </tr>`).join('')}
         </tbody>
       </table></div>`:'<p>Order မရှိသေးပါ။</p>';
@@ -139,9 +139,9 @@ function renderCustomers(){
   <button class="secondary" data-csp-event="click" data-csp-action='{"name":"openCustomerDetail","args":[${c.id}]}'>Customer အသေးစိတ် ကြည့်ရန် →</button>
  </div>`).join(''):'<p>ရှာဖွေမှုနှင့် ကိုက်ညီသော Customer မရှိပါ။</p>';
 
- box.innerHTML+=`<div class="item csp-admin-inline-15" >
+ box.innerHTML+=`<div class="item csp-admin-generated-15" >
   <span>စုစုပေါင်း ${Number(customerTotal).toLocaleString()} ယောက် · စာမျက်နှာ ${customerPage} / ${customerTotalPages}</span>
-  <div class="csp-admin-inline-16">
+  <div class="csp-admin-generated-16">
    <button class="secondary" type="button" data-csp-event="click" data-csp-action='{"name":"changeCustomerPage","args":[-1]}' ${customerPage<=1?'disabled':''}>← Previous</button>
    <button class="secondary" type="button" data-csp-event="click" data-csp-action='{"name":"changeCustomerPage","args":[1]}' ${customerPage>=customerTotalPages?'disabled':''}>Next →</button>
   </div>
@@ -203,14 +203,14 @@ async function openCustomerDetail(id){
     <div class="stat-card"><span>Completed Purchase</span><h2>${Number(customer.completed_total).toLocaleString()} MMK</h2></div>
    </div>
    <p><b>Registered:</b> ${esc(customer.created_at?new Date(customer.created_at).toLocaleString():'—')}</p>
-   <h3 class="csp-admin-inline-17">💰 Wallet Summary</h3>
+   <h3 class="csp-admin-generated-17">💰 Wallet Summary</h3>
    <div class="stats-grid">
     <div class="stat-card"><span>Deposit စုစုပေါင်း</span><h2>${Number(w.deposit_total||0).toLocaleString()} MMK</h2></div>
     <div class="stat-card"><span>Refer Bonus စုစုပေါင်း</span><h2>${Number(w.referral_bonus_total||0).toLocaleString()} MMK</h2></div>
     <div class="stat-card"><span>Purchase စုစုပေါင်း</span><h2>${Number(w.purchase_total||0).toLocaleString()} MMK</h2></div>
     <div class="stat-card"><span>Refund စုစုပေါင်း</span><h2>${Number(w.refund_total||0).toLocaleString()} MMK</h2></div>
    </div>
-   <h3 class="csp-admin-inline-17">💳 Wallet Transaction History (${transactions.length})</h3>
+   <h3 class="csp-admin-generated-17">💳 Wallet Transaction History (${transactions.length})</h3>
    ${transactions.length?transactions.map(t=>`
     <div class="item">
      <b>${esc(labels[t.transaction_type]||t.transaction_type||'')}</b>
@@ -219,8 +219,8 @@ async function openCustomerDetail(id){
      <p><small>${esc(t.created_at?new Date(t.created_at).toLocaleString():'—')}</small></p>
     </div>
    `).join(''):'<p>Wallet Transaction မရှိသေးပါ။</p>'}
-   <h3 class="csp-admin-inline-17">📦 Order History (${orders.length})</h3>
-   ${orders.length?`<div class="csp-admin-inline-7"><table class="csp-admin-inline-18">
+   <h3 class="csp-admin-generated-17">📦 Order History (${orders.length})</h3>
+   ${orders.length?`<div class="csp-admin-generated-7"><table class="csp-admin-generated-18">
     <thead><tr><th>Order</th><th>Game / Package</th><th>Player ID</th><th>Amount</th><th>Status</th><th>Date</th></tr></thead>
     <tbody>${orders.map(o=>`<tr>
      <td>#${Number(o.id)}</td>
@@ -481,17 +481,17 @@ function renderAdminOrders(){
    <p>Status: <strong>${esc(x.status)}</strong></p>
    <button type="button" data-csp-event="click" data-csp-action='{"name":"previewNextSupplier","args":[${x.id}]}'>Next Supplier Preview</button>
    ${Array.isArray(x.supplier_attempts)&&x.supplier_attempts.length?`
-    <div class="csp-admin-inline-19">
+    <div class="csp-admin-generated-19">
      <b>Supplier Attempt History (${x.supplier_attempts.length})</b>
      ${x.supplier_attempts.map(a=>`
       <div class="supplier-attempt supplier-attempt--${({Completed:'completed',Failed:'failed',Unknown:'unknown'})[a.status]||'default'}">
        <b>Attempt #${Number(a.attempt_number)||1} — ${esc(a.provider_name||'Unknown Supplier')}</b>
-       <p class="csp-admin-inline-20">Status: <strong>${esc(a.status)}</strong> | Retry: ${Number(a.attempts)||0}</p>
-       ${a.supplier_order_id?`<p class="csp-admin-inline-21">Supplier Order ID: ${esc(a.supplier_order_id)}</p>`:''}
-       ${a.last_error?`<p class="csp-admin-inline-22">Error: ${esc(a.last_error)}</p>`:''}
+       <p class="csp-admin-generated-20">Status: <strong>${esc(a.status)}</strong> | Retry: ${Number(a.attempts)||0}</p>
+       ${a.supplier_order_id?`<p class="csp-admin-generated-21">Supplier Order ID: ${esc(a.supplier_order_id)}</p>`:''}
+       ${a.last_error?`<p class="csp-admin-generated-22">Error: ${esc(a.last_error)}</p>`:''}
        <small>Created: ${esc(a.created_at?new Date(a.created_at).toLocaleString():'—')}<br>Updated: ${esc(a.updated_at?new Date(a.updated_at).toLocaleString():'—')}</small>
        ${a.status==='Unknown'?`
-        <p class="csp-admin-inline-23">သတိပြုရန် — Result မသေချာသေးပါ။ Failover / Refund မလုပ်ရပါ။</p>
+        <p class="csp-admin-generated-23">သတိပြုရန် — Result မသေချာသေးပါ။ Failover / Refund မလုပ်ရပါ။</p>
         <button type="button" data-csp-event="click" data-csp-action='{"name":"reconcileSupplierAttempt","args":[${x.id},${Number(a.id)},${Number(a.attempt_number)||1}]}'>Reconcile Unknown Attempt</button>
        `:''}
       </div>
@@ -774,14 +774,14 @@ function renderSupplierSourceCatalog(){
  box.innerHTML=`
   <h3>Supplier Game Catalog</h3>
   <p>Supplier မှရရှိထားသော Game စာရင်းကို သီးခြားမှတ်တမ်းတင်ရန်</p>
-  <div class="item csp-admin-inline-24" >
+  <div class="item csp-admin-generated-24" >
    <h4 id="sourceGameFormTitle">Supplier Game အသစ်ထည့်ရန်</h4>
    <input type="hidden" id="sourceGameId">
    <label>Supplier Game Name</label>
-   <input id="sourceGameName" maxlength="255" placeholder="ဥပမာ - Mobile Legends" class="csp-admin-inline-25">
+   <input id="sourceGameName" maxlength="255" placeholder="ဥပမာ - Mobile Legends" class="csp-admin-generated-25">
    <label>Supplier Game Code (မရှိသေးလျှင် အလွတ်ထားနိုင်သည်)</label>
-   <input id="sourceGameCode" maxlength="255" placeholder="Supplier Game Code" class="csp-admin-inline-25">
-   <label class="csp-admin-inline-26">
+   <input id="sourceGameCode" maxlength="255" placeholder="Supplier Game Code" class="csp-admin-generated-25">
+   <label class="csp-admin-generated-26">
     <input id="sourceGameActive" type="checkbox"> Catalog Active
    </label>
    <button type="button" data-csp-event="click" data-csp-action='{"name":"saveSupplierSourceGame","args":[]}'>Save Supplier Game</button>
@@ -790,7 +790,7 @@ function renderSupplierSourceCatalog(){
   </div>
   <div id="sourceGameList">
    ${games.map(g=>`
-    <div class="item csp-admin-inline-27" >
+    <div class="item csp-admin-generated-27" >
      <b>${esc(g.name)}</b>
      <p>Code: ${esc(g.supplier_game_code||'မထည့်ရသေးပါ')}</p>
      <small>${g.active?'Active':'Inactive'}</small>
@@ -800,24 +800,24 @@ function renderSupplierSourceCatalog(){
      </div>
     </div>`).join('')||'<p>Supplier Game မရှိသေးပါ။</p>'}
   </div>
-  <hr class="csp-admin-inline-28">
+  <hr class="csp-admin-generated-28">
   <h3>Supplier Package Catalog</h3>
   <p>Supplier Game တစ်ခုချင်းစီအောက်တွင် Package နှင့် ကုန်ကျစရိတ်ကို မှတ်တမ်းတင်ရန်</p>
-  <div class="item csp-admin-inline-24" >
+  <div class="item csp-admin-generated-24" >
    <h4 id="sourcePackageFormTitle">Supplier Package အသစ်ထည့်ရန်</h4>
    <input type="hidden" id="sourcePackageId">
    <label>Supplier Game</label>
-   <select id="sourcePackageGame" class="csp-admin-inline-25">
+   <select id="sourcePackageGame" class="csp-admin-generated-25">
     ${games.map(g=>`<option value="${Number(g.id)}">${esc(g.name)}</option>`).join('')}
    </select>
    <label>Supplier Package Name</label>
-   <input id="sourcePackageName" maxlength="255" placeholder="ဥပမာ - 86 Diamonds" class="csp-admin-inline-25">
+   <input id="sourcePackageName" maxlength="255" placeholder="ဥပမာ - 86 Diamonds" class="csp-admin-generated-25">
    <label>Supplier Package Code (မရှိသေးလျှင် အလွတ်ထားနိုင်သည်)</label>
-   <input id="sourcePackageCode" maxlength="255" placeholder="Supplier Package Code" class="csp-admin-inline-25">
+   <input id="sourcePackageCode" maxlength="255" placeholder="Supplier Package Code" class="csp-admin-generated-25">
    <label>Supplier Cost</label>
-   <input id="sourcePackageCost" type="number" min="0" step="0.000001" placeholder="ဥပမာ - 1.250000" class="csp-admin-inline-25">
+   <input id="sourcePackageCost" type="number" min="0" step="0.000001" placeholder="ဥပမာ - 1.250000" class="csp-admin-generated-25">
    <label>Currency</label>
-   <select id="sourcePackageCurrency" class="csp-admin-inline-25">
+   <select id="sourcePackageCurrency" class="csp-admin-generated-25">
     <option value="USD">USD</option>
     <option value="MMK">MMK</option>
     <option value="THB">THB</option>
@@ -826,7 +826,7 @@ function renderSupplierSourceCatalog(){
     <option value="PHP">PHP</option>
     <option value="IDR">IDR</option>
    </select>
-   <label class="csp-admin-inline-26">
+   <label class="csp-admin-generated-26">
     <input id="sourcePackageActive" type="checkbox"> Catalog Active
    </label>
    <button type="button" data-csp-event="click" data-csp-action='{"name":"saveSupplierSourcePackage","args":[]}'>Save Supplier Package</button>
@@ -835,7 +835,7 @@ function renderSupplierSourceCatalog(){
   </div>
   <div id="sourcePackageList">
    ${packages.map(pkg=>`
-    <div class="item csp-admin-inline-27" >
+    <div class="item csp-admin-generated-27" >
      <b>${esc(pkg.supplier_game_name)} — ${esc(pkg.name)}</b>
      <p>Code: ${esc(pkg.supplier_package_code||'မထည့်ရသေးပါ')}</p>
      <p>Cost: ${pkg.cost==null?'မထည့်ရသေးပါ':Number(pkg.cost).toFixed(6)} ${esc(pkg.currency)}</p>
@@ -859,20 +859,20 @@ function renderSupplierMappingTabs(){
  $('supplierTabGames').innerHTML=`
   <h3>Game Mapping</h3>
   <p>လက်ရှိ Mapping: ${gameMap.length}</p>
-  <div class="item csp-admin-inline-24" >
+  <div class="item csp-admin-generated-24" >
    <h4>Game Mapping အသစ်ထည့်ရန် / ပြင်ရန်</h4>
    <label>Game ရွေးပါ</label>
-   <select id="supplierGameSelect" class="csp-admin-inline-25">
+   <select id="supplierGameSelect" class="csp-admin-generated-25">
     ${games.map(g=>`<option value="${Number(g.id)}">${esc(g.name)}</option>`).join('')}
    </select>
    <label>Supplier Catalog Game ရွေးပါ</label>
-   <select id="supplierGameCatalogSelect" data-csp-event="change" data-csp-action='{"name":"selectSupplierGameCatalogForMapping","args":[]}' class="csp-admin-inline-25">
+   <select id="supplierGameCatalogSelect" data-csp-event="change" data-csp-action='{"name":"selectSupplierGameCatalogForMapping","args":[]}' class="csp-admin-generated-25">
     <option value="">-- Catalog Game မရွေးပါ (Manual Code) --</option>
     ${(currentSupplierSourceCatalog.games||[]).map(g=>`<option value="${Number(g.id)}">${esc(g.name)}${g.supplier_game_code?' — '+esc(g.supplier_game_code):' — Code မရှိသေးပါ'}</option>`).join('')}
    </select>
    <label>Supplier Game Code (လိုအပ်ပါက ကိုယ်တိုင်ထည့်နိုင်သည်)</label>
-   <input id="supplierGameCode" type="text" maxlength="255" placeholder="Supplier Game Code" class="csp-admin-inline-25">
-   <label class="csp-admin-inline-26">
+   <input id="supplierGameCode" type="text" maxlength="255" placeholder="Supplier Game Code" class="csp-admin-generated-25">
+   <label class="csp-admin-generated-26">
     <input id="supplierGameActive" type="checkbox"> Mapping Active
    </label>
    <button type="button" data-csp-event="click" data-csp-action='{"name":"saveSupplierGameMapping","args":[]}'>Save Game Mapping</button>
@@ -880,8 +880,8 @@ function renderSupplierMappingTabs(){
    <p id="supplierGameMessage"></p>
   </div>
   <h4>Game ရှာရန်</h4>
-  <input id="supplierGameSearch" type="search" placeholder="Game နာမည် ရိုက်ရှာပါ..." data-csp-event="input" data-csp-action='{"name":"renderSupplierGameResults","args":[]}' class="csp-admin-inline-29">
-  <select id="supplierGameStatusFilter" data-csp-event="change" data-csp-action='{"name":"renderSupplierGameResults","args":[]}' class="csp-admin-inline-30">
+  <input id="supplierGameSearch" type="search" placeholder="Game နာမည် ရိုက်ရှာပါ..." data-csp-event="input" data-csp-action='{"name":"renderSupplierGameResults","args":[]}' class="csp-admin-generated-29">
+  <select id="supplierGameStatusFilter" data-csp-event="change" data-csp-action='{"name":"renderSupplierGameResults","args":[]}' class="csp-admin-generated-30">
    <option value="all">All Games</option>
    <option value="mapped">Mapped သာပြရန်</option>
    <option value="unmapped">Not Mapped သာပြရန်</option>
@@ -892,23 +892,23 @@ function renderSupplierMappingTabs(){
  $('supplierTabPackages').innerHTML=`
   <h3>Package Mapping</h3>
   <p>လက်ရှိ Mapping: ${packageMap.length}</p>
-  <div class="item csp-admin-inline-24" >
+  <div class="item csp-admin-generated-24" >
    <h4>Package Mapping အသစ်ထည့်ရန် / ပြင်ရန်</h4>
    <label>Package ရွေးပါ</label>
-   <select id="supplierPackageSelect" class="csp-admin-inline-25">
+   <select id="supplierPackageSelect" class="csp-admin-generated-25">
     ${packages.map(pkg=>{
      const g=games.find(v=>Number(v.id)===Number(pkg.game_id));
      return `<option value="${Number(pkg.id)}">${esc(g?.name||'Unknown Game')} — ${esc(pkg.title)}</option>`;
     }).join('')}
    </select>
    <label>Supplier Catalog Package ရွေးပါ</label>
-   <select id="supplierPackageCatalogSelect" data-csp-event="change" data-csp-action='{"name":"selectSupplierPackageCatalogForMapping","args":[]}' class="csp-admin-inline-25">
+   <select id="supplierPackageCatalogSelect" data-csp-event="change" data-csp-action='{"name":"selectSupplierPackageCatalogForMapping","args":[]}' class="csp-admin-generated-25">
     <option value="">-- Catalog Package မရွေးပါ (Manual Code) --</option>
     ${(currentSupplierSourceCatalog.packages||[]).map(pkg=>`<option value="${Number(pkg.id)}">${esc(pkg.supplier_game_name||'Unknown Game')} — ${esc(pkg.name)} — ${pkg.cost==null?'Cost မရှိသေးပါ':Number(pkg.cost).toFixed(6)+' '+esc(pkg.currency)}${pkg.supplier_package_code?' — '+esc(pkg.supplier_package_code):' — Code မရှိသေးပါ'}</option>`).join('')}
    </select>
    <label>Supplier Package Code (လိုအပ်ပါက ကိုယ်တိုင်ထည့်နိုင်သည်)</label>
-   <input id="supplierPackageCode" type="text" maxlength="255" placeholder="Supplier Package Code" class="csp-admin-inline-25">
-   <label class="csp-admin-inline-26">
+   <input id="supplierPackageCode" type="text" maxlength="255" placeholder="Supplier Package Code" class="csp-admin-generated-25">
+   <label class="csp-admin-generated-26">
     <input id="supplierPackageActive" type="checkbox"> Mapping Active
    </label>
    <button type="button" data-csp-event="click" data-csp-action='{"name":"saveSupplierPackageMapping","args":[]}'>Save Package Mapping</button>
@@ -916,12 +916,12 @@ function renderSupplierMappingTabs(){
    <p id="supplierPackageMessage"></p>
   </div>
   <h4>Package ရှာရန်</h4>
-  <input id="supplierPackageSearch" type="search" placeholder="Package နာမည် သို့မဟုတ် Supplier Code ရိုက်ရှာပါ..." data-csp-event="input" data-csp-action='{"name":"renderSupplierPackageResults","args":[]}' class="csp-admin-inline-29">
-  <select id="supplierPackageGameFilter" data-csp-event="change" data-csp-action='{"name":"renderSupplierPackageResults","args":[]}' class="csp-admin-inline-29">
+  <input id="supplierPackageSearch" type="search" placeholder="Package နာမည် သို့မဟုတ် Supplier Code ရိုက်ရှာပါ..." data-csp-event="input" data-csp-action='{"name":"renderSupplierPackageResults","args":[]}' class="csp-admin-generated-29">
+  <select id="supplierPackageGameFilter" data-csp-event="change" data-csp-action='{"name":"renderSupplierPackageResults","args":[]}' class="csp-admin-generated-29">
    <option value="all">Game အားလုံး</option>
    ${games.map(g=>`<option value="${Number(g.id)}">${esc(g.name)}</option>`).join('')}
   </select>
-  <select id="supplierPackageStatusFilter" data-csp-event="change" data-csp-action='{"name":"renderSupplierPackageResults","args":[]}' class="csp-admin-inline-30">
+  <select id="supplierPackageStatusFilter" data-csp-event="change" data-csp-action='{"name":"renderSupplierPackageResults","args":[]}' class="csp-admin-generated-30">
    <option value="all">All Packages</option>
    <option value="mapped">Mapped သာပြရန်</option>
    <option value="unmapped">Not Mapped သာပြရန်</option>
@@ -939,22 +939,22 @@ function renderSupplierMappingTabs(){
    const comparable=Number.isFinite(storePrice)&&supplierCost!==null&&Number.isFinite(supplierCost)&&currency==='USD';
    const loss=comparable&&storePrice<supplierCost;
    return `
-   <div class="item csp-admin-inline-24" >
+   <div class="item csp-admin-generated-24" >
     <b>${esc(m.game_name)} — ${esc(m.package_title)}</b>
     <p>Supplier Catalog: ${m.supplier_catalog_package_name?esc(m.supplier_catalog_game_name||'')+' — '+esc(m.supplier_catalog_package_name):'မချိတ်ဆက်ရသေးပါ'}</p>
     <p>Supplier Code: ${esc(m.mapped_supplier_package_code||'မထည့်ရသေးပါ')}</p>
     <p>Store Package Price: ${Number.isFinite(storePrice)?'$'+storePrice.toFixed(4):'မရှိသေးပါ'} USD</p>
     <p>Supplier Cost: ${supplierCost===null||!Number.isFinite(supplierCost)?'မထည့်ရသေးပါ':supplierCost.toFixed(6)+' '+esc(currency)}</p>
-    ${loss?'<p class="csp-admin-inline-31">သတိပေးချက် — Supplier Cost သည် Store USD Price ထက် မြင့်နေပါသည်။</p>':''}
+    ${loss?'<p class="csp-admin-generated-31">သတိပေးချက် — Supplier Cost သည် Store USD Price ထက် မြင့်နေပါသည်။</p>':''}
     ${supplierCost!==null&&currency!=='USD'?'<small>Currency မတူသောကြောင့် USD Store Price နှင့် တိုက်ရိုက်မနှိုင်းယှဉ်ထားပါ။</small>':''}
    </div>`;
   }).join(''):'<p>Supplier Package Mapping မရှိသေးပါ။</p>'}
   <small>Store Package Price သည် Customer ရောင်းဈေးတွက်ချက်ရာတွင် အသုံးပြုသော USD တန်ဖိုးဖြစ်ပြီး Supplier Cost နှင့် မတူပါ။ ဤနှိုင်းယှဉ်မှုသည် USD တန်ဖိုးများအတွက်သာ ဖြစ်သည်။</small>
 
-  <h3 class="csp-admin-inline-32">Supplier Cost Change History</h3>
+  <h3 class="csp-admin-generated-32">Supplier Cost Change History</h3>
   <p>Supplier Package Cost ပြောင်းလဲမှုမှတ်တမ်း (နောက်ဆုံး ၂၀၀ ခု)</p>
   ${(currentSupplierPriceHistory||[]).length?currentSupplierPriceHistory.map(h=>`
-   <div class="item csp-admin-inline-24" >
+   <div class="item csp-admin-generated-24" >
     <b>${esc(h.supplier_game_name||'Unknown Game')} — ${esc(h.package_name)}</b>
     <p>Cost အဟောင်း: ${h.old_cost==null?'မရှိသေးပါ':Number(h.old_cost).toFixed(6)+' '+esc(h.old_currency)}</p>
     <p>Cost အသစ်: ${h.new_cost==null?'မရှိတော့ပါ':Number(h.new_cost).toFixed(6)+' '+esc(h.new_currency)}</p>
@@ -982,7 +982,7 @@ function renderSupplierGameResults(){
  $('supplierGameResultCount').textContent=`တွေ့ရှိမှု ${filtered.length} / ${games.length}`;
  box.innerHTML=filtered.map(g=>{
   const m=mappings.find(v=>Number(v.game_id)===Number(g.id));
-  return `<div class="item csp-admin-inline-27" >
+  return `<div class="item csp-admin-generated-27" >
    <b>${esc(g.name)}</b>
    <p>Supplier Code: ${esc(m?.supplier_game_code||'Not mapped')}</p>
    <small>${m?(m.active?'Active':'Inactive'):'Mapping မရှိသေးပါ'}</small>
@@ -1017,7 +1017,7 @@ function renderSupplierPackageResults(){
  box.innerHTML=filtered.map(pkg=>{
   const m=mappings.find(v=>Number(v.package_id)===Number(pkg.id));
   const g=games.find(v=>Number(v.id)===Number(pkg.game_id));
-  return `<div class="item csp-admin-inline-27" >
+  return `<div class="item csp-admin-generated-27" >
    <b>${esc(g?.name||'Unknown Game')} — ${esc(pkg.title)}</b>
    <p>Supplier Code: ${esc(m?.supplier_package_code||'Not mapped')}</p>
    <small>${m?(m.active?'Active':'Inactive'):'Mapping မရှိသေးပါ'}</small>
@@ -1204,7 +1204,7 @@ function renderAdminPackages(){
 }
 
 function renderAdminGames(){
- $('games').innerHTML=adminGames.map(g=>`<div class="game-admin-card csp-admin-inline-33" data-game-id="${g.id}" data-csp-event="click" data-csp-action='{"name":"openAdminGame","args":[${g.id}]}' ><div class="game-admin-icon">🎮</div><h4>${esc(g.name)}</h4><p class="game-admin-status">${Number(g.active)?'● ဖွင့်ထားသည်':'○ ပိတ်ထားသည်'}</p><button type="button" data-csp-event="click" data-csp-action='{"name":"openAdminGame","args":[${g.id}]}' data-csp-stop="true">Game စီမံရန် →</button></div>`).join('')||'Game မရှိပါ';
+ $('games').innerHTML=adminGames.map(g=>`<div class="game-admin-card csp-admin-generated-33" data-game-id="${g.id}" data-csp-event="click" data-csp-action='{"name":"openAdminGame","args":[${g.id}]}' ><div class="game-admin-icon">🎮</div><h4>${esc(g.name)}</h4><p class="game-admin-status">${Number(g.active)?'● ဖွင့်ထားသည်':'○ ပိတ်ထားသည်'}</p><button type="button" data-csp-event="click" data-csp-action='{"name":"openAdminGame","args":[${g.id}]}' data-csp-stop="true">Game စီမံရန် →</button></div>`).join('')||'Game မရှိပါ';
 }
 
 async function loadWalletPaymentSettings(){
@@ -1312,8 +1312,8 @@ function renderSupplierCostChanges(){
   const oldText=old===null?'မရှိသေးပါ':old.toFixed(6)+' '+oc;
   const newText=next===null?'မရှိတော့ပါ':next.toFixed(6)+' '+nc;
   const diff=same?Math.abs(next-old).toFixed(6)+' '+nc:'—';
-  return `<div class="item csp-admin-inline-34" >
-   <div class="csp-admin-inline-35">
+  return `<div class="item csp-admin-generated-34" >
+   <div class="csp-admin-generated-35">
     <b>${esc(h.supplier_name||'Supplier')} · ${esc(h.supplier_game_name||'Unknown Game')} — ${esc(h.package_name||'—')}</b>
     <strong class="price-change price-change--${up?'up':down?'down':'neutral'}">${label}</strong>
    </div>
@@ -1321,7 +1321,7 @@ function renderSupplierCostChanges(){
    <p>Cost အသစ်: <b>${esc(newText)}</b></p>
    <p>ပြောင်းလဲပမာဏ: <b class="price-change price-change--${up?'up':down?'down':'neutral'}">${esc(diff)}</b></p>
    <small>${esc(h.changed_at?new Date(h.changed_at).toLocaleString():'—')}</small>
-   ${h.store_package_id?`<div class="csp-admin-inline-36"><button type="button" class="secondary" data-csp-event="click" data-csp-action='{"name":"reviewSupplierStorePackage","args":[${Number(h.store_package_id)}]}'>Review Price →</button></div>`:''}
+   ${h.store_package_id?`<div class="csp-admin-generated-36"><button type="button" class="secondary" data-csp-event="click" data-csp-action='{"name":"reviewSupplierStorePackage","args":[${Number(h.store_package_id)}]}'>Review Price →</button></div>`:''}
   </div>`;
  }).join('');
 }
@@ -1357,8 +1357,8 @@ function renderStorePackagePriceChanges(){
   const up=newPrice>oldPrice,down=newPrice<oldPrice;
   const color=up?'#ff7b85':down?'#55e0ad':'#9ab4ce';
   const label=up?'▲ Store Price တက်':down?'▼ Store Price ကျ':'Store Price ပြောင်းလဲ';
-  return `<div class="item csp-admin-inline-34" >
-   <div class="csp-admin-inline-35">
+  return `<div class="item csp-admin-generated-34" >
+   <div class="csp-admin-generated-35">
     <b>${esc(h.game_name||'—')} — ${esc(h.package_title||'—')}</b>
     <strong class="price-change price-change--${up?'up':down?'down':'neutral'}">${label}</strong>
    </div>
@@ -1398,7 +1398,7 @@ function renderManualPackagePriceChanges(){
  const usd=v=>v==null?'—':'$'+Number(v).toFixed(6);
  const mmk=v=>v==null?'—':Number(v).toLocaleString()+' MMK';
  box.innerHTML=manualPackagePriceHistory.map(h=>`
-  <div class="item csp-admin-inline-34" >
+  <div class="item csp-admin-generated-34" >
    <b>${esc(h.game_name||'—')} — ${esc(h.old_package_title||h.package_title||'—')} → ${esc(h.package_title||'—')}</b>
    <p>Store USD: <b>${usd(h.old_price_usd)} → ${usd(h.new_price_usd)}</b></p>
    <p>Customer MMK: <b>${mmk(h.old_price_mmk)} → ${mmk(h.new_price_mmk)}</b></p>
@@ -1431,7 +1431,7 @@ function renderPricingSettingsHistory(){
  const rate=v=>v==null?'—':Number(v).toLocaleString(undefined,{maximumFractionDigits:4});
  const margin=v=>v==null?'—':Number(v).toFixed(2)+'%';
  box.innerHTML=pricingSettingsHistory.map(h=>`
-  <div class="item csp-admin-inline-34" >
+  <div class="item csp-admin-generated-34" >
    <b>USD / MMK Rate</b>
    <p><b>${rate(h.old_usd_mmk_rate)} → ${rate(h.new_usd_mmk_rate)}</b></p>
    <b>Profit Margin</b>
@@ -1453,7 +1453,7 @@ function renderDashboardRecentOrders(){
  }
  box.innerHTML=rows.map(x=>{
   const status=x.status==='Approved'?'Completed':(x.status||'Pending');
-  return `<div class="item csp-admin-inline-37" >
+  return `<div class="item csp-admin-generated-37" >
    <b>Order #${Number(x.id)}</b>
    <p>${esc(x.game_name||'—')} — ${esc(x.package_name||'—')}</p>
    <p>Player ID: ${esc(x.player_id||'—')}</p>
@@ -1472,15 +1472,15 @@ async function loadSuppliers(){
   const d=await api('/api/admin/suppliers');
   const suppliers=Array.isArray(d.suppliers)?d.suppliers:[];
   box.innerHTML=suppliers.length?suppliers.map(x=>`
-   <div class="item csp-admin-inline-38" role="button" tabindex="0" data-csp-event="click" data-csp-action='{"name":"openSupplierDetail","args":[${Number(x.id)}]}' data-csp-keydown-action='{"name":"openSupplierDetail","args":[${Number(x.id)}]}' >
-    <div class="csp-admin-inline-39">
+   <div class="item csp-admin-generated-38" role="button" tabindex="0" data-csp-event="click" data-csp-action='{"name":"openSupplierDetail","args":[${Number(x.id)}]}' data-csp-keydown-action='{"name":"openSupplierDetail","args":[${Number(x.id)}]}' >
+    <div class="csp-admin-generated-39">
      <div>
-      <h3 class="csp-admin-inline-40">${esc(x.name)}</h3>
+      <h3 class="csp-admin-generated-40">${esc(x.name)}</h3>
       <small>Code: ${esc(x.code)}</small>
      </div>
      <strong class="supplier-state ${x.enabled?'supplier-state--enabled':'supplier-state--disabled'}">${x.enabled?'Enabled':'Disabled'}</strong>
     </div>
-    <p class="csp-admin-inline-41">API URL: ${esc(x.base_url||'Not configured')}</p>
+    <p class="csp-admin-generated-41">API URL: ${esc(x.base_url||'Not configured')}</p>
     <small>Connection: ${x.enabled?'Configuration enabled':'No API connection configured'}</small>
    </div>
   `).join(''):'<p class="empty-status">Supplier မရှိသေးပါ။</p>';
