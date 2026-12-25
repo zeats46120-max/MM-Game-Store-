@@ -21,7 +21,7 @@ function cookieFrom(response){
  return item.split(";")[0];
 }
 async function request(path,{method="GET",cookie,csrf,body}={}){
- process.stdout.write("HTTP START "+method+" "+path+"\\n");
+ process.stdout.write("HTTP START "+method+" "+path+"\n");
  const headers={};if(cookie)headers.cookie=cookie;if(csrf)headers["x-csrf-token"]=csrf;if(body!==undefined)headers["content-type"]="application/json";
  const response=await fetch(base+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(10000)});
  const raw=await response.text();let data;try{data=raw?JSON.parse(raw):null;}catch{data=raw;}
