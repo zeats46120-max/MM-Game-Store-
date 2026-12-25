@@ -215,7 +215,7 @@ async function waitForHealth(child, base, output) {
       })
     });
     assert.equal(walletOrder.status, 200,
-      "Wallet order creation must work with an owned orders sequence and no id default");
+      "Wallet order creation must work with a BY DEFAULT identity column");
     const walletOrderBody = await walletOrder.json();
     assert.ok(walletOrderBody.ok && Number.isInteger(walletOrderBody.orderId));
     const persistedWalletOrder = await pool.query(
