@@ -137,6 +137,29 @@ async function launchBrowserPage() {
     assert.equal(response.status(), 200);
     assert.match(await page.title(), /MM GAME STORE/i);
     await page.locator("#accountSection").waitFor({ state: "attached" });
+    // Verify the actual home hero and full customer page at common phone,
+    // tablet and desktop widths before changing the route via the hero CTA.
+    const customerViewportWidths = [320, 360, 375, 390, 414, 520, 640, 768, 1024, 1280, 1440];
+    for (const width of customerViewportWidths) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      const layout = await page.evaluate(() => ({
+        viewport: innerWidth,
+        documentWidth: document.documentElement.scrollWidth,
+        bodyWidth: document.body.scrollWidth,
+        heroVisible: !!document.querySelector(".hero-inner") &&
+          getComputedStyle(document.querySelector(".hero-inner")).display !== "none",
+        heroCopyWidth: Math.round(document.querySelector(".hero-copy")?.getBoundingClientRect().width || 0),
+        heroArtWidth: Math.round(document.querySelector(".hero-art")?.getBoundingClientRect().width || 0)
+      }));
+      assert.ok(layout.heroVisible, "Customer hero must remain visible at " + width + "px");
+      assert.ok(layout.heroCopyWidth > 0 && layout.heroArtWidth > 0,
+        "Customer hero copy and artwork must both remain visible at " + width + "px: " + JSON.stringify(layout));
+      assert.ok(layout.documentWidth <= layout.viewport + 1,
+        "Customer storefront must not overflow " + width + "px viewport: " + JSON.stringify(layout));
+      check("customer storefront responsive layout at " + width + "px", layout);
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
     // Exercise the visible storefront CTA; verify its navigation state before catalog assertions.
     await page.locator("#heroExploreGames").click();
     await page.waitForURL(/#games$/);
@@ -431,6 +454,23 @@ async function launchBrowserPage() {
     await page.locator("#panel").waitFor({ state: "visible" });
     await page.locator("#dashboardPage").waitFor({ state: "visible" });
     check("admin authentication and dashboard render");
+    // Exercise the authenticated admin shell at mobile, tablet and desktop widths.
+    for (const width of [320, 360, 390, 520, 768, 1024, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      const layout = await page.evaluate(() => ({
+        viewport: innerWidth,
+        documentWidth: document.documentElement.scrollWidth,
+        bodyWidth: document.body.scrollWidth,
+        panelVisible: !!document.querySelector("#panel") &&
+          getComputedStyle(document.querySelector("#panel")).display !== "none"
+      }));
+      assert.ok(layout.panelVisible, "Admin panel must remain visible at " + width + "px");
+      assert.ok(layout.documentWidth <= layout.viewport + 1,
+        "Admin dashboard must not overflow " + width + "px viewport: " + JSON.stringify(layout));
+      check("admin dashboard responsive layout at " + width + "px", layout);
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
     await capture("admin-dashboard");
 
     const pages = [
