@@ -39,6 +39,21 @@ async function waitForHealth(child, base, output) {
   throw new Error("Existing-schema startup did not become healthy: " + output());
 }
 
+async function fetchChecked(label, url, options = {}) {
+  process.stdout.write("[existing-schema] " + label + "\\n");
+  try {
+    return await fetch(url, {
+      ...options,
+      signal: options.signal || AbortSignal.timeout(10000),
+    });
+  } catch (error) {
+    const wrapped = new Error("Existing-schema HTTP request failed at " + label + ": " +
+      String(error?.name || error?.code || "FETCH_FAILED"));
+    wrapped.code = "EXISTING_SCHEMA_HTTP_FAILED";
+    throw wrapped;
+  }
+}
+
 (async () => {
   const pool = new Pool({ connectionString: databaseUrl, max: 2, connectionTimeoutMillis: 5000, query_timeout: 10000 });
   const adminPassword = "CI-Only-Existing-Schema-Admin-123";
@@ -180,17 +195,17 @@ async function waitForHealth(child, base, output) {
       "Legacy payout method must remain explicitly unknown, not be guessed");
     assert.equal(migratedWithdrawal.rows[0].status, "Pending");
 
-    const catalog = await fetch(base + "/api/catalog");
+    const catalog = await fetchChecked("catalog", base + "/api/catalog");
     assert.equal(catalog.status, 200);
     assert.deepEqual(await catalog.json(), { games: [], packages: [] });
 
-    const csrfResponse = await fetch(base + "/api/csrf-token");
+    const csrfResponse = await fetchChecked("CSRF token", base + "/api/csrf-token");
     assert.equal(csrfResponse.status, 200);
     const { csrfToken } = await csrfResponse.json();
     const cookie = csrfResponse.headers.get("set-cookie")?.split(";")[0];
     assert.ok(csrfToken && cookie, "CSRF token and session cookie must be issued");
 
-    const registration = await fetch(base + "/api/customer/register", {
+    const registration = await fetchChecked("customer registration", base + "/api/customer/register", {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -210,7 +225,7 @@ async function waitForHealth(child, base, output) {
     assert.ok(registrationBody.csrfToken && customerCookie,
       "Customer registration must issue a fresh session and CSRF token");
 
-    const adminLogin = await fetch(base + "/api/admin/login", {
+    const adminLogin = await fetchChecked("admin login", base + "/api/admin/login", {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -224,7 +239,7 @@ async function waitForHealth(child, base, output) {
     const adminCookie = adminLogin.headers.get("set-cookie")?.split(";")[0];
     assert.ok(adminLoginBody.csrfToken && adminCookie, "Admin session and CSRF token must be issued");
 
-    const withdrawalQueue = await fetch(base + "/api/admin/wallet/withdrawals", {
+    const withdrawalQueue = await fetchChecked("legacy withdrawal queue", base + "/api/admin/wallet/withdrawals", {
       headers: { cookie: adminCookie }
     });
     assert.equal(withdrawalQueue.status, 200,
@@ -235,7 +250,7 @@ async function waitForHealth(child, base, output) {
     assert.equal(legacyQueueRow.payment_method, null,
       "Admin queue must not invent a payment method for historical withdrawals");
 
-    const gameResponse = await fetch(base + "/api/admin/games", {
+    const gameResponse = await fetchChecked("admin game creation", base + "/api/admin/games", {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -248,7 +263,7 @@ async function waitForHealth(child, base, output) {
     const gameBody = await gameResponse.json();
     assert.ok(Number.isInteger(gameBody.id) && gameBody.id > 0);
 
-    const packageResponse = await fetch(base + "/api/admin/packages", {
+    const packageResponse = await fetchChecked("admin package creation", base + "/api/admin/packages", {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -261,7 +276,7 @@ async function waitForHealth(child, base, output) {
     const packageBody = await packageResponse.json();
     assert.ok(Number.isInteger(packageBody.id) && packageBody.id > 0);
 
-    const customerLogin = await fetch(base + "/api/customer/login", {
+    const customerLogin = await fetchChecked("customer login", base + "/api/customer/login", {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -289,7 +304,7 @@ async function waitForHealth(child, base, output) {
       [customerRow.rows[0].id]
     );
 
-    const walletOrder = await fetch(base + "/api/orders", {
+    const walletOrder = await fetchChecked("wallet order creation", base + "/api/orders", {
       method: "POST",
       headers: {
         "content-type": "application/json",
