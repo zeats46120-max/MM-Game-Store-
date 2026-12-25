@@ -323,7 +323,7 @@ async function waitForHealth(child, base, output) {
       "(SELECT COUNT(*)::int FROM games WHERE name='CI Existing Schema Game') AS games, " +
       "(SELECT COUNT(*)::int FROM packages WHERE title='CI Existing Schema Package') AS packages"
     );
-    assert.equal(insertedCoreIds.rows[0].customers, 1);
+    assert.equal(insertedCoreIds.rows[0].customers, 2, "registered and legacy fixture customers must both be preserved");
     assert.equal(insertedCoreIds.rows[0].games, 1);
     assert.equal(insertedCoreIds.rows[0].packages, 1);
 
@@ -338,7 +338,7 @@ async function waitForHealth(child, base, output) {
       "SELECT (SELECT COUNT(*)::int FROM customers) AS customers, " +
       "(SELECT COUNT(*)::int FROM orders WHERE customer_id IS NULL) AS guest_orders"
     );
-    assert.equal(syntheticCounts.rows[0].customers, 1);
+    assert.equal(syntheticCounts.rows[0].customers, 2, "legacy fixture customer remains alongside the registered customer");
     assert.equal(syntheticCounts.rows[0].guest_orders, 1);
 
     const identityShape = await pool.query(`
