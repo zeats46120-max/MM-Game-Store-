@@ -4,6 +4,25 @@ set -eu
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 cd "$ROOT"
 
+# GitLab's shell executor runs natively in Termux. Re-enter Debian Proot
+# automatically so the isolated PostgreSQL tests can use runuser/chown.
+if [ "$(id -u)" -ne 0 ]; then
+  if [ "${MMGS_PROOT_REEXEC:-0}" = "1" ]; then
+    echo "STOP: Debian Proot re-exec did not provide root privileges." >&2
+    exit 1
+  fi
+  command -v proot-distro >/dev/null 2>&1 || {
+    echo "STOP: non-root runner requires proot-distro to enter Debian." >&2
+    exit 1
+  }
+  echo "=== RE-ENTER DEBIAN PROOT FOR ISOLATED CI ==="
+  exec proot-distro login debian -- env MMGS_PROOT_REEXEC=1 sh "$ROOT/scripts/termux-mr19-ci.sh"
+fi
+
+AUDIT_DIR="$ROOT/test-results/mmgs-audit"
+AUDIT_FILE="$AUDIT_DIR/run-summary.txt"
+mkdir -p "$AUDIT_DIR"
+
 [ "$(node -p "require('./package.json').name")" = "mm-game-store-android" ] || {
   echo "STOP: unexpected project directory" >&2
   exit 1
@@ -33,6 +52,12 @@ cleanup() {
   if [ -d "$PGDATA" ]; then
     runuser -u "$PG_OS_USER" -- pg_ctl -D "$PGDATA" -m fast -w stop >/dev/null 2>&1 || true
   fi
+  {
+    printf 'result=%s\\n' "$([ "$status" -eq 0 ] && echo PASS || echo FAIL)"
+    printf 'exit_status=%s\\n' "$status"
+    printf 'commit=%s\\n' "$(git rev-parse HEAD 2>/dev/null || echo unknown)"
+    printf 'finished_at=%s\\n' "$(date -Is)"
+  } > "$AUDIT_FILE" 2>/dev/null || true
   rm -rf -- "$ROOT/node_modules" "$TMP"
   exit "$status"
 }
