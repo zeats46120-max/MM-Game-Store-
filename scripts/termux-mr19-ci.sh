@@ -103,7 +103,7 @@ node --test --test-reporter=spec --test-reporter-destination=stdout --test-repor
 echo "=== RUN EXISTING API + DATABASE REGRESSION TESTS ==="
 node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-04-order-privacy.xml" tests/customer-order-privacy.test.js
 DATABASE_URL="$TEST_DATABASE_URL" node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-05-wallet.xml" tests/wallet-finance.test.js tests/wallet-ui-syntax.test.js tests/wallet-finance-postgres.test.js
-DATABASE_URL="$TEST_DATABASE_URL" node scripts/ci-wallet-http-e2e.js
+echo "=== RUN WALLET HTTP E2E (180s HARD LIMIT; REQUEST + SQL PROGRESS LOGS) ==="\ntimeout 180s env DATABASE_URL="$TEST_DATABASE_URL" node scripts/ci-wallet-http-e2e.js
 
 echo "=== PREPARE ISOLATED STOREFRONT SCHEMA FOR BROWSER AUDIT ==="
 # Earlier API privacy tests create deliberately minimal games/packages tables.
