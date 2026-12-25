@@ -17,7 +17,11 @@ function createPrivateProofHandler({ pool, sourceTable, getStorage, logger = con
         pool, table: sourceTable, id, session: req.session
       });
       const storage = getStorage();
-      if (!storage) throw new Error("Proof storage is not ready");
+      if (!storage) {
+        const error = new Error("Proof storage is not ready");
+        error.code = "STORAGE_NOT_CONFIGURED";
+        throw error;
+      }
       await streamPrivateProof(res, storage, reference);
     } catch (error) {
       const status = error.status || (
