@@ -1,0 +1,242 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const crypto = require("node:crypto");
+const { Pool } = require("pg");
+const {
+  ensureProofDeletionOutboxSchema,
+  ensureProofRetentionSchema,
+  enqueueExpiredProofDeletions,
+  processProofDeletionBatch
+} = require("../proof-deletion-outbox");
+
+test("PostgreSQL retention queues only finalized proofs after 15 days and revalidates before deletion", async () => {
+  const connectionString = process.env.DATABASE_URL;
+  assert.ok(connectionString, "DATABASE_URL is required for outbox PostgreSQL integration test");
+  const pool = new Pool({ connectionString, max: 3 });
+  const suffix = crypto.randomBytes(12).toString("hex");
+  const orderRef = "s3:v1:proofs/v1/" + crypto.randomBytes(24).toString("hex") + ".jpg";
+  const depositRef = "s3:v1:proofs/v1/" + crypto.randomBytes(24).toString("hex") + ".png";
+  const pendingRef = "s3:v1:proofs/v1/" + crypto.randomBytes(24).toString("hex") + ".webp";
+  const customerEmail = "retention-" + suffix + "@example.invalid";
+  let customerId = null;
+  let orderId = null;
+  let depositId = null;
+  let pendingId = null;
+  try {
+    const baseSchema = fs.readFileSync(path.join(__dirname, "../migrations/0001_base_schema.sql"), "utf8");
+    await pool.query(baseSchema);
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS wallet_deposits (
+        id SERIAL PRIMARY KEY,
+        customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+        amount BIGINT NOT NULL,
+        payment_method TEXT NOT NULL,
+        proof_file TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'Pending',
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        reviewed_at TIMESTAMPTZ
+      )
+    `);
+    await ensureProofDeletionOutboxSchema(pool);
+
+    const customer = await pool.query(
+      `INSERT INTO customers(username,email,password_hash,referral_code)
+       VALUES($1,$2,'test-hash',$3) RETURNING id`,
+      ["rt-" + suffix, customerEmail, "RET" + suffix.toUpperCase()]
+    );
+    customerId = customer.rows[0].id;
+
+    const order = await pool.query(
+      `INSERT INTO orders(game_name,package_name,price,player_id,payment,proof_file,status,created_at)
+       VALUES('Retention Test','Test Package',1000,'test-player','Wallet',$1,'Completed',NOW()-INTERVAL '16 days')
+       RETURNING id`,
+      [orderRef]
+    );
+    orderId = order.rows[0].id;
+
+    const deposit = await pool.query(
+      `INSERT INTO wallet_deposits(customer_id,amount,payment_method,proof_file,status,created_at,reviewed_at)
+       VALUES($1,5000,'KBZPay',$2,'Rejected',NOW()-INTERVAL '16 days',NOW()-INTERVAL '16 days')
+       RETURNING id`,
+      [customerId, depositRef]
+    );
+    depositId = deposit.rows[0].id;
+
+    const pending = await pool.query(
+      `INSERT INTO wallet_deposits(customer_id,amount,payment_method,proof_file,status,created_at)
+       VALUES($1,5000,'KBZPay',$2,'Pending',NOW()-INTERVAL '40 days')
+       RETURNING id`,
+      [customerId, pendingRef]
+    );
+    pendingId = pending.rows[0].id;
+
+    await ensureProofRetentionSchema(pool);
+    // Existing records without a trustworthy finalization timestamp get a
+    // fresh 15-day window; set these fixtures to aged timestamps explicitly.
+    await pool.query(
+      "UPDATE orders SET proof_retention_at=NOW()-INTERVAL '16 days' WHERE id=$1",
+      [orderId]
+    );
+    await pool.query(
+      "UPDATE wallet_deposits SET proof_retention_at=NOW()-INTERVAL '16 days' WHERE id=$1",
+      [depositId]
+    );
+    assert.equal(await enqueueExpiredProofDeletions(pool), 2);
+
+    const queued = await pool.query(
+      "SELECT source_table,source_record_id,storage_ref,status FROM proof_deletion_outbox WHERE storage_ref=ANY($1::text[]) ORDER BY source_table,source_record_id",
+      [[orderRef, depositRef, pendingRef]]
+    );
+    assert.equal(queued.rowCount, 2);
+    assert.equal(queued.rows.some(row => row.storage_ref === pendingRef), false);
+
+    // If a record becomes pending again after it was queued, the worker must
+    // cancel that job instead of deleting the proof.
+    await pool.query("UPDATE wallet_deposits SET status='Pending' WHERE id=$1", [depositId]);
+
+    const deleted = [];
+    const result = await processProofDeletionBatch({
+      pool,
+      storage: { async deleteReference(ref) { deleted.push(ref); } },
+      batchSize: 10
+    });
+    assert.deepEqual(result, { claimed: 2, completed: 1, cancelled: 1, retried: 0, dead: 0 });
+    assert.deepEqual(deleted, [orderRef]);
+
+    const states = await pool.query(
+      "SELECT storage_ref,status FROM proof_deletion_outbox WHERE storage_ref=ANY($1::text[])",
+      [[orderRef, depositRef]]
+    );
+    assert.equal(states.rows.find(row => row.storage_ref === orderRef).status, "completed");
+    assert.equal(states.rows.find(row => row.storage_ref === depositRef).status, "cancelled");
+  } finally {
+    await pool.query("DELETE FROM proof_deletion_outbox WHERE storage_ref=ANY($1::text[])", [
+      [orderRef, depositRef, pendingRef]
+    ]).catch(() => {});
+    if (orderId) await pool.query("DELETE FROM orders WHERE id=$1", [orderId]).catch(() => {});
+    if (depositId) await pool.query("DELETE FROM wallet_deposits WHERE id=$1", [depositId]).catch(() => {});
+    if (pendingId) await pool.query("DELETE FROM wallet_deposits WHERE id=$1", [pendingId]).catch(() => {});
+    if (customerId) await pool.query("DELETE FROM customers WHERE id=$1", [customerId]).catch(() => {});
+    await pool.end();
+  }
+});
+
+test("orphan compensation jobs can be retried and terminally dead-lettered", async () => {
+  const connectionString = process.env.DATABASE_URL;
+  assert.ok(connectionString, "DATABASE_URL is required for outbox PostgreSQL integration test");
+  const pool = new Pool({ connectionString, max: 2 });
+  const suffix = crypto.randomBytes(24).toString("hex");
+  const reference = "s3:v1:proofs/v1/" + suffix + ".jpg";
+  try {
+    await ensureProofDeletionOutboxSchema(pool);
+    await ensureProofRetentionSchema(pool);
+    await pool.query(
+      `INSERT INTO proof_deletion_outbox(source_table,source_record_id,storage_ref)
+       VALUES('wallet_deposits',-1,$1)`,
+      [reference]
+    );
+    const calls = [];
+    const completed = await processProofDeletionBatch({
+      pool,
+      storage: { async deleteReference(ref) { calls.push(ref); } },
+      batchSize: 5
+    });
+    assert.deepEqual(completed, { claimed: 1, completed: 1, cancelled: 0, retried: 0, dead: 0 });
+    assert.deepEqual(calls, [reference]);
+
+    const deadRef = "s3:v1:proofs/v1/" + crypto.randomBytes(24).toString("hex") + ".png";
+    await pool.query(
+      "INSERT INTO proof_deletion_outbox(source_table,source_record_id,storage_ref) VALUES('wallet_deposits',-1,$1)",
+      [deadRef]
+    );
+    const failed = await processProofDeletionBatch({
+      pool,
+      storage: { async deleteReference() { const error = new Error("provider response must not be stored"); error.code = "ETIMEDOUT"; throw error; } },
+      batchSize: 5,
+      maxAttempts: 1
+    });
+    assert.deepEqual(failed, { claimed: 1, completed: 0, cancelled: 0, retried: 0, dead: 1 });
+    const dead = await pool.query(
+      "SELECT status,attempts,last_error_code FROM proof_deletion_outbox WHERE storage_ref=$1",
+      [deadRef]
+    );
+    assert.equal(dead.rows[0].status, "dead");
+    assert.equal(Number(dead.rows[0].attempts), 1);
+    assert.equal(dead.rows[0].last_error_code, "ETIMEDOUT");
+    assert.equal(JSON.stringify(dead.rows[0]).includes("provider response"), false);
+  } finally {
+    await pool.query("DELETE FROM proof_deletion_outbox WHERE storage_ref LIKE 's3:v1:proofs/v1/%' AND source_record_id=-1").catch(() => {});
+    await pool.end();
+  }
+});
+
+test("outbox worker rejects unsafe batch and lease settings", async () => {
+  await assert.rejects(
+    processProofDeletionBatch({
+      pool: { async query() { assert.fail("must validate before database access"); } },
+      storage: { async deleteReference() {} },
+      batchSize: 1000
+    }),
+    RangeError
+  );
+});
+
+
+test("upgrades the existing staging outbox schema and preserves retry scheduling", async () => {
+  const connectionString = process.env.DATABASE_URL;
+  assert.ok(connectionString, "DATABASE_URL is required for outbox PostgreSQL integration test");
+  const rootPool = new Pool({ connectionString, max: 2 });
+  const schema = "legacy_outbox_" + crypto.randomBytes(8).toString("hex");
+  let legacyPool;
+  try {
+    await rootPool.query('CREATE SCHEMA "' + schema + '"');
+    await rootPool.query('CREATE TABLE "' + schema + '".proof_deletion_outbox (' +
+      "id BIGSERIAL PRIMARY KEY," +
+      "source_table TEXT NOT NULL CHECK (source_table IN ('orders','wallet_deposits'))," +
+      "source_record_id BIGINT NOT NULL," +
+      "storage_ref TEXT NOT NULL," +
+      "attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0)," +
+      "last_error_code TEXT," +
+      "next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT NOW()," +
+      "created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()," +
+      "UNIQUE(source_table,source_record_id,storage_ref))");
+    const scheduledAt = new Date(Date.now() - 60000);
+    await rootPool.query(
+      'INSERT INTO "' + schema + '".proof_deletion_outbox(source_table,source_record_id,storage_ref,attempts,next_attempt_at) VALUES($1,$2,$3,$4,$5)',
+      ["orders", 404, "legacy-proof-reference", 3, scheduledAt]
+    );
+    legacyPool = new Pool({
+      connectionString,
+      max: 2,
+      options: "-c search_path=" + schema
+    });
+    await ensureProofDeletionOutboxSchema(legacyPool);
+    const columns = await legacyPool.query(
+      "SELECT column_name FROM information_schema.columns WHERE table_schema=$1 AND table_name='proof_deletion_outbox'",
+      [schema]
+    );
+    const names = new Set(columns.rows.map(row => row.column_name));
+    for (const name of ["status","available_at","locked_until","updated_at","completed_at"]) {
+      assert.ok(names.has(name), "legacy outbox migration must add " + name);
+    }
+    const row = await legacyPool.query(
+      "SELECT status,attempts,available_at,source_record_id,storage_ref FROM proof_deletion_outbox"
+    );
+    assert.equal(row.rowCount, 1);
+    assert.equal(row.rows[0].status, "pending");
+    assert.equal(row.rows[0].attempts, 3);
+    assert.equal(Number(row.rows[0].source_record_id), 404);
+    assert.equal(row.rows[0].storage_ref, "legacy-proof-reference");
+    assert.ok(Math.abs(new Date(row.rows[0].available_at).getTime() - scheduledAt.getTime()) < 1000,
+      "legacy next_attempt_at must be preserved as available_at");
+    await legacyPool.query("SELECT pg_advisory_xact_lock(74125, 2)");
+  } finally {
+    await legacyPool?.end().catch(() => {});
+    await rootPool.query('DROP SCHEMA IF EXISTS "' + schema + '" CASCADE').catch(() => {});
+    await rootPool.end();
+  }
+});
