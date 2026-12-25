@@ -58,6 +58,7 @@ createdb --host=127.0.0.1 --port="$PGPORT" --username="$DB_USER" customer_order_
 
 export EXISTING_SCHEMA_DATABASE_URL="postgresql://${DB_USER}@127.0.0.1:${PGPORT}/customer_order_existing_schema_test"
 echo "=== VERIFY EXISTING STAGING-SHAPED SCHEMA COMPATIBILITY (SYNTHETIC ONLY) ==="
+node --check scripts/ci-existing-schema-compat.js
 node scripts/ci-existing-schema-compat.js
 
 export FRESH_BOOTSTRAP_DATABASE_URL="postgresql://${DB_USER}@127.0.0.1:${PGPORT}/customer_order_bootstrap_test"

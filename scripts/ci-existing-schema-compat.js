@@ -11,7 +11,7 @@ assert.ok(databaseUrl, "EXISTING_SCHEMA_DATABASE_URL is required");
 const parsed = new URL(databaseUrl);
 assert.ok(["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname),
   "Refusing non-local existing-schema compatibility database");
-assert.equal(decodeURIComponent(parsed.pathname.replace(/^\\//, "")),
+assert.equal(decodeURIComponent(parsed.pathname.slice(1)),
   "customer_order_existing_schema_test", "Refusing unexpected database");
 
 async function freePort() {
