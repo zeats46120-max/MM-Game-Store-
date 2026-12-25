@@ -422,7 +422,7 @@ align-items:center;gap:3px;min-height:48px}
 
 /* Meta-inspired MM GAME STORE home redesign */
 .hero{
- position:relative;overflow:hidden;
+ position:relative;overflow:hidden;overflow:clip;
  padding:48px 20px 42px;
  background:linear-gradient(120deg,#092b50 0%,#104d83 55%,#1979bd 100%);
  color:#fff;text-align:left;
