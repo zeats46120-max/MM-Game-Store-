@@ -11,12 +11,23 @@ if [ "$(id -u)" -ne 0 ]; then
     echo "STOP: Debian Proot re-exec did not provide root privileges." >&2
     exit 1
   fi
-  command -v proot-distro >/dev/null 2>&1 || {
-    echo "STOP: non-root runner requires proot-distro to enter Debian." >&2
+  PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
+  PROOT="$PREFIX/bin/proot"
+  DEBIAN_ROOTFS="$PREFIX/var/lib/proot-distro/installed-rootfs/debian"
+  [ -x "$PROOT" ] && [ -d "$DEBIAN_ROOTFS" ] || {
+    echo "STOP: Termux proot binary or Debian rootfs is unavailable." >&2
     exit 1
   }
-  echo "=== RE-ENTER DEBIAN PROOT FOR ISOLATED CI ==="
-  exec proot-distro login debian -- env MMGS_PROOT_REEXEC=1 sh "$ROOT/scripts/termux-mr19-ci.sh"
+  echo "=== ENTER EXISTING DEBIAN ROOTFS DIRECTLY ==="
+  exec "$PROOT" -0 -r "$DEBIAN_ROOTFS" \\
+    -b "$PREFIX:$PREFIX" \\
+    -b "$ROOT:$ROOT" \\
+    -b "$PREFIX/etc/resolv.conf:/etc/resolv.conf" \\
+    -w "$ROOT" \\
+    /usr/bin/env MMGS_PROOT_REEXEC=1 \\
+    PATH="$PREFIX/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \\
+    SSL_CERT_FILE="$PREFIX/etc/tls/cert.pem" \\
+    sh "$ROOT/scripts/termux-mr19-ci.sh"
 fi
 
 AUDIT_DIR="$ROOT/test-results/mmgs-audit"
