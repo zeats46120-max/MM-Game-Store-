@@ -54,6 +54,11 @@ runuser -u "$PG_OS_USER" -- pg_ctl -D "$PGDATA" \
   -l "$TMP/postgres.log" -w start
 createdb --host=127.0.0.1 --port="$PGPORT" --username="$DB_USER" customer_order_privacy_test
 createdb --host=127.0.0.1 --port="$PGPORT" --username="$DB_USER" customer_order_bootstrap_test
+createdb --host=127.0.0.1 --port="$PGPORT" --username="$DB_USER" customer_order_existing_schema_test
+
+export EXISTING_SCHEMA_DATABASE_URL="postgresql://${DB_USER}@127.0.0.1:${PGPORT}/customer_order_existing_schema_test"
+echo "=== VERIFY EXISTING STAGING-SHAPED SCHEMA COMPATIBILITY (SYNTHETIC ONLY) ==="
+node scripts/ci-existing-schema-compat.js
 
 export FRESH_BOOTSTRAP_DATABASE_URL="postgresql://${DB_USER}@127.0.0.1:${PGPORT}/customer_order_bootstrap_test"
 echo "=== VERIFY FRESH DATABASE BOOTSTRAP (NO PRE-CREATED TABLES) ==="
