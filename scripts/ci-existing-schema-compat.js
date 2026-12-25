@@ -5,6 +5,7 @@ const { spawn } = require("node:child_process");
 const net = require("node:net");
 const path = require("node:path");
 const { Pool } = require("pg");
+const bcrypt = require("bcryptjs");
 
 const databaseUrl = process.env.EXISTING_SCHEMA_DATABASE_URL;
 assert.ok(databaseUrl, "EXISTING_SCHEMA_DATABASE_URL is required");
@@ -40,6 +41,8 @@ async function waitForHealth(child, base, output) {
 
 (async () => {
   const pool = new Pool({ connectionString: databaseUrl, max: 2, connectionTimeoutMillis: 5000, query_timeout: 10000 });
+  const adminPassword = "CI-Only-Existing-Schema-Admin-123";
+  const adminPasswordHash = await bcrypt.hash(adminPassword, 4);
   let child;
   let outputText = "";
   const output = () => outputText;
@@ -109,7 +112,8 @@ async function waitForHealth(child, base, output) {
         PORT: String(port),
         NODE_ENV: "test",
         SESSION_SECRET: "ci-only-existing-schema-session-secret",
-        ADMIN_PASSWORD_HASH: ""
+        ADMIN_PASSWORD_HASH: adminPasswordHash,
+        ADMIN_USERNAME: "Amiga"
       },
       stdio: ["ignore", "pipe", "pipe"]
     });
@@ -150,6 +154,51 @@ async function waitForHealth(child, base, output) {
     });
     assert.equal(registration.status, 200, "Customer registration must work on the existing-schema shape");
     assert.equal((await registration.json()).ok, true);
+
+    const adminLogin = await fetch(base + "/api/admin/login", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ username: "Amiga", password: adminPassword })
+    });
+    assert.equal(adminLogin.status, 200, "CI-only admin login must work");
+    const adminLoginBody = await adminLogin.json();
+    const adminCookie = adminLogin.headers.get("set-cookie")?.split(";")[0];
+    assert.ok(adminLoginBody.csrfToken && adminCookie, "Admin session and CSRF token must be issued");
+
+    const gameResponse = await fetch(base + "/api/admin/games", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        cookie: adminCookie,
+        "x-csrf-token": adminLoginBody.csrfToken
+      },
+      body: JSON.stringify({ name: "CI Existing Schema Game" })
+    });
+    assert.equal(gameResponse.status, 200, "Game creation must work with an owned sequence and no id default");
+    const gameBody = await gameResponse.json();
+    assert.ok(Number.isInteger(gameBody.id) && gameBody.id > 0);
+
+    const packageResponse = await fetch(base + "/api/admin/packages", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        cookie: adminCookie,
+        "x-csrf-token": adminLoginBody.csrfToken
+      },
+      body: JSON.stringify({ gameId: gameBody.id, title: "CI Existing Schema Package", priceUsd: 1.23 })
+    });
+    assert.equal(packageResponse.status, 200, "Package creation must work with an owned sequence and no id default");
+    const packageBody = await packageResponse.json();
+    assert.ok(Number.isInteger(packageBody.id) && packageBody.id > 0);
+
+    const insertedCoreIds = await pool.query(
+      "SELECT (SELECT COUNT(*)::int FROM customers) AS customers, " +
+      "(SELECT COUNT(*)::int FROM games WHERE name='CI Existing Schema Game') AS games, " +
+      "(SELECT COUNT(*)::int FROM packages WHERE title='CI Existing Schema Package') AS packages"
+    );
+    assert.equal(insertedCoreIds.rows[0].customers, 1);
+    assert.equal(insertedCoreIds.rows[0].games, 1);
+    assert.equal(insertedCoreIds.rows[0].packages, 1);
 
     // Preserve guest-order compatibility and the existing non-null legacy
     // payment/contact/player fields without using real payment data.
