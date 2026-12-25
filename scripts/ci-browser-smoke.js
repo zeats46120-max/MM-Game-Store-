@@ -1010,7 +1010,12 @@ async function launchBrowserPage() {
           "Cancelling deposit rejection must not send a PATCH request");
 
         adminReviewDialogMode = "accept";
+        const acceptedDepositRejection = page.waitForResponse(response =>
+          response.url().includes("/api/admin/wallet/deposits/910001") &&
+          response.request().method() === "PATCH"
+        );
         await page.locator("#walletDeposits .item").getByRole("button", { name: /Rejected/ }).click();
+        await acceptedDepositRejection;
         const requestsBeforeCancelledWithdrawal = adminReviewRequests.length;
 
         adminReviewDialogMode = "dismiss";
