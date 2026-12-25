@@ -9,7 +9,7 @@ const path=require("node:path");
 const port=3120,base=`http://127.0.0.1:${port}`;
 const adminPassword="ci-only-admin-password-123";
 const pool=new Pool({connectionString:process.env.DATABASE_URL,max:2,connectionTimeoutMillis:5000,query_timeout:10000,statement_timeout:10000});
-async function dbQuery(sql,params){const label=String(sql).replace(/\\s+/g," ").slice(0,100);process.stdout.write("DB START "+label+"\\n");const result=await pool.query(sql,params);process.stdout.write("DB DONE "+label+" rows="+result.rowCount+"\\n");return result;}
+async function dbQuery(sql,params){const label=String(sql).replace(/\s+/g," ").slice(0,100);process.stdout.write("DB START "+label+"\n");const result=await pool.query(sql,params);process.stdout.write("DB DONE "+label+" rows="+result.rowCount+"\n");return result;}
 let child,output="",customerId=null;
 const testRunId=crypto.randomBytes(6).toString("hex");
 const testEmail="ci-wallet-"+testRunId+"@example.invalid";
@@ -25,16 +25,19 @@ async function request(path,{method="GET",cookie,csrf,body}={}){
  const headers={};if(cookie)headers.cookie=cookie;if(csrf)headers["x-csrf-token"]=csrf;if(body!==undefined)headers["content-type"]="application/json";
  const response=await fetch(base+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(10000)});
  const raw=await response.text();let data;try{data=raw?JSON.parse(raw):null;}catch{data=raw;}
+ process.stdout.write("HTTP DONE "+method+" "+path+" status="+response.status+"\n");
  return {response,data};
 }
 
-async function uploadRequest(path,{cookie,csrf,amount,payment,bytes}={}){\n process.stdout.write("HTTP START POST "+path+" (multipart)\\n");
+async function uploadRequest(path,{cookie,csrf,amount,payment,bytes}={}){
+ process.stdout.write("HTTP START POST "+path+" (multipart)\n");
  const form=new FormData();
  form.append("amount",String(amount));
  form.append("payment",payment);
  form.append("proof",new Blob([bytes],{type:"image/png"}),"ci-deposit-proof.png");
  const response=await fetch(base+path,{method:"POST",headers:{cookie,"x-csrf-token":csrf},body:form,signal:AbortSignal.timeout(10000)});
  const raw=await response.text();let data;try{data=raw?JSON.parse(raw):null;}catch{data=raw;}
+ process.stdout.write("HTTP DONE POST "+path+" status="+response.status+"\n");
  return {response,data};
 }
 
