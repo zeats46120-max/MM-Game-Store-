@@ -539,8 +539,8 @@ app.post("/api/customer/register",customerLimiter,async(q,s)=>{
     const hash=await bcrypt.hash(password,12);
     const ownReferralCode="MMGS"+crypto.randomBytes(5).toString("hex").toUpperCase();
     const result=await pool.query(
-      `INSERT INTO customers(id,username,email,password_hash,created_at,referral_code,referred_by_customer_id)
-       VALUES(nextval(pg_get_serial_sequence('public.customers','id')),$1,$2,$3,NOW(),$4,$5) RETURNING id`,
+      `INSERT INTO customers(username,email,password_hash,created_at,referral_code,referred_by_customer_id)
+       VALUES($1,$2,$3,NOW(),$4,$5) RETURNING id`,
       [username,email,hash,ownReferralCode,referrerId]
     );
 
@@ -1087,9 +1087,9 @@ app.post("/api/orders",customer,async(q,s)=>{
 
     const order=await client.query(
       `INSERT INTO orders
-       (id,game_name,package_name,price,player_id,server_id,contact,payment,
+       (game_name,package_name,price,player_id,server_id,contact,payment,
         proof_file,customer_id,status,created_at)
-       VALUES(nextval(pg_get_serial_sequence('public.orders','id')),$1,$2,$3,$4,$5,'','Wallet',NULL,$6,'Pending',NOW())
+       VALUES($1,$2,$3,$4,$5,'','Wallet',NULL,$6,'Pending',NOW())
        RETURNING id`,
       [
         g.rows[0].name,
@@ -2024,7 +2024,7 @@ app.post("/api/admin/games",admin,async(q,s)=>{
 
     await client.query("BEGIN");
     const r=await client.query(
-      "INSERT INTO games(id,name,active) VALUES(nextval(pg_get_serial_sequence('public.games','id')),$1,1) RETURNING id",
+      "INSERT INTO games(name,active) VALUES($1,1) RETURNING id",
       [name]
     );
     const gameId=r.rows[0].id;
@@ -2073,8 +2073,8 @@ app.post("/api/admin/packages",admin,async(q,s)=>{
     }
 
     const r=await client.query(
-      `INSERT INTO packages(id,game_id,title,price,price_usd,active)
-       SELECT nextval(pg_get_serial_sequence('public.packages','id')),$1,$2,
+      `INSERT INTO packages(game_id,title,price,price_usd,active)
+       SELECT $1,$2,
          ROUND($3::numeric *
            (SELECT value FROM store_settings WHERE key='usd_mmk_rate') *
            (1 + COALESCE((SELECT value FROM store_settings WHERE key='profit_margin_percent'),3.5)/100) / 10
