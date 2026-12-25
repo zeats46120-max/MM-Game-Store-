@@ -563,7 +563,27 @@ async function launchBrowserPage() {
           documentWidth: document.documentElement.scrollWidth,
           bodyWidth: document.body.scrollWidth,
           sectionVisible: !!document.querySelector(selector) &&
-            getComputedStyle(document.querySelector(selector)).display !== "none"
+            getComputedStyle(document.querySelector(selector)).display !== "none",
+          overflowElements: Array.from(document.querySelectorAll(selector + ", " + selector + " *"))
+            .map(element => {
+              const rect = element.getBoundingClientRect();
+              const style = getComputedStyle(element);
+              return {
+                tag: element.tagName,
+                id: element.id,
+                className: typeof element.className === "string" ? element.className : "",
+                left: Math.round(rect.left * 100) / 100,
+                right: Math.round(rect.right * 100) / 100,
+                width: Math.round(rect.width * 100) / 100,
+                scrollWidth: element.scrollWidth,
+                clientWidth: element.clientWidth,
+                overflowX: style.overflowX,
+                position: style.position
+              };
+            })
+            .filter(item => item.right > innerWidth + 1 ||
+              (item.scrollWidth > item.clientWidth + 1 && item.overflowX !== "auto" && item.overflowX !== "scroll"))
+            .slice(0, 20)
         }), selector);
         assert.ok(layout.sectionVisible, "Admin " + name + " section must remain visible at " + width + "px");
         assert.ok(layout.documentWidth <= layout.viewport + 1,
