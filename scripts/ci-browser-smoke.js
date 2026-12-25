@@ -1032,8 +1032,10 @@ async function launchBrowserPage() {
         assert.match(await page.locator("#adminWalletWithdrawals").innerText(), /Withdrawal #920001/);
         assert.match(await page.locator("#adminWalletWithdrawals").innerText(), /Fee 5%: 500 MMK/);
         assert.match(await page.locator("#adminWalletWithdrawals").innerText(), /Held: 10,500 MMK/);
-        assert.equal(await page.locator("#adminWalletWithdrawals button").count(), 2,
-          "Pending synthetic withdrawal must expose Completed and Rejected controls");
+        assert.equal(await page.locator("#adminWalletWithdrawals .item").count(), 2,
+          "Synthetic wallet list must include one known-method and one legacy withdrawal");
+        assert.equal(await page.locator("#adminWalletWithdrawals button").count(), 4,
+          "Known-method and legacy withdrawals must each expose two review controls");
         await page.locator('#walletTabs [data-csp-action*="Completed"]').click();
         assert.match(await page.locator("#walletDeposits").innerText(), /မှတ်တမ်းမရှိသေးပါ/);
         await page.locator('#walletTabs [data-csp-action*="Pending"]').click();
@@ -1129,12 +1131,12 @@ async function launchBrowserPage() {
         const requestsBeforeCancelledWithdrawal = adminReviewRequests.length;
 
         adminReviewDialogMode = "dismiss";
-        await page.locator("#adminWalletWithdrawals .item").getByRole("button", { name: /Rejected/ }).click();
+        await page.locator("#adminWalletWithdrawals .item").first().getByRole("button", { name: /Rejected/ }).click();
         assert.equal(adminReviewRequests.length, requestsBeforeCancelledWithdrawal,
           "Cancelling withdrawal rejection prompt must not send a PATCH request");
 
         adminReviewDialogMode = "accept";
-        await page.locator("#adminWalletWithdrawals .item").getByRole("button", { name: /Rejected/ }).click();
+        await page.locator("#adminWalletWithdrawals .item").first().getByRole("button", { name: /Rejected/ }).click();
 
         const rejectedRequests = adminReviewRequests.slice(2);
         assert.deepEqual(rejectedRequests.map(x => x.endpoint).sort(), ["deposit", "withdrawal"]);
