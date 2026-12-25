@@ -157,7 +157,11 @@ async function waitForHealth(child, base, output) {
 
     const adminLogin = await fetch(base + "/api/admin/login", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: {
+        "content-type": "application/json",
+        cookie: customerCookie,
+        "x-csrf-token": registrationBody.csrfToken
+      },
       body: JSON.stringify({ username: "Amiga", password: adminPassword })
     });
     assert.equal(adminLogin.status, 200, "CI-only admin login must work");
@@ -191,6 +195,24 @@ async function waitForHealth(child, base, output) {
     const packageBody = await packageResponse.json();
     assert.ok(Number.isInteger(packageBody.id) && packageBody.id > 0);
 
+    const customerLogin = await fetch(base + "/api/customer/login", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        cookie: adminCookie,
+        "x-csrf-token": adminLoginBody.csrfToken
+      },
+      body: JSON.stringify({
+        email: "legacy-fixture@example.invalid",
+        password: "Fixture-Only-Password-123"
+      })
+    });
+    assert.equal(customerLogin.status, 200, "Customer login must restore a customer session after admin login");
+    const customerLoginBody = await customerLogin.json();
+    const customerOrderCookie = customerLogin.headers.get("set-cookie")?.split(";")[0];
+    assert.ok(customerLoginBody.csrfToken && customerOrderCookie,
+      "Customer login must issue a fresh session and CSRF token");
+
     const customerRow = await pool.query(
       "SELECT id FROM customers WHERE email=$1",
       ["legacy-fixture@example.invalid"]
@@ -205,8 +227,8 @@ async function waitForHealth(child, base, output) {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        cookie: customerCookie,
-        "x-csrf-token": registrationBody.csrfToken
+        cookie: customerOrderCookie,
+        "x-csrf-token": customerLoginBody.csrfToken
       },
       body: JSON.stringify({
         gameId: gameBody.id,
