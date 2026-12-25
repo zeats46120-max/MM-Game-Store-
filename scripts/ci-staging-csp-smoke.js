@@ -21,9 +21,12 @@ async function launchStagingPage() {
   for (let attempt = 1; attempt <= 3; attempt++) {
     let candidate;
     try {
-      candidate = await chromium.launch({ headless: true, timeout: 45000, args });
+      candidate = await chromium.launch({ headless: true, timeout: 45000, dumpio: true, args });
       candidate.on("disconnected", () => {
-        console.warn("STAGING BROWSER: Chromium disconnected (attempt " + attempt + ")");
+        const process = candidate.process();
+        console.warn("STAGING BROWSER: Chromium disconnected (attempt " + attempt + ")" +
+          " exitCode=" + (process?.exitCode ?? "unknown") +
+          " signal=" + (process?.signalCode ?? "unknown"));
       });
       const page = await candidate.newPage({ viewport: { width: 1280, height: 800 } });
       console.log("STAGING BROWSER: page created on launch attempt " + attempt);
