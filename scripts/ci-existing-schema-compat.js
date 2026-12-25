@@ -270,7 +270,7 @@ async function waitForHealth(child, base, output) {
     }
 
     const shape = await pool.query(`
-      SELECT table_name,column_name,data_type,is_nullable
+      SELECT table_name,column_name,data_type,is_nullable,column_default,numeric_precision,numeric_scale
       FROM information_schema.columns
       WHERE table_schema='public'
         AND ((table_name='packages' AND column_name IN ('game_id','price','price_usd','active'))
@@ -283,9 +283,18 @@ async function waitForHealth(child, base, output) {
       row.table_name + "." + row.column_name,
       row.data_type + ":" + row.is_nullable
     ]));
+    const metadata = new Map(shape.rows.map(row => [
+      row.table_name + "." + row.column_name,
+      row
+    ]));
     assert.equal(actual.get("packages.game_id"), "integer:YES");
     assert.equal(actual.get("packages.price"), "integer:NO");
     assert.equal(actual.get("packages.price_usd"), "numeric:YES");
+    assert.equal(metadata.get("packages.price_usd").numeric_precision, 18);
+    assert.equal(metadata.get("packages.price_usd").numeric_scale, 6);
+    assert.equal(metadata.get("packages.active").column_default, "1");
+    assert.equal(metadata.get("games.active").column_default, "1");
+    assert.equal(metadata.get("orders.status").column_default, "'Pending'::text");
     assert.equal(actual.get("packages.active"), "integer:YES");
     assert.equal(actual.get("games.active"), "integer:YES");
     assert.equal(actual.get("orders.price"), "integer:NO");
@@ -318,7 +327,7 @@ async function waitForHealth(child, base, output) {
       "Existing non-unique username index must not be silently rewritten");
 
     process.stdout.write(
-      "EXISTING SCHEMA COMPATIBILITY: PASS (staging-shaped synthetic schema, startup, catalog, registration, guest-order insert; no live rows copied)\\n"
+      "EXISTING SCHEMA COMPATIBILITY: PASS (staging-shaped synthetic identity schema, startup, catalog, customer registration, admin game/package creation, wallet order, and guest-order insert; no live rows copied)\\n"
     );
   } catch (error) {
     process.stderr.write(outputText);
