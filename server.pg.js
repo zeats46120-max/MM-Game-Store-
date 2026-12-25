@@ -1114,6 +1114,7 @@ app.patch("/api/admin/wallet/withdrawals/:id",admin,async(q,s)=>{
  }catch(e){
   if(e.code==="WITHDRAWAL_NOT_FOUND")return s.status(404).json({error:"Withdrawal မတွေ့ပါ။"});
   if(e.code==="WITHDRAWAL_ALREADY_REVIEWED")return s.status(409).json({error:"ဒီ Withdrawal ကို စစ်ဆေးပြီးသားဖြစ်ပါတယ်။"});
+  if(e.code==="WITHDRAWAL_PAYMENT_METHOD_UNKNOWN")return s.status(409).json({error:"Payout နည်းလမ်း မသတ်မှတ်ထားသော အဟောင်း Withdrawal ကို Completed မလုပ်နိုင်ပါ။"});
   console.error("Withdrawal review failed:",e.code||e.message);s.status(500).json({error:"Withdrawal review မအောင်မြင်ပါ။"});
  }
 });

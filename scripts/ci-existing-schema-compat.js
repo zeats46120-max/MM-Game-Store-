@@ -250,6 +250,47 @@ async function fetchChecked(label, url, options = {}) {
     assert.equal(legacyQueueRow.payment_method, null,
       "Admin queue must not invent a payment method for historical withdrawals");
 
+    const blockedCompletion = await fetchChecked("block completion for legacy withdrawal with unknown payout method",
+      base + "/api/admin/wallet/withdrawals/" + legacyWithdrawalId, {
+        method: "PATCH",
+        headers: {
+          "content-type": "application/json",
+          cookie: adminCookie,
+          "x-csrf-token": adminLoginBody.csrfToken
+        },
+        body: JSON.stringify({ status: "Completed" })
+      });
+    assert.equal(blockedCompletion.status, 409,
+      "A legacy withdrawal without a known payout method must not be marked Completed");
+    const stillPending = await pool.query(
+      "SELECT status FROM wallet_withdrawals WHERE id=$1", [legacyWithdrawalId]
+    );
+    assert.equal(stillPending.rows[0].status, "Pending");
+
+    const rejectedLegacy = await fetchChecked("reject legacy withdrawal and return full held amount",
+      base + "/api/admin/wallet/withdrawals/" + legacyWithdrawalId, {
+        method: "PATCH",
+        headers: {
+          "content-type": "application/json",
+          cookie: adminCookie,
+          "x-csrf-token": adminLoginBody.csrfToken
+        },
+        body: JSON.stringify({ status: "Rejected", rejection_reason: "Synthetic legacy rejection" })
+      });
+    assert.equal(rejectedLegacy.status, 200);
+    const refundedLegacy = await pool.query(
+      "SELECT balance FROM wallets WHERE customer_id=$1", [legacyCustomerId]
+    );
+    assert.equal(String(refundedLegacy.rows[0].balance), "5250",
+      "Legacy rejection must return the full held amount, including the fee, to Wallet");
+    const legacyRefundLedger = await pool.query(
+      "SELECT amount,reference_id FROM wallet_transactions WHERE customer_id=$1 AND reference_id=$2",
+      [legacyCustomerId, "WITHDRAWAL_REFUND:" + legacyWithdrawalId]
+    );
+    assert.equal(legacyRefundLedger.rowCount, 1);
+    assert.equal(String(legacyRefundLedger.rows[0].amount), "5250");
+
+
     const gameResponse = await fetchChecked("admin game creation", base + "/api/admin/games", {
       method: "POST",
       headers: {

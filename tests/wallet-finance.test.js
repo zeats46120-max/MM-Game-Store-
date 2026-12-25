@@ -33,7 +33,7 @@ test("withdrawal rejects zero, negative, fractional, unsafe and malformed amount
   }
 });
 
-function mockPool({balance="20000",withdrawal={id:"7",customer_id:4,payout_amount:"10000",fee_amount:"500",total_debit:"10500",status:"Pending"}}={}){
+function mockPool({balance="20000",withdrawal={id:"7",customer_id:4,payout_amount:"10000",fee_amount:"500",total_debit:"10500",payment_method:"KBZPay",status:"Pending"}}={}){
  const calls=[];
  const client={
   async query(sql,values=[]){
@@ -107,6 +107,21 @@ test("rejected withdrawal can refund the held amount only once",async()=>{
  );
  assert.equal(pool.calls.filter(x=>x.q.startsWith("UPDATE wallets SET balance=balance+")).length,1);
  assert.equal(pool.calls.filter(x=>x.q.startsWith("INSERT INTO wallet_transactions")&&x.values[2]==="WITHDRAWAL_REFUND:7").length,1);
+});
+
+test("legacy withdrawal with unknown payout method cannot be marked Completed",async()=>{
+ const {reviewWithdrawal}=require("../wallet-finance");
+ const pool=mockPool({withdrawal:{
+  id:"7",customer_id:4,payout_amount:"5000",fee_amount:"250",total_debit:"5250",
+  payment_method:null,status:"Pending"
+ }});
+ await assert.rejects(
+  reviewWithdrawal(pool,{withdrawalId:7,status:"Completed"}),
+  error=>error.code==="WITHDRAWAL_PAYMENT_METHOD_UNKNOWN"
+ );
+ assert.equal(pool.calls.some(x=>x.q.startsWith("UPDATE wallet_withdrawals SET status=")),false);
+ assert.equal(pool.calls.some(x=>x.q.startsWith("UPDATE wallets SET balance=balance+")),false);
+ assert.ok(pool.calls.some(x=>x.q==="ROLLBACK"));
 });
 
 test("completed withdrawal is final and does not refund held balance",async()=>{

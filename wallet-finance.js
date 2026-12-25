@@ -65,6 +65,11 @@ async function reviewWithdrawal(pool,{withdrawalId,status,rejectionReason="",rev
     if(!found.rowCount){const error=new Error("WITHDRAWAL_NOT_FOUND");error.code="WITHDRAWAL_NOT_FOUND";throw error;}
     const withdrawal=found.rows[0];
     if(withdrawal.status!=="Pending"){const error=new Error("WITHDRAWAL_ALREADY_REVIEWED");error.code="WITHDRAWAL_ALREADY_REVIEWED";throw error;}
+    if(status==="Completed"&& !["KBZPay","WavePay"].includes(withdrawal.payment_method)){
+      const error=new Error("WITHDRAWAL_PAYMENT_METHOD_UNKNOWN");
+      error.code="WITHDRAWAL_PAYMENT_METHOD_UNKNOWN";
+      throw error;
+    }
     if(status==="Rejected"){
       await client.query("INSERT INTO wallets(customer_id) VALUES($1) ON CONFLICT(customer_id) DO NOTHING",[withdrawal.customer_id]);
       await client.query("UPDATE wallets SET balance=balance+$1::bigint,updated_at=NOW() WHERE customer_id=$2",[String(withdrawal.total_debit),withdrawal.customer_id]);
