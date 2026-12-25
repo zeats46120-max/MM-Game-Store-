@@ -178,7 +178,7 @@ async function waitForHealth(child, base, output) {
       },
       body: JSON.stringify({ name: "CI Existing Schema Game" })
     });
-    assert.equal(gameResponse.status, 200, "Game creation must work with an owned sequence and no id default");
+    assert.equal(gameResponse.status, 200, "Game creation must work with a BY DEFAULT identity column");
     const gameBody = await gameResponse.json();
     assert.ok(Number.isInteger(gameBody.id) && gameBody.id > 0);
 
@@ -191,7 +191,7 @@ async function waitForHealth(child, base, output) {
       },
       body: JSON.stringify({ gameId: gameBody.id, title: "CI Existing Schema Package", priceUsd: 1.23 })
     });
-    assert.equal(packageResponse.status, 200, "Package creation must work with an owned sequence and no id default");
+    assert.equal(packageResponse.status, 200, "Package creation must work with a BY DEFAULT identity column");
     const packageBody = await packageResponse.json();
     assert.ok(Number.isInteger(packageBody.id) && packageBody.id > 0);
 
