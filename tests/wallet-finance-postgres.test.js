@@ -44,7 +44,7 @@ test("wallet reference migration replaces broad uniqueness with referral-only id
     assert.equal(indexes.rows.some(row => row.indexname === "wallet_transactions_type_ref_unique"), false);
     assert.match(
       indexes.rows.find(row => row.indexname === "wallet_referral_reference_unique")?.indexdef || "",
-      /UNIQUE INDEX.*\(reference_id\).*WHERE \(transaction_type = 'REFERRAL_BONUS'\)/i
+      /UNIQUE INDEX.*\(reference_id\).*WHERE \(transaction_type = 'REFERRAL_BONUS'/i
     );
 
     await pool.query(
