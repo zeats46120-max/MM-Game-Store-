@@ -65,7 +65,7 @@ npm ci --no-audit --no-fund
 
 export PROOF_STORAGE_DRIVER=local PROOF_RETENTION_CLEANUP_ENABLED=false
 echo "=== RUN PRIVATE PROOF STORAGE + ROUTE REGRESSION TESTS ==="
-node --test tests/proof-storage.test.js tests/proof-storage-runtime.test.js tests/proof-upload-compensation.test.js tests/proof-storage-fixes.test.js tests/proof-http.test.js tests/proof-route-integration.test.js tests/proof-retention-config.test.js tests/proof-storage-server-config.test.js tests/multer-v2-compat.test.js
+node --test tests/proof-storage.test.js tests/proof-storage-runtime.test.js tests/proof-upload-compensation.test.js tests/proof-storage-fixes.test.js tests/proof-http.test.js tests/proof-route-integration.test.js tests/proof-retention-config.test.js tests/multer-v2-compat.test.js
 
 echo "=== START ISOLATED DISPOSABLE POSTGRESQL ==="
 runuser -u "$PG_OS_USER" -- initdb -D "$PGDATA" -U "$DB_USER" --no-locale -E UTF8
@@ -146,5 +146,8 @@ DATABASE_URL="$TEST_DATABASE_URL" node scripts/ci-supplier-http-e2e.js
 
 echo "=== RUN REAL RENDER STAGING CSP BROWSER QA ==="
 STAGING_BASE_URL="https://mm-game-store-staging.onrender.com" PLAYWRIGHT_BROWSERS_PATH="$PLAYWRIGHT_BROWSERS_PATH" PLAYWRIGHT_HOST_PLATFORM_OVERRIDE="$PLAYWRIGHT_HOST_PLATFORM_OVERRIDE" node scripts/ci-staging-csp-smoke.js
+
+echo "=== RUN SERVER-LEVEL PRIVATE STORAGE CONFIGURATION TESTS ==="
+DATABASE_URL="$TEST_DATABASE_URL" node --test tests/proof-storage-server-config.test.js
 
 echo "=== ALL MMGS API + DATABASE + BROWSER TESTS PASSED ==="
