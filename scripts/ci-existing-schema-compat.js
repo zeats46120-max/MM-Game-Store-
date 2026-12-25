@@ -153,7 +153,11 @@ async function waitForHealth(child, base, output) {
       })
     });
     assert.equal(registration.status, 200, "Customer registration must work on the existing-schema shape");
-    assert.equal((await registration.json()).ok, true);
+    const registrationBody = await registration.json();
+    assert.equal(registrationBody.ok, true);
+    const customerCookie = registration.headers.get("set-cookie")?.split(";")[0];
+    assert.ok(registrationBody.csrfToken && customerCookie,
+      "Customer registration must issue a fresh session and CSRF token");
 
     const adminLogin = await fetch(base + "/api/admin/login", {
       method: "POST",
@@ -190,6 +194,45 @@ async function waitForHealth(child, base, output) {
     assert.equal(packageResponse.status, 200, "Package creation must work with an owned sequence and no id default");
     const packageBody = await packageResponse.json();
     assert.ok(Number.isInteger(packageBody.id) && packageBody.id > 0);
+
+    const customerRow = await pool.query(
+      "SELECT id FROM customers WHERE email=$1",
+      ["legacy-fixture@example.invalid"]
+    );
+    assert.equal(customerRow.rowCount, 1);
+    await pool.query(
+      "INSERT INTO wallets(customer_id,balance) VALUES($1,50000) ON CONFLICT(customer_id) DO UPDATE SET balance=EXCLUDED.balance",
+      [customerRow.rows[0].id]
+    );
+
+    const walletOrder = await fetch(base + "/api/orders", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        cookie: customerCookie,
+        "x-csrf-token": registrationBody.csrfToken
+      },
+      body: JSON.stringify({
+        gameId: gameBody.id,
+        packageId: packageBody.id,
+        playerId: "ci-existing-schema-player"
+      })
+    });
+    assert.equal(walletOrder.status, 200,
+      "Wallet order creation must work with an owned orders sequence and no id default");
+    const walletOrderBody = await walletOrder.json();
+    assert.ok(walletOrderBody.ok && Number.isInteger(walletOrderBody.orderId));
+    const persistedWalletOrder = await pool.query(
+      "SELECT id,customer_id,payment,contact FROM orders WHERE id=$1",
+      [walletOrderBody.orderId]
+    );
+    assert.equal(persistedWalletOrder.rowCount, 1);
+    assert.equal(persistedWalletOrder.rows[0].customer_id, customerRow.rows[0].id);
+    assert.equal(persistedWalletOrder.rows[0].payment, "Wallet");
+    assert.equal(persistedWalletOrder.rows[0].contact, "");
+    assert.equal(Number(walletOrderBody.balance), Number(50000 - (await pool.query(
+      "SELECT price FROM packages WHERE id=$1", [packageBody.id]
+    )).rows[0].price));
 
     const insertedCoreIds = await pool.query(
       "SELECT (SELECT COUNT(*)::int FROM customers) AS customers, " +
