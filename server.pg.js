@@ -3634,7 +3634,24 @@ async function start(){
     ALTER TABLE wallet_withdrawals
       ADD COLUMN IF NOT EXISTS rejection_reason TEXT,
       ADD COLUMN IF NOT EXISTS reviewed_by TEXT,
-      ADD COLUMN IF NOT EXISTS request_key TEXT
+      ADD COLUMN IF NOT EXISTS request_key TEXT,
+      ADD COLUMN IF NOT EXISTS payment_method TEXT
+  `);
+  // Older installations did not record a payout method. Preserve those rows
+  // as unknown instead of inventing KBZPay/WavePay; new requests always supply it.
+  await pool.query(`
+    DO $migration$
+    BEGIN
+      IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conrelid='wallet_withdrawals'::regclass
+          AND conname='wallet_withdrawals_payment_method_check'
+      ) THEN
+        ALTER TABLE wallet_withdrawals
+          ADD CONSTRAINT wallet_withdrawals_payment_method_check
+          CHECK(payment_method IS NULL OR payment_method IN ('KBZPay','WavePay'));
+      END IF;
+    END $migration$;
   `);
   await pool.query(`
     CREATE UNIQUE INDEX IF NOT EXISTS wallet_withdrawals_customer_request_key_uidx

@@ -99,6 +99,43 @@ async function waitForHealth(child, base, output) {
       );
     `);
 
+    // Recreate the prior wallet-withdrawal shape used by older deployments.
+    // The old schema did not store payment_method; the migration must preserve
+    // its rows and expose the missing method as NULL rather than guessing.
+    const legacyCustomer = await pool.query(
+      `INSERT INTO customers
+        (username,email,password_hash,referral_code)
+       VALUES ('legacy_wallet_fixture','legacy-wallet-fixture@example.invalid',
+         'not-used-by-ci','LEGACY_WALLET_FIXTURE')
+       RETURNING id`
+    );
+    const legacyCustomerId = legacyCustomer.rows[0].id;
+    await pool.query(`
+      CREATE TABLE wallet_withdrawals (
+        id BIGSERIAL PRIMARY KEY,
+        customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+        amount BIGINT NOT NULL CHECK(amount > 0),
+        fee_amount BIGINT NOT NULL CHECK(fee_amount >= 0),
+        held_amount BIGINT NOT NULL CHECK(held_amount = amount + fee_amount),
+        phone_number TEXT NOT NULL,
+        account_name TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'Pending'
+          CHECK(status IN ('Pending','Completed','Rejected')),
+        rejection_reason TEXT,
+        reviewed_by TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        reviewed_at TIMESTAMPTZ
+      )
+    `);
+    const legacyWithdrawal = await pool.query(
+      `INSERT INTO wallet_withdrawals
+        (customer_id,amount,fee_amount,held_amount,phone_number,account_name,status)
+       VALUES ($1,5000,250,5250,'09123456789','Legacy CI Account','Pending')
+       RETURNING id`,
+      [legacyCustomerId]
+    );
+    const legacyWithdrawalId = legacyWithdrawal.rows[0].id;
+
     const port = await freePort();
     child = spawn(process.execPath, ["server.pg.js"], {
       cwd: path.resolve(__dirname, ".."),
@@ -124,6 +161,24 @@ async function waitForHealth(child, base, output) {
 
     const base = "http://127.0.0.1:" + port;
     await waitForHealth(child, base, output);
+
+    const migratedWithdrawal = await pool.query(
+      `SELECT id,customer_id,payout_amount,fee_amount,total_debit,
+              account_number,account_name,payment_method,status
+       FROM wallet_withdrawals WHERE id=$1`,
+      [legacyWithdrawalId]
+    );
+    assert.equal(migratedWithdrawal.rowCount, 1,
+      "Legacy withdrawal row must survive the in-place schema migration");
+    assert.equal(migratedWithdrawal.rows[0].customer_id, legacyCustomerId);
+    assert.equal(String(migratedWithdrawal.rows[0].payout_amount), "5000");
+    assert.equal(String(migratedWithdrawal.rows[0].fee_amount), "250");
+    assert.equal(String(migratedWithdrawal.rows[0].total_debit), "5250");
+    assert.equal(migratedWithdrawal.rows[0].account_number, "09123456789");
+    assert.equal(migratedWithdrawal.rows[0].account_name, "Legacy CI Account");
+    assert.equal(migratedWithdrawal.rows[0].payment_method, null,
+      "Legacy payout method must remain explicitly unknown, not be guessed");
+    assert.equal(migratedWithdrawal.rows[0].status, "Pending");
 
     const catalog = await fetch(base + "/api/catalog");
     assert.equal(catalog.status, 200);
@@ -168,6 +223,17 @@ async function waitForHealth(child, base, output) {
     const adminLoginBody = await adminLogin.json();
     const adminCookie = adminLogin.headers.get("set-cookie")?.split(";")[0];
     assert.ok(adminLoginBody.csrfToken && adminCookie, "Admin session and CSRF token must be issued");
+
+    const withdrawalQueue = await fetch(base + "/api/admin/wallet/withdrawals", {
+      headers: { cookie: adminCookie }
+    });
+    assert.equal(withdrawalQueue.status, 200,
+      "Admin withdrawal queue must remain readable after legacy wallet migration");
+    const withdrawalRows = await withdrawalQueue.json();
+    const legacyQueueRow = withdrawalRows.find(row => Number(row.id) === Number(legacyWithdrawalId));
+    assert.ok(legacyQueueRow, "Migrated legacy withdrawal must remain visible in the admin queue");
+    assert.equal(legacyQueueRow.payment_method, null,
+      "Admin queue must not invent a payment method for historical withdrawals");
 
     const gameResponse = await fetch(base + "/api/admin/games", {
       method: "POST",
