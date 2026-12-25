@@ -1024,7 +1024,7 @@ async function launchBrowserPage() {
       }
       if (name === "wallet") {
         await page.locator("#walletDeposits .item").waitFor({ state: "visible" });
-        await page.locator("#adminWalletWithdrawals .item").waitFor({ state: "visible" });
+        await page.locator("#adminWalletWithdrawals .item").first().waitFor({ state: "visible" });
         assert.match(await page.locator("#walletDeposits").innerText(), /Deposit #910001/);
         assert.match(await page.locator("#walletDeposits").innerText(), /10,000 MMK/);
         assert.equal(await page.locator("#walletDeposits button").count(), 2,
