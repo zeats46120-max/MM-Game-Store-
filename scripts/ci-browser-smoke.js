@@ -517,8 +517,15 @@ async function launchBrowserPage() {
       body: JSON.stringify([{
         id: 920001, customer_id: 910001, username: "audit_customer",
         email: "audit@example.invalid", amount: 10000, fee_amount: 500,
-        held_amount: 10500, phone_number: "09-000000000", account_name: "Audit Customer",
+        held_amount: 10500, payment_method: "KBZPay",
+        phone_number: "09-000000000", account_name: "Audit Customer",
         status: "Pending", created_at: "2026-01-01T00:00:00.000Z"
+      }, {
+        id: 920002, customer_id: 910002, username: "legacy_audit_customer",
+        email: "legacy-audit@example.invalid", amount: 5000, fee_amount: 250,
+        held_amount: 5250, payment_method: null,
+        phone_number: "09-000000001", account_name: "Legacy Audit Customer",
+        status: "Pending", created_at: "2025-01-01T00:00:00.000Z"
       }])
     }));
     // Synthetic supplier fixtures are intercepted in the browser; no supplier records or prices are written.
@@ -1082,8 +1089,13 @@ async function launchBrowserPage() {
           });
           await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true }) });
         });
+        const legacyCompletedControl = page.locator("#adminWalletWithdrawals .item").nth(1)
+          .getByRole("button", { name: /Completed/ });
+        assert.equal(await legacyCompletedControl.isDisabled(), true,
+          "A legacy withdrawal without a known payout method must not offer completion");
+        assert.match(await legacyCompletedControl.getAttribute("title") || /./, /unknown/i);
         await page.locator("#walletDeposits .item").getByRole("button", { name: /Completed/ }).click();
-        await page.locator("#adminWalletWithdrawals .item").getByRole("button", { name: /Completed/ }).click();
+        await page.locator("#adminWalletWithdrawals .item").first().getByRole("button", { name: /Completed/ }).click();
         assert.deepEqual(adminReviewRequests.map(x => x.endpoint).sort(), ["deposit", "withdrawal"]);
         for (const request of adminReviewRequests) {
           assert.equal(request.method, "PATCH");
