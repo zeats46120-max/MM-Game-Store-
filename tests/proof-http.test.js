@@ -84,3 +84,30 @@ test("private proof stream refuses invalid metadata before writing headers", asy
   );
   assert.deepEqual(headers, {});
 });
+
+test("private proof stream stops reading when the client disconnects", async () => {
+  const response = new Writable({
+    write(_chunk, _encoding, _callback) {
+      // Keep the response open until the simulated client disconnects.
+    }
+  });
+  response.set = () => {};
+  const pending = streamPrivateProof(
+    response,
+    {
+      async get() {
+        return {
+          body: Readable.from([Buffer.alloc(1024)]),
+          contentType: "image/jpeg",
+          contentLength: 1024
+        };
+      }
+    },
+    "proof-reference"
+  );
+  setImmediate(() => response.destroy());
+  await assert.rejects(
+    pending,
+    error => error.code === "PROOF_RESPONSE_CLOSED" && error.status === 499
+  );
+});
