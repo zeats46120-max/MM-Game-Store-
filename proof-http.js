@@ -63,23 +63,34 @@ async function streamPrivateProof(response, storage, reference) {
 
   await new Promise((resolve, reject) => {
     let settled = false;
+    const cleanup = () => {
+      proof.body.removeListener("error", fail);
+      response.removeListener("error", fail);
+      response.removeListener("finish", finish);
+      response.removeListener("close", close);
+    };
     const finish = () => {
       if (settled) return;
       settled = true;
-      proof.body.removeListener("error", fail);
-      response.removeListener("error", fail);
+      cleanup();
       resolve();
     };
     const fail = error => {
       if (settled) return;
       settled = true;
-      proof.body.removeListener("error", fail);
-      response.removeListener("error", fail);
+      cleanup();
       reject(error);
+    };
+    const close = () => {
+      if (response.writableFinished) return finish();
+      const error = proofHttpError("Proof response closed before completion", "PROOF_RESPONSE_CLOSED", 499);
+      proof.body.destroy?.(error);
+      fail(error);
     };
     proof.body.once("error", fail);
     response.once("error", fail);
     response.once("finish", finish);
+    response.once("close", close);
     proof.body.pipe(response);
   });
 }
