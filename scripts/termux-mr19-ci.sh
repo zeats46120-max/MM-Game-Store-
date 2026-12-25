@@ -4,32 +4,12 @@ set -eu
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 cd "$ROOT"
 
-# GitLab's shell executor runs natively in Termux. Re-enter Debian Proot
-# automatically so the isolated PostgreSQL tests can use runuser/chown.
-if [ "$(id -u)" -ne 0 ]; then
-  if [ "${MMGS_PROOT_REEXEC:-0}" = "1" ]; then
-    echo "STOP: Debian Proot re-exec did not provide root privileges." >&2
-    exit 1
-  fi
-  PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
-  PROOT="$PREFIX/bin/proot"
-  DEBIAN_ROOTFS="$PREFIX/var/lib/proot-distro/installed-rootfs/debian"
-  [ -x "$PROOT" ] && [ -d "$DEBIAN_ROOTFS" ] || {
-    echo "STOP: Termux proot binary or Debian rootfs is unavailable." >&2
-    exit 1
-  }
-  echo "=== ENTER EXISTING DEBIAN ROOTFS DIRECTLY ==="
-  exec "$PROOT" -0 -r "$DEBIAN_ROOTFS" \\
-    -b "$PREFIX:$PREFIX" \\
-    -b "$ROOT:$ROOT" \\
-    -b "$PREFIX/etc/resolv.conf:/etc/resolv.conf" \\
-    -w "$ROOT" \\
-    /usr/bin/env MMGS_PROOT_REEXEC=1 \\
-    PATH="$PREFIX/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \\
-    SSL_CERT_FILE="$PREFIX/etc/tls/cert.pem" \\
-    sh "$ROOT/scripts/termux-mr19-ci.sh"
-fi
-
+# The GitLab Runner is launched by Termux:Boot inside Debian Proot.
+# Keep this guard fail-closed: do not try to nest another Proot session.
+[ "$(id -u)" -eq 0 ] || {
+  echo "STOP: GitLab Runner must execute this job inside Debian Proot as root." >&2
+  exit 1
+}
 AUDIT_DIR="$ROOT/test-results/mmgs-audit"
 AUDIT_FILE="$AUDIT_DIR/run-summary.txt"
 mkdir -p "$AUDIT_DIR"
