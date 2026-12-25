@@ -1093,7 +1093,7 @@ async function launchBrowserPage() {
           .getByRole("button", { name: /Completed/ });
         assert.equal(await legacyCompletedControl.isDisabled(), true,
           "A legacy withdrawal without a known payout method must not offer completion");
-        assert.match(await legacyCompletedControl.getAttribute("title") || /./, /unknown/i);
+        assert.match((await legacyCompletedControl.getAttribute("title")) || "", /unknown/i);
         await page.locator("#walletDeposits .item").getByRole("button", { name: /Completed/ }).click();
         await page.locator("#adminWalletWithdrawals .item").first().getByRole("button", { name: /Completed/ }).click();
         assert.deepEqual(adminReviewRequests.map(x => x.endpoint).sort(), ["deposit", "withdrawal"]);
