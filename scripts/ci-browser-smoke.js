@@ -150,7 +150,27 @@ async function launchBrowserPage() {
         heroVisible: !!document.querySelector(".hero-inner") &&
           getComputedStyle(document.querySelector(".hero-inner")).display !== "none",
         heroCopyWidth: Math.round(document.querySelector(".hero-copy")?.getBoundingClientRect().width || 0),
-        heroArtWidth: Math.round(document.querySelector(".hero-art")?.getBoundingClientRect().width || 0)
+        heroArtWidth: Math.round(document.querySelector(".hero-art")?.getBoundingClientRect().width || 0),
+        overflowElements: Array.from(document.querySelectorAll("body *"))
+          .map(element => {
+            const rect = element.getBoundingClientRect();
+            const style = getComputedStyle(element);
+            return {
+              tag: element.tagName,
+              id: element.id,
+              className: typeof element.className === "string" ? element.className : "",
+              left: Math.round(rect.left * 100) / 100,
+              right: Math.round(rect.right * 100) / 100,
+              width: Math.round(rect.width * 100) / 100,
+              scrollWidth: element.scrollWidth,
+              clientWidth: element.clientWidth,
+              overflowX: style.overflowX,
+              position: style.position
+            };
+          })
+          .filter(item => item.right > innerWidth + 1 ||
+            (item.scrollWidth > item.clientWidth + 1 && item.overflowX !== "auto" && item.overflowX !== "scroll"))
+          .slice(0, 30)
       }));
       assert.ok(layout.heroVisible, "Customer hero must remain visible at " + width + "px");
       assert.ok(layout.heroCopyWidth > 0 && layout.heroArtWidth > 0,
