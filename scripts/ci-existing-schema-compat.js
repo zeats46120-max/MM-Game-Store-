@@ -197,9 +197,9 @@ async function waitForHealth(child, base, output) {
     );
     const packageGameFk = foreignKeys.rows.find(row => row.table_name === "packages");
     const orderCustomerFk = foreignKeys.rows.find(row => row.table_name === "orders");
-    assert.match(packageGameFk.definition, /REFERENCES games\\(id\\)/);
+    assert.ok(packageGameFk.definition.includes("REFERENCES games(id)"));
     assert.doesNotMatch(packageGameFk.definition, /ON DELETE CASCADE/i);
-    assert.match(orderCustomerFk.definition, /REFERENCES customers\\(id\\)/);
+    assert.ok(orderCustomerFk.definition.includes("REFERENCES customers(id)"));
     assert.doesNotMatch(orderCustomerFk.definition, /ON DELETE SET NULL/i);
 
     const usernameIndex = await pool.query(
