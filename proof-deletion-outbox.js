@@ -128,7 +128,8 @@ async function processProofDeletionBatch(options) {
         // Hold the source row lock until deletion is committed. A concurrent
         // status change cannot turn a Pending record into a deletion race.
         const source = await client.query(
-          `SELECT status,proof_file,proof_retention_at
+          `SELECT status,proof_file,proof_retention_at,
+                  (proof_retention_at <= NOW() - INTERVAL '15 days') AS retention_expired
            FROM ${table} WHERE id=$1 FOR UPDATE`,
           [job.source_record_id]
         );
@@ -136,8 +137,7 @@ async function processProofDeletionBatch(options) {
         const stillEligible = !row || (
           ["Completed","Rejected"].includes(row.status) &&
           row.proof_file === job.storage_ref &&
-          row.proof_retention_at &&
-          new Date(row.proof_retention_at).getTime() <= Date.now() - 15 * 24 * 60 * 60 * 1000
+          row.retention_expired === true
         );
         if (!stillEligible) {
           await client.query(
