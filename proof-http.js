@@ -84,8 +84,11 @@ async function streamPrivateProof(response, storage, reference) {
     const close = () => {
       if (response.writableFinished) return finish();
       const error = proofHttpError("Proof response closed before completion", "PROOF_RESPONSE_CLOSED", 499);
-      proof.body.destroy?.(error);
+      // Destroy without forwarding the request error into the source stream:
+      // after fail() removes our listeners, destroy(error) could emit an
+      // unhandled stream error while the disconnected response is already closed.
       fail(error);
+      proof.body.destroy?.();
     };
     proof.body.once("error", fail);
     response.once("error", fail);
