@@ -192,7 +192,7 @@ async function processProofDeletionBatch(options) {
         [job.id,maxAttempts,maxBackoffSeconds,baseBackoffSeconds,code,job.lease_token]
       );
       if (updated.rows[0]?.status === "dead") result.dead += 1;
-      else result.retried += 1;
+      else if (updated.rows[0]?.status === "pending") result.retried += 1;
     } finally {
       client?.release();
     }
