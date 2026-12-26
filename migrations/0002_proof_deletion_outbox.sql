@@ -40,14 +40,20 @@ BEGIN
     EXECUTE 'UPDATE proof_deletion_outbox SET available_at = COALESCE(next_attempt_at, available_at), legacy_schedule_migrated = TRUE WHERE legacy_schedule_migrated = FALSE';
   END IF;
 
-  -- Normalize both fresh and legacy schemas to the same state machine.
-  -- A fresh table already has this named CHECK from CREATE TABLE, but older
-  -- definitions omitted 'cancelled'; replace it rather than only adding when absent.
-  ALTER TABLE proof_deletion_outbox
-    DROP CONSTRAINT IF EXISTS proof_deletion_outbox_status_check;
-  ALTER TABLE proof_deletion_outbox
-    ADD CONSTRAINT proof_deletion_outbox_status_check
-    CHECK (status IN ('pending','processing','completed','cancelled','dead'));
+  -- Normalize both fresh and legacy schemas, but do not take an ALTER TABLE
+  -- lock on every application restart once the required state machine exists.
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid='proof_deletion_outbox'::regclass
+      AND conname='proof_deletion_outbox_status_check'
+      AND position('cancelled' in pg_get_constraintdef(oid)) > 0
+  ) THEN
+    ALTER TABLE proof_deletion_outbox
+      DROP CONSTRAINT IF EXISTS proof_deletion_outbox_status_check;
+    ALTER TABLE proof_deletion_outbox
+      ADD CONSTRAINT proof_deletion_outbox_status_check
+      CHECK (status IN ('pending','processing','completed','cancelled','dead'));
+  END IF;
 END
 $migration$;
 

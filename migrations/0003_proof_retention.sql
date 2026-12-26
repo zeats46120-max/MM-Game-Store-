@@ -71,8 +71,22 @@ CREATE INDEX IF NOT EXISTS wallet_deposits_expired_proof_retention_idx
 ON wallet_deposits(proof_retention_at,id)
 WHERE status IN ('Completed','Rejected') AND proof_file IS NOT NULL;
 
-ALTER TABLE proof_deletion_outbox
-  DROP CONSTRAINT IF EXISTS proof_deletion_outbox_status_check;
-ALTER TABLE proof_deletion_outbox
-  ADD CONSTRAINT proof_deletion_outbox_status_check
-  CHECK (status IN ('pending','processing','completed','cancelled','dead'));
+DO $migration$
+BEGIN
+  -- The outbox migration normally installs this constraint already. Keep the
+  -- retention migration safe for older deployments without rewriting it on
+  -- every restart.
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid='proof_deletion_outbox'::regclass
+      AND conname='proof_deletion_outbox_status_check'
+      AND position('cancelled' in pg_get_constraintdef(oid)) > 0
+  ) THEN
+    ALTER TABLE proof_deletion_outbox
+      DROP CONSTRAINT IF EXISTS proof_deletion_outbox_status_check;
+    ALTER TABLE proof_deletion_outbox
+      ADD CONSTRAINT proof_deletion_outbox_status_check
+      CHECK (status IN ('pending','processing','completed','cancelled','dead'));
+  END IF;
+END
+$migration$;

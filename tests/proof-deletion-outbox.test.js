@@ -75,6 +75,16 @@ test("PostgreSQL retention queues only finalized proofs after 15 days and revali
     pendingId = pending.rows[0].id;
 
     await ensureProofRetentionSchema(pool);
+    const constraintBefore = await pool.query(
+      "SELECT oid::text AS oid FROM pg_constraint WHERE conrelid='proof_deletion_outbox'::regclass AND conname='proof_deletion_outbox_status_check'"
+    );
+    await ensureProofDeletionOutboxSchema(pool);
+    await ensureProofRetentionSchema(pool);
+    const constraintAfter = await pool.query(
+      "SELECT oid::text AS oid FROM pg_constraint WHERE conrelid='proof_deletion_outbox'::regclass AND conname='proof_deletion_outbox_status_check'"
+    );
+    assert.equal(constraintAfter.rows[0]?.oid, constraintBefore.rows[0]?.oid,
+      "repeated startup migrations must not drop and recreate an already-correct outbox status constraint");
     // Re-running startup migration must not rewrite non-finalized rows whose
     // retention timestamp is already NULL.
     const pendingBefore = await pool.query(
