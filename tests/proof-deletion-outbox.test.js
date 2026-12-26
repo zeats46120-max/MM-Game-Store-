@@ -144,6 +144,33 @@ test("PostgreSQL retention queues only finalized proofs after 15 days and revali
     );
     assert.equal(states.rows.find(row => row.storage_ref === orderRef).status, "completed");
     assert.equal(states.rows.find(row => row.storage_ref === depositRef).status, "cancelled");
+
+    // A cancelled job must be eligible for a fresh retention cycle when the
+    // same finalized record later becomes eligible again with the same proof.
+    await pool.query("UPDATE wallet_deposits SET status='Rejected' WHERE id=$1", [depositId]);
+    await pool.query(
+      "UPDATE wallet_deposits SET proof_retention_at=NOW()-INTERVAL '16 days' WHERE id=$1",
+      [depositId]
+    );
+    assert.equal(await enqueueExpiredProofDeletions(pool), 1);
+    const requeued = await pool.query(
+      "SELECT status,attempts,locked_until,last_error_code,completed_at FROM proof_deletion_outbox WHERE storage_ref=$1",
+      [depositRef]
+    );
+    assert.equal(requeued.rows[0].status, "pending");
+    assert.equal(Number(requeued.rows[0].attempts), 0);
+    assert.equal(requeued.rows[0].locked_until, null);
+    assert.equal(requeued.rows[0].last_error_code, null);
+    assert.equal(requeued.rows[0].completed_at, null);
+
+    const deletedAfterRequeue = [];
+    const secondPass = await processProofDeletionBatch({
+      pool,
+      storage: { async deleteReference(ref) { deletedAfterRequeue.push(ref); } },
+      batchSize: 10
+    });
+    assert.deepEqual(secondPass, { claimed: 1, completed: 1, cancelled: 0, retried: 0, dead: 0 });
+    assert.deepEqual(deletedAfterRequeue, [depositRef]);
   } finally {
     await pool.query("DELETE FROM proof_deletion_outbox WHERE storage_ref=ANY($1::text[])", [
       [orderRef, depositRef, pendingRef]
