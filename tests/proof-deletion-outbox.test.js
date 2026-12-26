@@ -250,6 +250,28 @@ test("upgrades the existing staging outbox schema and preserves retry scheduling
       max: 2,
       options: "-c search_path=" + schema
     });
+    // Fresh-schema regression: the CREATE TABLE path must permit the
+    // worker's cancelled terminal state, not only the legacy-upgrade path.
+    const freshSchema = "fresh_outbox_" + crypto.randomBytes(8).toString("hex");
+    await rootPool.query('CREATE SCHEMA "' + freshSchema + '"');
+    const freshPool = new Pool({
+      connectionString,
+      max: 1,
+      options: "-c search_path=" + freshSchema
+    });
+    try {
+      await ensureProofDeletionOutboxSchema(freshPool);
+      const freshConstraint = await freshPool.query(
+        "SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conrelid='proof_deletion_outbox'::regclass AND conname='proof_deletion_outbox_status_check'"
+      );
+      assert.equal(freshConstraint.rowCount, 1);
+      assert.match(freshConstraint.rows[0].definition, /cancelled/,
+        "fresh outbox schema must permit cancellation of a stale deletion job");
+    } finally {
+      await freshPool.end();
+      await rootPool.query('DROP SCHEMA IF EXISTS "' + freshSchema + '" CASCADE');
+    }
+
     await ensureProofDeletionOutboxSchema(legacyPool);
     await ensureProofRetentionSchema(legacyPool);
     const columns = await legacyPool.query(

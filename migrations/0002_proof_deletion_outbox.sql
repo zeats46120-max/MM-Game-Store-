@@ -4,7 +4,7 @@ CREATE TABLE IF NOT EXISTS proof_deletion_outbox (
   source_record_id BIGINT NOT NULL,
   storage_ref TEXT NOT NULL CHECK (length(storage_ref) BETWEEN 1 AND 512),
   status TEXT NOT NULL DEFAULT 'pending'
-    CHECK (status IN ('pending','processing','completed','dead')),
+    CHECK (status IN ('pending','processing','completed','cancelled','dead')),
   attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
   available_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   locked_until TIMESTAMPTZ,
@@ -36,15 +36,14 @@ BEGIN
     EXECUTE 'UPDATE proof_deletion_outbox SET available_at = COALESCE(next_attempt_at, available_at)';
   END IF;
 
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint
-    WHERE conrelid='proof_deletion_outbox'::regclass
-      AND conname='proof_deletion_outbox_status_check'
-  ) THEN
-    ALTER TABLE proof_deletion_outbox
-      ADD CONSTRAINT proof_deletion_outbox_status_check
-      CHECK (status IN ('pending','processing','completed','cancelled','dead'));
-  END IF;
+  -- Normalize both fresh and legacy schemas to the same state machine.
+  -- A fresh table already has this named CHECK from CREATE TABLE, but older
+  -- definitions omitted 'cancelled'; replace it rather than only adding when absent.
+  ALTER TABLE proof_deletion_outbox
+    DROP CONSTRAINT IF EXISTS proof_deletion_outbox_status_check;
+  ALTER TABLE proof_deletion_outbox
+    ADD CONSTRAINT proof_deletion_outbox_status_check
+    CHECK (status IN ('pending','processing','completed','cancelled','dead'));
 END
 $migration$;
 
