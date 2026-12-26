@@ -40,8 +40,15 @@ chown "$PG_OS_USER":"$(id -gn "$PG_OS_USER")" "$TMP"
 
 cleanup() {
   status=$?
+  trap - EXIT HUP INT TERM
+  cleanup_db_ok=1
   if [ -d "$PGDATA" ]; then
-    runuser -u "$PG_OS_USER" -- pg_ctl -D "$PGDATA" -m fast -w stop >/dev/null 2>&1 || true
+    # Bound shutdown so a stuck PostgreSQL child cannot leave GitLab in
+    # "canceling" forever. Preserve its data directory if shutdown fails.
+    if ! timeout 20s runuser -u "$PG_OS_USER" -- pg_ctl -D "$PGDATA" -m fast -w -t 10 stop >/dev/null 2>&1; then
+      cleanup_db_ok=0
+      echo "WARNING: disposable PostgreSQL did not stop cleanly; preserving $TMP" >&2
+    fi
   fi
   {
     printf 'result=%s\n' "$([ "$status" -eq 0 ] && echo PASS || echo FAIL)"
@@ -49,7 +56,10 @@ cleanup() {
     printf 'commit=%s\n' "$(git rev-parse HEAD 2>/dev/null || echo unknown)"
     printf 'finished_at=%s\n' "$(date -Is)"
   } > "$AUDIT_FILE" 2>/dev/null || true
-  rm -rf -- "$ROOT/node_modules" "$TMP"
+  rm -rf -- "$ROOT/node_modules"
+  if [ "$cleanup_db_ok" -eq 1 ]; then
+    rm -rf -- "$TMP"
+  fi
   exit "$status"
 }
 trap cleanup EXIT HUP INT TERM
