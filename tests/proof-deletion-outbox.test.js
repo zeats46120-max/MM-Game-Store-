@@ -612,3 +612,47 @@ test("a worker whose lease was replaced cannot mark another worker's deletion co
     await pool.end();
   }
 });
+
+test("a worker that loses its lease cannot overwrite the replacement worker after a delete error", async () => {
+  const connectionString = process.env.DATABASE_URL;
+  assert.ok(connectionString, "DATABASE_URL is required for outbox PostgreSQL integration test");
+  const pool = new Pool({ connectionString, max: 2 });
+  const reference = "s3:v1:proofs/v1/" + crypto.randomBytes(24).toString("hex") + ".png";
+  try {
+    await ensureProofDeletionOutboxSchema(pool);
+    await pool.query(
+      "INSERT INTO proof_deletion_outbox(source_table,source_record_id,storage_ref) VALUES('wallet_deposits',-1,$1)",
+      [reference]
+    );
+    const result = await processProofDeletionBatch({
+      pool,
+      storage: {
+        async deleteReference(ref) {
+          assert.equal(ref, reference);
+          await pool.query(
+            "UPDATE proof_deletion_outbox SET lease_token='replacement-worker',locked_until=NOW()+INTERVAL '10 minutes' WHERE storage_ref=$1",
+            [reference]
+          );
+          const error = new Error("synthetic provider timeout");
+          error.code = "ETIMEDOUT";
+          throw error;
+        }
+      },
+      batchSize: 1
+    });
+    assert.deepEqual(result, { claimed: 1, completed: 0, cancelled: 0, retried: 0, dead: 0 });
+    const state = await pool.query(
+      "SELECT status,attempts,lease_token,locked_until,last_error_code,completed_at FROM proof_deletion_outbox WHERE storage_ref=$1",
+      [reference]
+    );
+    assert.equal(state.rows[0].status, "processing");
+    assert.equal(Number(state.rows[0].attempts), 1);
+    assert.equal(state.rows[0].lease_token, "replacement-worker");
+    assert.ok(state.rows[0].locked_until);
+    assert.equal(state.rows[0].last_error_code, null);
+    assert.equal(state.rows[0].completed_at, null);
+  } finally {
+    await pool.query("DELETE FROM proof_deletion_outbox WHERE storage_ref=$1", [reference]).catch(() => {});
+    await pool.end();
+  }
+});
