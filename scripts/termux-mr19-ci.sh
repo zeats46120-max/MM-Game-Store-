@@ -44,10 +44,10 @@ cleanup() {
     runuser -u "$PG_OS_USER" -- pg_ctl -D "$PGDATA" -m fast -w stop >/dev/null 2>&1 || true
   fi
   {
-    printf 'result=%s\\n' "$([ "$status" -eq 0 ] && echo PASS || echo FAIL)"
-    printf 'exit_status=%s\\n' "$status"
-    printf 'commit=%s\\n' "$(git rev-parse HEAD 2>/dev/null || echo unknown)"
-    printf 'finished_at=%s\\n' "$(date -Is)"
+    printf 'result=%s\n' "$([ "$status" -eq 0 ] && echo PASS || echo FAIL)"
+    printf 'exit_status=%s\n' "$status"
+    printf 'commit=%s\n' "$(git rev-parse HEAD 2>/dev/null || echo unknown)"
+    printf 'finished_at=%s\n' "$(date -Is)"
   } > "$AUDIT_FILE" 2>/dev/null || true
   rm -rf -- "$ROOT/node_modules" "$TMP"
   exit "$status"
@@ -65,6 +65,7 @@ npm ci --no-audit --no-fund
 
 export PROOF_STORAGE_DRIVER=local PROOF_RETENTION_CLEANUP_ENABLED=false
 echo "=== RUN PRIVATE PROOF STORAGE + ROUTE REGRESSION TESTS ==="
+node --test tests/termux-mr19-summary.test.js
 node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-01-private-proof.xml" tests/proof-storage.test.js tests/proof-storage-runtime.test.js tests/proof-upload-compensation.test.js tests/proof-storage-fixes.test.js tests/proof-http.test.js tests/proof-route-integration.test.js tests/proof-retention-config.test.js tests/multer-v2-compat.test.js
 
 echo "=== START ISOLATED DISPOSABLE POSTGRESQL ==="
