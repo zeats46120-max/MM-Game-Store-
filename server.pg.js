@@ -31,7 +31,16 @@ const pool=new Pool({
   idleTimeoutMillis:30000
 });
 const uploadDir=path.join(__dirname,"uploads");
-fs.mkdirSync(uploadDir,{recursive:true});
+fs.mkdirSync(uploadDir,{recursive:true,mode:0o700});
+const uploadDirStat=fs.lstatSync(uploadDir);
+if(!uploadDirStat.isDirectory()||uploadDirStat.isSymbolicLink()){
+  throw new Error("Proof upload directory must be a real directory");
+}
+fs.chmodSync(uploadDir,0o700);
+const securedUploadDirStat=fs.lstatSync(uploadDir);
+if(!securedUploadDirStat.isDirectory()||(securedUploadDirStat.mode&0o077)!==0){
+  throw new Error("Proof upload directory permissions must be private");
+}
 let proofStorage=null;
 
 pool.on("error",e=>console.error("PostgreSQL pool error:",e.message));
