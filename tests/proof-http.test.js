@@ -85,22 +85,35 @@ test("private proof stream refuses invalid metadata before writing headers", asy
   assert.deepEqual(headers, {});
 });
 
-test("private proof stream stops reading when the client disconnects", async () => {
+test("private proof stream stops reading without emitting a secondary stream error on client disconnect", async () => {
   const response = new Writable({
     write(_chunk, _encoding, _callback) {
-      // Keep the response open until the simulated client disconnects.
+      // Keep the response backpressured until the simulated client disconnects.
     }
   });
   response.set = () => {};
+  let sent = false;
+  let destroyCalled = false;
+  let destroyArgument = "not-called";
+  const body = new Readable({
+    read() {
+      if (!sent) {
+        sent = true;
+        this.push(Buffer.alloc(1024 * 1024));
+      }
+    }
+  });
+  const originalDestroy = body.destroy.bind(body);
+  body.destroy = function (error) {
+    destroyCalled = true;
+    destroyArgument = error;
+    return originalDestroy();
+  };
   const pending = streamPrivateProof(
     response,
     {
       async get() {
-        return {
-          body: Readable.from([Buffer.alloc(1024)]),
-          contentType: "image/jpeg",
-          contentLength: 1024
-        };
+        return { body, contentType: "image/jpeg", contentLength: 1024 * 1024 };
       }
     },
     "proof-reference"
@@ -110,4 +123,6 @@ test("private proof stream stops reading when the client disconnects", async () 
     pending,
     error => error.code === "PROOF_RESPONSE_CLOSED" && error.status === 499
   );
+  assert.equal(destroyCalled, true, "the private proof source stream must stop on disconnect");
+  assert.equal(destroyArgument, undefined, "the request error must not be re-emitted by the source stream");
 });
