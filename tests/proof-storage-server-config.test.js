@@ -3,6 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const net = require("node:net");
+const fs = require("node:fs");
 const { spawn } = require("node:child_process");
 const path = require("node:path");
 const { setTimeout: delay } = require("node:timers/promises");
@@ -92,6 +93,9 @@ test("server selects local proof storage when driver is unset and R2 when explic
   const local = await launchServer({ port: localPort });
   try {
     assert.match(local.logs, /\[PROOF_STORAGE\] selected driver: local/);
+    const uploadDirectory = fs.lstatSync(path.join(ROOT, "uploads"));
+    assert.ok(uploadDirectory.isDirectory() && !uploadDirectory.isSymbolicLink());
+    assert.equal(uploadDirectory.mode & 0o077, 0, "proof upload directory must be private (0700)");
   } finally {
     await stopServer(local.child);
   }
