@@ -206,6 +206,55 @@ test("orphan compensation jobs can be retried and terminally dead-lettered", asy
   }
 });
 
+test("worker uses PostgreSQL time for the final 15-day retention boundary", async () => {
+  const connectionString = process.env.DATABASE_URL;
+  assert.ok(connectionString, "DATABASE_URL is required for outbox PostgreSQL integration test");
+  const pool = new Pool({ connectionString, max: 2 });
+  const suffix = crypto.randomBytes(12).toString("hex");
+  const reference = "s3:v1:proofs/v1/" + crypto.randomBytes(24).toString("hex") + ".jpg";
+  const playerId = "clock-skew-" + suffix;
+  let orderId = null;
+  const originalNow = Date.now;
+  try {
+    await pool.query(fs.readFileSync(path.join(__dirname, "../migrations/0001_base_schema.sql"), "utf8"));
+    await ensureProofDeletionOutboxSchema(pool);
+    await ensureProofRetentionSchema(pool);
+    const order = await pool.query(
+      `INSERT INTO orders(game_name,package_name,price,player_id,payment,proof_file,status)
+       VALUES('Clock Test','Clock Test Package',1000,$1,'Wallet',$2,'Completed') RETURNING id`,
+      [playerId, reference]
+    );
+    orderId = order.rows[0].id;
+    await pool.query("UPDATE orders SET proof_retention_at=NOW()-INTERVAL '14 days' WHERE id=$1", [orderId]);
+    await pool.query(
+      "INSERT INTO proof_deletion_outbox(source_table,source_record_id,storage_ref) VALUES('orders',$1,$2)",
+      [orderId, reference]
+    );
+
+    // Simulate an application host clock far ahead of PostgreSQL. The worker
+    // must still honor the database's 15-day retention boundary.
+    Date.now = () => originalNow() + 90 * 24 * 60 * 60 * 1000;
+    const deleted = [];
+    const result = await processProofDeletionBatch({
+      pool,
+      storage: { async deleteReference(ref) { deleted.push(ref); } },
+      batchSize: 5
+    });
+    assert.deepEqual(result, { claimed: 1, completed: 0, cancelled: 1, retried: 0, dead: 0 });
+    assert.deepEqual(deleted, []);
+    const state = await pool.query(
+      "SELECT status FROM proof_deletion_outbox WHERE storage_ref=$1",
+      [reference]
+    );
+    assert.equal(state.rows[0].status, "cancelled");
+  } finally {
+    Date.now = originalNow;
+    await pool.query("DELETE FROM proof_deletion_outbox WHERE storage_ref=$1", [reference]).catch(() => {});
+    if (orderId) await pool.query("DELETE FROM orders WHERE id=$1", [orderId]).catch(() => {});
+    await pool.end();
+  }
+});
+
 test("outbox worker rejects unsafe batch and lease settings", async () => {
   await assert.rejects(
     processProofDeletionBatch({
