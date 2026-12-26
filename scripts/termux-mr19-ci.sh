@@ -131,14 +131,35 @@ if ! timeout 300s npm install --no-save --package-lock=false --no-audit --no-fun
   exit 1
 fi
 echo "=== PLAYWRIGHT PACKAGE INSTALL COMPLETE ==="
-echo "=== INSTALL HEADLESS CHROMIUM (600s LIMIT) ==="
-if ! timeout 600s npx playwright install --only-shell chromium; then
-  echo "STOP: headless Chromium install failed or exceeded 600 seconds." >&2
-  echo "Browser cache contents:" >&2
-  find "$PLAYWRIGHT_BROWSERS_PATH" -maxdepth 2 -mindepth 1 -type d -print >&2 || true
-  exit 1
+echo "=== VERIFY OR INSTALL HEADLESS CHROMIUM ==="
+PLAYWRIGHT_SHELL="$(node -e 'const {chromium}=require("playwright"); process.stdout.write(chromium.executablePath())')"
+if [ -x "$PLAYWRIGHT_SHELL" ] && timeout 45s node -e '
+  const { chromium } = require("playwright");
+  (async () => {
+    const browser = await chromium.launch({
+      headless: true,
+      timeout: 30000,
+      args: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu", "--disable-crashpad-for-testing"]
+    });
+    const page = await browser.newPage();
+    await page.setContent("<title>MMGS Playwright cache check</title><main>ready</main>");
+    if (await page.title() !== "MMGS Playwright cache check") throw new Error("Headless page verification failed");
+    await browser.close();
+    console.log("Cached Playwright Chromium launch and page verification passed.");
+  })().catch(error => { console.error(error); process.exit(1); });
+'; then
+  echo "=== REUSING VERIFIED CACHED HEADLESS CHROMIUM ==="
+else
+  echo "Cached Playwright Chromium is missing or failed its launch check; installing the pinned browser."
+  echo "=== INSTALL HEADLESS CHROMIUM (600s HARD LIMIT) ==="
+  if ! timeout 600s npx playwright install --only-shell chromium; then
+    echo "STOP: headless Chromium install failed or exceeded 600 seconds." >&2
+    echo "Browser cache contents:" >&2
+    find "$PLAYWRIGHT_BROWSERS_PATH" -maxdepth 3 -mindepth 1 -type d -print >&2 || true
+    exit 1
+  fi
+  echo "=== HEADLESS CHROMIUM INSTALL COMPLETE ==="
 fi
-echo "=== HEADLESS CHROMIUM INSTALL COMPLETE ==="
 
 echo "=== RUN AUTOMATED CUSTOMER + ADMIN BROWSER QA ==="
 DATABASE_URL="$TEST_DATABASE_URL" PLAYWRIGHT_BROWSERS_PATH="$PLAYWRIGHT_BROWSERS_PATH" PLAYWRIGHT_HOST_PLATFORM_OVERRIDE="$PLAYWRIGHT_HOST_PLATFORM_OVERRIDE" node scripts/ci-browser-smoke.js
