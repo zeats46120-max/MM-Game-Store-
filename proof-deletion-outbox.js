@@ -64,7 +64,15 @@ async function enqueueExpiredProofDeletions(pool) {
      WHERE status IN ('Completed','Rejected')
        AND proof_file IS NOT NULL
        AND proof_retention_at <= NOW() - INTERVAL '15 days'
-     ON CONFLICT(source_table,source_record_id,storage_ref) DO NOTHING`
+     ON CONFLICT(source_table,source_record_id,storage_ref) DO UPDATE
+     SET status='pending',
+         attempts=0,
+         available_at=NOW(),
+         locked_until=NULL,
+         last_error_code=NULL,
+         completed_at=NULL,
+         updated_at=NOW()
+     WHERE proof_deletion_outbox.status='cancelled'`
   );
   return result.rowCount;
 }
