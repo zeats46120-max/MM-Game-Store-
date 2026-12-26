@@ -20,11 +20,13 @@ WHERE status IN ('Completed','Rejected')
 
 UPDATE orders
 SET proof_retention_at = NULL
-WHERE status NOT IN ('Completed','Rejected');
+WHERE status NOT IN ('Completed','Rejected')
+  AND proof_retention_at IS NOT NULL;
 
 UPDATE wallet_deposits
 SET proof_retention_at = NULL
-WHERE status NOT IN ('Completed','Rejected');
+WHERE status NOT IN ('Completed','Rejected')
+  AND proof_retention_at IS NOT NULL;
 
 CREATE OR REPLACE FUNCTION maintain_proof_retention_timestamp()
 RETURNS TRIGGER AS $$
