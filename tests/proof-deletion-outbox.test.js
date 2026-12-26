@@ -357,3 +357,83 @@ test("upgrades the existing staging outbox schema and preserves retry scheduling
     await rootPool.end();
   }
 });
+
+
+test("transient proof deletion failure is retried when due and completes exactly once", async () => {
+  const connectionString = process.env.DATABASE_URL;
+  assert.ok(connectionString, "DATABASE_URL is required for outbox PostgreSQL integration test");
+  const pool = new Pool({ connectionString, max: 2 });
+  const reference = "s3:v1:proofs/v1/" + crypto.randomBytes(24).toString("hex") + ".webp";
+  try {
+    await ensureProofDeletionOutboxSchema(pool);
+    await pool.query(
+      "INSERT INTO proof_deletion_outbox(source_table,source_record_id,storage_ref) VALUES('wallet_deposits',-1,$1)",
+      [reference]
+    );
+    let calls = 0;
+    const transient = await processProofDeletionBatch({
+      pool,
+      storage: { async deleteReference() {
+        calls += 1;
+        const error = new Error("transient provider timeout");
+        error.code = "ETIMEDOUT";
+        throw error;
+      } },
+      batchSize: 1,
+      maxAttempts: 3,
+      baseBackoffSeconds: 60,
+      maxBackoffSeconds: 60
+    });
+    assert.deepEqual(transient, { claimed: 1, completed: 0, cancelled: 0, retried: 1, dead: 0 });
+    assert.equal(calls, 1);
+    const scheduled = await pool.query(
+      "SELECT status,attempts,available_at,locked_until,last_error_code FROM proof_deletion_outbox WHERE storage_ref=$1",
+      [reference]
+    );
+    assert.equal(scheduled.rows[0].status, "pending");
+    assert.equal(Number(scheduled.rows[0].attempts), 1);
+    assert.ok(new Date(scheduled.rows[0].available_at).getTime() > Date.now(),
+      "transient failure must schedule a future retry");
+    assert.equal(scheduled.rows[0].locked_until, null);
+    assert.equal(scheduled.rows[0].last_error_code, "ETIMEDOUT");
+
+    // Make the retry due deterministically without sleeping for the backoff.
+    await pool.query(
+      "UPDATE proof_deletion_outbox SET available_at=NOW()-INTERVAL '1 second' WHERE storage_ref=$1",
+      [reference]
+    );
+    const retried = await processProofDeletionBatch({
+      pool,
+      storage: { async deleteReference(ref) {
+        assert.equal(ref, reference);
+        calls += 1;
+      } },
+      batchSize: 1,
+      maxAttempts: 3,
+      baseBackoffSeconds: 60,
+      maxBackoffSeconds: 60
+    });
+    assert.deepEqual(retried, { claimed: 1, completed: 1, cancelled: 0, retried: 0, dead: 0 });
+    assert.equal(calls, 2);
+    const completed = await pool.query(
+      "SELECT status,attempts,locked_until,completed_at,last_error_code FROM proof_deletion_outbox WHERE storage_ref=$1",
+      [reference]
+    );
+    assert.equal(completed.rows[0].status, "completed");
+    assert.equal(Number(completed.rows[0].attempts), 2);
+    assert.equal(completed.rows[0].locked_until, null);
+    assert.ok(completed.rows[0].completed_at);
+    assert.equal(completed.rows[0].last_error_code, null);
+
+    const duplicate = await processProofDeletionBatch({
+      pool,
+      storage: { async deleteReference() { calls += 1; } },
+      batchSize: 1
+    });
+    assert.deepEqual(duplicate, { claimed: 0, completed: 0, cancelled: 0, retried: 0, dead: 0 });
+    assert.equal(calls, 2, "a completed deletion must never be dispatched again");
+  } finally {
+    await pool.query("DELETE FROM proof_deletion_outbox WHERE storage_ref=$1", [reference]).catch(() => {});
+    await pool.end();
+  }
+});
