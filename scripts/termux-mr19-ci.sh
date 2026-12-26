@@ -75,8 +75,8 @@ npm ci --no-audit --no-fund
 
 export PROOF_STORAGE_DRIVER=local PROOF_RETENTION_CLEANUP_ENABLED=false
 echo "=== RUN PRIVATE PROOF STORAGE + ROUTE REGRESSION TESTS ==="
-node --test tests/termux-mr19-summary.test.js
-node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-01-private-proof.xml" tests/proof-storage.test.js tests/proof-storage-runtime.test.js tests/proof-upload-compensation.test.js tests/proof-storage-fixes.test.js tests/proof-http.test.js tests/proof-route-integration.test.js tests/proof-retention-config.test.js tests/multer-v2-compat.test.js
+timeout 120s node --test tests/termux-mr19-summary.test.js
+timeout 180s node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-01-private-proof.xml" tests/proof-storage.test.js tests/proof-storage-runtime.test.js tests/proof-upload-compensation.test.js tests/proof-storage-fixes.test.js tests/proof-http.test.js tests/proof-route-integration.test.js tests/proof-retention-config.test.js tests/multer-v2-compat.test.js
 
 echo "=== START ISOLATED DISPOSABLE POSTGRESQL ==="
 runuser -u "$PG_OS_USER" -- initdb -D "$PGDATA" -U "$DB_USER" --no-locale -E UTF8
@@ -88,16 +88,16 @@ createdb --host=127.0.0.1 --port="$PGPORT" --username="$DB_USER" customer_order_
 createdb --host=127.0.0.1 --port="$PGPORT" --username="$DB_USER" customer_order_existing_schema_test
 createdb --host=127.0.0.1 --port="$PGPORT" --username="$DB_USER" customer_order_outbox_test
 echo "=== RUN LEGACY-COMPATIBLE PROOF DELETION OUTBOX POSTGRES TESTS ==="
-DATABASE_URL="postgresql://${DB_USER}@127.0.0.1:${PGPORT}/customer_order_outbox_test" node --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-02-proof-outbox.xml" tests/proof-deletion-outbox.test.js
+timeout 180s env DATABASE_URL="postgresql://${DB_USER}@127.0.0.1:${PGPORT}/customer_order_outbox_test" node --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-02-proof-outbox.xml" tests/proof-deletion-outbox.test.js
 
 export EXISTING_SCHEMA_DATABASE_URL="postgresql://${DB_USER}@127.0.0.1:${PGPORT}/customer_order_existing_schema_test"
 echo "=== VERIFY EXISTING STAGING-SHAPED SCHEMA COMPATIBILITY (SYNTHETIC ONLY) ==="
 node --check scripts/ci-existing-schema-compat.js
-node scripts/ci-existing-schema-compat.js
+timeout 120s node scripts/ci-existing-schema-compat.js
 
 export FRESH_BOOTSTRAP_DATABASE_URL="postgresql://${DB_USER}@127.0.0.1:${PGPORT}/customer_order_bootstrap_test"
 echo "=== VERIFY FRESH DATABASE BOOTSTRAP (NO PRE-CREATED TABLES) ==="
-node scripts/ci-fresh-db-bootstrap.js
+timeout 120s node scripts/ci-fresh-db-bootstrap.js
 
 export TEST_DATABASE_URL="postgresql://${DB_USER}@127.0.0.1:${PGPORT}/customer_order_privacy_test"
 ACTUAL_DB="$(psql "$TEST_DATABASE_URL" -XAtc 'SELECT current_database()')"
@@ -109,11 +109,11 @@ echo "Disposable test database: $ACTUAL_DB"
 
 echo "=== RUN OWNER CONTROL CENTER SECURITY + UI REGRESSION TESTS ==="
 node --check public/js/admin-page.js
-node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-03-owner-ui.xml" tests/owner-control-ui.test.js
+timeout 120s node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-03-owner-ui.xml" tests/owner-control-ui.test.js
 
-echo "=== RUN EXISTING API + DATABASE REGRESSION TESTS ==="
-node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-04-order-privacy.xml" tests/customer-order-privacy.test.js
-DATABASE_URL="$TEST_DATABASE_URL" node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-05-wallet.xml" tests/wallet-finance.test.js tests/wallet-ui-syntax.test.js tests/wallet-finance-postgres.test.js
+echo "=== RUN EXISTING API + DATABASE REGRESSION TESTS (HARD PROCESS LIMITS) ==="
+timeout 120s node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-04-order-privacy.xml" tests/customer-order-privacy.test.js
+timeout 180s env DATABASE_URL="$TEST_DATABASE_URL" node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-05-wallet.xml" tests/wallet-finance.test.js tests/wallet-ui-syntax.test.js tests/wallet-finance-postgres.test.js
 echo "=== RUN WALLET HTTP E2E (180s HARD LIMIT; REQUEST + SQL PROGRESS LOGS) ==="
 timeout 180s env DATABASE_URL="$TEST_DATABASE_URL" node scripts/ci-wallet-http-e2e.js
 
@@ -172,16 +172,16 @@ else
   echo "=== HEADLESS CHROMIUM INSTALL COMPLETE ==="
 fi
 
-echo "=== RUN AUTOMATED CUSTOMER + ADMIN BROWSER QA ==="
-DATABASE_URL="$TEST_DATABASE_URL" PLAYWRIGHT_BROWSERS_PATH="$PLAYWRIGHT_BROWSERS_PATH" PLAYWRIGHT_HOST_PLATFORM_OVERRIDE="$PLAYWRIGHT_HOST_PLATFORM_OVERRIDE" node scripts/ci-browser-smoke.js
+echo "=== RUN AUTOMATED CUSTOMER + ADMIN BROWSER QA (180s HARD LIMIT) ==="
+timeout 180s env DATABASE_URL="$TEST_DATABASE_URL" PLAYWRIGHT_BROWSERS_PATH="$PLAYWRIGHT_BROWSERS_PATH" PLAYWRIGHT_HOST_PLATFORM_OVERRIDE="$PLAYWRIGHT_HOST_PLATFORM_OVERRIDE" node scripts/ci-browser-smoke.js
 
 echo "=== RUN SYNTHETIC SUPPLIER CRUD + PRICING HTTP E2E ==="
-DATABASE_URL="$TEST_DATABASE_URL" node scripts/ci-supplier-http-e2e.js
+timeout 180s env DATABASE_URL="$TEST_DATABASE_URL" node scripts/ci-supplier-http-e2e.js
 
 echo "=== RUN REAL RENDER STAGING CSP BROWSER QA ==="
-STAGING_BASE_URL="https://mm-game-store-staging.onrender.com" PLAYWRIGHT_BROWSERS_PATH="$PLAYWRIGHT_BROWSERS_PATH" PLAYWRIGHT_HOST_PLATFORM_OVERRIDE="$PLAYWRIGHT_HOST_PLATFORM_OVERRIDE" node scripts/ci-staging-csp-smoke.js
+timeout 180s env STAGING_BASE_URL="https://mm-game-store-staging.onrender.com" PLAYWRIGHT_BROWSERS_PATH="$PLAYWRIGHT_BROWSERS_PATH" PLAYWRIGHT_HOST_PLATFORM_OVERRIDE="$PLAYWRIGHT_HOST_PLATFORM_OVERRIDE" node scripts/ci-staging-csp-smoke.js
 
 echo "=== RUN SERVER-LEVEL PRIVATE STORAGE CONFIGURATION TESTS ==="
-DATABASE_URL="$TEST_DATABASE_URL" node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-06-storage-server.xml" tests/proof-storage-server-config.test.js
+timeout 120s env DATABASE_URL="$TEST_DATABASE_URL" node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-06-storage-server.xml" tests/proof-storage-server-config.test.js
 
 echo "=== ALL MMGS API + DATABASE + BROWSER TESTS PASSED ==="
