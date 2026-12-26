@@ -3,8 +3,9 @@ ALTER TABLE orders
 ALTER TABLE wallet_deposits
   ADD COLUMN IF NOT EXISTS proof_retention_at TIMESTAMPTZ;
 
--- Preserve existing final records conservatively: their original creation or
--- review time starts the 15-day retention window.
+-- Existing completed orders have no reliable completion timestamp, so start
+-- their retention window at migration time. Deposits use reviewed_at when
+-- available; otherwise they also receive a fresh 15-day window.
 UPDATE orders
 SET proof_retention_at = COALESCE(proof_retention_at, NOW())
 WHERE status IN ('Completed','Rejected')
