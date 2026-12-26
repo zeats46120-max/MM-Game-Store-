@@ -75,6 +75,20 @@ test("PostgreSQL retention queues only finalized proofs after 15 days and revali
     pendingId = pending.rows[0].id;
 
     await ensureProofRetentionSchema(pool);
+    // Re-running startup migration must not rewrite non-finalized rows whose
+    // retention timestamp is already NULL.
+    const pendingBefore = await pool.query(
+      "SELECT xmin::text AS version FROM wallet_deposits WHERE id=$1",
+      [pendingId]
+    );
+    await ensureProofRetentionSchema(pool);
+    const pendingAfter = await pool.query(
+      "SELECT xmin::text AS version FROM wallet_deposits WHERE id=$1",
+      [pendingId]
+    );
+    assert.equal(pendingAfter.rows[0].version, pendingBefore.rows[0].version,
+      "repeated retention migration must not create needless row versions for already-null timestamps");
+
     // Existing records without a trustworthy finalization timestamp get a
     // fresh 15-day window; set these fixtures to aged timestamps explicitly.
     await pool.query(
