@@ -368,6 +368,21 @@ test("upgrades the existing staging outbox schema and preserves retry scheduling
     assert.equal(row.rows[0].storage_ref, "legacy-proof-reference");
     assert.ok(Math.abs(new Date(row.rows[0].available_at).getTime() - scheduledAt.getTime()) < 1000,
       "legacy next_attempt_at must be preserved as available_at");
+
+    // A retry scheduled by the new worker must survive the next application startup.
+    const retryAt = new Date(Date.now() + 5 * 60 * 1000);
+    await legacyPool.query(
+      "UPDATE proof_deletion_outbox SET available_at=$1 WHERE source_record_id=404",
+      [retryAt]
+    );
+    await ensureProofDeletionOutboxSchema(legacyPool);
+    const afterRestart = await legacyPool.query(
+      "SELECT available_at,legacy_schedule_migrated FROM proof_deletion_outbox WHERE source_record_id=404"
+    );
+    assert.ok(Math.abs(new Date(afterRestart.rows[0].available_at).getTime() - retryAt.getTime()) < 1000,
+      "rerunning the startup migration must not overwrite a worker's newer retry schedule");
+    assert.equal(afterRestart.rows[0].legacy_schedule_migrated, true);
+
     const statusConstraint = await legacyPool.query(
       "SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conrelid='proof_deletion_outbox'::regclass AND conname='proof_deletion_outbox_status_check'"
     );
