@@ -495,7 +495,7 @@ test("worker uses PostgreSQL time for final retention eligibility even when the 
     const customer = await pool.query(
       `INSERT INTO customers(username,email,password_hash,referral_code)
        VALUES($1,$2,'test-hash',$3) RETURNING id`,
-      ["clock-skew-" + suffix, "clock-skew-" + suffix + "@example.invalid", "CLK" + suffix.toUpperCase()]
+      ["cs-" + suffix.slice(0, 20), "clock-skew-" + suffix + "@example.invalid", "CLK" + suffix.toUpperCase()]
     );
     customerId = customer.rows[0].id;
     const deposit = await pool.query(
