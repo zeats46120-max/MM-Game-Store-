@@ -464,3 +464,77 @@ test("transient proof deletion failure is retried when due and completes exactly
     await pool.end();
   }
 });
+
+
+test("worker uses PostgreSQL time for final retention eligibility even when the Node host clock is ahead", async () => {
+  const connectionString = process.env.DATABASE_URL;
+  assert.ok(connectionString, "DATABASE_URL is required for outbox PostgreSQL integration test");
+  const pool = new Pool({ connectionString, max: 2 });
+  const suffix = crypto.randomBytes(12).toString("hex");
+  const reference = "s3:v1:proofs/v1/" + crypto.randomBytes(24).toString("hex") + ".jpg";
+  let customerId = null;
+  let depositId = null;
+  const realDateNow = Date.now;
+  try {
+    const baseSchema = fs.readFileSync(path.join(__dirname, "../migrations/0001_base_schema.sql"), "utf8");
+    await pool.query(baseSchema);
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS wallet_deposits (
+        id SERIAL PRIMARY KEY,
+        customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+        amount BIGINT NOT NULL,
+        payment_method TEXT NOT NULL,
+        proof_file TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'Pending',
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        reviewed_at TIMESTAMPTZ
+      )
+    `);
+    await ensureProofDeletionOutboxSchema(pool);
+    await ensureProofRetentionSchema(pool);
+    const customer = await pool.query(
+      `INSERT INTO customers(username,email,password_hash,referral_code)
+       VALUES($1,$2,'test-hash',$3) RETURNING id`,
+      ["clock-skew-" + suffix, "clock-skew-" + suffix + "@example.invalid", "CLK" + suffix.toUpperCase()]
+    );
+    customerId = customer.rows[0].id;
+    const deposit = await pool.query(
+      `INSERT INTO wallet_deposits(customer_id,amount,payment_method,proof_file,status,reviewed_at)
+       VALUES($1,5000,'KBZPay',$2,'Rejected',NOW()) RETURNING id`,
+      [customerId, reference]
+    );
+    depositId = deposit.rows[0].id;
+    await pool.query(
+      "UPDATE wallet_deposits SET proof_retention_at=NOW()-INTERVAL '16 days' WHERE id=$1",
+      [depositId]
+    );
+    assert.equal(await enqueueExpiredProofDeletions(pool), 1);
+
+    // Simulate a status/proof lifecycle change resetting the retention clock
+    // after a job was queued but before its worker claims it.
+    await pool.query(
+      "UPDATE wallet_deposits SET proof_retention_at=NOW() WHERE id=$1",
+      [depositId]
+    );
+    Date.now = () => realDateNow() + 45 * 24 * 60 * 60 * 1000;
+    const deleted = [];
+    const result = await processProofDeletionBatch({
+      pool,
+      storage: { async deleteReference(ref) { deleted.push(ref); } },
+      batchSize: 5
+    });
+    assert.deepEqual(result, { claimed: 1, completed: 0, cancelled: 1, retried: 0, dead: 0 });
+    assert.deepEqual(deleted, []);
+    const state = await pool.query(
+      "SELECT status FROM proof_deletion_outbox WHERE storage_ref=$1",
+      [reference]
+    );
+    assert.equal(state.rows[0].status, "cancelled");
+  } finally {
+    Date.now = realDateNow;
+    await pool.query("DELETE FROM proof_deletion_outbox WHERE storage_ref=$1", [reference]).catch(() => {});
+    if (depositId) await pool.query("DELETE FROM wallet_deposits WHERE id=$1", [depositId]).catch(() => {});
+    if (customerId) await pool.query("DELETE FROM customers WHERE id=$1", [customerId]).catch(() => {});
+    await pool.end();
+  }
+});
