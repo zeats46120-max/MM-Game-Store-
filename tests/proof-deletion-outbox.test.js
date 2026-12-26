@@ -369,7 +369,7 @@ test("upgrades the existing staging outbox schema and preserves retry scheduling
       [schema]
     );
     const names = new Set(columns.rows.map(row => row.column_name));
-    for (const name of ["status","available_at","locked_until","updated_at","completed_at"]) {
+    for (const name of ["status","available_at","locked_until","lease_token","updated_at","completed_at"]) {
       assert.ok(names.has(name), "legacy outbox migration must add " + name);
     }
     const row = await legacyPool.query(
@@ -564,6 +564,51 @@ test("worker uses PostgreSQL time for final retention eligibility even when the 
     await pool.query("DELETE FROM proof_deletion_outbox WHERE storage_ref=$1", [reference]).catch(() => {});
     if (depositId) await pool.query("DELETE FROM wallet_deposits WHERE id=$1", [depositId]).catch(() => {});
     if (customerId) await pool.query("DELETE FROM customers WHERE id=$1", [customerId]).catch(() => {});
+    await pool.end();
+  }
+});
+
+
+test("a worker whose lease was replaced cannot mark another worker's deletion complete", async () => {
+  const connectionString = process.env.DATABASE_URL;
+  assert.ok(connectionString, "DATABASE_URL is required for outbox PostgreSQL integration test");
+  const pool = new Pool({ connectionString, max: 2 });
+  const reference = "s3:v1:proofs/v1/" + crypto.randomBytes(24).toString("hex") + ".jpg";
+  try {
+    await ensureProofDeletionOutboxSchema(pool);
+    await pool.query(
+      "INSERT INTO proof_deletion_outbox(source_table,source_record_id,storage_ref) VALUES('wallet_deposits',-1,$1)",
+      [reference]
+    );
+    let deleteCalls = 0;
+    const result = await processProofDeletionBatch({
+      pool,
+      storage: {
+        async deleteReference(ref) {
+          assert.equal(ref, reference);
+          deleteCalls += 1;
+          // Simulate lease expiry and a second worker claiming the same row
+          // while the first worker is waiting on the external object store.
+          await pool.query(
+            "UPDATE proof_deletion_outbox SET lease_token='replacement-worker',locked_until=NOW()+INTERVAL '10 minutes' WHERE storage_ref=$1",
+            [reference]
+          );
+        }
+      },
+      batchSize: 1
+    });
+    assert.deepEqual(result, { claimed: 1, completed: 0, cancelled: 0, retried: 0, dead: 0 });
+    assert.equal(deleteCalls, 1);
+    const state = await pool.query(
+      "SELECT status,lease_token,locked_until,completed_at FROM proof_deletion_outbox WHERE storage_ref=$1",
+      [reference]
+    );
+    assert.equal(state.rows[0].status, "processing");
+    assert.equal(state.rows[0].lease_token, "replacement-worker");
+    assert.ok(state.rows[0].locked_until);
+    assert.equal(state.rows[0].completed_at, null);
+  } finally {
+    await pool.query("DELETE FROM proof_deletion_outbox WHERE storage_ref=$1", [reference]).catch(() => {});
     await pool.end();
   }
 });

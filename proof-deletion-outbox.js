@@ -69,6 +69,7 @@ async function enqueueExpiredProofDeletions(pool) {
          attempts=0,
          available_at=NOW(),
          locked_until=NULL,
+         lease_token=NULL,
          last_error_code=NULL,
          completed_at=NULL,
          updated_at=NOW()
@@ -116,10 +117,11 @@ async function processProofDeletionBatch(options) {
      SET status='processing',
          attempts=jobs.attempts+1,
          locked_until=NOW()+($2::double precision * INTERVAL '1 second'),
+         lease_token=md5(random()::text || clock_timestamp()::text || jobs.id::text || pg_backend_pid()::text),
          updated_at=NOW()
      FROM candidates
      WHERE jobs.id=candidates.id
-     RETURNING jobs.id,jobs.source_table,jobs.source_record_id,jobs.storage_ref,jobs.attempts`,
+     RETURNING jobs.id,jobs.source_table,jobs.source_record_id,jobs.storage_ref,jobs.attempts,jobs.lease_token`,
     [batchSize, leaseSeconds]
   );
 
@@ -148,28 +150,30 @@ async function processProofDeletionBatch(options) {
           row.retention_expired === true
         );
         if (!stillEligible) {
-          await client.query(
+          const cancelled = await client.query(
             `UPDATE proof_deletion_outbox
-             SET status='cancelled',locked_until=NULL,updated_at=NOW()
-             WHERE id=$1 AND status='processing'`,
-            [job.id]
+             SET status='cancelled',locked_until=NULL,lease_token=NULL,updated_at=NOW()
+             WHERE id=$1 AND status='processing' AND lease_token=$2
+             RETURNING id`,
+            [job.id, job.lease_token]
           );
           await client.query("COMMIT");
-          result.cancelled += 1;
+          if (cancelled.rowCount === 1) result.cancelled += 1;
           continue;
         }
       }
 
       await storage.deleteReference(job.storage_ref);
-      await client.query(
+      const completed = await client.query(
         `UPDATE proof_deletion_outbox
-         SET status='completed',locked_until=NULL,completed_at=NOW(),
+         SET status='completed',locked_until=NULL,lease_token=NULL,completed_at=NOW(),
              updated_at=NOW(),last_error_code=NULL
-         WHERE id=$1 AND status='processing'`,
-        [job.id]
+         WHERE id=$1 AND status='processing' AND lease_token=$2
+         RETURNING id`,
+        [job.id, job.lease_token]
       );
       await client.query("COMMIT");
-      result.completed += 1;
+      if (completed.rowCount === 1) result.completed += 1;
     } catch (error) {
       if (client) await client.query("ROLLBACK").catch(() => {});
       const code = String(error?.code || "DELETE_FAILED")
@@ -182,10 +186,10 @@ async function processProofDeletionBatch(options) {
                  $4::double precision * POWER(2::double precision,GREATEST(attempts-1,0)))
                * INTERVAL '1 second'
              ),
-             locked_until=NULL,last_error_code=$5,updated_at=NOW()
-         WHERE id=$1 AND status='processing'
+             locked_until=NULL,lease_token=NULL,last_error_code=$5,updated_at=NOW()
+         WHERE id=$1 AND status='processing' AND lease_token=$6
          RETURNING status`,
-        [job.id,maxAttempts,maxBackoffSeconds,baseBackoffSeconds,code]
+        [job.id,maxAttempts,maxBackoffSeconds,baseBackoffSeconds,code,job.lease_token]
       );
       if (updated.rows[0]?.status === "dead") result.dead += 1;
       else result.retried += 1;
