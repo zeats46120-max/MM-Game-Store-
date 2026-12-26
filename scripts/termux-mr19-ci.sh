@@ -132,8 +132,9 @@ if ! timeout 300s npm install --no-save --package-lock=false --no-audit --no-fun
 fi
 echo "=== PLAYWRIGHT PACKAGE INSTALL COMPLETE ==="
 echo "=== VERIFY OR INSTALL HEADLESS CHROMIUM ==="
-PLAYWRIGHT_SHELL="$(node -e 'const {chromium}=require("playwright"); process.stdout.write(chromium.executablePath())')"
-if [ -x "$PLAYWRIGHT_SHELL" ] && timeout 45s node -e '
+# Launch directly: executablePath() points at the full Chromium build,
+# while headless:true resolves the separate headless-shell executable.
+if timeout 45s node -e '
   const { chromium } = require("playwright");
   (async () => {
     const browser = await chromium.launch({
