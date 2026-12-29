@@ -563,8 +563,8 @@ app.post("/api/customer/register",customerLimiter,async(q,s)=>{
     }
 
     const result=await client.query(
-      \`INSERT INTO customers(username,email,password_hash,created_at,referral_code,referred_by_customer_id)
-       VALUES($1,$2,$3,NOW(),$4,$5) RETURNING id\`,
+      `INSERT INTO customers(username,email,password_hash,created_at,referral_code,referred_by_customer_id)
+       VALUES($1,$2,$3,NOW(),$4,$5) RETURNING id`,
       [username,email,hash,ownReferralCode,referrerId]
     );
     await client.query("COMMIT");
