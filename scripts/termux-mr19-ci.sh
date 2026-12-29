@@ -176,16 +176,37 @@ else
   echo "=== HEADLESS CHROMIUM INSTALL COMPLETE ==="
 fi
 
-echo "=== RUN AUTOMATED CUSTOMER + ADMIN BROWSER QA (180s HARD LIMIT) ==="
-timeout -k 5s 180s env DATABASE_URL="$TEST_DATABASE_URL" PLAYWRIGHT_BROWSERS_PATH="$PLAYWRIGHT_BROWSERS_PATH" PLAYWRIGHT_HOST_PLATFORM_OVERRIDE="$PLAYWRIGHT_HOST_PLATFORM_OVERRIDE" node scripts/ci-browser-smoke.js
+# These checks are independent: keep collecting evidence after one audit fails,
+# while preserving a failing overall job so no regression is silently accepted.
+CI_REQUIRED_CHECK_FAILED=0
+run_required_check() {
+  check_name="$1"
+  shift
+  echo "=== RUN $check_name ==="
+  if "$@"; then
+    echo "=== $check_name: PASS ==="
+  else
+    check_status=$?
+    echo "=== $check_name: FAIL (exit $check_status) ===" >&2
+    CI_REQUIRED_CHECK_FAILED=1
+  fi
+}
 
-echo "=== RUN SYNTHETIC SUPPLIER CRUD + PRICING HTTP E2E ==="
-timeout -k 5s 180s env DATABASE_URL="$TEST_DATABASE_URL" node scripts/ci-supplier-http-e2e.js
+run_required_check "AUTOMATED CUSTOMER + ADMIN BROWSER QA (180s HARD LIMIT)" \
+  timeout -k 5s 180s env DATABASE_URL="$TEST_DATABASE_URL" PLAYWRIGHT_BROWSERS_PATH="$PLAYWRIGHT_BROWSERS_PATH" PLAYWRIGHT_HOST_PLATFORM_OVERRIDE="$PLAYWRIGHT_HOST_PLATFORM_OVERRIDE" node scripts/ci-browser-smoke.js
 
-echo "=== RUN REAL RENDER STAGING CSP BROWSER QA ==="
-timeout -k 5s 360s env STAGING_BASE_URL="https://mm-game-store-staging.onrender.com" PLAYWRIGHT_BROWSERS_PATH="$PLAYWRIGHT_BROWSERS_PATH" PLAYWRIGHT_HOST_PLATFORM_OVERRIDE="$PLAYWRIGHT_HOST_PLATFORM_OVERRIDE" node scripts/ci-staging-csp-smoke.js
+run_required_check "SYNTHETIC SUPPLIER CRUD + PRICING HTTP E2E" \
+  timeout -k 5s 180s env DATABASE_URL="$TEST_DATABASE_URL" node scripts/ci-supplier-http-e2e.js
 
-echo "=== RUN SERVER-LEVEL PRIVATE STORAGE CONFIGURATION TESTS ==="
-timeout -k 5s 120s env DATABASE_URL="$TEST_DATABASE_URL" node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-06-storage-server.xml" tests/proof-storage-server-config.test.js
+run_required_check "REAL RENDER STAGING CSP BROWSER QA" \
+  timeout -k 5s 360s env STAGING_BASE_URL="https://mm-game-store-staging.onrender.com" PLAYWRIGHT_BROWSERS_PATH="$PLAYWRIGHT_BROWSERS_PATH" PLAYWRIGHT_HOST_PLATFORM_OVERRIDE="$PLAYWRIGHT_HOST_PLATFORM_OVERRIDE" node scripts/ci-staging-csp-smoke.js
+
+run_required_check "SERVER-LEVEL PRIVATE STORAGE CONFIGURATION TESTS" \
+  timeout -k 5s 120s env DATABASE_URL="$TEST_DATABASE_URL" node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-06-storage-server.xml" tests/proof-storage-server-config.test.js
+
+if [ "$CI_REQUIRED_CHECK_FAILED" -ne 0 ]; then
+  echo "MMGS CI: one or more independent required checks failed; see per-check results above." >&2
+  exit 1
+fi
 
 echo "=== ALL MMGS API + DATABASE + BROWSER TESTS PASSED ==="
