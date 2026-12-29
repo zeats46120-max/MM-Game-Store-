@@ -79,7 +79,7 @@ async function main() {
     ].join("\n");
     const broken = migration("0002", "0002_broken.sql", brokenSql);
     await assert.rejects(
-      runMigrations({ client: runnerClient, migrations: [broken], logger: {} }),
+      runMigrations({ client: runnerClient, migrations: [first, broken], logger: {} }),
       /Migration 0002 failed/
     );
     const rollbackState = await runnerClient.query(
@@ -102,7 +102,7 @@ async function main() {
         "CREATE TABLE public.migration_lock_probe (id INTEGER PRIMARY KEY);"
       );
       await assert.rejects(
-        runMigrations({ client: runnerClient, migrations: [blocked], logger: {} }),
+        runMigrations({ client: runnerClient, migrations: [first, blocked], logger: {} }),
         /already holds the migration advisory lock/
       );
       const lockState = await runnerClient.query(

@@ -174,21 +174,30 @@ test("refuses an applied ledger version whose migration file is missing", async 
 
 test("refuses a newly added migration older than the highest applied version", async () => {
   const client = fakeClient();
+  const existingSql = "SELECT 3;";
   client.rows.push({
     version: "0003",
     name: "0003_existing.sql",
-    checksum: "existing-checksum"
+    checksum: crypto.createHash("sha256").update(existingSql).digest("hex")
   });
   const sql = "SELECT 2;";
   await assert.rejects(
     runMigrations({
       client,
-      migrations: [{
-        version: "0002",
-        name: "0002_late_arrival.sql",
-        sql,
-        checksum: crypto.createHash("sha256").update(sql).digest("hex")
-      }],
+      migrations: [
+        {
+          version: "0003",
+          name: "0003_existing.sql",
+          sql: existingSql,
+          checksum: crypto.createHash("sha256").update(existingSql).digest("hex")
+        },
+        {
+          version: "0002",
+          name: "0002_late_arrival.sql",
+          sql,
+          checksum: crypto.createHash("sha256").update(sql).digest("hex")
+        }
+      ],
       logger: {}
     }),
     /older than already-applied version 3; refusing out-of-order migration/
