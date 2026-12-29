@@ -77,6 +77,9 @@ echo "Commit: $(git rev-parse HEAD)"
 echo "=== INSTALL LOCKFILE DEPENDENCIES ==="
 npm ci --no-audit --no-fund
 
+echo "=== VERIFY POSTGRESQL SSL MODE NORMALIZATION ==="
+timeout -k 5s 60s node --test tests/db-connection-config.test.js
+
 export PROOF_STORAGE_DRIVER=local PROOF_RETENTION_CLEANUP_ENABLED=false
 echo "=== RUN PRIVATE PROOF STORAGE + ROUTE REGRESSION TESTS ==="
 timeout -k 5s 120s node --test tests/termux-mr19-summary.test.js
