@@ -16,6 +16,8 @@ async function runVersionedMigration(pool, { version, lockId, sql }) {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+    await client.query("SET LOCAL lock_timeout='5s'");
+    await client.query("SET LOCAL statement_timeout='120s'");
     await client.query("SELECT pg_advisory_xact_lock(74125, " + Number(lockId) + ")");
     await client.query(`
       CREATE TABLE IF NOT EXISTS mmgs_schema_migrations (
@@ -59,6 +61,16 @@ async function ensureProofRetentionSchema(pool) {
   return runVersionedMigration(pool, { version: "0003_proof_retention", lockId: 3, sql });
 }
 
+async function ensureLegacyApprovedProofRetentionSchema(pool) {
+  const sql = fs.readFileSync(
+    path.join(__dirname, "migrations", "0005_legacy_approved_deposit_proof_retention.sql"),
+    "utf8"
+  );
+  return runVersionedMigration(pool, {
+    version: "0005_legacy_approved_deposit_proof_retention", lockId: 5, sql
+  });
+}
+
 async function enqueueExpiredProofDeletions(pool) {
   if (!pool || typeof pool.query !== "function") throw new TypeError("A PostgreSQL pool is required");
   const result = await pool.query(
@@ -71,7 +83,7 @@ async function enqueueExpiredProofDeletions(pool) {
      UNION ALL
      SELECT 'wallet_deposits',id,proof_file
      FROM wallet_deposits
-     WHERE status IN ('Completed','Rejected')
+     WHERE status IN ('Approved','Completed','Rejected')
        AND proof_file IS NOT NULL
        AND proof_retention_at <= NOW() - INTERVAL '15 days'
      ON CONFLICT(source_table,source_record_id,storage_ref) DO UPDATE
@@ -154,8 +166,11 @@ async function processProofDeletionBatch(options) {
           [job.source_record_id]
         );
         const row = source.rows[0];
+        const terminalStatuses = table === "wallet_deposits"
+          ? ["Approved","Completed","Rejected"]
+          : ["Completed","Rejected"];
         const stillEligible = !row || (
-          ["Completed","Rejected"].includes(row.status) &&
+          terminalStatuses.includes(row.status) &&
           row.proof_file === job.storage_ref &&
           row.retention_expired === true
         );
@@ -210,4 +225,4 @@ async function processProofDeletionBatch(options) {
   return result;
 }
 
-module.exports = { DEFAULTS, ensureProofDeletionOutboxSchema, ensureProofRetentionSchema, enqueueExpiredProofDeletions, processProofDeletionBatch };
+module.exports = { DEFAULTS, ensureProofDeletionOutboxSchema, ensureProofRetentionSchema, ensureLegacyApprovedProofRetentionSchema, enqueueExpiredProofDeletions, processProofDeletionBatch };

@@ -9,6 +9,7 @@ const { Pool } = require("pg");
 const {
   ensureProofDeletionOutboxSchema,
   ensureProofRetentionSchema,
+  ensureLegacyApprovedProofRetentionSchema,
   enqueueExpiredProofDeletions,
   processProofDeletionBatch
 } = require("../proof-deletion-outbox");

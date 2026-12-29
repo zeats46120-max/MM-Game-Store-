@@ -13,7 +13,7 @@ const crypto=require("crypto");
 const {Pool}=require("pg");
 const { calculateWithdrawal, createWithdrawalRequest, reviewWithdrawal, creditReferralRewards, ensureWalletTransactionReferenceSchema, ensureWalletTransactionTypeSchema, ensureWalletDepositStatusSchema }=require("./wallet-finance");
 const { createProofStorageRuntime }=require("./proof-storage-runtime");
-const { ensureProofDeletionOutboxSchema, ensureProofRetentionSchema, enqueueExpiredProofDeletions, processProofDeletionBatch }=require("./proof-deletion-outbox");
+const { ensureProofDeletionOutboxSchema, ensureProofRetentionSchema, ensureLegacyApprovedProofRetentionSchema, enqueueExpiredProofDeletions, processProofDeletionBatch }=require("./proof-deletion-outbox");
 const { registerPrivateProofRoutes }=require("./proof-routes");
 const { createWalletDepositUploadHandler }=require("./proof-upload-handler");
 const { isProofRetentionCleanupEnabled }=require("./proof-retention-config");
@@ -3617,6 +3617,7 @@ async function start(){
   // Prepare durable proof retention state. The deletion worker is opt-in only.
   await ensureProofDeletionOutboxSchema(pool);
   await ensureProofRetentionSchema(pool);
+  await ensureLegacyApprovedProofRetentionSchema(pool);
   const proofStorageRuntime=createProofStorageRuntime({ uploadDir });
   console.info("[PROOF_STORAGE] selected driver: "+proofStorageRuntime.driver);
   proofStorage=proofStorageRuntime.storage;
