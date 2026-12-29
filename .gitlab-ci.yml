@@ -22,7 +22,7 @@ workflow:
 
 customer-order-privacy-termux:
   stage: test
-  resource_group: mmgs-termux-heavy-ci-v3
+  resource_group: mmgs-termux-heavy-ci-v4
   hooks:
     pre_get_sources_script:
       - echo "Applying bounded Termux Git transport settings before source fetch"
@@ -51,7 +51,7 @@ customer-order-privacy-termux:
 # API/browser job but shares its resource group to avoid Termux contention.
 migration-runner-unit-tests:
   stage: test
-  resource_group: mmgs-termux-heavy-ci-v3
+  resource_group: mmgs-termux-migration-ci-v1
   tags:
     - termux-arm64
   rules:
