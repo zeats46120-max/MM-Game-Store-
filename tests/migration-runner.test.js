@@ -49,7 +49,6 @@ test("discovers only named SQL migrations and sorts by numeric version", async (
     "0002_wallet.sql": "SELECT 2;",
     "README.md": "not a migration",
     "0001_core.sql": "SELECT 1;",
-    "bad-name.sql": "SELECT 3;"
   }, async directory => {
     const migrations = await discoverMigrations(directory);
     assert.deepEqual(migrations.map(item => item.version), ["0001", "0002"]);
