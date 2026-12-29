@@ -26,4 +26,6 @@ Use local storage only for development and disposable CI. Production-like deploy
 
 ## Proof retention cleanup
 
+Legacy wallet deposits with the historical `Approved` status are treated as already-credited terminal deposits for retention only. The migration preserves `reviewed_at` when available and does not treat `Approved` as terminal for game orders. The versioned `0005_legacy_approved_deposit_proof_retention` migration updates the deposit trigger and expiry index for this compatibility case.
+
 Automatic deletion of completed or rejected order/deposit proof objects is disabled unless `PROOF_RETENTION_CLEANUP_ENABLED=true` is explicitly set in the deployment secrets manager. When enabled, the server enqueues eligible proofs immediately at startup and every five minutes after the 15-day retention period; the deletion worker checks the outbox every 60 seconds. Any unset, false, or unrecognized value leaves the deletion worker stopped; proof uploads and authenticated proof access continue to use the configured storage driver. The versioned retention schema migration still runs at startup only when its migration version has not been applied.

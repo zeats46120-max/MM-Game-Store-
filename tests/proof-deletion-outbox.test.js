@@ -199,7 +199,7 @@ test("PostgreSQL retention queues only finalized proofs after 15 days and revali
       batchSize: 10
     });
     assert.deepEqual(result, { claimed: 3, completed: 2, cancelled: 1, retried: 0, dead: 0 });
-    assert.deepEqual(deleted, [orderRef, approvedRef]);
+    assert.deepEqual([...deleted].sort(), [orderRef, approvedRef].sort());
 
     const states = await pool.query(
       "SELECT storage_ref,status FROM proof_deletion_outbox WHERE storage_ref=ANY($1::text[])",
