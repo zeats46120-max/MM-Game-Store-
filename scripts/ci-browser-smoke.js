@@ -1096,8 +1096,19 @@ async function launchBrowserPage() {
         assert.equal(await legacyCompletedControl.isDisabled(), true,
           "A legacy withdrawal without a known payout method must not offer completion");
         assert.match((await legacyCompletedControl.getAttribute("title")) || "", /unknown/i);
+        const completedDepositResponse = page.waitForResponse(response =>
+          response.url().includes("/api/admin/wallet/deposits/910001") &&
+          response.request().method() === "PATCH"
+        );
         await page.locator("#walletDeposits .item").getByRole("button", { name: /Completed/ }).click();
+        await completedDepositResponse;
+
+        const completedWithdrawalResponse = page.waitForResponse(response =>
+          response.url().includes("/api/admin/wallet/withdrawals/920001") &&
+          response.request().method() === "PATCH"
+        );
         await page.locator("#adminWalletWithdrawals .item").first().getByRole("button", { name: /Completed/ }).click();
+        await completedWithdrawalResponse;
         assert.deepEqual(adminReviewRequests.map(x => x.endpoint).sort(), ["deposit", "withdrawal"]);
         for (const request of adminReviewRequests) {
           assert.equal(request.method, "PATCH");
