@@ -2,6 +2,8 @@
 
 const assert = require("node:assert/strict");
 const { spawn } = require("node:child_process");
+const crypto = require("node:crypto");
+const fs = require("node:fs/promises");
 const net = require("node:net");
 const path = require("node:path");
 const { Pool } = require("pg");
@@ -148,6 +150,45 @@ async function freePort() {
     const catalogAfterRestart = await fetch(base + "/api/catalog");
     assert.equal(catalogAfterRestart.status, 200);
     assert.deepEqual(await catalogAfterRestart.json(), { games: [], packages: [] });
+    // Verify the standalone baseline SQL remains identical to the live app's
+    // four core table contract without seeding an owner-managed catalog.
+    const baselineSchema = "base_schema_" + crypto.randomBytes(6).toString("hex");
+    await pool.query('CREATE SCHEMA "' + baselineSchema + '"');
+    const baselinePool = new Pool({
+      connectionString: databaseUrl,
+      max: 2,
+      connectionTimeoutMillis: 5000,
+      query_timeout: 10000,
+      options: "-c search_path=" + baselineSchema
+    });
+    try {
+      const baselineSql = await fs.readFile(
+        path.join(__dirname, "..", "migrations", "0001_base_schema.sql"),
+        "utf8"
+      );
+      await baselinePool.query(baselineSql);
+      const columnsSql = `
+        SELECT table_name,column_name,data_type,is_nullable,numeric_precision,numeric_scale
+        FROM information_schema.columns
+        WHERE table_schema=$1
+          AND table_name IN ('customers','games','packages','orders')
+          AND column_name <> 'price_usd'
+        ORDER BY table_name,column_name
+      `;
+      const runtimeColumns = await pool.query(columnsSql, ["public"]);
+      const baselineColumns = await baselinePool.query(columnsSql, [baselineSchema]);
+      assert.deepEqual(baselineColumns.rows, runtimeColumns.rows,
+        "0001 baseline migration must match the runtime core table types and nullability");
+      const seededCatalog = await baselinePool.query(
+        "SELECT (SELECT COUNT(*)::int FROM games) AS games,(SELECT COUNT(*)::int FROM packages) AS packages"
+      );
+      assert.deepEqual(seededCatalog.rows[0], { games: 0, packages: 0 },
+        "baseline migration must not seed an owner-managed catalog");
+      process.stdout.write("BASE SCHEMA MIGRATION CONTRACT: PASS (runtime types/nullability match; no catalog seed rows)\\n");
+    } finally {
+      await baselinePool.end();
+      await pool.query('DROP SCHEMA IF EXISTS "' + baselineSchema + '" CASCADE');
+    }
     process.stdout.write("FRESH DATABASE BOOTSTRAP: PASS (empty database -> app ready, core schema + catalog API)\n");
   } catch (error) {
     process.stderr.write(output);

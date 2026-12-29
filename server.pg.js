@@ -3380,10 +3380,20 @@ async function start(){
     CREATE INDEX IF NOT EXISTS supplier_orders_provider_status_idx
     ON supplier_orders(provider_id, status, id DESC)
   `);
-  // Allow multiple supplier attempts for one customer order.
+  // Drop the legacy one-order uniqueness constraint once; do not issue table DDL on every boot.
   await pool.query(`
-    ALTER TABLE supplier_orders
-    DROP CONSTRAINT IF EXISTS supplier_orders_order_id_key
+    DO $migration$
+    BEGIN
+      IF EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conrelid='supplier_orders'::regclass
+          AND conname='supplier_orders_order_id_key'
+      ) THEN
+        ALTER TABLE supplier_orders
+          DROP CONSTRAINT supplier_orders_order_id_key;
+      END IF;
+    END;
+    $migration$;
   `);
   await pool.query(`
     ALTER TABLE supplier_orders
