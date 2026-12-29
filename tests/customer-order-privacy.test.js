@@ -213,6 +213,25 @@ test("customer order history is private and omits payment and proof storage fiel
     assert.equal(secondCustomer.rowCount, 1);
     assert.notEqual(secondCustomer.rows[0].id, customer.rows[0].id);
 
+    // Concurrent case-insensitive username registrations must serialize and reject one request.
+    const raceSessions = await Promise.all([0, 1].map(async () => {
+      const response = await fetch(`${baseUrl}/api/csrf-token`);
+      return { cookie: cookieFrom(response), csrf: (await response.json()).csrfToken };
+    }));
+    const raceResults = await Promise.all(raceSessions.map((session, index) =>
+      fetch(`${baseUrl}/api/customer/register`, {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: session.cookie, "x-csrf-token": session.csrf },
+        body: JSON.stringify({
+          username: index === 0 ? `RaceUser_${unique}` : `raceuser_${unique}`,
+          email: `race-${index}-${unique}@example.test`,
+          password: "test-only-password-123",
+        }),
+      })
+    ));
+    assert.deepEqual(raceResults.map((response) => response.status).sort((a, b) => a - b), [200, 409]);
+    const raceCustomers = await pool.query("SELECT id FROM customers WHERE LOWER(username)=LOWER($1)", [`RaceUser_${unique}`]);
+    assert.equal(raceCustomers.rowCount, 1, "concurrent registration must create exactly one customer");
     const secondOrder = await pool.query(
       `INSERT INTO orders
         (customer_id,game_name,package_name,price,player_id,server_id,payment,proof_file,status)

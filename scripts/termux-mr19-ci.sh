@@ -40,6 +40,8 @@ PGDATA="$TMP/pgdata"
 PGPORT="$(node -e 'const s=require("node:net").createServer();s.listen(0,"127.0.0.1",()=>{process.stdout.write(String(s.address().port));s.close();});')"
 chown "$PG_OS_USER":"$(id -gn "$PG_OS_USER")" "$TMP"
 
+# GNU timeout sends TERM first; escalate to KILL after five seconds so a stuck Node/browser child cannot pin the Termux runner.
+
 cleanup() {
   status=$?
   trap - EXIT HUP INT TERM
@@ -47,7 +49,7 @@ cleanup() {
   if [ -d "$PGDATA" ]; then
     # Bound shutdown so a stuck PostgreSQL child cannot leave GitLab in
     # "canceling" forever. Preserve its data directory if shutdown fails.
-    if ! timeout 20s runuser -u "$PG_OS_USER" -- pg_ctl -D "$PGDATA" -m fast -w -t 10 stop >/dev/null 2>&1; then
+    if ! timeout -k 5s 20s runuser -u "$PG_OS_USER" -- pg_ctl -D "$PGDATA" -m fast -w -t 10 stop >/dev/null 2>&1; then
       cleanup_db_ok=0
       echo "WARNING: disposable PostgreSQL did not stop cleanly; preserving $TMP" >&2
     fi
@@ -75,10 +77,13 @@ echo "Commit: $(git rev-parse HEAD)"
 echo "=== INSTALL LOCKFILE DEPENDENCIES ==="
 npm ci --no-audit --no-fund
 
+echo "=== VERIFY POSTGRESQL SSL MODE NORMALIZATION ==="
+timeout -k 5s 60s node --test tests/db-connection-config.test.js
+
 export PROOF_STORAGE_DRIVER=local PROOF_RETENTION_CLEANUP_ENABLED=false
 echo "=== RUN PRIVATE PROOF STORAGE + ROUTE REGRESSION TESTS ==="
-timeout 120s node --test tests/termux-mr19-summary.test.js
-timeout 180s node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-01-private-proof.xml" tests/proof-storage.test.js tests/proof-storage-runtime.test.js tests/proof-upload-compensation.test.js tests/proof-storage-fixes.test.js tests/proof-http.test.js tests/proof-route-integration.test.js tests/proof-retention-config.test.js tests/multer-v2-compat.test.js tests/proof-retention-schedule.test.js
+timeout -k 5s 120s node --test tests/termux-mr19-summary.test.js
+timeout -k 5s 180s node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-01-private-proof.xml" tests/proof-storage.test.js tests/proof-storage-runtime.test.js tests/proof-upload-compensation.test.js tests/proof-storage-fixes.test.js tests/proof-http.test.js tests/proof-route-integration.test.js tests/proof-retention-config.test.js tests/multer-v2-compat.test.js tests/proof-retention-schedule.test.js
 
 echo "=== START ISOLATED DISPOSABLE POSTGRESQL ==="
 runuser -u "$PG_OS_USER" -- initdb -D "$PGDATA" -U "$DB_USER" --no-locale -E UTF8
@@ -89,17 +94,30 @@ createdb --host=127.0.0.1 --port="$PGPORT" --username="$DB_USER" customer_order_
 createdb --host=127.0.0.1 --port="$PGPORT" --username="$DB_USER" customer_order_bootstrap_test
 createdb --host=127.0.0.1 --port="$PGPORT" --username="$DB_USER" customer_order_existing_schema_test
 createdb --host=127.0.0.1 --port="$PGPORT" --username="$DB_USER" customer_order_outbox_test
+createdb --host=127.0.0.1 --port="$PGPORT" --username="$DB_USER" customer_order_migration_test
+createdb --host=127.0.0.1 --port="$PGPORT" --username="$DB_USER" customer_order_migration_legacy_test
+createdb --host=127.0.0.1 --port="$PGPORT" --username="$DB_USER" customer_order_legacy_preflight_test
+
+echo "=== RUN VERSIONED MIGRATION RUNNER AGAINST FRESH DISPOSABLE POSTGRESQL ==="
+timeout -k 5s 120s env MIGRATION_TEST_DATABASE_URL="postgresql://${DB_USER}@127.0.0.1:${PGPORT}/customer_order_migration_test" npm run test:migrations:postgres
+
+echo "=== RUN VERSIONED MIGRATION RUNNER AGAINST SYNTHETIC LEGACY SCHEMA ==="
+timeout -k 5s 120s env MIGRATION_LEGACY_TEST_DATABASE_URL="postgresql://${DB_USER}@127.0.0.1:${PGPORT}/customer_order_migration_legacy_test" npm run test:migrations:legacy-postgres
+
+echo "=== RUN FAIL-CLOSED LEGACY SCHEMA PREFLIGHT POSTGRES TESTS ==="
+timeout -k 5s 120s env LEGACY_PREFLIGHT_TEST_DATABASE_URL="postgresql://${DB_USER}@127.0.0.1:${PGPORT}/customer_order_legacy_preflight_test" node scripts/ci-legacy-schema-preflight-postgres.js
+
 echo "=== RUN LEGACY-COMPATIBLE PROOF DELETION OUTBOX POSTGRES TESTS ==="
-timeout 180s env DATABASE_URL="postgresql://${DB_USER}@127.0.0.1:${PGPORT}/customer_order_outbox_test" node --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-02-proof-outbox.xml" tests/proof-deletion-outbox.test.js
+timeout -k 5s 180s env DATABASE_URL="postgresql://${DB_USER}@127.0.0.1:${PGPORT}/customer_order_outbox_test" node --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-02-proof-outbox.xml" tests/proof-deletion-outbox.test.js
 
 export EXISTING_SCHEMA_DATABASE_URL="postgresql://${DB_USER}@127.0.0.1:${PGPORT}/customer_order_existing_schema_test"
 echo "=== VERIFY EXISTING STAGING-SHAPED SCHEMA COMPATIBILITY (SYNTHETIC ONLY) ==="
 node --check scripts/ci-existing-schema-compat.js
-timeout 120s node scripts/ci-existing-schema-compat.js
+timeout -k 5s 120s node scripts/ci-existing-schema-compat.js
 
 export FRESH_BOOTSTRAP_DATABASE_URL="postgresql://${DB_USER}@127.0.0.1:${PGPORT}/customer_order_bootstrap_test"
 echo "=== VERIFY FRESH DATABASE BOOTSTRAP (NO PRE-CREATED TABLES) ==="
-timeout 120s timeout 90s node scripts/ci-fresh-db-bootstrap.js
+timeout -k 5s 120s timeout -k 5s 90s node scripts/ci-fresh-db-bootstrap.js
 
 export TEST_DATABASE_URL="postgresql://${DB_USER}@127.0.0.1:${PGPORT}/customer_order_privacy_test"
 ACTUAL_DB="$(psql "$TEST_DATABASE_URL" -XAtc 'SELECT current_database()')"
@@ -111,13 +129,13 @@ echo "Disposable test database: $ACTUAL_DB"
 
 echo "=== RUN ADMIN PAGE ROUTER REGRESSION TESTS ==="
 node --check public/js/admin-page.js
-timeout 120s node --test tests/admin-page-router.test.js
+timeout -k 5s 120s node --test tests/admin-page-router.test.js
 
 echo "=== RUN EXISTING API + DATABASE REGRESSION TESTS (HARD PROCESS LIMITS) ==="
-timeout 120s node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-04-order-privacy.xml" tests/customer-order-privacy.test.js
-timeout 180s env DATABASE_URL="$TEST_DATABASE_URL" node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-05-wallet.xml" tests/wallet-finance.test.js tests/wallet-ui-syntax.test.js tests/wallet-finance-postgres.test.js
+timeout -k 5s 120s node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-04-order-privacy.xml" tests/customer-order-privacy.test.js
+timeout -k 5s 180s env DATABASE_URL="$TEST_DATABASE_URL" node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-05-wallet.xml" tests/wallet-finance.test.js tests/wallet-ui-syntax.test.js tests/wallet-finance-postgres.test.js
 echo "=== RUN WALLET HTTP E2E (180s HARD LIMIT; REQUEST + SQL PROGRESS LOGS) ==="
-timeout 180s env DATABASE_URL="$TEST_DATABASE_URL" node scripts/ci-wallet-http-e2e.js
+timeout -k 5s 180s env DATABASE_URL="$TEST_DATABASE_URL" node scripts/ci-wallet-http-e2e.js
 
 echo "=== PREPARE ISOLATED STOREFRONT SCHEMA FOR BROWSER AUDIT ==="
 # Earlier API privacy tests create deliberately minimal games/packages tables.
@@ -138,7 +156,7 @@ mkdir -p "$PLAYWRIGHT_BROWSERS_PATH"
 # The browser test uses headless:true, so the full headed Chromium build is unnecessary.
 export PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=debian13-arm64
 echo "=== INSTALL PLAYWRIGHT PACKAGE (300s LIMIT) ==="
-if ! timeout 300s npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.58.2; then
+if ! timeout -k 5s 300s npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.58.2; then
   echo "STOP: Playwright npm install failed or exceeded 300 seconds." >&2
   exit 1
 fi
@@ -146,7 +164,7 @@ echo "=== PLAYWRIGHT PACKAGE INSTALL COMPLETE ==="
 echo "=== VERIFY OR INSTALL HEADLESS CHROMIUM ==="
 # Launch directly: executablePath() points at the full Chromium build,
 # while headless:true resolves the separate headless-shell executable.
-if timeout 45s node -e '
+if timeout -k 5s 45s node -e '
   const { chromium } = require("playwright");
   (async () => {
     const browser = await chromium.launch({
@@ -165,7 +183,7 @@ if timeout 45s node -e '
 else
   echo "Cached Playwright Chromium is missing or failed its launch check; installing the pinned browser."
   echo "=== INSTALL HEADLESS CHROMIUM (600s HARD LIMIT) ==="
-  if ! timeout 600s npx playwright install --only-shell chromium; then
+  if ! timeout -k 5s 600s npx playwright install --only-shell chromium; then
     echo "STOP: headless Chromium install failed or exceeded 600 seconds." >&2
     echo "Browser cache contents:" >&2
     find "$PLAYWRIGHT_BROWSERS_PATH" -maxdepth 3 -mindepth 1 -type d -print >&2 || true
@@ -174,16 +192,37 @@ else
   echo "=== HEADLESS CHROMIUM INSTALL COMPLETE ==="
 fi
 
-echo "=== RUN AUTOMATED CUSTOMER + ADMIN BROWSER QA (180s HARD LIMIT) ==="
-timeout 180s env DATABASE_URL="$TEST_DATABASE_URL" PLAYWRIGHT_BROWSERS_PATH="$PLAYWRIGHT_BROWSERS_PATH" PLAYWRIGHT_HOST_PLATFORM_OVERRIDE="$PLAYWRIGHT_HOST_PLATFORM_OVERRIDE" node scripts/ci-browser-smoke.js
+# These checks are independent: keep collecting evidence after one audit fails,
+# while preserving a failing overall job so no regression is silently accepted.
+CI_REQUIRED_CHECK_FAILED=0
+run_required_check() {
+  check_name="$1"
+  shift
+  echo "=== RUN $check_name ==="
+  if "$@"; then
+    echo "=== $check_name: PASS ==="
+  else
+    check_status=$?
+    echo "=== $check_name: FAIL (exit $check_status) ===" >&2
+    CI_REQUIRED_CHECK_FAILED=1
+  fi
+}
 
-echo "=== RUN SYNTHETIC SUPPLIER CRUD + PRICING HTTP E2E ==="
-timeout 180s env DATABASE_URL="$TEST_DATABASE_URL" node scripts/ci-supplier-http-e2e.js
+run_required_check "REAL RENDER STAGING CSP BROWSER QA" \
+  timeout -k 5s 360s env STAGING_BASE_URL="https://mm-game-store-staging.onrender.com" PLAYWRIGHT_BROWSERS_PATH="$PLAYWRIGHT_BROWSERS_PATH" PLAYWRIGHT_HOST_PLATFORM_OVERRIDE="$PLAYWRIGHT_HOST_PLATFORM_OVERRIDE" node scripts/ci-staging-csp-smoke.js
 
-echo "=== RUN REAL RENDER STAGING CSP BROWSER QA ==="
-timeout 360s env STAGING_BASE_URL="https://mm-game-store-staging.onrender.com" PLAYWRIGHT_BROWSERS_PATH="$PLAYWRIGHT_BROWSERS_PATH" PLAYWRIGHT_HOST_PLATFORM_OVERRIDE="$PLAYWRIGHT_HOST_PLATFORM_OVERRIDE" node scripts/ci-staging-csp-smoke.js
+run_required_check "AUTOMATED CUSTOMER + ADMIN BROWSER QA (180s HARD LIMIT)" \
+  timeout -k 5s 180s env DATABASE_URL="$TEST_DATABASE_URL" PLAYWRIGHT_BROWSERS_PATH="$PLAYWRIGHT_BROWSERS_PATH" PLAYWRIGHT_HOST_PLATFORM_OVERRIDE="$PLAYWRIGHT_HOST_PLATFORM_OVERRIDE" node scripts/ci-browser-smoke.js
 
-echo "=== RUN SERVER-LEVEL PRIVATE STORAGE CONFIGURATION TESTS ==="
-timeout 120s env DATABASE_URL="$TEST_DATABASE_URL" node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-06-storage-server.xml" tests/proof-storage-server-config.test.js
+run_required_check "SYNTHETIC SUPPLIER CRUD + PRICING HTTP E2E" \
+  timeout -k 5s 180s env DATABASE_URL="$TEST_DATABASE_URL" node scripts/ci-supplier-http-e2e.js
+
+run_required_check "SERVER-LEVEL PRIVATE STORAGE CONFIGURATION TESTS" \
+  timeout -k 5s 120s env DATABASE_URL="$TEST_DATABASE_URL" node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-06-storage-server.xml" tests/proof-storage-server-config.test.js
+
+if [ "$CI_REQUIRED_CHECK_FAILED" -ne 0 ]; then
+  echo "MMGS CI: one or more independent required checks failed; see per-check results above." >&2
+  exit 1
+fi
 
 echo "=== ALL MMGS API + DATABASE + BROWSER TESTS PASSED ==="
