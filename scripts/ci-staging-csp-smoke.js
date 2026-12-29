@@ -43,7 +43,7 @@ async function navigateWithTransientRetry(page, path) {
   for (let attempt = 1; attempt <= 4; attempt++) {
     try {
       // CSP validation needs the complete page load, not an idle network.
-      // Run this smoke before the local browser audit to avoid memory pressure from a second Chromium launch.
+      // The load event preserves resource execution checks while surfacing edge 429s promptly.
       const response = await page.goto(base + path, {
         waitUntil: "load",
         timeout: 60000
