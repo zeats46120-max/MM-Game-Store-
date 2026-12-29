@@ -22,6 +22,13 @@ workflow:
 
 customer-order-privacy-termux:
   stage: test
+  hooks:
+    pre_get_sources_script:
+      - echo "Applying bounded Termux Git transport settings before source fetch"
+      - git config --global http.version HTTP/1.1
+      - git config --global http.lowSpeedLimit 128
+      - git config --global http.lowSpeedTime 60
+      - git config --global http.maxRequests 1
   tags:
     - termux-arm64
   rules:
