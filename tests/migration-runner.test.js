@@ -112,6 +112,30 @@ test("refuses a changed migration after it has been applied", async () => {
   assert.equal(client.calls.at(-1).sql, "SELECT pg_advisory_unlock($1, $2)");
 });
 
+test("treats zero-padded versions as the same ledger identity and refuses a renamed applied migration", async () => {
+  const client = fakeClient();
+  const sql = "SELECT 1;";
+  client.rows.push({
+    version: "0001",
+    name: "0001_core.sql",
+    checksum: crypto.createHash("sha256").update(sql).digest("hex")
+  });
+  await assert.rejects(
+    runMigrations({
+      client,
+      migrations: [{
+        version: "00001",
+        name: "00001_core.sql",
+        sql,
+        checksum: crypto.createHash("sha256").update(sql).digest("hex")
+      }],
+      logger: {}
+    }),
+    /refusing checksum drift/
+  );
+  assert.equal(client.calls.some(call => call.sql === "BEGIN"), false);
+});
+
 test("rolls back a failed migration and does not record it", async () => {
   const sql = "CREATE TABLE broken(id integer);";
   const client = fakeClient({ failOnSql: sql });
