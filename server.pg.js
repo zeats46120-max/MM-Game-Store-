@@ -52,7 +52,7 @@ app.use(helmet({
     directives:{
       defaultSrc:["'self'"],
       baseUri:["'self'"],
-      connectSrc:["'self'","http://127.0.0.1:41737"],
+      connectSrc:["'self'"],
       fontSrc:["'self'","data:"],
       formAction:["'self'"],
       frameAncestors:["'self'"],
