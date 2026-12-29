@@ -225,6 +225,7 @@ test("wallet reference migration bounds startup lock and statement waits before 
  assert.ok(calls.indexOf("BEGIN")>=0);
  assert.ok(calls.indexOf("SET LOCAL lock_timeout='5s'")<calls.indexOf("SELECT pg_advisory_xact_lock(74125, 4)"));
  assert.ok(calls.indexOf("SET LOCAL statement_timeout='120s'")<calls.indexOf("SELECT pg_advisory_xact_lock(74125, 4)"));
- assert.ok(calls.indexOf("SET LOCAL lock_timeout='5s'")<calls.indexOf((await require("node:fs/promises").readFile(require("node:path").join(__dirname,"..","migrations","0004_wallet_transaction_reference_unique.sql"),"utf8")).trim());
+ const migrationIndex=calls.findIndex(sql=>sql.includes("DROP INDEX IF EXISTS wallet_transactions_type_ref_unique"));
+ assert.ok(migrationIndex>calls.indexOf("SELECT pg_advisory_xact_lock(74125, 4)"));
  assert.equal(calls.at(-1),"COMMIT");
 });
