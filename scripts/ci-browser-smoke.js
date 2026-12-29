@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 const { spawn } = require("node:child_process");
 const bcrypt = require("bcryptjs");
 const { chromium } = require("playwright");
+const { launchBrowserPage } = require("./ci-browser-launch");
 
 const port = 3121;
 const base = `http://127.0.0.1:${port}`;
@@ -47,8 +48,9 @@ async function waitForServer() {
     child.stderr.on("data", chunk => output = (output + chunk.toString()).slice(-12000));
     await waitForServer();
 
-    browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
-    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    const launched = await launchBrowserPage({ chromium, label: "BROWSER", dumpio: true });
+    browser = launched.browser;
+    const page = launched.page;
     page.on("pageerror", error => pageErrors.push(error.message));
 
     const customerResponse = await page.goto(base + "/", { waitUntil: "networkidle", timeout: 30000 });

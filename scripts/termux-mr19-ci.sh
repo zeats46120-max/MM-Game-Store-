@@ -67,6 +67,9 @@ node --test tests/customer-order-privacy.test.js
 DATABASE_URL="$TEST_DATABASE_URL" node --test tests/wallet-finance.test.js tests/wallet-ui-syntax.test.js tests/wallet-finance-postgres.test.js
 DATABASE_URL="$TEST_DATABASE_URL" node scripts/ci-wallet-http-e2e.js
 
+echo "=== TEST BOUNDED BROWSER LAUNCHER RETRIES ==="
+node --test tests/ci-browser-launch.test.js
+
 echo "=== PREPARE PERSISTENT HEADLESS PLAYWRIGHT CACHE ==="
 # /runner is the Termux host bind mount; preserve only browser binaries between jobs.
 export PLAYWRIGHT_BROWSERS_PATH="/runner/.cache/ms-playwright"

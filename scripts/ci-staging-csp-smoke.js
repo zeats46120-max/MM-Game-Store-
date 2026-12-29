@@ -2,6 +2,7 @@
 
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
+const { launchBrowserPage } = require("./ci-browser-launch");
 
 const base = (process.env.STAGING_BASE_URL || "https://mm-game-store-staging.onrender.com").replace(/\/+$/, "");
 const violations = [];
@@ -34,8 +35,9 @@ async function inspectPage(page, path, width) {
 (async () => {
   let browser;
   try {
-    browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
-    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    const launched = await launchBrowserPage({ chromium, label: "STAGING BROWSER", dumpio: true });
+    browser = launched.browser;
+    const page = launched.page;
 
     await page.addInitScript(() => {
       window.__mmgsCspViolations = [];
