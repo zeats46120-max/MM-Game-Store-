@@ -1,0 +1,125 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const crypto = require("node:crypto");
+const fs = require("node:fs/promises");
+const os = require("node:os");
+const path = require("node:path");
+const test = require("node:test");
+const { discoverMigrations, runMigrations } = require("../scripts/migrate");
+
+async function withMigrationDir(files, callback) {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "mmgs-migrations-"));
+  try {
+    for (const [name, content] of Object.entries(files)) {
+      await fs.writeFile(path.join(directory, name), content);
+    }
+    await callback(directory);
+  } finally {
+    await fs.rm(directory, { recursive: true, force: true });
+  }
+}
+
+function fakeClient({ failOnSql } = {}) {
+  const calls = [];
+  const rows = [];
+  return {
+    calls,
+    rows,
+    async query(sql, params = []) {
+      const normalized = String(sql).trim();
+      calls.push({ sql: normalized, params });
+      if (normalized.startsWith("SELECT version, name, checksum")) {
+        return { rows: rows.map(row => ({ ...row })) };
+      }
+      if (normalized.startsWith("INSERT INTO public.schema_migrations")) {
+        rows.push({ version: params[0], name: params[1], checksum: params[2] });
+      }
+      if (failOnSql && normalized === failOnSql) throw new Error("synthetic SQL failure");
+      return { rows: [] };
+    }
+  };
+}
+
+test("discovers only named SQL migrations and sorts by numeric version", async () => {
+  await withMigrationDir({
+    "0002_wallet.sql": "SELECT 2;",
+    "README.md": "not a migration",
+    "0001_core.sql": "SELECT 1;",
+    "bad-name.sql": "SELECT 3;"
+  }, async directory => {
+    const migrations = await discoverMigrations(directory);
+    assert.deepEqual(migrations.map(item => item.version), ["0001", "0002"]);
+    assert.equal(migrations[0].checksum, crypto.createHash("sha256").update("SELECT 1;").digest("hex"));
+  });
+});
+
+test("rejects empty migration files and duplicate versions", async () => {
+  await withMigrationDir({ "0001_empty.sql": "  \n" }, async directory => {
+    await assert.rejects(discoverMigrations(directory), /is empty/);
+  });
+  await withMigrationDir({
+    "0001_core.sql": "SELECT 1;",
+    "0001_other.sql": "SELECT 2;"
+  }, async directory => {
+    await assert.rejects(discoverMigrations(directory), /Duplicate migration version 0001/);
+  });
+});
+
+test("applies migrations once, records checksums, and skips exact repeats", async () => {
+  const client = fakeClient();
+  const migration = {
+    version: "0001",
+    name: "0001_core.sql",
+    sql: "CREATE TABLE example(id integer);",
+    checksum: crypto.createHash("sha256").update("CREATE TABLE example(id integer);").digest("hex")
+  };
+  const first = await runMigrations({ client, migrations: [migration], logger: {} });
+  const second = await runMigrations({ client, migrations: [migration], logger: {} });
+  assert.deepEqual(first, { applied: ["0001"], skipped: [] });
+  assert.deepEqual(second, { applied: [], skipped: ["0001"] });
+  assert.equal(client.rows.length, 1);
+  assert.equal(client.calls.filter(call => call.sql === "COMMIT").length, 1);
+  assert.equal(client.calls.filter(call => call.sql === "SELECT pg_advisory_unlock($1, $2)").length, 2);
+});
+
+test("refuses a changed migration after it has been applied", async () => {
+  const client = fakeClient();
+  client.rows.push({ version: "0001", name: "0001_core.sql", checksum: "old-checksum" });
+  await assert.rejects(
+    runMigrations({
+      client,
+      migrations: [{
+        version: "0001",
+        name: "0001_core.sql",
+        sql: "SELECT 1;",
+        checksum: "new-checksum"
+      }],
+      logger: {}
+    }),
+    /refusing checksum drift/
+  );
+  assert.equal(client.calls.some(call => call.sql === "BEGIN"), false);
+  assert.equal(client.calls.at(-1).sql, "SELECT pg_advisory_unlock($1, $2)");
+});
+
+test("rolls back a failed migration and does not record it", async () => {
+  const sql = "CREATE TABLE broken(id integer);";
+  const client = fakeClient({ failOnSql: sql });
+  await assert.rejects(
+    runMigrations({
+      client,
+      migrations: [{
+        version: "0001",
+        name: "0001_broken.sql",
+        sql,
+        checksum: crypto.createHash("sha256").update(sql).digest("hex")
+      }],
+      logger: {}
+    }),
+    /Migration 0001 failed: synthetic SQL failure/
+  );
+  assert.equal(client.calls.filter(call => call.sql === "ROLLBACK").length, 1);
+  assert.equal(client.rows.length, 0);
+  assert.equal(client.calls.at(-1).sql, "SELECT pg_advisory_unlock($1, $2)");
+});
