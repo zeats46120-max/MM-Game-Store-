@@ -110,6 +110,17 @@ async function newSession(){
   });
   assert.equal(depositUpload.response.status,200,"Customer should submit a valid synthetic deposit proof");
   assert.equal(depositUpload.data.ok,true);
+  const reusedProof=await uploadRequest("/api/customer/wallet/deposits",{
+   cookie:customer.cookie,csrf:customer.csrf,amount:5000,payment:"WavePay",bytes:pngFixture
+  });
+  assert.equal(reusedProof.response.status,409,"byte-identical proof reuse must be rejected over the authenticated HTTP route");
+  const uploadedProofHash=crypto.createHash("sha256").update(pngFixture).digest("hex");
+  const proofReuseCount=await dbQuery(
+   "SELECT COUNT(*)::int AS count FROM wallet_deposits WHERE customer_id=$1 AND proof_sha256=$2",
+   [customerId,uploadedProofHash]
+  );
+  assert.equal(proofReuseCount.rows[0].count,1,"a duplicate proof must not create another deposit row");
+  process.stdout.write("WALLET DEPOSIT PROOF REUSE HTTP E2E: PASS\\n");
   const depositId=depositUpload.data.depositId;
   const customerDeposits=await request("/api/customer/wallet/deposits",{cookie:customer.cookie});
   assert.equal(customerDeposits.response.status,200);
