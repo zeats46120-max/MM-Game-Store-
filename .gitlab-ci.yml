@@ -46,3 +46,17 @@ customer-order-privacy-termux:
         - test-results/mmgs-audit/junit-*.xml
     paths:
       - test-results/mmgs-audit/
+
+# Focused migration-runner verification stays separate from the heavyweight
+# API/browser job but shares its resource group to avoid Termux contention.
+migration-runner-unit-tests:
+  stage: test
+  resource_group: mmgs-termux-heavy-ci-v3
+  tags:
+    - termux-arm64
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+  script:
+    - npm ci --no-audit --no-fund
+    - node --test --test-reporter=spec tests/migration-runner.test.js
+    - npm run migrate:dry-run
