@@ -42,9 +42,11 @@ async function navigateWithTransientRetry(page, path) {
   let lastError;
   for (let attempt = 1; attempt <= 4; attempt++) {
     try {
+      // CSP validation needs the document response and parsed DOM, not an idle network.
+      // Use DOMContentLoaded so a transient edge 429 is surfaced promptly and can back off.
       const response = await page.goto(base + path, {
-        waitUntil: "networkidle",
-        timeout: 120000
+        waitUntil: "domcontentloaded",
+        timeout: 60000
       });
       if (response && (response.status() === 429 || response.status() >= 500) && attempt < 4) {
         const retryAfter = response.headers()["retry-after"];
