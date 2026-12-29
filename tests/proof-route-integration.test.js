@@ -314,7 +314,7 @@ test("failed immediate compensation is persisted to the deletion outbox", async 
   const pool = {
     async query(sql, values) {
       if (sql.startsWith("INSERT INTO wallet_deposits")) {
-        throw Object.assign(new Error("db unavailable"), { code: "08006" });
+        throw Object.assign(new Error("constraint rejected"), { code: "23514" });
       }
       if (sql.startsWith("SELECT 1 FROM wallet_deposits")) return { rowCount: 0, rows: [] };
       if (sql.startsWith("INSERT INTO proof_deletion_outbox")) outbox.push(values);
