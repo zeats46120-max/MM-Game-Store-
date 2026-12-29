@@ -20,7 +20,7 @@ async function withMigrationDir(files, callback) {
   }
 }
 
-function fakeClient({ failOnSql } = {}) {
+function fakeClient({ failOnSql, lockBusy = false } = {}) {
   const calls = [];
   const rows = [];
   return {
@@ -29,6 +29,9 @@ function fakeClient({ failOnSql } = {}) {
     async query(sql, params = []) {
       const normalized = String(sql).trim();
       calls.push({ sql: normalized, params });
+      if (normalized.startsWith("SELECT pg_try_advisory_lock")) {
+        return { rows: [{ locked: !lockBusy }] };
+      }
       if (normalized.startsWith("SELECT version, name, checksum")) {
         return { rows: rows.map(row => ({ ...row })) };
       }
@@ -122,4 +125,14 @@ test("rolls back a failed migration and does not record it", async () => {
   assert.equal(client.calls.filter(call => call.sql === "ROLLBACK").length, 1);
   assert.equal(client.rows.length, 0);
   assert.equal(client.calls.at(-1).sql, "SELECT pg_advisory_unlock($1, $2)");
+});
+
+test("fails fast when another migration process owns the advisory lock", async () => {
+  const client = fakeClient({ lockBusy: true });
+  await assert.rejects(
+    runMigrations({ client, migrations: [], logger: {} }),
+    /already holds the migration advisory lock/
+  );
+  assert.equal(client.calls.some(call => call.sql.startsWith("CREATE TABLE")), false);
+  assert.equal(client.calls.some(call => call.sql === "SELECT pg_advisory_unlock($1, $2)"), false);
 });
