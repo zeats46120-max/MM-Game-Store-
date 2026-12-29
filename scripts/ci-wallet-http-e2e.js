@@ -158,8 +158,8 @@ async function newSession(){
     [orderGameId,"CI Idempotency Package "+testRunId]
   );
   orderPackageId=packageFixture.rows[0].id;
-  const orderWalletBefore=await dbQuery("SELECT balance FROM wallets WHERE customer_id=$1",[customerId]);
-  const orderBalanceBefore=BigInt(String(orderWalletBefore.rows[0].balance));
+  const walletBeforeIdem=await dbQuery("SELECT balance FROM wallets WHERE customer_id=$1",[customerId]);
+  const walletBalanceBeforeIdem=BigInt(String(walletBeforeIdem.rows[0].balance));
   const orderKey=crypto.randomUUID();
   const orderBody={gameId:orderGameId,packageId:orderPackageId,playerId:"ci-idempotency-player",serverId:""};
   const orderRetries=await Promise.all([
@@ -174,7 +174,7 @@ async function newSession(){
   assert.equal(orderRetries.filter(x=>x.data.replayed===false).length,1);
   assert.equal(new Set(orderRetries.map(x=>String(x.data.balance))).size,1,
     "replayed response must return the original post-debit balance");
-  assert.equal(String(orderRetries[0].data.balance),String(orderBalanceBefore-1000n));
+  assert.equal(String(orderRetries[0].data.balance),String(walletBalanceBeforeIdem-1000n));
   const mismatchedOrderRetry=await request("/api/orders",{
     method:"POST",cookie:customer.cookie,csrf:customer.csrf,idempotencyKey:orderKey,
     body:{...orderBody,playerId:"different-ci-player"}
