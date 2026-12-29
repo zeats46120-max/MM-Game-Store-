@@ -1018,11 +1018,12 @@ app.post("/api/orders",customer,async(q,s)=>{
       ]
     );
 
-    await client.query(
+    const receipt=await client.query(
       `UPDATE wallet_order_idempotency SET order_id=$3,balance_after=$4::bigint
        WHERE customer_id=$1 AND request_key=$2 AND request_hash=$5`,
       [customerId,requestKey,order.rows[0].id,debit.rows[0].balance,requestHash]
     );
+    if(receipt.rowCount!==1)throw new Error("Wallet order idempotency receipt could not be finalized");
     await client.query("COMMIT");
     inTransaction=false;
     s.status(201).json({ok:true,orderId:order.rows[0].id,balance:debit.rows[0].balance,replayed:false});

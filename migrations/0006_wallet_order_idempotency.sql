@@ -3,7 +3,7 @@ CREATE TABLE IF NOT EXISTS wallet_order_idempotency (
  customer_id BIGINT NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
  request_key UUID NOT NULL,
  request_hash CHAR(64) NOT NULL CHECK(request_hash ~ '^[0-9a-f]{64}$'),
- order_id BIGINT REFERENCES orders(id) ON DELETE SET NULL,
+ order_id BIGINT, -- Keep the idempotency receipt even if an order is later archived.
  balance_after BIGINT CHECK(balance_after IS NULL OR balance_after>=0),
  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
  PRIMARY KEY(customer_id,request_key),
