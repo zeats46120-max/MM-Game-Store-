@@ -10,7 +10,7 @@ const port=3120,base=`http://127.0.0.1:${port}`;
 const adminPassword="ci-only-admin-password-123";
 const pool=new Pool({connectionString:process.env.DATABASE_URL,max:2,connectionTimeoutMillis:5000,query_timeout:10000,statement_timeout:10000});
 async function dbQuery(sql,params){const label=String(sql).replace(/\s+/g," ").slice(0,100);process.stdout.write("DB START "+label+"\n");const result=await pool.query(sql,params);process.stdout.write("DB DONE "+label+" rows="+result.rowCount+"\n");return result;}
-let child,output="",customerId=null;
+let child,output="",customerId=null,orderGameId=null,orderPackageId=null;
 const testRunId=crypto.randomBytes(6).toString("hex");
 const testEmail="ci-wallet-"+testRunId+"@example.invalid";
 const testUsername="ci_wallet_"+testRunId;
@@ -146,6 +146,55 @@ async function newSession(){
   const stillNoRejectedCredit=await dbQuery("SELECT id FROM wallet_transactions WHERE customer_id=$1 AND deposit_id=$2",[customerId,rejectedUpload.data.depositId]);
   assert.equal(stillNoRejectedCredit.rowCount,0,"A later duplicate review must not create a deposit credit");
 
+  // Synthetic Wallet game-order retry E2E. Both HTTP requests share one key,
+  // including the concurrent case where the first response may be delayed/lost.
+  const gameFixture=await dbQuery(
+    "INSERT INTO games(name,active) VALUES($1,1) RETURNING id",
+    ["CI Idempotency Game "+testRunId]
+  );
+  orderGameId=gameFixture.rows[0].id;
+  const packageFixture=await dbQuery(
+    "INSERT INTO packages(game_id,title,price,active) VALUES($1,$2,1000,1) RETURNING id",
+    [orderGameId,"CI Idempotency Package "+testRunId]
+  );
+  orderPackageId=packageFixture.rows[0].id;
+  const orderWalletBefore=await dbQuery("SELECT balance FROM wallets WHERE customer_id=$1",[customerId]);
+  const orderBalanceBefore=BigInt(String(orderWalletBefore.rows[0].balance));
+  const orderKey=crypto.randomUUID();
+  const orderBody={gameId:orderGameId,packageId:orderPackageId,playerId:"ci-idempotency-player",serverId:""};
+  const orderRetries=await Promise.all([
+    request("/api/orders",{method:"POST",cookie:customer.cookie,csrf:customer.csrf,idempotencyKey:orderKey,body:orderBody}),
+    request("/api/orders",{method:"POST",cookie:customer.cookie,csrf:customer.csrf,idempotencyKey:orderKey,body:orderBody})
+  ]);
+  assert.deepEqual(orderRetries.map(x=>x.response.status).sort(),[200,201],
+    "concurrent retries must produce one new order and one replay response");
+  assert.equal(new Set(orderRetries.map(x=>String(x.data.orderId))).size,1,
+    "concurrent retries must return the same order ID");
+  assert.equal(orderRetries.filter(x=>x.data.replayed===true).length,1);
+  assert.equal(orderRetries.filter(x=>x.data.replayed===false).length,1);
+  assert.equal(new Set(orderRetries.map(x=>String(x.data.balance))).size,1,
+    "replayed response must return the original post-debit balance");
+  assert.equal(String(orderRetries[0].data.balance),String(orderBalanceBefore-1000n));
+  const mismatchedOrderRetry=await request("/api/orders",{
+    method:"POST",cookie:customer.cookie,csrf:customer.csrf,idempotencyKey:orderKey,
+    body:{...orderBody,playerId:"different-ci-player"}
+  });
+  assert.equal(mismatchedOrderRetry.response.status,409,
+    "same key with changed player ID must be rejected");
+  const orderCount=await dbQuery("SELECT COUNT(*)::int AS count FROM orders WHERE customer_id=$1 AND id=$2",
+    [customerId,orderRetries[0].data.orderId]);
+  assert.equal(orderCount.rows[0].count,1,"only one game order may be created");
+  const purchaseLedger=await dbQuery(
+    "SELECT COUNT(*)::int AS count FROM wallet_transactions WHERE customer_id=$1 AND transaction_type='PURCHASE' AND reference_id=$2",
+    [customerId,String(orderRetries[0].data.orderId)]
+  );
+  assert.equal(purchaseLedger.rows[0].count,1,"only one purchase debit may be recorded");
+  const orderWalletAfter=await dbQuery("SELECT balance FROM wallets WHERE customer_id=$1",[customerId]);
+  assert.equal(String(orderWalletAfter.rows[0].balance),String(orderBalanceBefore-1000n),
+    "same-key retry must debit Wallet exactly once");
+  process.stdout.write("WALLET GAME ORDER IDEMPOTENCY HTTP E2E: PASS\\n");
+  process.stdout.write("Concurrent same-key retry = one order/one debit; changed-payload replay = HTTP 409: PASS\\n");
+
   // Synthetic legacy order rejection E2E: external payments must never credit the in-app wallet.
   const orderWalletBefore = await dbQuery("SELECT balance FROM wallets WHERE customer_id=$1",[customerId]);
   const externalBaseline = String(orderWalletBefore.rows[0].balance);
@@ -212,6 +261,12 @@ async function newSession(){
  }catch(e){process.stderr.write(output);process.stderr.write((e&&e.stack)||String(e));process.exitCode=1;}
  finally{
   if(child&&child.exitCode===null){child.kill("SIGTERM");await new Promise(resolve=>{const t=setTimeout(resolve,3000);child.once("exit",()=>{clearTimeout(t);resolve();});});if(child.exitCode===null)child.kill("SIGKILL");}
+  if(orderPackageId){
+   await dbQuery("DELETE FROM packages WHERE id=$1",[orderPackageId]).catch(error=>{process.stderr.write("CI package fixture cleanup warning: "+error.message+"\\n");process.exitCode=1;});
+  }
+  if(orderGameId){
+   await dbQuery("DELETE FROM games WHERE id=$1",[orderGameId]).catch(error=>{process.stderr.write("CI game fixture cleanup warning: "+error.message+"\\n");process.exitCode=1;});
+  }
   if(customerId){
    try{
     const proofs=await dbQuery("SELECT proof_file FROM wallet_deposits WHERE customer_id=$1",[customerId]);
