@@ -7,10 +7,11 @@ const crypto = require("node:crypto");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { chromium } = require("playwright");
+const net = require("node:net");
 const { Pool } = require("pg");
 
-const port = 3121;
-const base = `http://127.0.0.1:${port}`;
+let port;
+let base;
 const adminUsername = "Amiga";
 const adminPassword = "ci-only-browser-admin-password";
 const runId = crypto.randomBytes(6).toString("hex");
@@ -23,6 +24,17 @@ let page;
 const db = new Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
 let auditGameId;
 let auditPackageId;
+
+async function findFreePort() {
+  const server = net.createServer();
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  const selected = server.address().port;
+  await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  return selected;
+}
 
 function check(name, details = {}) {
   report.checks.push({ name, status: "passed", ...details });
@@ -102,21 +114,46 @@ async function launchBrowserPage() {
     auditPackageId = pkg.rows[0].id;
     await fs.mkdir(reportDir, { recursive: true });
     const passwordHash = await bcrypt.hash(adminPassword, 4);
-    child = spawn(process.execPath, ["server.pg.js"], {
-      env: {
-        ...process.env,
-        PORT: String(port),
-        NODE_ENV: "test",
-        SESSION_SECRET: "ci-only-browser-session-secret",
-        ADMIN_USERNAME: adminUsername,
-        ADMIN_PASSWORD_HASH: passwordHash,
-        PROOF_STORAGE_DRIVER: "local"
-      },
-      stdio: ["ignore", "pipe", "pipe"]
-    });
-    child.stdout.on("data", chunk => output = (output + chunk.toString()).slice(-12000));
-    child.stderr.on("data", chunk => output = (output + chunk.toString()).slice(-12000));
-    await waitForServer();
+    let serverReady = false;
+    for (let attempt = 1; attempt <= 4; attempt++) {
+      port = await findFreePort();
+      base = `http://127.0.0.1:${port}`;
+      output = "";
+      child = spawn(process.execPath, ["server.pg.js"], {
+        env: {
+          ...process.env,
+          PORT: String(port),
+          NODE_ENV: "test",
+          SESSION_SECRET: "ci-only-browser-session-secret",
+          ADMIN_USERNAME: adminUsername,
+          ADMIN_PASSWORD_HASH: passwordHash,
+          PROOF_STORAGE_DRIVER: "local"
+        },
+        stdio: ["ignore", "pipe", "pipe"]
+      });
+      child.stdout.on("data", chunk => output = (output + chunk.toString()).slice(-12000));
+      child.stderr.on("data", chunk => output = (output + chunk.toString()).slice(-12000));
+      try {
+        await waitForServer();
+        serverReady = true;
+        console.log("BROWSER DIAGNOSTIC: application selected isolated port " + port);
+        break;
+      } catch (error) {
+        if (!/EADDRINUSE/.test(output) || attempt === 4) throw error;
+        if (child && child.exitCode === null) {
+          await new Promise(resolve => {
+            const timer = setTimeout(() => {
+              if (child.exitCode === null) child.kill("SIGKILL");
+              resolve();
+            }, 1500);
+            child.once("exit", () => { clearTimeout(timer); resolve(); });
+            child.kill("SIGTERM");
+          });
+        }
+        console.warn("BROWSER DIAGNOSTIC: selected port was occupied; retrying with a new port");
+      }
+    }
+    assert.ok(serverReady, "Application should start on an isolated ephemeral port");
     check("isolated application starts with disposable PostgreSQL");
 
     console.log("BROWSER DIAGNOSTIC: launching headless Chromium (45s limit, up to 3 page-creation attempts)");
