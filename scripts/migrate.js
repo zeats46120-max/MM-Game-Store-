@@ -87,6 +87,25 @@ async function runMigrations({ client, migrations, logger = console }) {
       existing.set(versionKey, row);
     }
 
+    const repositoryVersions = new Set(
+      migrations.map(migration => BigInt(migration.version).toString())
+    );
+    for (const [versionKey, row] of existing) {
+      if (!repositoryVersions.has(versionKey)) {
+        throw new Error(
+          `Applied migration ${row.version} (${row.name}) is missing from the repository; refusing incomplete migration history`
+        );
+      }
+    }
+
+    let highestAppliedVersion = null;
+    for (const versionKey of existing.keys()) {
+      const numericVersion = BigInt(versionKey);
+      if (highestAppliedVersion === null || numericVersion > highestAppliedVersion) {
+        highestAppliedVersion = numericVersion;
+      }
+    }
+
     for (const migration of migrations) {
       const versionKey = BigInt(migration.version).toString();
       const previous = existing.get(versionKey);
@@ -98,6 +117,13 @@ async function runMigrations({ client, migrations, logger = console }) {
         }
         skipped.push(migration.version);
         continue;
+      }
+
+      const numericVersion = BigInt(versionKey);
+      if (highestAppliedVersion !== null && numericVersion < highestAppliedVersion) {
+        throw new Error(
+          `Migration ${migration.version} is older than already-applied version ${highestAppliedVersion}; refusing out-of-order migration`
+        );
       }
 
       await client.query("BEGIN");
@@ -116,6 +142,9 @@ async function runMigrations({ client, migrations, logger = console }) {
           name: migration.name,
           checksum: migration.checksum
         });
+        if (highestAppliedVersion === null || numericVersion > highestAppliedVersion) {
+          highestAppliedVersion = numericVersion;
+        }
         logger.info?.(`Applied migration ${migration.version}: ${migration.name}`);
       } catch (error) {
         await client.query("ROLLBACK");

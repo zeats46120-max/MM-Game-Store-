@@ -157,6 +157,46 @@ test("rolls back a failed migration and does not record it", async () => {
   assert.equal(client.calls.at(-1).sql, "SELECT pg_advisory_unlock($1, $2)");
 });
 
+test("refuses an applied ledger version whose migration file is missing", async () => {
+  const client = fakeClient();
+  client.rows.push({
+    version: "0003",
+    name: "0003_missing.sql",
+    checksum: "recorded-checksum"
+  });
+  await assert.rejects(
+    runMigrations({ client, migrations: [], logger: {} }),
+    /is missing from the repository; refusing incomplete migration history/
+  );
+  assert.equal(client.calls.some(call => call.sql === "BEGIN"), false);
+  assert.equal(client.calls.at(-1).sql, "SELECT pg_advisory_unlock($1, $2)");
+});
+
+test("refuses a newly added migration older than the highest applied version", async () => {
+  const client = fakeClient();
+  client.rows.push({
+    version: "0003",
+    name: "0003_existing.sql",
+    checksum: "existing-checksum"
+  });
+  const sql = "SELECT 2;";
+  await assert.rejects(
+    runMigrations({
+      client,
+      migrations: [{
+        version: "0002",
+        name: "0002_late_arrival.sql",
+        sql,
+        checksum: crypto.createHash("sha256").update(sql).digest("hex")
+      }],
+      logger: {}
+    }),
+    /older than already-applied version 3; refusing out-of-order migration/
+  );
+  assert.equal(client.calls.some(call => call.sql === "BEGIN"), false);
+  assert.equal(client.calls.at(-1).sql, "SELECT pg_advisory_unlock($1, $2)");
+});
+
 test("fails fast when another migration process owns the advisory lock", async () => {
   const client = fakeClient({ lockBusy: true });
   await assert.rejects(
