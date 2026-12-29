@@ -1290,3 +1290,21 @@ body:not(.light-theme) #walletSection #refreshWallet{
     font-size:clamp(26px,8vw,32px);
   }
 }
+
+/* MMGS 360px hero-art overflow correction */
+@media(max-width:520px){
+  .hero-art{
+    width:88px;
+    flex:0 0 88px;
+    margin-right:0;
+  }
+  .hero-orbit.orbit-one{
+    width:88px;
+    height:88px;
+  }
+  .hero-orbit.orbit-two{
+    width:70px;
+    height:70px;
+  }
+  .hero-art-label{right:0}
+}
