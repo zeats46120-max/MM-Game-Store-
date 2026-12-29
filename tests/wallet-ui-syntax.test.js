@@ -11,6 +11,7 @@ const customerHtml=read("public/index.html");
 const adminHtml=read("public/admin.html");
 const customerJs=read("public/js/customer-page.js");
 const adminJs=read("public/js/admin-page.js");
+const serverJs=read("server.pg.js");
 
 for(const [file,source] of [
  ["public/js/customer-page.js",customerJs],
@@ -35,6 +36,15 @@ test("customer wallet contains the withdrawal form and fee breakdown",()=>{
 test("withdrawal form enforces the 5,000 to 1,000,000 MMK range",()=>{
  assert.ok(customerHtml.includes('name="amount" type="number" min="5000" max="1000000" step="1"'));
  assert.ok(customerJs.includes("BigInt(raw)<5000n||BigInt(raw)>1000000n"));
+});
+
+test("withdrawal retry reuses a session-persisted idempotency key end to end",()=>{
+ assert.ok(customerJs.includes("sessionStorage.getItem(withdrawalKeyStorage)"));
+ assert.ok(customerJs.includes("crypto.randomUUID()"));
+ assert.ok(customerJs.includes("'Idempotency-Key':requestKey"));
+ assert.ok(serverJs.includes('q.get("Idempotency-Key")'));
+ assert.ok(serverJs.includes("request_key=$2"));
+ assert.ok(serverJs.includes("wallet_withdrawals_customer_request_key_uidx"));
 });
 
 test("admin wallet contains a withdrawal review queue",()=>{
