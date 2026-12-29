@@ -7,6 +7,7 @@ const fs = require("node:fs/promises");
 const net = require("node:net");
 const path = require("node:path");
 const { Pool } = require("pg");
+const http = require("node:http");
 
 const databaseUrl = process.env.FRESH_BOOTSTRAP_DATABASE_URL;
 assert.ok(databaseUrl, "FRESH_BOOTSTRAP_DATABASE_URL is required");
@@ -15,6 +16,43 @@ assert.ok(["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname),
   "Refusing non-local bootstrap database");
 assert.equal(decodeURIComponent(parsed.pathname.replace(/^\//, "")),
   "customer_order_bootstrap_test", "Refusing unexpected database");
+
+function healthOk(base, timeoutMs = 1000) {
+  return new Promise(resolve => {
+    let settled = false;
+    let timer;
+    const finish = value => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(value);
+    };
+    const request = http.get(base + "/health", response => {
+      let body = "";
+      response.setEncoding("utf8");
+      response.on("data", chunk => {
+        body += chunk;
+        if (body.length > 1024) {
+          request.destroy();
+          finish(false);
+        }
+      });
+      response.on("end", () => {
+        try {
+          finish(response.statusCode === 200 && JSON.parse(body).ok === true);
+        } catch {
+          finish(false);
+        }
+      });
+      response.on("error", () => finish(false));
+    });
+    request.on("error", () => finish(false));
+    timer = setTimeout(() => {
+      request.destroy();
+      finish(false);
+    }, timeoutMs);
+  });
+}
 
 async function freePort() {
   const server = net.createServer();
@@ -61,13 +99,10 @@ async function freePort() {
     let ready = false;
     while (Date.now() < deadline) {
       if (child.exitCode !== null) throw new Error("Fresh database startup exited early");
-      try {
-        const response = await fetch(base + "/health", { signal: AbortSignal.timeout(1000) });
-        if (response.status === 200 && (await response.json()).ok === true) {
-          ready = true;
-          break;
-        }
-      } catch {}
+      if (await healthOk(base)) {
+        ready = true;
+        break;
+      }
       await new Promise(resolve => setTimeout(resolve, 200));
     }
     assert.ok(ready, "Application must start successfully against an empty database. Output: " + output);
@@ -125,13 +160,10 @@ async function freePort() {
     const restartDeadline = Date.now() + 30000;
     while (Date.now() < restartDeadline) {
       if (child.exitCode !== null) throw new Error("Second startup exited early");
-      try {
-        const response = await fetch(base + "/health", { signal: AbortSignal.timeout(1000) });
-        if (response.status === 200 && (await response.json()).ok === true) {
-          restarted = true;
-          break;
-        }
-      } catch {}
+      if (await healthOk(base)) {
+        restarted = true;
+        break;
+      }
       await new Promise(resolve => setTimeout(resolve, 200));
     }
     assert.ok(restarted, "Application must restart against its existing schema. Output: " + output);
