@@ -21,11 +21,13 @@ test("PostgreSQL retention queues only finalized proofs after 15 days and revali
   const suffix = crypto.randomBytes(12).toString("hex");
   const orderRef = "s3:v1:proofs/v1/" + crypto.randomBytes(24).toString("hex") + ".jpg";
   const depositRef = "s3:v1:proofs/v1/" + crypto.randomBytes(24).toString("hex") + ".png";
+  const approvedRef = "s3:v1:proofs/v1/" + crypto.randomBytes(24).toString("hex") + ".webp";
   const pendingRef = "s3:v1:proofs/v1/" + crypto.randomBytes(24).toString("hex") + ".webp";
   const customerEmail = "retention-" + suffix + "@example.invalid";
   let customerId = null;
   let orderId = null;
   let depositId = null;
+  let approvedId = null;
   let pendingId = null;
   try {
     const baseSchema = fs.readFileSync(path.join(__dirname, "../migrations/0001_base_schema.sql"), "utf8");
@@ -67,6 +69,14 @@ test("PostgreSQL retention queues only finalized proofs after 15 days and revali
     );
     depositId = deposit.rows[0].id;
 
+    const approved = await pool.query(
+      `INSERT INTO wallet_deposits(customer_id,amount,payment_method,proof_file,status,created_at,reviewed_at)
+       VALUES($1,5000,'KBZPay',$2,'Approved',NOW()-INTERVAL '16 days',NOW()-INTERVAL '16 days')
+       RETURNING id`,
+      [customerId, approvedRef]
+    );
+    approvedId = approved.rows[0].id;
+
     const pending = await pool.query(
       `INSERT INTO wallet_deposits(customer_id,amount,payment_method,proof_file,status,created_at)
        VALUES($1,5000,'KBZPay',$2,'Pending',NOW()-INTERVAL '40 days')
@@ -76,6 +86,13 @@ test("PostgreSQL retention queues only finalized proofs after 15 days and revali
     pendingId = pending.rows[0].id;
 
     await ensureProofRetentionSchema(pool);
+    await ensureLegacyApprovedProofRetentionSchema(pool);
+    const approvedRetention = await pool.query(
+      "SELECT proof_retention_at FROM wallet_deposits WHERE id=$1",
+      [approvedId]
+    );
+    assert.ok(new Date(approvedRetention.rows[0].proof_retention_at).getTime() <= Date.now() - 15 * 24 * 60 * 60 * 1000,
+      "legacy Approved deposits must retain their original reviewed_at retention clock");
     const retentionTriggersBefore = await pool.query(
       `SELECT c.relname AS table_name,t.tgname,t.oid::text AS oid
        FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid
@@ -89,6 +106,7 @@ test("PostgreSQL retention queues only finalized proofs after 15 days and revali
     );
     await ensureProofDeletionOutboxSchema(pool);
     await ensureProofRetentionSchema(pool);
+    await ensureLegacyApprovedProofRetentionSchema(pool);
     const constraintAfter = await pool.query(
       "SELECT oid::text AS oid FROM pg_constraint WHERE conrelid='proof_deletion_outbox'::regclass AND conname='proof_deletion_outbox_status_check'"
     );
@@ -128,14 +146,16 @@ test("PostgreSQL retention queues only finalized proofs after 15 days and revali
       "UPDATE wallet_deposits SET proof_retention_at=NOW()-INTERVAL '16 days' WHERE id=$1",
       [depositId]
     );
-    assert.equal(await enqueueExpiredProofDeletions(pool), 2);
+    assert.equal(await enqueueExpiredProofDeletions(pool), 3);
 
     const queued = await pool.query(
       "SELECT source_table,source_record_id,storage_ref,status FROM proof_deletion_outbox WHERE storage_ref=ANY($1::text[]) ORDER BY source_table,source_record_id",
-      [[orderRef, depositRef, pendingRef]]
+      [[orderRef, depositRef, approvedRef, pendingRef]]
     );
-    assert.equal(queued.rowCount, 2);
+    assert.equal(queued.rowCount, 3);
     assert.equal(queued.rows.some(row => row.storage_ref === pendingRef), false);
+    assert.ok(queued.rows.some(row => row.storage_ref === approvedRef),
+      "legacy Approved deposits must be queued after their 15-day retention window");
 
     // Replacing a proof on an already-finalized record must restart its own
     // retention window; an old timestamp must not delete a newly uploaded file.
@@ -178,14 +198,15 @@ test("PostgreSQL retention queues only finalized proofs after 15 days and revali
       storage: { async deleteReference(ref) { deleted.push(ref); } },
       batchSize: 10
     });
-    assert.deepEqual(result, { claimed: 2, completed: 1, cancelled: 1, retried: 0, dead: 0 });
-    assert.deepEqual(deleted, [orderRef]);
+    assert.deepEqual(result, { claimed: 3, completed: 2, cancelled: 1, retried: 0, dead: 0 });
+    assert.deepEqual(deleted, [orderRef, approvedRef]);
 
     const states = await pool.query(
       "SELECT storage_ref,status FROM proof_deletion_outbox WHERE storage_ref=ANY($1::text[])",
-      [[orderRef, depositRef]]
+      [[orderRef, depositRef, approvedRef]]
     );
     assert.equal(states.rows.find(row => row.storage_ref === orderRef).status, "completed");
+    assert.equal(states.rows.find(row => row.storage_ref === approvedRef).status, "completed");
     assert.equal(states.rows.find(row => row.storage_ref === depositRef).status, "cancelled");
 
     // A later sweep must leave a successfully completed deletion terminal.
@@ -226,11 +247,12 @@ test("PostgreSQL retention queues only finalized proofs after 15 days and revali
     assert.deepEqual(deletedAfterRequeue, [depositRef]);
   } finally {
     await pool.query("DELETE FROM proof_deletion_outbox WHERE storage_ref=ANY($1::text[])", [
-      [orderRef, depositRef, pendingRef]
+      [orderRef, depositRef, approvedRef, pendingRef]
     ]).catch(() => {});
     await pool.query("DELETE FROM orders WHERE proof_file LIKE 's3:v1:proofs/v1/%' AND player_id='replacement-player'").catch(() => {});
     if (orderId) await pool.query("DELETE FROM orders WHERE id=$1", [orderId]).catch(() => {});
     if (depositId) await pool.query("DELETE FROM wallet_deposits WHERE id=$1", [depositId]).catch(() => {});
+    if (approvedId) await pool.query("DELETE FROM wallet_deposits WHERE id=$1", [approvedId]).catch(() => {});
     if (pendingId) await pool.query("DELETE FROM wallet_deposits WHERE id=$1", [pendingId]).catch(() => {});
     if (customerId) await pool.query("DELETE FROM customers WHERE id=$1", [customerId]).catch(() => {});
     await pool.end();
