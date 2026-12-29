@@ -187,6 +187,16 @@ test("PostgreSQL retention queues only finalized proofs after 15 days and revali
     assert.equal(states.rows.find(row => row.storage_ref === orderRef).status, "completed");
     assert.equal(states.rows.find(row => row.storage_ref === depositRef).status, "cancelled");
 
+    // A later sweep must leave a successfully completed deletion terminal.
+    assert.equal(await enqueueExpiredProofDeletions(pool), 0,
+      "completed proof deletion jobs must not be reset to pending by later sweeps");
+    const completedAgain = await pool.query(
+      "SELECT status,attempts,completed_at FROM proof_deletion_outbox WHERE storage_ref=$1",
+      [orderRef]
+    );
+    assert.equal(completedAgain.rows[0].status, "completed");
+    assert.ok(completedAgain.rows[0].completed_at);
+
     // A cancelled job must be eligible for a fresh retention cycle when the
     // same finalized record later becomes eligible again with the same proof.
     await pool.query("UPDATE wallet_deposits SET status='Rejected' WHERE id=$1", [depositId]);
