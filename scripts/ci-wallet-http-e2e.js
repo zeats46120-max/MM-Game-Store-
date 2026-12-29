@@ -84,6 +84,12 @@ async function newSession(){
   assert.equal(replayedRequest.data.balance,"14750");
   const keyMismatch=await request("/api/customer/wallet/withdrawals",{method:"POST",cookie:customer.cookie,csrf:customer.csrf,idempotencyKey:rejectedKey,body:{...rejectedBody,amount:"6000"}});
   assert.equal(keyMismatch.response.status,409,"Reusing a key with a different payout must be rejected");
+  const phoneMismatch=await request("/api/customer/wallet/withdrawals",{method:"POST",cookie:customer.cookie,csrf:customer.csrf,idempotencyKey:rejectedKey,body:{...rejectedBody,phone_number:"09999999999"}});
+  assert.equal(phoneMismatch.response.status,409,"Reusing a key with a different payout phone must be rejected");
+  const accountMismatch=await request("/api/customer/wallet/withdrawals",{method:"POST",cookie:customer.cookie,csrf:customer.csrf,idempotencyKey:rejectedKey,body:{...rejectedBody,account_name:"Different CI Account"}});
+  assert.equal(accountMismatch.response.status,409,"Reusing a key with a different account name must be rejected");
+  const afterMismatches=await dbQuery("SELECT balance FROM wallets WHERE customer_id=$1",[customerId]);
+  assert.equal(String(afterMismatches.rows[0].balance),"14750","Mismatched retries must not debit Wallet again");
   const rejected=await request("/api/admin/wallet/withdrawals/"+rejectedRequest.data.withdrawalId,{method:"PATCH",cookie:admin.cookie,csrf:admin.csrf,body:{status:"Rejected",rejection_reason:"CI synthetic rejection"}});
   assert.equal(rejected.response.status,200,"Admin should reject pending withdrawal");assert.equal(rejected.data.status,"Rejected");
   const refunded=await dbQuery("SELECT balance FROM wallets WHERE customer_id=$1",[customerId]);assert.equal(String(refunded.rows[0].balance),"20000");
