@@ -40,7 +40,7 @@ async function discoverMigrations(directory = MIGRATIONS_DIR) {
     return left < right ? -1 : left > right ? 1 : 0;
   });
   for (let i = 1; i < migrations.length; i += 1) {
-    if (migrations[i - 1].version === migrations[i].version) {
+    if (BigInt(migrations[i - 1].version) === BigInt(migrations[i].version)) {
       throw new Error(`Duplicate migration version ${migrations[i].version}`);
     }
   }
