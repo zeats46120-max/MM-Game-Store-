@@ -96,12 +96,16 @@ createdb --host=127.0.0.1 --port="$PGPORT" --username="$DB_USER" customer_order_
 createdb --host=127.0.0.1 --port="$PGPORT" --username="$DB_USER" customer_order_outbox_test
 createdb --host=127.0.0.1 --port="$PGPORT" --username="$DB_USER" customer_order_migration_test
 createdb --host=127.0.0.1 --port="$PGPORT" --username="$DB_USER" customer_order_migration_legacy_test
+createdb --host=127.0.0.1 --port="$PGPORT" --username="$DB_USER" customer_order_legacy_preflight_test
 
 echo "=== RUN VERSIONED MIGRATION RUNNER AGAINST FRESH DISPOSABLE POSTGRESQL ==="
 timeout -k 5s 120s env MIGRATION_TEST_DATABASE_URL="postgresql://${DB_USER}@127.0.0.1:${PGPORT}/customer_order_migration_test" npm run test:migrations:postgres
 
 echo "=== RUN VERSIONED MIGRATION RUNNER AGAINST SYNTHETIC LEGACY SCHEMA ==="
 timeout -k 5s 120s env MIGRATION_LEGACY_TEST_DATABASE_URL="postgresql://${DB_USER}@127.0.0.1:${PGPORT}/customer_order_migration_legacy_test" npm run test:migrations:legacy-postgres
+
+echo "=== RUN FAIL-CLOSED LEGACY SCHEMA PREFLIGHT POSTGRES TESTS ==="
+timeout -k 5s 120s env LEGACY_PREFLIGHT_TEST_DATABASE_URL="postgresql://${DB_USER}@127.0.0.1:${PGPORT}/customer_order_legacy_preflight_test" node scripts/ci-legacy-schema-preflight-postgres.js
 
 echo "=== RUN LEGACY-COMPATIBLE PROOF DELETION OUTBOX POSTGRES TESTS ==="
 timeout -k 5s 180s env DATABASE_URL="postgresql://${DB_USER}@127.0.0.1:${PGPORT}/customer_order_outbox_test" node --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-02-proof-outbox.xml" tests/proof-deletion-outbox.test.js
