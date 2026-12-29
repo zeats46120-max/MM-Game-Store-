@@ -7,7 +7,8 @@
     "test:wallet-finance": "node --test tests/wallet-finance.test.js tests/wallet-ui-syntax.test.js tests/wallet-finance-postgres.test.js",
     "migrate": "node scripts/migrate.js",
     "migrate:dry-run": "node scripts/migrate.js --dry-run",
-    "test:migrations": "node --test tests/migration-runner.test.js"
+    "test:migrations": "node --test tests/migration-runner.test.js",
+    "test:migrations:postgres": "node scripts/ci-migration-runner-postgres.js"
   },
   "engines": {
     "node": ">=20"
