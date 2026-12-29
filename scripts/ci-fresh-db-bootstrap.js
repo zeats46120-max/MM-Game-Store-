@@ -113,6 +113,45 @@ async function freePort() {
     const catalog = await catalogResponse.json();
     assert.deepEqual(catalog, { games: [], packages: [] });
 
+    // Create a synthetic authenticated customer session before restart.
+    // The same signed cookie must remain valid after the app process is replaced.
+    const csrfResponse = await fetch(base + "/api/csrf-token");
+    assert.equal(csrfResponse.status, 200);
+    const csrfCookie = csrfResponse.headers.get("set-cookie");
+    assert.ok(csrfCookie, "CSRF bootstrap must issue a session cookie");
+    const csrfCookiePair = csrfCookie.split(";")[0];
+    const csrfBody = await csrfResponse.json();
+    assert.ok(csrfBody.csrfToken);
+    const sessionUsername = "session_restart_" + process.pid;
+    const sessionEmail = "session-restart-" + process.pid + "@example.test";
+    const registerResponse = await fetch(base + "/api/customer/register", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        cookie: csrfCookiePair,
+        "x-csrf-token": csrfBody.csrfToken
+      },
+      body: JSON.stringify({
+        username: sessionUsername,
+        email: sessionEmail,
+        password: "CI-only-session-password-2026"
+      })
+    });
+    assert.equal(registerResponse.status, 200, "Synthetic customer registration must create a session");
+    const registerBody = await registerResponse.json();
+    assert.ok(registerBody.csrfToken, "Registration must return the rotated session CSRF token");
+    const authenticatedSetCookie = registerResponse.headers.get("set-cookie");
+    assert.ok(authenticatedSetCookie, "Registration must issue the authenticated session cookie");
+    const authenticatedCookie = authenticatedSetCookie.split(";")[0];
+    const beforeRestartMe = await fetch(base + "/api/customer/me", {
+      headers: { cookie: authenticatedCookie }
+    });
+    assert.equal(beforeRestartMe.status, 200);
+    const beforeRestartMeBody = await beforeRestartMe.json();
+    assert.equal(beforeRestartMeBody.loggedIn, true);
+    assert.equal(beforeRestartMeBody.customer.username, sessionUsername);
+    process.stdout.write("SESSION PERSISTENCE: synthetic customer session created and authenticated before restart\\n");
+
     const required = {
       customers: ["id", "username", "email", "password_hash", "created_at", "referral_code", "referred_by_customer_id"],
       games: ["id", "name", "active"],
@@ -179,6 +218,16 @@ async function freePort() {
     );
     assert.equal(seeded.rows[0].providers, 3, "Supplier provider seed rows must not duplicate");
     assert.equal(seeded.rows[0].payment_methods, 2, "Wallet payment settings must not duplicate");
+    const afterRestartMe = await fetch(base + "/api/customer/me", {
+      headers: { cookie: authenticatedCookie }
+    });
+    assert.equal(afterRestartMe.status, 200);
+    const afterRestartMeBody = await afterRestartMe.json();
+    assert.equal(afterRestartMeBody.loggedIn, true,
+      "Authenticated session must survive application restart");
+    assert.equal(afterRestartMeBody.customer.username, sessionUsername,
+      "The same customer identity must remain authenticated after restart");
+    process.stdout.write("SESSION PERSISTENCE: PASS (same customer session remains valid after app restart)\\n");
     const catalogAfterRestart = await fetch(base + "/api/catalog");
     assert.equal(catalogAfterRestart.status, 200);
     assert.deepEqual(await catalogAfterRestart.json(), { games: [], packages: [] });
