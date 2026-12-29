@@ -1,4 +1,5 @@
 #!/bin/sh
+# Re-run exact-head CI after the shared pre-fetch transport hook was rebased onto the target.
 # Git transport is bounded in .gitlab-ci.yml; keep test execution deterministic/offline after checkout.
 set -eu
 
