@@ -2,6 +2,7 @@
 
 const assert = require("node:assert/strict");
 const { spawn } = require("node:child_process");
+const crypto = require("node:crypto");
 const net = require("node:net");
 const path = require("node:path");
 const { Pool } = require("pg");
@@ -350,7 +351,8 @@ async function fetchChecked(label, url, options = {}) {
       headers: {
         "content-type": "application/json",
         cookie: customerOrderCookie,
-        "x-csrf-token": customerLoginBody.csrfToken
+        "x-csrf-token": customerLoginBody.csrfToken,
+        "Idempotency-Key": crypto.randomUUID()
       },
       body: JSON.stringify({
         gameId: gameBody.id,
@@ -358,7 +360,7 @@ async function fetchChecked(label, url, options = {}) {
         playerId: "ci-existing-schema-player"
       })
     });
-    assert.equal(walletOrder.status, 200,
+    assert.equal(walletOrder.status, 201,
       "Wallet order creation must work with a BY DEFAULT identity column");
     const walletOrderBody = await walletOrder.json();
     assert.ok(walletOrderBody.ok && Number.isInteger(walletOrderBody.orderId));
