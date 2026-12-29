@@ -22,12 +22,14 @@ test("PostgreSQL retention queues only finalized proofs after 15 days and revali
   const orderRef = "s3:v1:proofs/v1/" + crypto.randomBytes(24).toString("hex") + ".jpg";
   const depositRef = "s3:v1:proofs/v1/" + crypto.randomBytes(24).toString("hex") + ".png";
   const approvedRef = "s3:v1:proofs/v1/" + crypto.randomBytes(24).toString("hex") + ".webp";
+  const approvedTransitionRef = "s3:v1:proofs/v1/" + crypto.randomBytes(24).toString("hex") + ".jpg";
   const pendingRef = "s3:v1:proofs/v1/" + crypto.randomBytes(24).toString("hex") + ".webp";
   const customerEmail = "retention-" + suffix + "@example.invalid";
   let customerId = null;
   let orderId = null;
   let depositId = null;
   let approvedId = null;
+  let approvedTransitionId = null;
   let pendingId = null;
   try {
     const baseSchema = fs.readFileSync(path.join(__dirname, "../migrations/0001_base_schema.sql"), "utf8");
@@ -93,6 +95,19 @@ test("PostgreSQL retention queues only finalized proofs after 15 days and revali
     );
     assert.ok(new Date(approvedRetention.rows[0].proof_retention_at).getTime() <= Date.now() - 15 * 24 * 60 * 60 * 1000,
       "legacy Approved deposits must retain their original reviewed_at retention clock");
+    const approvedTransition = await pool.query(
+      `INSERT INTO wallet_deposits(customer_id,amount,payment_method,proof_file,status)
+       VALUES($1,5000,'KBZPay',$2,'Pending') RETURNING id`,
+      [customerId, approvedTransitionRef]
+    );
+    approvedTransitionId = approvedTransition.rows[0].id;
+    await pool.query("UPDATE wallet_deposits SET status='Approved',reviewed_at=NOW() WHERE id=$1", [approvedTransitionId]);
+    const transitionRetention = await pool.query(
+      "SELECT proof_retention_at FROM wallet_deposits WHERE id=$1",
+      [approvedTransitionId]
+    );
+    assert.ok(new Date(transitionRetention.rows[0].proof_retention_at).getTime() > Date.now() - 60000,
+      "transitioning a deposit to legacy Approved must start its retention clock");
     const retentionTriggersBefore = await pool.query(
       `SELECT c.relname AS table_name,t.tgname,t.oid::text AS oid
        FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid
@@ -253,6 +268,7 @@ test("PostgreSQL retention queues only finalized proofs after 15 days and revali
     if (orderId) await pool.query("DELETE FROM orders WHERE id=$1", [orderId]).catch(() => {});
     if (depositId) await pool.query("DELETE FROM wallet_deposits WHERE id=$1", [depositId]).catch(() => {});
     if (approvedId) await pool.query("DELETE FROM wallet_deposits WHERE id=$1", [approvedId]).catch(() => {});
+    if (approvedTransitionId) await pool.query("DELETE FROM wallet_deposits WHERE id=$1", [approvedTransitionId]).catch(() => {});
     if (pendingId) await pool.query("DELETE FROM wallet_deposits WHERE id=$1", [pendingId]).catch(() => {});
     if (customerId) await pool.query("DELETE FROM customers WHERE id=$1", [customerId]).catch(() => {});
     await pool.end();
