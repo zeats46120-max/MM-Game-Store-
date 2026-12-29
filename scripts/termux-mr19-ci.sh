@@ -195,6 +195,12 @@ fi
 # These checks are independent: keep collecting evidence after one audit fails,
 # while preserving a failing overall job so no regression is silently accepted.
 CI_REQUIRED_CHECK_FAILED=0
+run_required_check "REAL RENDER STAGING CSP BROWSER QA" \
+  timeout -k 5s 360s env STAGING_BASE_URL="https://mm-game-store-staging.onrender.com" PLAYWRIGHT_BROWSERS_PATH="$PLAYWRIGHT_BROWSERS_PATH" PLAYWRIGHT_HOST_PLATFORM_OVERRIDE="$PLAYWRIGHT_HOST_PLATFORM_OVERRIDE" node scripts/ci-staging-csp-smoke.js
+
+run_required_check "AUTOMATED CUSTOMER + ADMIN BROWSER QA (180s HARD LIMIT)" \
+  timeout -k 5s 180s env DATABASE_URL="$TEST_DATABASE_URL" PLAYWRIGHT_BROWSERS_PATH="$PLAYWRIGHT_BROWSERS_PATH" PLAYWRIGHT_HOST_PLATFORM_OVERRIDE="$PLAYWRIGHT_HOST_PLATFORM_OVERRIDE" node scripts/ci-browser-smoke.js
+
 run_required_check() {
   check_name="$1"
   shift
@@ -208,14 +214,8 @@ run_required_check() {
   fi
 }
 
-run_required_check "AUTOMATED CUSTOMER + ADMIN BROWSER QA (180s HARD LIMIT)" \
-  timeout -k 5s 180s env DATABASE_URL="$TEST_DATABASE_URL" PLAYWRIGHT_BROWSERS_PATH="$PLAYWRIGHT_BROWSERS_PATH" PLAYWRIGHT_HOST_PLATFORM_OVERRIDE="$PLAYWRIGHT_HOST_PLATFORM_OVERRIDE" node scripts/ci-browser-smoke.js
-
 run_required_check "SYNTHETIC SUPPLIER CRUD + PRICING HTTP E2E" \
   timeout -k 5s 180s env DATABASE_URL="$TEST_DATABASE_URL" node scripts/ci-supplier-http-e2e.js
-
-run_required_check "REAL RENDER STAGING CSP BROWSER QA" \
-  timeout -k 5s 360s env STAGING_BASE_URL="https://mm-game-store-staging.onrender.com" PLAYWRIGHT_BROWSERS_PATH="$PLAYWRIGHT_BROWSERS_PATH" PLAYWRIGHT_HOST_PLATFORM_OVERRIDE="$PLAYWRIGHT_HOST_PLATFORM_OVERRIDE" node scripts/ci-staging-csp-smoke.js
 
 run_required_check "SERVER-LEVEL PRIVATE STORAGE CONFIGURATION TESTS" \
   timeout -k 5s 120s env DATABASE_URL="$TEST_DATABASE_URL" node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-06-storage-server.xml" tests/proof-storage-server-config.test.js
