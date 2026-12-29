@@ -70,7 +70,8 @@ test("wallet reference migration replaces broad uniqueness with referral-only id
 
 
 test("wallet transaction type schema is idempotent across repeated startup checks", {
-  skip: !process.env.DATABASE_URL && "DATABASE_URL is required for PostgreSQL migration coverage"
+  skip: !process.env.DATABASE_URL && "DATABASE_URL is required for PostgreSQL migration coverage",
+  timeout: 30000
 }, async () => {
   const schema = "wallet_type_" + crypto.randomBytes(8).toString("hex");
   const admin = new Client({ connectionString: process.env.DATABASE_URL });
@@ -81,6 +82,8 @@ test("wallet transaction type schema is idempotent across repeated startup check
     pool = new Pool({
       connectionString: process.env.DATABASE_URL,
       max: 2,
+      connectionTimeoutMillis: 5000,
+      query_timeout: 10000,
       options: "-c search_path=" + schema
     });
     await pool.query(`
