@@ -117,35 +117,92 @@ async function ensureWalletTransactionReferenceSchema(pool) {
 
 
 async function ensureWalletTransactionTypeSchema(pool) {
-  if (!pool || typeof pool.query !== "function") {
+  if (!pool || typeof pool.connect !== "function") {
     throw new TypeError("A PostgreSQL pool is required");
   }
-  await pool.query(`
-    DO $migration$
-    DECLARE
-      current_definition TEXT;
-    BEGIN
-      SELECT pg_get_constraintdef(oid)
-      INTO current_definition
-      FROM pg_constraint
-      WHERE conrelid='wallet_transactions'::regclass
-        AND conname='wallet_transactions_transaction_type_check';
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SET LOCAL lock_timeout='5s'");
+    await client.query("SET LOCAL statement_timeout='15s'");
+    await client.query("SELECT pg_advisory_xact_lock(74125, 5)");
+    await client.query(`
+      DO $migration$
+      DECLARE
+        current_definition TEXT;
+      BEGIN
+        SELECT pg_get_constraintdef(oid)
+        INTO current_definition
+        FROM pg_constraint
+        WHERE conrelid='wallet_transactions'::regclass
+          AND conname='wallet_transactions_transaction_type_check';
 
-      IF current_definition IS NULL
-         OR position('REFERRAL_BONUS' IN current_definition)=0
-         OR position('WITHDRAWAL_DEBIT' IN current_definition)=0
-         OR position('WITHDRAWAL_PAYOUT' IN current_definition)=0
-         OR position('WITHDRAWAL_FEE' IN current_definition)=0
-         OR position('WITHDRAWAL_REFUND' IN current_definition)=0 THEN
-        ALTER TABLE wallet_transactions
-          DROP CONSTRAINT IF EXISTS wallet_transactions_transaction_type_check;
-        ALTER TABLE wallet_transactions
-          ADD CONSTRAINT wallet_transactions_transaction_type_check
-          CHECK(transaction_type IN ('DEPOSIT','PURCHASE','REFUND','ADJUSTMENT','REFERRAL_BONUS','WITHDRAWAL','WITHDRAWAL_DEBIT','WITHDRAWAL_PAYOUT','WITHDRAWAL_FEE','WITHDRAWAL_REFUND'));
-      END IF;
-    END;
-    $migration$;
-  `);
+        IF current_definition IS NULL
+           OR position('REFERRAL_BONUS' IN current_definition)=0
+           OR position('WITHDRAWAL_DEBIT' IN current_definition)=0
+           OR position('WITHDRAWAL_PAYOUT' IN current_definition)=0
+           OR position('WITHDRAWAL_FEE' IN current_definition)=0
+           OR position('WITHDRAWAL_REFUND' IN current_definition)=0 THEN
+          ALTER TABLE wallet_transactions
+            DROP CONSTRAINT IF EXISTS wallet_transactions_transaction_type_check;
+          ALTER TABLE wallet_transactions
+            ADD CONSTRAINT wallet_transactions_transaction_type_check
+            CHECK(transaction_type IN ('DEPOSIT','PURCHASE','REFUND','ADJUSTMENT','REFERRAL_BONUS','WITHDRAWAL','WITHDRAWAL_DEBIT','WITHDRAWAL_PAYOUT','WITHDRAWAL_FEE','WITHDRAWAL_REFUND'));
+        END IF;
+      END;
+      $migration$;
+    `);
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function ensureWalletDepositStatusSchema(pool) {
+  if (!pool || typeof pool.connect !== "function") {
+    throw new TypeError("A PostgreSQL pool is required");
+  }
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SET LOCAL lock_timeout='5s'");
+    await client.query("SET LOCAL statement_timeout='15s'");
+    await client.query("SELECT pg_advisory_xact_lock(74125, 6)");
+    await client.query(`
+      DO $migration$
+      DECLARE
+        current_definition TEXT;
+      BEGIN
+        SELECT pg_get_constraintdef(oid)
+        INTO current_definition
+        FROM pg_constraint
+        WHERE conrelid='wallet_deposits'::regclass
+          AND conname='wallet_deposits_status_check';
+
+        IF current_definition IS NULL
+           OR position('Pending' IN current_definition)=0
+           OR position('Approved' IN current_definition)=0
+           OR position('Completed' IN current_definition)=0
+           OR position('Rejected' IN current_definition)=0 THEN
+          ALTER TABLE wallet_deposits
+            DROP CONSTRAINT IF EXISTS wallet_deposits_status_check;
+          ALTER TABLE wallet_deposits
+            ADD CONSTRAINT wallet_deposits_status_check
+            CHECK(status IN ('Pending','Approved','Completed','Rejected'));
+        END IF;
+      END;
+      $migration$;
+    `);
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 async function creditReferralRewards(client,{depositId,customerId,depositAmount}) {
@@ -181,4 +238,4 @@ async function creditReferralRewards(client,{depositId,customerId,depositAmount}
   }
 }
 
-module.exports={REFERRAL_RATES_BPS,calculateWithdrawal,createWithdrawalRequest,reviewWithdrawal,creditReferralRewards,ensureWalletTransactionReferenceSchema,ensureWalletTransactionTypeSchema};
+module.exports={REFERRAL_RATES_BPS,calculateWithdrawal,createWithdrawalRequest,reviewWithdrawal,creditReferralRewards,ensureWalletTransactionReferenceSchema,ensureWalletTransactionTypeSchema,ensureWalletDepositStatusSchema};

@@ -11,7 +11,7 @@ const path=require("path");
 const fs=require("fs");
 const crypto=require("crypto");
 const {Pool}=require("pg");
-const { calculateWithdrawal, createWithdrawalRequest, reviewWithdrawal, creditReferralRewards, ensureWalletTransactionReferenceSchema, ensureWalletTransactionTypeSchema }=require("./wallet-finance");
+const { calculateWithdrawal, createWithdrawalRequest, reviewWithdrawal, creditReferralRewards, ensureWalletTransactionReferenceSchema, ensureWalletTransactionTypeSchema, ensureWalletDepositStatusSchema }=require("./wallet-finance");
 const { createProofStorageRuntime }=require("./proof-storage-runtime");
 const { ensureProofDeletionOutboxSchema, ensureProofRetentionSchema, enqueueExpiredProofDeletions, processProofDeletionBatch }=require("./proof-deletion-outbox");
 const { registerPrivateProofRoutes }=require("./proof-routes");
@@ -3264,9 +3264,30 @@ async function start(){
     ADD COLUMN IF NOT EXISTS old_package_title TEXT
   `);
   await pool.query(`
-    ALTER TABLE store_package_price_history
-    ALTER COLUMN old_supplier_cost_usd DROP NOT NULL,
-    ALTER COLUMN new_supplier_cost_usd DROP NOT NULL
+    DO $migration$
+    BEGIN
+      IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema=current_schema()
+          AND table_name='store_package_price_history'
+          AND column_name='old_supplier_cost_usd'
+          AND is_nullable='NO'
+      ) THEN
+        ALTER TABLE store_package_price_history
+          ALTER COLUMN old_supplier_cost_usd DROP NOT NULL;
+      END IF;
+      IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema=current_schema()
+          AND table_name='store_package_price_history'
+          AND column_name='new_supplier_cost_usd'
+          AND is_nullable='NO'
+      ) THEN
+        ALTER TABLE store_package_price_history
+          ALTER COLUMN new_supplier_cost_usd DROP NOT NULL;
+      END IF;
+    END;
+    $migration$;
   `);
 
   // Admin USD/MMK rate and profit margin change history.
@@ -3287,8 +3308,20 @@ async function start(){
 
   // Link store mappings to supplier catalog records.
   await pool.query(`
-    ALTER TABLE supplier_game_mappings
-    ALTER COLUMN supplier_game_code DROP NOT NULL
+    DO $migration$
+    BEGIN
+      IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema=current_schema()
+          AND table_name='supplier_game_mappings'
+          AND column_name='supplier_game_code'
+          AND is_nullable='NO'
+      ) THEN
+        ALTER TABLE supplier_game_mappings
+          ALTER COLUMN supplier_game_code DROP NOT NULL;
+      END IF;
+    END;
+    $migration$;
   `);
   await pool.query(`
     ALTER TABLE supplier_game_mappings
@@ -3301,8 +3334,20 @@ async function start(){
   `);
 
   await pool.query(`
-    ALTER TABLE supplier_package_mappings
-    ALTER COLUMN supplier_package_code DROP NOT NULL
+    DO $migration$
+    BEGIN
+      IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema=current_schema()
+          AND table_name='supplier_package_mappings'
+          AND column_name='supplier_package_code'
+          AND is_nullable='NO'
+      ) THEN
+        ALTER TABLE supplier_package_mappings
+          ALTER COLUMN supplier_package_code DROP NOT NULL;
+      END IF;
+    END;
+    $migration$;
   `);
   await pool.query(`
     ALTER TABLE supplier_package_mappings
@@ -3430,17 +3475,8 @@ async function start(){
     )
   `);
 
-  // Wallet deposit status migration: preserve legacy Approved records.
-  await pool.query(`
-    ALTER TABLE wallet_deposits
-    DROP CONSTRAINT IF EXISTS wallet_deposits_status_check
-  `);
-
-  await pool.query(`
-    ALTER TABLE wallet_deposits
-    ADD CONSTRAINT wallet_deposits_status_check
-    CHECK(status IN ('Pending','Approved','Completed','Rejected'))
-  `);
+  // Preserve legacy Approved deposits without rebuilding the status constraint on every boot.
+  await ensureWalletDepositStatusSchema(pool);
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS wallet_transactions (

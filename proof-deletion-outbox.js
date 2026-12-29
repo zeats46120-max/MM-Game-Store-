@@ -11,34 +11,12 @@ const DEFAULTS = Object.freeze({
   maxBackoffSeconds: 3600
 });
 
-async function ensureProofDeletionOutboxSchema(pool) {
-  const sql = fs.readFileSync(
-    path.join(__dirname, "migrations", "0002_proof_deletion_outbox.sql"),
-    "utf8"
-  );
+async function runVersionedMigration(pool, { version, lockId, sql }) {
+  if (!pool || typeof pool.connect !== "function") throw new TypeError("A PostgreSQL pool is required");
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    await client.query("SELECT pg_advisory_xact_lock(74125, 2)");
-    await client.query(sql);
-    await client.query("COMMIT");
-  } catch (error) {
-    await client.query("ROLLBACK").catch(() => {});
-    throw error;
-  } finally {
-    client.release();
-  }
-}
-
-async function ensureProofRetentionSchema(pool) {
-  const sql = fs.readFileSync(
-    path.join(__dirname, "migrations", "0003_proof_retention.sql"),
-    "utf8"
-  );
-  const client = await pool.connect();
-  try {
-    await client.query("BEGIN");
-    await client.query("SELECT pg_advisory_xact_lock(74125, 3)");
+    await client.query("SELECT pg_advisory_xact_lock(74125, " + Number(lockId) + ")");
     await client.query(`
       CREATE TABLE IF NOT EXISTS mmgs_schema_migrations (
         version TEXT PRIMARY KEY,
@@ -47,13 +25,13 @@ async function ensureProofRetentionSchema(pool) {
     `);
     const applied = await client.query(
       "SELECT 1 FROM mmgs_schema_migrations WHERE version=$1",
-      ["0003_proof_retention"]
+      [version]
     );
     if (!applied.rowCount) {
       await client.query(sql);
       await client.query(
         "INSERT INTO mmgs_schema_migrations(version) VALUES($1) ON CONFLICT(version) DO NOTHING",
-        ["0003_proof_retention"]
+        [version]
       );
     }
     await client.query("COMMIT");
@@ -63,6 +41,22 @@ async function ensureProofRetentionSchema(pool) {
   } finally {
     client.release();
   }
+}
+
+async function ensureProofDeletionOutboxSchema(pool) {
+  const sql = fs.readFileSync(
+    path.join(__dirname, "migrations", "0002_proof_deletion_outbox.sql"),
+    "utf8"
+  );
+  return runVersionedMigration(pool, { version: "0002_proof_deletion_outbox", lockId: 2, sql });
+}
+
+async function ensureProofRetentionSchema(pool) {
+  const sql = fs.readFileSync(
+    path.join(__dirname, "migrations", "0003_proof_retention.sql"),
+    "utf8"
+  );
+  return runVersionedMigration(pool, { version: "0003_proof_retention", lockId: 3, sql });
 }
 
 async function enqueueExpiredProofDeletions(pool) {

@@ -8,6 +8,7 @@ const {
   creditReferralRewards,
   ensureWalletTransactionReferenceSchema,
   ensureWalletTransactionTypeSchema,
+  ensureWalletDepositStatusSchema,
   createWithdrawalRequest,
   reviewWithdrawal
 } = require("../wallet-finance");
@@ -104,6 +105,50 @@ test("wallet transaction type schema is idempotent across repeated startup check
     await pool.query(
       "INSERT INTO wallet_transactions(transaction_type) VALUES ('WITHDRAWAL_DEBIT'),('WITHDRAWAL_PAYOUT'),('WITHDRAWAL_FEE'),('WITHDRAWAL_REFUND')"
     );
+  } finally {
+    await pool?.end().catch(() => {});
+    await admin.query('DROP SCHEMA IF EXISTS "' + schema + '" CASCADE').catch(() => {});
+    await admin.end().catch(() => {});
+  }
+});
+
+
+test("wallet deposit status schema preserves legacy Approved and is idempotent", {
+  skip: !process.env.DATABASE_URL && "DATABASE_URL is required for PostgreSQL migration coverage",
+  timeout: 30000
+}, async () => {
+  const schema = "wallet_deposit_status_" + crypto.randomBytes(8).toString("hex");
+  const admin = new Client({ connectionString: process.env.DATABASE_URL });
+  let pool;
+  try {
+    await admin.connect();
+    await admin.query('CREATE SCHEMA "' + schema + '"');
+    pool = new Pool({
+      connectionString: process.env.DATABASE_URL,
+      max: 2,
+      connectionTimeoutMillis: 5000,
+      query_timeout: 10000,
+      options: "-c search_path=" + schema
+    });
+    await pool.query(`
+      CREATE TABLE wallet_deposits (
+        id BIGSERIAL PRIMARY KEY,
+        status TEXT NOT NULL CONSTRAINT wallet_deposits_status_check
+          CHECK(status IN ('Pending','Completed','Rejected'))
+      )
+    `);
+    await ensureWalletDepositStatusSchema(pool);
+    const first = await pool.query(
+      "SELECT oid::text AS oid,pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conrelid='wallet_deposits'::regclass AND conname='wallet_deposits_status_check'"
+    );
+    assert.ok(first.rows[0].definition.includes("Approved"));
+    await ensureWalletDepositStatusSchema(pool);
+    const second = await pool.query(
+      "SELECT oid::text AS oid,pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conrelid='wallet_deposits'::regclass AND conname='wallet_deposits_status_check'"
+    );
+    assert.equal(second.rows[0].oid, first.rows[0].oid,
+      "the second startup check must not rebuild the deposit status constraint");
+    await pool.query("INSERT INTO wallet_deposits(status) VALUES ('Approved')");
   } finally {
     await pool?.end().catch(() => {});
     await admin.query('DROP SCHEMA IF EXISTS "' + schema + '" CASCADE').catch(() => {});
