@@ -1227,3 +1227,84 @@ body:not(.light-theme) #walletSection #refreshWallet{
 [hidden]{display:none!important}
 .message--success{background:#173d32!important;color:#aaffd8!important}
 .message--error{background:#4b202e!important;color:#ffd5df!important}
+
+
+/* Responsive hero layout: keep artwork inside the viewport on phones,
+   tablets and desktop without shrinking the copy into an unusable column. */
+.hero-inner{
+  width:100%;
+  min-width:0;
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(180px,260px);
+  gap:clamp(12px,3vw,32px);
+}
+.hero-copy{min-width:0;width:auto}
+.hero-art{
+  width:100%;
+  max-width:260px;
+  min-width:0;
+  height:auto;
+  aspect-ratio:26 / 23;
+  justify-self:end;
+  margin:0;
+}
+.hero-art-label{right:0;max-width:100%;box-sizing:border-box}
+
+@media(max-width:760px){
+  .hero-inner{
+    grid-template-columns:minmax(0,1fr) minmax(100px,28%);
+    gap:12px;
+  }
+  .hero-copy{width:auto;max-width:none}
+  .hero h1{font-size:clamp(28px,5.5vw,38px);overflow-wrap:anywhere}
+  .hero p{font-size:clamp(12px,1.8vw,14px)}
+  .hero-art{aspect-ratio:1 / 1}
+  .hero-orbit.orbit-one{width:84%;height:auto;aspect-ratio:1}
+  .hero-orbit.orbit-two{width:64%;height:auto;aspect-ratio:1}
+  .hero-controller{
+    width:clamp(52px,15vw,82px);
+    height:clamp(52px,15vw,82px);
+    border-radius:clamp(16px,4vw,24px);
+    font-size:clamp(28px,8vw,42px);
+  }
+  .hero-art-label{
+    right:0;bottom:0;max-width:100%;
+    padding:6px 7px;font-size:7px;letter-spacing:.5px;
+  }
+  .hero-art-label b{font-size:9px}
+  .hero-trust{gap:clamp(6px,1.5vw,12px)}
+}
+
+@media(max-width:380px){
+  .hero{padding-left:14px;padding-right:14px}
+  .hero-inner{
+    grid-template-columns:minmax(0,1fr) minmax(76px,27%);
+    gap:8px;
+  }
+  .hero h1{font-size:clamp(25px,8vw,30px)}
+  .hero-art-label{padding:5px;font-size:6px}
+  .hero-art-label b{font-size:8px}
+  .hero-controller{
+    width:clamp(48px,16vw,58px);
+    height:clamp(48px,16vw,58px);
+    font-size:clamp(26px,8vw,32px);
+  }
+}
+
+/* MMGS 360px hero-art overflow correction */
+@media(max-width:520px){
+  .hero-art{
+    width:88px;
+    flex:0 0 88px;
+    margin-right:0;
+  }
+  .hero-orbit.orbit-one{
+    width:88px;
+    height:88px;
+  }
+  .hero-orbit.orbit-two{
+    width:70px;
+    height:70px;
+  }
+  .hero-art-label{right:0}
+}

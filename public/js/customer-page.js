@@ -377,6 +377,22 @@ function updateWithdrawalFeePreview(){
  $('withdrawFeePreview').textContent='Fee 5%: '+fee.toLocaleString()+' MMK · စုစုပေါင်းထိန်းမည့်ငွေ: '+(amount+fee).toLocaleString()+' MMK';
 }
 withdrawalAmountInput.addEventListener('input',updateWithdrawalFeePreview);
+let withdrawalKeyFallback=null,withdrawalPayloadFallback=null;
+const withdrawalKeyStorage="mmgs:wallet-withdrawal:pending";
+function getWithdrawalRequestKey(payload){
+ try{
+  const saved=JSON.parse(sessionStorage.getItem(withdrawalKeyStorage)||"null");
+  if(saved&&saved.payload===payload&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(saved.key))return saved.key;
+  const key=crypto.randomUUID();sessionStorage.setItem(withdrawalKeyStorage,JSON.stringify({payload,key}));return key;
+ }catch{
+  if(withdrawalKeyFallback&&withdrawalPayloadFallback===payload)return withdrawalKeyFallback;
+  withdrawalPayloadFallback=payload;withdrawalKeyFallback=crypto.randomUUID();return withdrawalKeyFallback;
+ }
+}
+function clearWithdrawalRequestKey(){
+ withdrawalKeyFallback=null;withdrawalPayloadFallback=null;
+ try{sessionStorage.removeItem(withdrawalKeyStorage);}catch{}
+}
 $('walletWithdrawForm').onsubmit=async event=>{
  event.preventDefault();const form=event.target,button=form.querySelector('button[type="submit"]'),raw=String(form.elements.amount.value);
  if(!/^[1-9][0-9]{0,6}$/.test(raw)||BigInt(raw)<5000n||BigInt(raw)>1000000n){$('withdrawalMessage').textContent='ငွေထုတ်ပမာဏကို 5,000 မှ 1,000,000 MMK အတွင်း ထည့်ပါ။';return;}
@@ -386,8 +402,11 @@ $('walletWithdrawForm').onsubmit=async event=>{
  button.disabled=true;button.textContent='တင်နေပါသည်…';
  try{
   await ensureCsrfToken();
-  const response=await fetch('/api/customer/wallet/withdrawals',{method:'POST',credentials:'same-origin',headers:{'x-csrf-token':csrfToken},body:new URLSearchParams(new FormData(form))});
+  const payload=new URLSearchParams(new FormData(form));
+  const requestKey=getWithdrawalRequestKey(payload.toString());
+  const response=await fetch('/api/customer/wallet/withdrawals',{method:'POST',credentials:'same-origin',headers:{'x-csrf-token':csrfToken,'Idempotency-Key':requestKey},body:payload});
   const data=await response.json();if(!response.ok)throw Error(data.error||'Withdrawal request မအောင်မြင်ပါ။');
+  clearWithdrawalRequestKey();
   $('withdrawalMessage').textContent='Withdrawal #'+data.withdrawalId+' တင်ပြီးပါပြီ။ Admin စစ်ဆေးရန် စောင့်ပါ။';
   form.reset();updateWithdrawalFeePreview();await loadWallet();
  }catch(error){$('withdrawalMessage').textContent=error.message;}
