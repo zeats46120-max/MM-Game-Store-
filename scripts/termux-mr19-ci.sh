@@ -109,7 +109,7 @@ ACTUAL_DB="$(psql "$TEST_DATABASE_URL" -XAtc 'SELECT current_database()')"
 }
 echo "Disposable test database: $ACTUAL_DB"
 
-echo "=== RUN OWNER CONTROL CENTER SECURITY + UI REGRESSION TESTS ==="
+echo "=== RUN ADMIN PAGE ROUTER REGRESSION TESTS ==="
 node --check public/js/admin-page.js
 timeout 120s node --test tests/admin-page-router.test.js
 
@@ -181,7 +181,7 @@ echo "=== RUN SYNTHETIC SUPPLIER CRUD + PRICING HTTP E2E ==="
 timeout 180s env DATABASE_URL="$TEST_DATABASE_URL" node scripts/ci-supplier-http-e2e.js
 
 echo "=== RUN REAL RENDER STAGING CSP BROWSER QA ==="
-timeout 180s env STAGING_BASE_URL="https://mm-game-store-staging.onrender.com" PLAYWRIGHT_BROWSERS_PATH="$PLAYWRIGHT_BROWSERS_PATH" PLAYWRIGHT_HOST_PLATFORM_OVERRIDE="$PLAYWRIGHT_HOST_PLATFORM_OVERRIDE" node scripts/ci-staging-csp-smoke.js
+timeout 360s env STAGING_BASE_URL="https://mm-game-store-staging.onrender.com" PLAYWRIGHT_BROWSERS_PATH="$PLAYWRIGHT_BROWSERS_PATH" PLAYWRIGHT_HOST_PLATFORM_OVERRIDE="$PLAYWRIGHT_HOST_PLATFORM_OVERRIDE" node scripts/ci-staging-csp-smoke.js
 
 echo "=== RUN SERVER-LEVEL PRIVATE STORAGE CONFIGURATION TESTS ==="
 timeout 120s env DATABASE_URL="$TEST_DATABASE_URL" node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-06-storage-server.xml" tests/proof-storage-server-config.test.js
