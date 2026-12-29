@@ -146,11 +146,10 @@ async function main() {
     );
     const missingFileState = await runnerClient.query(
       "SELECT COUNT(*)::int AS ledger_count, " +
-      "to_regclass('public.migration_final_probe') IS NOT NULL AS final_exists"
+      "to_regclass('public.migration_final_probe') IS NOT NULL AS final_exists " +
+      "FROM public.schema_migrations"
     );
-    const diagnosticLedger = await runnerClient.query("SELECT version, name FROM public.schema_migrations ORDER BY version");
-    process.stdout.write(`Migration ledger after missing-file refusal: ${JSON.stringify(diagnosticLedger.rows)}; count=${missingFileState.rows[0].ledger_count}\\n`);
-    assert.equal(missingFileState.rows[0].ledger_count, 2, `Unexpected migration ledger rows: ${JSON.stringify(diagnosticLedger.rows)}`);
+    assert.equal(missingFileState.rows[0].ledger_count, 2);
     assert.equal(missingFileState.rows[0].final_exists, true);
 
     const outOfOrder = migration(
@@ -168,7 +167,8 @@ async function main() {
     );
     const outOfOrderState = await runnerClient.query(
       "SELECT COUNT(*)::int AS ledger_count, " +
-      "to_regclass('public.migration_out_of_order_probe') AS out_of_order_table"
+      "to_regclass('public.migration_out_of_order_probe') AS out_of_order_table " +
+      "FROM public.schema_migrations"
     );
     assert.equal(outOfOrderState.rows[0].ledger_count, 2);
     assert.equal(outOfOrderState.rows[0].out_of_order_table, null);
