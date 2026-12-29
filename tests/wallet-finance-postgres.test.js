@@ -7,6 +7,7 @@ const crypto = require("node:crypto");
 const {
   creditReferralRewards,
   ensureWalletTransactionReferenceSchema,
+  ensureWalletTransactionTypeSchema,
   createWithdrawalRequest,
   reviewWithdrawal
 } = require("../wallet-finance");
@@ -58,6 +59,50 @@ test("wallet reference migration replaces broad uniqueness with referral-only id
         "INSERT INTO wallet_transactions(transaction_type,reference_id) VALUES ('REFERRAL_BONUS','referral-ref')"
       ),
       error => error.code === "23505"
+    );
+  } finally {
+    await pool?.end().catch(() => {});
+    await admin.query('DROP SCHEMA IF EXISTS "' + schema + '" CASCADE').catch(() => {});
+    await admin.end().catch(() => {});
+  }
+});
+
+
+test("wallet transaction type schema is idempotent across repeated startup checks", {
+  skip: !process.env.DATABASE_URL && "DATABASE_URL is required for PostgreSQL migration coverage"
+}, async () => {
+  const schema = "wallet_type_" + crypto.randomBytes(8).toString("hex");
+  const admin = new Client({ connectionString: process.env.DATABASE_URL });
+  let pool;
+  try {
+    await admin.connect();
+    await admin.query('CREATE SCHEMA "' + schema + '"');
+    pool = new Pool({
+      connectionString: process.env.DATABASE_URL,
+      max: 2,
+      options: "-c search_path=" + schema
+    });
+    await pool.query(`
+      CREATE TABLE wallet_transactions (
+        id BIGSERIAL PRIMARY KEY,
+        transaction_type TEXT NOT NULL,
+        CONSTRAINT wallet_transactions_transaction_type_check
+          CHECK(transaction_type IN ('DEPOSIT','PURCHASE','REFUND','ADJUSTMENT','REFERRAL_BONUS','WITHDRAWAL'))
+      )
+    `);
+    await ensureWalletTransactionTypeSchema(pool);
+    const first = await pool.query(
+      "SELECT oid::text AS oid,pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conrelid='wallet_transactions'::regclass AND conname='wallet_transactions_transaction_type_check'"
+    );
+    assert.ok(first.rows[0].definition.includes("WITHDRAWAL_REFUND"));
+    await ensureWalletTransactionTypeSchema(pool);
+    const second = await pool.query(
+      "SELECT oid::text AS oid,pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conrelid='wallet_transactions'::regclass AND conname='wallet_transactions_transaction_type_check'"
+    );
+    assert.equal(second.rows[0].oid, first.rows[0].oid,
+      "the second startup check must not drop/recreate the wallet ledger constraint");
+    await pool.query(
+      "INSERT INTO wallet_transactions(transaction_type) VALUES ('WITHDRAWAL_DEBIT'),('WITHDRAWAL_PAYOUT'),('WITHDRAWAL_FEE'),('WITHDRAWAL_REFUND')"
     );
   } finally {
     await pool?.end().catch(() => {});

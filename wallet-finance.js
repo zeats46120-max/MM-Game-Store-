@@ -115,6 +115,39 @@ async function ensureWalletTransactionReferenceSchema(pool) {
   }
 }
 
+
+async function ensureWalletTransactionTypeSchema(pool) {
+  if (!pool || typeof pool.query !== "function") {
+    throw new TypeError("A PostgreSQL pool is required");
+  }
+  await pool.query(`
+    DO $migration$
+    DECLARE
+      current_definition TEXT;
+    BEGIN
+      SELECT pg_get_constraintdef(oid)
+      INTO current_definition
+      FROM pg_constraint
+      WHERE conrelid='wallet_transactions'::regclass
+        AND conname='wallet_transactions_transaction_type_check';
+
+      IF current_definition IS NULL
+         OR position('REFERRAL_BONUS' IN current_definition)=0
+         OR position('WITHDRAWAL_DEBIT' IN current_definition)=0
+         OR position('WITHDRAWAL_PAYOUT' IN current_definition)=0
+         OR position('WITHDRAWAL_FEE' IN current_definition)=0
+         OR position('WITHDRAWAL_REFUND' IN current_definition)=0 THEN
+        ALTER TABLE wallet_transactions
+          DROP CONSTRAINT IF EXISTS wallet_transactions_transaction_type_check;
+        ALTER TABLE wallet_transactions
+          ADD CONSTRAINT wallet_transactions_transaction_type_check
+          CHECK(transaction_type IN ('DEPOSIT','PURCHASE','REFUND','ADJUSTMENT','REFERRAL_BONUS','WITHDRAWAL','WITHDRAWAL_DEBIT','WITHDRAWAL_PAYOUT','WITHDRAWAL_FEE','WITHDRAWAL_REFUND'));
+      END IF;
+    END
+    $migration$;
+  `);
+}
+
 async function creditReferralRewards(client,{depositId,customerId,depositAmount}) {
   const chain=await client.query(
     `WITH RECURSIVE referral_chain(customer_id,level,path) AS (
@@ -148,4 +181,4 @@ async function creditReferralRewards(client,{depositId,customerId,depositAmount}
   }
 }
 
-module.exports={REFERRAL_RATES_BPS,calculateWithdrawal,createWithdrawalRequest,reviewWithdrawal,creditReferralRewards,ensureWalletTransactionReferenceSchema};
+module.exports={REFERRAL_RATES_BPS,calculateWithdrawal,createWithdrawalRequest,reviewWithdrawal,creditReferralRewards,ensureWalletTransactionReferenceSchema,ensureWalletTransactionTypeSchema};

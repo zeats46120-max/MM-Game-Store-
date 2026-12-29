@@ -2,7 +2,7 @@
 
 This document is UTF-8 Markdown. Keep credentials in the secrets manager, not in this file or the example environment file.
 
-The app defaults to private local disk storage (`PROOF_STORAGE_DRIVER=local`). R2/S3 is never selected implicitly.
+Development and disposable CI may use private local disk storage (`PROOF_STORAGE_DRIVER=local`). In `NODE_ENV=production`, the app requires an explicit durable backend: `PROOF_STORAGE_DRIVER=s3` or `PROOF_STORAGE_DRIVER=r2`; an unset or local driver fails closed. R2/S3 is never selected implicitly.
 
 ## Cloudflare R2
 
@@ -21,7 +21,7 @@ The existing `PROOF_STORAGE_DRIVER=s3` configuration remains available with `PRO
 
 ## Rollout safety
 
-Keep `PROOF_STORAGE_DRIVER=local` unless object storage has been deliberately configured and tested. Switching write drivers does not migrate existing proof objects; legacy local references still need their original local files, and object references require the configured bucket. Do not switch production storage drivers without a separately approved migration and backup plan.
+Use local storage only for development and disposable CI. Production-like deployments must explicitly configure and verify a durable private S3/R2 backend before accepting proof uploads. Switching write drivers does not migrate existing proof objects; legacy local references still need their original local files, and object references require the configured bucket. Do not switch production storage drivers without a separately approved migration and backup plan.
 
 
 ## Proof retention cleanup

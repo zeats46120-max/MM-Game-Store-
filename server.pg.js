@@ -11,7 +11,7 @@ const path=require("path");
 const fs=require("fs");
 const crypto=require("crypto");
 const {Pool}=require("pg");
-const { calculateWithdrawal, createWithdrawalRequest, reviewWithdrawal, creditReferralRewards, ensureWalletTransactionReferenceSchema }=require("./wallet-finance");
+const { calculateWithdrawal, createWithdrawalRequest, reviewWithdrawal, creditReferralRewards, ensureWalletTransactionReferenceSchema, ensureWalletTransactionTypeSchema }=require("./wallet-finance");
 const { createProofStorageRuntime }=require("./proof-storage-runtime");
 const { ensureProofDeletionOutboxSchema, ensureProofRetentionSchema, enqueueExpiredProofDeletions, processProofDeletionBatch }=require("./proof-deletion-outbox");
 const { registerPrivateProofRoutes }=require("./proof-routes");
@@ -3456,16 +3456,8 @@ async function start(){
     )
   `);
 
-  // Allow referral bonus transactions while preserving existing wallet records.
-  await pool.query(`
-    ALTER TABLE wallet_transactions
-    DROP CONSTRAINT IF EXISTS wallet_transactions_transaction_type_check
-  `);
-  await pool.query(`
-    ALTER TABLE wallet_transactions
-    ADD CONSTRAINT wallet_transactions_transaction_type_check
-    CHECK(transaction_type IN ('DEPOSIT','PURCHASE','REFUND','ADJUSTMENT','REFERRAL_BONUS','WITHDRAWAL','WITHDRAWAL_DEBIT','WITHDRAWAL_PAYOUT','WITHDRAWAL_FEE','WITHDRAWAL_REFUND'))
-  `);
+  // Install the expanded wallet ledger type constraint only when its definition changes.
+  await ensureWalletTransactionTypeSchema(pool);
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS wallet_withdrawals (
@@ -3602,7 +3594,7 @@ async function start(){
     };
     const proofDeletionWorkerTimer=setInterval(runProofDeletionWorker,60000);
     proofDeletionWorkerTimer.unref();
-    const proofRetentionTimer=setInterval(runProofRetentionSweep,24*60*60*1000);
+    const proofRetentionTimer=setInterval(runProofRetentionSweep,60*60*1000);
     proofRetentionTimer.unref();
     await runProofRetentionSweep();
     console.info("[PROOF_RETENTION] cleanup enabled");

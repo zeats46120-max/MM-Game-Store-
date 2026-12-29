@@ -4,7 +4,14 @@ const { createLocalProofStorage, createS3ProofStorage, createProofStorageRouter 
 
 function createProofStorageRuntime({ uploadDir, env = process.env }) {
   const local = createLocalProofStorage({ uploadDir });
-  const driver = String(env.PROOF_STORAGE_DRIVER || "local").trim().toLowerCase();
+  const configuredDriver = String(env.PROOF_STORAGE_DRIVER || "").trim().toLowerCase();
+  const isProduction = String(env.NODE_ENV || "").trim().toLowerCase() === "production";
+  if (isProduction && (!configuredDriver || configuredDriver === "local")) {
+    const error = new Error("Production proof storage must explicitly use a durable S3 or R2 backend");
+    error.code = "PROOF_STORAGE_CONFIG_INVALID";
+    throw error;
+  }
+  const driver = configuredDriver || "local";
 
   if (driver === "local") {
     return { driver, storage: local, close() {} };

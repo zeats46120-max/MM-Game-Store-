@@ -75,6 +75,14 @@ test("PostgreSQL retention queues only finalized proofs after 15 days and revali
     pendingId = pending.rows[0].id;
 
     await ensureProofRetentionSchema(pool);
+    const retentionTriggersBefore = await pool.query(
+      `SELECT c.relname AS table_name,t.tgname,t.oid::text AS oid
+       FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid
+       WHERE c.relname IN ('orders','wallet_deposits')
+         AND t.tgname IN ('orders_proof_retention_timestamp','wallet_deposits_proof_retention_timestamp')
+         AND NOT t.tgisinternal
+       ORDER BY c.relname,t.tgname`
+    );
     const constraintBefore = await pool.query(
       "SELECT oid::text AS oid FROM pg_constraint WHERE conrelid='proof_deletion_outbox'::regclass AND conname='proof_deletion_outbox_status_check'"
     );
@@ -85,6 +93,16 @@ test("PostgreSQL retention queues only finalized proofs after 15 days and revali
     );
     assert.equal(constraintAfter.rows[0]?.oid, constraintBefore.rows[0]?.oid,
       "repeated startup migrations must not drop and recreate an already-correct outbox status constraint");
+    const retentionTriggersAfter = await pool.query(
+      `SELECT c.relname AS table_name,t.tgname,t.oid::text AS oid
+       FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid
+       WHERE c.relname IN ('orders','wallet_deposits')
+         AND t.tgname IN ('orders_proof_retention_timestamp','wallet_deposits_proof_retention_timestamp')
+         AND NOT t.tgisinternal
+       ORDER BY c.relname,t.tgname`
+    );
+    assert.deepEqual(retentionTriggersAfter.rows, retentionTriggersBefore.rows,
+      "repeated startup must not replace existing proof-retention triggers");
     // Re-running startup migration must not rewrite non-finalized rows whose
     // retention timestamp is already NULL.
     const pendingBefore = await pool.query(

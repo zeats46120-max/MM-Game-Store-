@@ -17,6 +17,18 @@ test("proof storage runtime defaults to local without loading the S3 SDK", () =>
   assert.doesNotThrow(() => runtime.close());
 });
 
+test("production proof storage requires an explicit durable backend", () => {
+  for (const env of [
+    { NODE_ENV: "production" },
+    { NODE_ENV: "production", PROOF_STORAGE_DRIVER: "local" }
+  ]) {
+    assert.throws(
+      () => createProofStorageRuntime({ uploadDir: os.tmpdir(), env }),
+      error => error.code === "PROOF_STORAGE_CONFIG_INVALID"
+    );
+  }
+});
+
 test("proof storage runtime rejects unknown drivers", () => {
   assert.throws(
     () => createProofStorageRuntime({

@@ -39,7 +39,23 @@ async function ensureProofRetentionSchema(pool) {
   try {
     await client.query("BEGIN");
     await client.query("SELECT pg_advisory_xact_lock(74125, 3)");
-    await client.query(sql);
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS mmgs_schema_migrations (
+        version TEXT PRIMARY KEY,
+        applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+    const applied = await client.query(
+      "SELECT 1 FROM mmgs_schema_migrations WHERE version=$1",
+      ["0003_proof_retention"]
+    );
+    if (!applied.rowCount) {
+      await client.query(sql);
+      await client.query(
+        "INSERT INTO mmgs_schema_migrations(version) VALUES($1) ON CONFLICT(version) DO NOTHING",
+        ["0003_proof_retention"]
+      );
+    }
     await client.query("COMMIT");
   } catch (error) {
     await client.query("ROLLBACK").catch(() => {});
