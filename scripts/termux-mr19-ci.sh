@@ -96,12 +96,16 @@ createdb --host=127.0.0.1 --port="$PGPORT" --username="$DB_USER" customer_order_
 createdb --host=127.0.0.1 --port="$PGPORT" --username="$DB_USER" customer_order_outbox_test
 createdb --host=127.0.0.1 --port="$PGPORT" --username="$DB_USER" customer_order_migration_test
 createdb --host=127.0.0.1 --port="$PGPORT" --username="$DB_USER" customer_order_migration_legacy_test
+createdb --host=127.0.0.1 --port="$PGPORT" --username="$DB_USER" customer_order_legacy_preflight_test
 
 echo "=== RUN VERSIONED MIGRATION RUNNER AGAINST FRESH DISPOSABLE POSTGRESQL ==="
 timeout -k 5s 120s env MIGRATION_TEST_DATABASE_URL="postgresql://${DB_USER}@127.0.0.1:${PGPORT}/customer_order_migration_test" npm run test:migrations:postgres
 
 echo "=== RUN VERSIONED MIGRATION RUNNER AGAINST SYNTHETIC LEGACY SCHEMA ==="
 timeout -k 5s 120s env MIGRATION_LEGACY_TEST_DATABASE_URL="postgresql://${DB_USER}@127.0.0.1:${PGPORT}/customer_order_migration_legacy_test" npm run test:migrations:legacy-postgres
+
+echo "=== RUN FAIL-CLOSED LEGACY SCHEMA PREFLIGHT POSTGRES TESTS ==="
+timeout -k 5s 120s env LEGACY_PREFLIGHT_TEST_DATABASE_URL="postgresql://${DB_USER}@127.0.0.1:${PGPORT}/customer_order_legacy_preflight_test" node scripts/ci-legacy-schema-preflight-postgres.js
 
 echo "=== RUN LEGACY-COMPATIBLE PROOF DELETION OUTBOX POSTGRES TESTS ==="
 timeout -k 5s 180s env DATABASE_URL="postgresql://${DB_USER}@127.0.0.1:${PGPORT}/customer_order_outbox_test" node --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-02-proof-outbox.xml" tests/proof-deletion-outbox.test.js
@@ -204,14 +208,14 @@ run_required_check() {
   fi
 }
 
+run_required_check "REAL RENDER STAGING CSP BROWSER QA" \
+  timeout -k 5s 360s env STAGING_BASE_URL="https://mm-game-store-staging.onrender.com" PLAYWRIGHT_BROWSERS_PATH="$PLAYWRIGHT_BROWSERS_PATH" PLAYWRIGHT_HOST_PLATFORM_OVERRIDE="$PLAYWRIGHT_HOST_PLATFORM_OVERRIDE" node scripts/ci-staging-csp-smoke.js
+
 run_required_check "AUTOMATED CUSTOMER + ADMIN BROWSER QA (180s HARD LIMIT)" \
   timeout -k 5s 180s env DATABASE_URL="$TEST_DATABASE_URL" PLAYWRIGHT_BROWSERS_PATH="$PLAYWRIGHT_BROWSERS_PATH" PLAYWRIGHT_HOST_PLATFORM_OVERRIDE="$PLAYWRIGHT_HOST_PLATFORM_OVERRIDE" node scripts/ci-browser-smoke.js
 
 run_required_check "SYNTHETIC SUPPLIER CRUD + PRICING HTTP E2E" \
   timeout -k 5s 180s env DATABASE_URL="$TEST_DATABASE_URL" node scripts/ci-supplier-http-e2e.js
-
-run_required_check "REAL RENDER STAGING CSP BROWSER QA" \
-  timeout -k 5s 360s env STAGING_BASE_URL="https://mm-game-store-staging.onrender.com" PLAYWRIGHT_BROWSERS_PATH="$PLAYWRIGHT_BROWSERS_PATH" PLAYWRIGHT_HOST_PLATFORM_OVERRIDE="$PLAYWRIGHT_HOST_PLATFORM_OVERRIDE" node scripts/ci-staging-csp-smoke.js
 
 run_required_check "SERVER-LEVEL PRIVATE STORAGE CONFIGURATION TESTS" \
   timeout -k 5s 120s env DATABASE_URL="$TEST_DATABASE_URL" node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-06-storage-server.xml" tests/proof-storage-server-config.test.js

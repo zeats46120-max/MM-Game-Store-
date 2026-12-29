@@ -9,7 +9,8 @@
     "migrate:dry-run": "node scripts/migrate.js --dry-run",
     "test:migrations": "node --test tests/migration-runner.test.js",
     "test:migrations:postgres": "node scripts/ci-migration-runner-postgres.js",
-    "test:migrations:legacy-postgres": "node scripts/ci-migration-runner-legacy-postgres.js"
+    "test:migrations:legacy-postgres": "node scripts/ci-migration-runner-legacy-postgres.js",
+    "test:legacy-preflight:postgres": "node scripts/ci-legacy-schema-preflight-postgres.js"
   },
   "engines": {
     "node": ">=20"
