@@ -146,6 +146,12 @@ async function newSession(){
   const stillNoRejectedCredit=await dbQuery("SELECT id FROM wallet_transactions WHERE customer_id=$1 AND deposit_id=$2",[customerId,rejectedUpload.data.depositId]);
   assert.equal(stillNoRejectedCredit.rowCount,0,"A later duplicate review must not create a deposit credit");
 
+  // The privacy regression test intentionally leaves a minimal legacy-shaped
+  // games/packages schema in this disposable DB. Add only fields needed by the
+  // Wallet-order endpoint before inserting synthetic catalog fixtures.
+  await dbQuery("ALTER TABLE games ADD COLUMN IF NOT EXISTS name TEXT, ADD COLUMN IF NOT EXISTS active INTEGER NOT NULL DEFAULT 1");
+  await dbQuery("ALTER TABLE packages ADD COLUMN IF NOT EXISTS game_id INTEGER, ADD COLUMN IF NOT EXISTS title TEXT, ADD COLUMN IF NOT EXISTS active INTEGER NOT NULL DEFAULT 1");
+
   // Synthetic Wallet game-order retry E2E. Both HTTP requests share one key,
   // including the concurrent case where the first response may be delayed/lost.
   const gameFixture=await dbQuery(
