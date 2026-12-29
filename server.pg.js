@@ -18,6 +18,7 @@ const { createProofStorageRuntime }=require("./proof-storage-runtime");
 const { ensureProofDeletionOutboxSchema, ensureProofRetentionSchema, ensureLegacyApprovedProofRetentionSchema, enqueueExpiredProofDeletions, processProofDeletionBatch }=require("./proof-deletion-outbox");
 const { registerPrivateProofRoutes }=require("./proof-routes");
 const { createWalletDepositUploadHandler }=require("./proof-upload-handler");
+const { ensureWalletDepositProofHashSchema }=require("./wallet-deposit-proof-hash");
 const { hashWalletOrderRequest, ensureWalletOrderIdempotencySchema }=require("./wallet-order-idempotency");
 const { isProofRetentionCleanupEnabled }=require("./proof-retention-config");
 
@@ -121,6 +122,7 @@ app.use(express.static(path.join(__dirname,"public")));
 
 const limiter=rateLimit({windowMs:900000,limit:8,standardHeaders:true,legacyHeaders:false,message:{error:"Login ကြိုးစားမှုများလွန်းပါတယ်။ ၁၅ မိနစ်စောင့်ပါ။"}});
 const customerLimiter=rateLimit({windowMs:900000,limit:10});
+const customerDepositLimiter=rateLimit({windowMs:900000,limit:5,standardHeaders:true,legacyHeaders:false,message:{error:"Deposit တင်မှုများလွန်းပါတယ်။ ၁၅ မိနစ်စောင့်ပြီး ပြန်ကြိုးစားပါ။"}});
 
 const upload=multer({
   storage:multer.diskStorage({
@@ -859,6 +861,7 @@ app.get("/api/customer/wallet/transactions",customer,async(q,s)=>{
 app.post(
   "/api/customer/wallet/deposits",
   customer,
+  customerDepositLimiter,
   uploadProof,
   createWalletDepositUploadHandler({ pool, getStorage: () => proofStorage, logger: console })
 );
@@ -3661,6 +3664,7 @@ async function start(){
   // Enforce referral ledger idempotency before accepting wallet operations.
   await ensureWalletTransactionReferenceSchema(pool);
   await ensureWalletOrderIdempotencySchema(pool);
+  await ensureWalletDepositProofHashSchema(pool);
 
   // Prepare durable proof retention state. The deletion worker is opt-in only.
   await ensureProofDeletionOutboxSchema(pool);
