@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "start": "node server.pg.js",
+    "test": "node --test tests/*.test.js",
     "test:wallet-finance": "node --test tests/wallet-finance.test.js tests/wallet-ui-syntax.test.js tests/wallet-finance-postgres.test.js"
   },
   "engines": {
