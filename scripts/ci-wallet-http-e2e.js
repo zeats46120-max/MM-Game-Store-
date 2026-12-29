@@ -20,9 +20,9 @@ function cookieFrom(response){
  assert.ok(item,"Expected connect.sid cookie");
  return item.split(";")[0];
 }
-async function request(path,{method="GET",cookie,csrf,body}={}){
+async function request(path,{method="GET",cookie,csrf,body,idempotencyKey}={}){
  process.stdout.write("HTTP START "+method+" "+path+"\n");
- const headers={};if(cookie)headers.cookie=cookie;if(csrf)headers["x-csrf-token"]=csrf;if(body!==undefined)headers["content-type"]="application/json";
+ const headers={};if(cookie)headers.cookie=cookie;if(csrf)headers["x-csrf-token"]=csrf;if(idempotencyKey)headers["Idempotency-Key"]=idempotencyKey;if(body!==undefined)headers["content-type"]="application/json";
  const response=await fetch(base+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(10000)});
  const raw=await response.text();let data;try{data=raw?JSON.parse(raw):null;}catch{data=raw;}
  process.stdout.write("HTTP DONE "+method+" "+path+" status="+response.status+"\n");
@@ -73,13 +73,21 @@ async function newSession(){
   const adminLogin=await request("/api/admin/login",{method:"POST",cookie:adminSession.cookie,csrf:adminSession.csrf,body:{username:"Amiga",password:adminPassword}});
   assert.equal(adminLogin.response.status,200,"CI admin login should succeed");
   const admin={cookie:cookieFrom(adminLogin.response),csrf:adminLogin.data.csrfToken};
-  const rejectedRequest=await request("/api/customer/wallet/withdrawals",{method:"POST",cookie:customer.cookie,csrf:customer.csrf,body:{amount:"5000",payment_method:"WavePay",phone_number:"09123456789",account_name:"CI Synthetic Reject"}});
+  const rejectedKey=crypto.randomUUID();
+  const rejectedBody={amount:"5000",payment_method:"WavePay",phone_number:"09123456789",account_name:"CI Synthetic Reject"};
+  const rejectedRequest=await request("/api/customer/wallet/withdrawals",{method:"POST",cookie:customer.cookie,csrf:customer.csrf,idempotencyKey:rejectedKey,body:rejectedBody});
   assert.equal(rejectedRequest.response.status,201,"Authenticated withdrawal request should succeed");
   assert.equal(rejectedRequest.data.feeAmount,"250");assert.equal(rejectedRequest.data.heldAmount,"5250");assert.equal(rejectedRequest.data.balance,"14750");
+  const replayedRequest=await request("/api/customer/wallet/withdrawals",{method:"POST",cookie:customer.cookie,csrf:customer.csrf,idempotencyKey:rejectedKey,body:rejectedBody});
+  assert.equal(replayedRequest.response.status,200,"Retry with the same key must replay the original withdrawal");
+  assert.equal(replayedRequest.data.withdrawalId,rejectedRequest.data.withdrawalId);
+  assert.equal(replayedRequest.data.balance,"14750");
+  const keyMismatch=await request("/api/customer/wallet/withdrawals",{method:"POST",cookie:customer.cookie,csrf:customer.csrf,idempotencyKey:rejectedKey,body:{...rejectedBody,amount:"6000"}});
+  assert.equal(keyMismatch.response.status,409,"Reusing a key with a different payout must be rejected");
   const rejected=await request("/api/admin/wallet/withdrawals/"+rejectedRequest.data.withdrawalId,{method:"PATCH",cookie:admin.cookie,csrf:admin.csrf,body:{status:"Rejected",rejection_reason:"CI synthetic rejection"}});
   assert.equal(rejected.response.status,200,"Admin should reject pending withdrawal");assert.equal(rejected.data.status,"Rejected");
   const refunded=await dbQuery("SELECT balance FROM wallets WHERE customer_id=$1",[customerId]);assert.equal(String(refunded.rows[0].balance),"20000");
-  const completedRequest=await request("/api/customer/wallet/withdrawals",{method:"POST",cookie:customer.cookie,csrf:customer.csrf,body:{amount:"10000",payment_method:"KBZPay",phone_number:"09123456789",account_name:"CI Synthetic Complete"}});
+  const completedRequest=await request("/api/customer/wallet/withdrawals",{method:"POST",cookie:customer.cookie,csrf:customer.csrf,idempotencyKey:crypto.randomUUID(),body:{amount:"10000",payment_method:"KBZPay",phone_number:"09123456789",account_name:"CI Synthetic Complete"}});
   assert.equal(completedRequest.response.status,201);assert.equal(completedRequest.data.feeAmount,"500");assert.equal(completedRequest.data.heldAmount,"10500");assert.equal(completedRequest.data.balance,"9500");
   const completed=await request("/api/admin/wallet/withdrawals/"+completedRequest.data.withdrawalId,{method:"PATCH",cookie:admin.cookie,csrf:admin.csrf,body:{status:"Completed"}});
   assert.equal(completed.response.status,200);assert.equal(completed.data.status,"Completed");
