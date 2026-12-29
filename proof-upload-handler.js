@@ -65,30 +65,40 @@ function createWalletDepositUploadHandler({ pool, getStorage, logger = console }
     } catch (error) {
       await discardUpload(req.file);
       if (storedReference && !recordCreated) {
-        // A rejected/lost database response does not prove that INSERT failed:
-        // PostgreSQL may have committed the row before the connection dropped.
-        // Confirm the reference is unused before deleting the stored object.
-        // If the confirmation query itself fails, prefer a possible orphan over
-        // deleting a proof that may already belong to a persisted deposit.
+        // A connection-level failure can happen after PostgreSQL commits the
+        // INSERT but before the client receives its response. A later SELECT
+        // returning no row is not enough to rule out an in-flight commit.
+        // Only a definitive server-side SQL rejection proves this statement
+        // did not commit; unknown/connection errors must never delete the proof.
+        const originalCode = String(error?.code || "").toUpperCase();
+        const definitiveSqlRejection = /^(22|23|42)[0-9A-Z]{3}$/.test(originalCode);
         let safeToCompensate = false;
-        try {
-          const persisted = await pool.query(
-            "SELECT 1 FROM wallet_deposits WHERE proof_file=$1 LIMIT 1",
-            [storedReference]
-          );
-          if (!Number.isInteger(persisted?.rowCount)) {
-            throw Object.assign(new Error("Proof persistence state could not be verified"), {
-              code: "PERSISTENCE_CHECK_INVALID"
+        if (definitiveSqlRejection) {
+          try {
+            const persisted = await pool.query(
+              "SELECT 1 FROM wallet_deposits WHERE proof_file=$1 LIMIT 1",
+              [storedReference]
+            );
+            if (!Number.isInteger(persisted?.rowCount)) {
+              throw Object.assign(new Error("Proof persistence state could not be verified"), {
+                code: "PERSISTENCE_CHECK_INVALID"
+              });
+            }
+            safeToCompensate = persisted.rowCount === 0;
+          } catch (verificationError) {
+            const code = String(verificationError?.code || "PERSISTENCE_CHECK_FAILED")
+              .replace(/[^A-Za-z0-9_.-]/g, "_").slice(0, 64);
+            logger.error?.("PROOF_CLEANUP_DEFERRED", {
+              source: "wallet_deposits",
+              reason: "persistence_state_unknown",
+              errorCode: code
             });
           }
-          safeToCompensate = persisted.rowCount === 0;
-        } catch (verificationError) {
-          const code = String(verificationError?.code || "PERSISTENCE_CHECK_FAILED")
-            .replace(/[^A-Za-z0-9_.-]/g, "_").slice(0, 64);
+        } else {
           logger.error?.("PROOF_CLEANUP_DEFERRED", {
             source: "wallet_deposits",
-            reason: "persistence_state_unknown",
-            errorCode: code
+            reason: "ambiguous_database_outcome",
+            errorCode: originalCode.replace(/[^A-Za-z0-9_.-]/g, "_").slice(0, 64) || "UNKNOWN"
           });
         }
 
