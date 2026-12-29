@@ -22,6 +22,7 @@ workflow:
 
 customer-order-privacy-termux:
   stage: test
+  resource_group: mmgs-termux-heavy-ci
   hooks:
     pre_get_sources_script:
       - echo "Applying bounded Termux Git transport settings before source fetch"
