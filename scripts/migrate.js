@@ -78,10 +78,18 @@ async function runMigrations({ client, migrations, logger = console }) {
     const result = await client.query(
       "SELECT version, name, checksum FROM public.schema_migrations ORDER BY version"
     );
-    const existing = new Map((result.rows || []).map(row => [String(row.version), row]));
+    const existing = new Map();
+    for (const row of result.rows || []) {
+      const versionKey = BigInt(String(row.version)).toString();
+      if (existing.has(versionKey)) {
+        throw new Error(`Migration ledger contains duplicate numeric version ${versionKey}`);
+      }
+      existing.set(versionKey, row);
+    }
 
     for (const migration of migrations) {
-      const previous = existing.get(migration.version);
+      const versionKey = BigInt(migration.version).toString();
+      const previous = existing.get(versionKey);
       if (previous) {
         if (previous.name !== migration.name || previous.checksum !== migration.checksum) {
           throw new Error(
@@ -103,7 +111,7 @@ async function runMigrations({ client, migrations, logger = console }) {
         );
         await client.query("COMMIT");
         applied.push(migration.version);
-        existing.set(migration.version, {
+        existing.set(versionKey, {
           version: migration.version,
           name: migration.name,
           checksum: migration.checksum
