@@ -88,7 +88,7 @@ test("registered private proof GET routes enforce admin/customer ownership and p
   assert.ok(calls.some(call => call.sql.includes("customer_id=$2") && call.values[1] === 42));
 });
 
-async function createUploadHarness({ pool, storage }) {
+async function createUploadHarness({ pool, storage, logger = { error() {} } }) {
   const uploadDir = await fs.mkdtemp(path.join(os.tmpdir(), "mmgs-proof-route-"));
   const app = express();
   app.use((req, res, next) => { req.session = { customerId: 77 }; next(); });
@@ -103,7 +103,7 @@ async function createUploadHarness({ pool, storage }) {
     }
   });
   app.post("/api/customer/wallet/deposits", upload.single("proof"),
-    createWalletDepositUploadHandler({ pool, getStorage: () => storage, logger: { error() {} } }));
+    createWalletDepositUploadHandler({ pool, getStorage: () => storage, logger }));
   return { app, uploadDir };
 }
 
@@ -167,12 +167,15 @@ test("multipart upload rejects fake image bytes and cleans its temporary file", 
   }
 });
 
-test("database insert failure immediately compensates the stored proof", async () => {
+test("database insert failure compensates only after confirming no deposit references the proof", async () => {
   const reference = "s3:v1:proofs/v1/" + "c".repeat(48) + ".png";
   const calls = [];
   const pool = {
     async query(sql) {
-      if (sql.startsWith("INSERT INTO wallet_deposits")) throw Object.assign(new Error("db unavailable"), { code: "08006" });
+      if (sql.startsWith("INSERT INTO wallet_deposits")) {
+        throw Object.assign(new Error("db unavailable"), { code: "08006" });
+      }
+      if (sql.startsWith("SELECT 1 FROM wallet_deposits")) return { rowCount: 0, rows: [] };
       return { rows: [], rowCount: 1 };
     }
   };
@@ -195,12 +198,87 @@ test("database insert failure immediately compensates the stored proof", async (
   }
 });
 
+test("ambiguous database insert outcome preserves a proof already referenced by a committed deposit", async () => {
+  const reference = "s3:v1:proofs/v1/" + "e".repeat(48) + ".jpg";
+  const calls = [];
+  let committed = false;
+  const pool = {
+    async query(sql) {
+      if (sql.startsWith("INSERT INTO wallet_deposits")) {
+        committed = true;
+        throw Object.assign(new Error("connection lost after commit"), { code: "08006" });
+      }
+      if (sql.startsWith("SELECT 1 FROM wallet_deposits")) {
+        return { rowCount: committed ? 1 : 0, rows: committed ? [{ "?column?": 1 }] : [] };
+      }
+      return { rows: [], rowCount: 1 };
+    }
+  };
+  const storage = {
+    async put() { return { reference }; },
+    async deleteReference(ref) { calls.push(ref); }
+  };
+  const { app, uploadDir } = await createUploadHarness({ pool, storage });
+  try {
+    await withServer(app, async base => {
+      const response = await fetch(base + "/api/customer/wallet/deposits", {
+        method: "POST", body: makeForm()
+      });
+      assert.equal(response.status, 500);
+    });
+    assert.deepEqual(calls, [], "a possibly committed deposit must retain its proof object");
+    assert.deepEqual(await fs.readdir(uploadDir), []);
+  } finally {
+    await fs.rm(uploadDir, { recursive: true, force: true });
+  }
+});
+
+test("unknown database persistence state defers deletion instead of risking a live proof", async () => {
+  const reference = "s3:v1:proofs/v1/" + "f".repeat(48) + ".webp";
+  const calls = [];
+  const logs = [];
+  const pool = {
+    async query(sql) {
+      if (sql.startsWith("INSERT INTO wallet_deposits")) {
+        throw Object.assign(new Error("db unavailable"), { code: "08006" });
+      }
+      if (sql.startsWith("SELECT 1 FROM wallet_deposits")) {
+        throw Object.assign(new Error("verification query unavailable"), { code: "08006" });
+      }
+      return { rows: [], rowCount: 1 };
+    }
+  };
+  const storage = {
+    async put() { return { reference }; },
+    async deleteReference(ref) { calls.push(ref); }
+  };
+  const { app, uploadDir } = await createUploadHarness({
+    pool, storage, logger: { error(...args) { logs.push(args); } }
+  });
+  try {
+    await withServer(app, async base => {
+      const response = await fetch(base + "/api/customer/wallet/deposits", {
+        method: "POST", body: makeForm()
+      });
+      assert.equal(response.status, 500);
+    });
+    assert.deepEqual(calls, [], "unknown persistence state must never trigger destructive compensation");
+    assert.ok(logs.some(entry => entry[0] === "PROOF_CLEANUP_DEFERRED"));
+    assert.deepEqual(await fs.readdir(uploadDir), []);
+  } finally {
+    await fs.rm(uploadDir, { recursive: true, force: true });
+  }
+});
+
 test("failed immediate compensation is persisted to the deletion outbox", async () => {
   const reference = "s3:v1:proofs/v1/" + "d".repeat(48) + ".jpg";
   const outbox = [];
   const pool = {
     async query(sql, values) {
-      if (sql.startsWith("INSERT INTO wallet_deposits")) throw Object.assign(new Error("db unavailable"), { code: "08006" });
+      if (sql.startsWith("INSERT INTO wallet_deposits")) {
+        throw Object.assign(new Error("db unavailable"), { code: "08006" });
+      }
+      if (sql.startsWith("SELECT 1 FROM wallet_deposits")) return { rowCount: 0, rows: [] };
       if (sql.startsWith("INSERT INTO proof_deletion_outbox")) outbox.push(values);
       return { rows: [], rowCount: 1 };
     }
