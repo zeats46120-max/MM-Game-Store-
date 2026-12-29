@@ -137,6 +137,49 @@ async function launchBrowserPage() {
     assert.equal(response.status(), 200);
     assert.match(await page.title(), /MM GAME STORE/i);
     await page.locator("#accountSection").waitFor({ state: "attached" });
+    // Verify the actual home hero and full customer page at common phone,
+    // tablet and desktop widths before changing the route via the hero CTA.
+    const customerViewportWidths = [320, 360, 375, 390, 414, 520, 640, 768, 1024, 1280, 1440];
+    for (const width of customerViewportWidths) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      const layout = await page.evaluate(() => ({
+        viewport: innerWidth,
+        documentWidth: document.documentElement.scrollWidth,
+        bodyWidth: document.body.scrollWidth,
+        heroVisible: !!document.querySelector(".hero-inner") &&
+          getComputedStyle(document.querySelector(".hero-inner")).display !== "none",
+        heroCopyWidth: Math.round(document.querySelector(".hero-copy")?.getBoundingClientRect().width || 0),
+        heroArtWidth: Math.round(document.querySelector(".hero-art")?.getBoundingClientRect().width || 0),
+        overflowElements: Array.from(document.querySelectorAll("body *"))
+          .map(element => {
+            const rect = element.getBoundingClientRect();
+            const style = getComputedStyle(element);
+            return {
+              tag: element.tagName,
+              id: element.id,
+              className: typeof element.className === "string" ? element.className : "",
+              left: Math.round(rect.left * 100) / 100,
+              right: Math.round(rect.right * 100) / 100,
+              width: Math.round(rect.width * 100) / 100,
+              scrollWidth: element.scrollWidth,
+              clientWidth: element.clientWidth,
+              overflowX: style.overflowX,
+              position: style.position
+            };
+          })
+          .filter(item => item.right > innerWidth + 1 ||
+            (item.scrollWidth > item.clientWidth + 1 && item.overflowX !== "auto" && item.overflowX !== "scroll"))
+          .slice(0, 30)
+      }));
+      assert.ok(layout.heroVisible, "Customer hero must remain visible at " + width + "px");
+      assert.ok(layout.heroCopyWidth > 0 && layout.heroArtWidth > 0,
+        "Customer hero copy and artwork must both remain visible at " + width + "px: " + JSON.stringify(layout));
+      assert.ok(layout.documentWidth <= layout.viewport + 1,
+        "Customer storefront must not overflow " + width + "px viewport: " + JSON.stringify(layout));
+      check("customer storefront responsive layout at " + width + "px", layout);
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
     // Exercise the visible storefront CTA; verify its navigation state before catalog assertions.
     await page.locator("#heroExploreGames").click();
     await page.waitForURL(/#games$/);
@@ -431,6 +474,23 @@ async function launchBrowserPage() {
     await page.locator("#panel").waitFor({ state: "visible" });
     await page.locator("#dashboardPage").waitFor({ state: "visible" });
     check("admin authentication and dashboard render");
+    // Exercise the authenticated admin shell at mobile, tablet and desktop widths.
+    for (const width of [320, 360, 390, 520, 768, 1024, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      const layout = await page.evaluate(() => ({
+        viewport: innerWidth,
+        documentWidth: document.documentElement.scrollWidth,
+        bodyWidth: document.body.scrollWidth,
+        panelVisible: !!document.querySelector("#panel") &&
+          getComputedStyle(document.querySelector("#panel")).display !== "none"
+      }));
+      assert.ok(layout.panelVisible, "Admin panel must remain visible at " + width + "px");
+      assert.ok(layout.documentWidth <= layout.viewport + 1,
+        "Admin dashboard must not overflow " + width + "px viewport: " + JSON.stringify(layout));
+      check("admin dashboard responsive layout at " + width + "px", layout);
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
     await capture("admin-dashboard");
 
     const pages = [
@@ -457,8 +517,15 @@ async function launchBrowserPage() {
       body: JSON.stringify([{
         id: 920001, customer_id: 910001, username: "audit_customer",
         email: "audit@example.invalid", amount: 10000, fee_amount: 500,
-        held_amount: 10500, phone_number: "09-000000000", account_name: "Audit Customer",
+        held_amount: 10500, payment_method: "KBZPay",
+        phone_number: "09-000000000", account_name: "Audit Customer",
         status: "Pending", created_at: "2026-01-01T00:00:00.000Z"
+      }, {
+        id: 920002, customer_id: 910002, username: "legacy_audit_customer",
+        email: "legacy-audit@example.invalid", amount: 5000, fee_amount: 250,
+        held_amount: 5250, payment_method: null,
+        phone_number: "09-000000001", account_name: "Legacy Audit Customer",
+        status: "Pending", created_at: "2025-01-01T00:00:00.000Z"
       }])
     }));
     // Synthetic supplier fixtures are intercepted in the browser; no supplier records or prices are written.
@@ -514,6 +581,44 @@ async function launchBrowserPage() {
       await page.locator(".nav-item").nth(navIndex).click();
       await page.locator(selector).waitFor({ state: "visible" });
       check("admin navigation: " + name);
+      // Verify every admin section remains within the viewport at common phone, tablet and desktop widths.
+      for (const width of [320, 360, 390, 768, 1280, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        const layout = await page.evaluate(selector => ({
+          viewport: innerWidth,
+          documentWidth: document.documentElement.scrollWidth,
+          bodyWidth: document.body.scrollWidth,
+          sectionVisible: !!document.querySelector(selector) &&
+            getComputedStyle(document.querySelector(selector)).display !== "none",
+          overflowElements: Array.from(document.querySelectorAll(selector + ", " + selector + " *"))
+            .map(element => {
+              const rect = element.getBoundingClientRect();
+              const style = getComputedStyle(element);
+              return {
+                tag: element.tagName,
+                id: element.id,
+                className: typeof element.className === "string" ? element.className : "",
+                left: Math.round(rect.left * 100) / 100,
+                right: Math.round(rect.right * 100) / 100,
+                width: Math.round(rect.width * 100) / 100,
+                scrollWidth: element.scrollWidth,
+                clientWidth: element.clientWidth,
+                overflowX: style.overflowX,
+                position: style.position
+              };
+            })
+            .filter(item => item.right > innerWidth + 1 ||
+              (item.scrollWidth > item.clientWidth + 1 && item.overflowX !== "auto" && item.overflowX !== "scroll"))
+            .slice(0, 20)
+        }), selector);
+        assert.ok(layout.sectionVisible, "Admin " + name + " section must remain visible at " + width + "px");
+        assert.ok(layout.documentWidth <= layout.viewport + 1,
+          "Admin " + name + " section must not overflow " + width + "px viewport: " + JSON.stringify(layout));
+        check("admin " + name + " responsive layout at " + width + "px", layout);
+      }
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       if (name === "games") {
         // Open the synthetic game and exercise settings validation without saving.
         const gameCard = page.locator('#games .game-admin-card[data-game-id="' + auditGameId + '"]');
@@ -919,7 +1024,7 @@ async function launchBrowserPage() {
       }
       if (name === "wallet") {
         await page.locator("#walletDeposits .item").waitFor({ state: "visible" });
-        await page.locator("#adminWalletWithdrawals .item").waitFor({ state: "visible" });
+        await page.locator("#adminWalletWithdrawals .item").first().waitFor({ state: "visible" });
         assert.match(await page.locator("#walletDeposits").innerText(), /Deposit #910001/);
         assert.match(await page.locator("#walletDeposits").innerText(), /10,000 MMK/);
         assert.equal(await page.locator("#walletDeposits button").count(), 2,
@@ -927,8 +1032,10 @@ async function launchBrowserPage() {
         assert.match(await page.locator("#adminWalletWithdrawals").innerText(), /Withdrawal #920001/);
         assert.match(await page.locator("#adminWalletWithdrawals").innerText(), /Fee 5%: 500 MMK/);
         assert.match(await page.locator("#adminWalletWithdrawals").innerText(), /Held: 10,500 MMK/);
-        assert.equal(await page.locator("#adminWalletWithdrawals button").count(), 2,
-          "Pending synthetic withdrawal must expose Completed and Rejected controls");
+        assert.equal(await page.locator("#adminWalletWithdrawals .item").count(), 2,
+          "Synthetic wallet list must include one known-method and one legacy withdrawal");
+        assert.equal(await page.locator("#adminWalletWithdrawals button").count(), 4,
+          "Known-method and legacy withdrawals must each expose two review controls");
         await page.locator('#walletTabs [data-csp-action*="Completed"]').click();
         assert.match(await page.locator("#walletDeposits").innerText(), /မှတ်တမ်းမရှိသေးပါ/);
         await page.locator('#walletTabs [data-csp-action*="Pending"]').click();
@@ -984,8 +1091,13 @@ async function launchBrowserPage() {
           });
           await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true }) });
         });
+        const legacyCompletedControl = page.locator("#adminWalletWithdrawals .item").nth(1)
+          .getByRole("button", { name: /Completed/ });
+        assert.equal(await legacyCompletedControl.isDisabled(), true,
+          "A legacy withdrawal without a known payout method must not offer completion");
+        assert.match((await legacyCompletedControl.getAttribute("title")) || "", /unknown/i);
         await page.locator("#walletDeposits .item").getByRole("button", { name: /Completed/ }).click();
-        await page.locator("#adminWalletWithdrawals .item").getByRole("button", { name: /Completed/ }).click();
+        await page.locator("#adminWalletWithdrawals .item").first().getByRole("button", { name: /Completed/ }).click();
         assert.deepEqual(adminReviewRequests.map(x => x.endpoint).sort(), ["deposit", "withdrawal"]);
         for (const request of adminReviewRequests) {
           assert.equal(request.method, "PATCH");
@@ -1010,16 +1122,21 @@ async function launchBrowserPage() {
           "Cancelling deposit rejection must not send a PATCH request");
 
         adminReviewDialogMode = "accept";
+        const acceptedDepositRejection = page.waitForResponse(response =>
+          response.url().includes("/api/admin/wallet/deposits/910001") &&
+          response.request().method() === "PATCH"
+        );
         await page.locator("#walletDeposits .item").getByRole("button", { name: /Rejected/ }).click();
+        await acceptedDepositRejection;
         const requestsBeforeCancelledWithdrawal = adminReviewRequests.length;
 
         adminReviewDialogMode = "dismiss";
-        await page.locator("#adminWalletWithdrawals .item").getByRole("button", { name: /Rejected/ }).click();
+        await page.locator("#adminWalletWithdrawals .item").first().getByRole("button", { name: /Rejected/ }).click();
         assert.equal(adminReviewRequests.length, requestsBeforeCancelledWithdrawal,
           "Cancelling withdrawal rejection prompt must not send a PATCH request");
 
         adminReviewDialogMode = "accept";
-        await page.locator("#adminWalletWithdrawals .item").getByRole("button", { name: /Rejected/ }).click();
+        await page.locator("#adminWalletWithdrawals .item").first().getByRole("button", { name: /Rejected/ }).click();
 
         const rejectedRequests = adminReviewRequests.slice(2);
         assert.deepEqual(rejectedRequests.map(x => x.endpoint).sort(), ["deposit", "withdrawal"]);

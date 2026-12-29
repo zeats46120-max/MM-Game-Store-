@@ -39,6 +39,21 @@ async function waitForHealth(child, base, output) {
   throw new Error("Existing-schema startup did not become healthy: " + output());
 }
 
+async function fetchChecked(label, url, options = {}) {
+  process.stdout.write("[existing-schema] " + label + "\n");
+  try {
+    return await fetch(url, {
+      ...options,
+      signal: options.signal || AbortSignal.timeout(10000),
+    });
+  } catch (error) {
+    const wrapped = new Error("Existing-schema HTTP request failed at " + label + ": " +
+      String(error?.name || error?.code || "FETCH_FAILED"));
+    wrapped.code = "EXISTING_SCHEMA_HTTP_FAILED";
+    throw wrapped;
+  }
+}
+
 (async () => {
   const pool = new Pool({ connectionString: databaseUrl, max: 2, connectionTimeoutMillis: 5000, query_timeout: 10000 });
   const adminPassword = "CI-Only-Existing-Schema-Admin-123";
@@ -99,6 +114,43 @@ async function waitForHealth(child, base, output) {
       );
     `);
 
+    // Recreate the prior wallet-withdrawal shape used by older deployments.
+    // The old schema did not store payment_method; the migration must preserve
+    // its rows and expose the missing method as NULL rather than guessing.
+    const legacyCustomer = await pool.query(
+      `INSERT INTO customers
+        (username,email,password_hash,referral_code)
+       VALUES ('legacy_wallet_fixture','legacy-wallet-fixture@example.invalid',
+         'not-used-by-ci','LEGACY_WALLET_FIXTURE')
+       RETURNING id`
+    );
+    const legacyCustomerId = legacyCustomer.rows[0].id;
+    await pool.query(`
+      CREATE TABLE wallet_withdrawals (
+        id BIGSERIAL PRIMARY KEY,
+        customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+        amount BIGINT NOT NULL CHECK(amount > 0),
+        fee_amount BIGINT NOT NULL CHECK(fee_amount >= 0),
+        held_amount BIGINT NOT NULL CHECK(held_amount = amount + fee_amount),
+        phone_number TEXT NOT NULL,
+        account_name TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'Pending'
+          CHECK(status IN ('Pending','Completed','Rejected')),
+        rejection_reason TEXT,
+        reviewed_by TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        reviewed_at TIMESTAMPTZ
+      )
+    `);
+    const legacyWithdrawal = await pool.query(
+      `INSERT INTO wallet_withdrawals
+        (customer_id,amount,fee_amount,held_amount,phone_number,account_name,status)
+       VALUES ($1,5000,250,5250,'09123456789','Legacy CI Account','Pending')
+       RETURNING id`,
+      [legacyCustomerId]
+    );
+    const legacyWithdrawalId = legacyWithdrawal.rows[0].id;
+
     const port = await freePort();
     child = spawn(process.execPath, ["server.pg.js"], {
       cwd: path.resolve(__dirname, ".."),
@@ -125,17 +177,35 @@ async function waitForHealth(child, base, output) {
     const base = "http://127.0.0.1:" + port;
     await waitForHealth(child, base, output);
 
-    const catalog = await fetch(base + "/api/catalog");
+    const migratedWithdrawal = await pool.query(
+      `SELECT id,customer_id,payout_amount,fee_amount,total_debit,
+              account_number,account_name,payment_method,status
+       FROM wallet_withdrawals WHERE id=$1`,
+      [legacyWithdrawalId]
+    );
+    assert.equal(migratedWithdrawal.rowCount, 1,
+      "Legacy withdrawal row must survive the in-place schema migration");
+    assert.equal(migratedWithdrawal.rows[0].customer_id, legacyCustomerId);
+    assert.equal(String(migratedWithdrawal.rows[0].payout_amount), "5000");
+    assert.equal(String(migratedWithdrawal.rows[0].fee_amount), "250");
+    assert.equal(String(migratedWithdrawal.rows[0].total_debit), "5250");
+    assert.equal(migratedWithdrawal.rows[0].account_number, "09123456789");
+    assert.equal(migratedWithdrawal.rows[0].account_name, "Legacy CI Account");
+    assert.equal(migratedWithdrawal.rows[0].payment_method, null,
+      "Legacy payout method must remain explicitly unknown, not be guessed");
+    assert.equal(migratedWithdrawal.rows[0].status, "Pending");
+
+    const catalog = await fetchChecked("catalog", base + "/api/catalog");
     assert.equal(catalog.status, 200);
     assert.deepEqual(await catalog.json(), { games: [], packages: [] });
 
-    const csrfResponse = await fetch(base + "/api/csrf-token");
+    const csrfResponse = await fetchChecked("CSRF token", base + "/api/csrf-token");
     assert.equal(csrfResponse.status, 200);
     const { csrfToken } = await csrfResponse.json();
     const cookie = csrfResponse.headers.get("set-cookie")?.split(";")[0];
     assert.ok(csrfToken && cookie, "CSRF token and session cookie must be issued");
 
-    const registration = await fetch(base + "/api/customer/register", {
+    const registration = await fetchChecked("customer registration", base + "/api/customer/register", {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -155,7 +225,7 @@ async function waitForHealth(child, base, output) {
     assert.ok(registrationBody.csrfToken && customerCookie,
       "Customer registration must issue a fresh session and CSRF token");
 
-    const adminLogin = await fetch(base + "/api/admin/login", {
+    const adminLogin = await fetchChecked("admin login", base + "/api/admin/login", {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -169,7 +239,59 @@ async function waitForHealth(child, base, output) {
     const adminCookie = adminLogin.headers.get("set-cookie")?.split(";")[0];
     assert.ok(adminLoginBody.csrfToken && adminCookie, "Admin session and CSRF token must be issued");
 
-    const gameResponse = await fetch(base + "/api/admin/games", {
+    const withdrawalQueue = await fetchChecked("legacy withdrawal queue", base + "/api/admin/wallet/withdrawals", {
+      headers: { cookie: adminCookie }
+    });
+    assert.equal(withdrawalQueue.status, 200,
+      "Admin withdrawal queue must remain readable after legacy wallet migration");
+    const withdrawalRows = await withdrawalQueue.json();
+    const legacyQueueRow = withdrawalRows.find(row => Number(row.id) === Number(legacyWithdrawalId));
+    assert.ok(legacyQueueRow, "Migrated legacy withdrawal must remain visible in the admin queue");
+    assert.equal(legacyQueueRow.payment_method, null,
+      "Admin queue must not invent a payment method for historical withdrawals");
+
+    const blockedCompletion = await fetchChecked("block completion for legacy withdrawal with unknown payout method",
+      base + "/api/admin/wallet/withdrawals/" + legacyWithdrawalId, {
+        method: "PATCH",
+        headers: {
+          "content-type": "application/json",
+          cookie: adminCookie,
+          "x-csrf-token": adminLoginBody.csrfToken
+        },
+        body: JSON.stringify({ status: "Completed" })
+      });
+    assert.equal(blockedCompletion.status, 409,
+      "A legacy withdrawal without a known payout method must not be marked Completed");
+    const stillPending = await pool.query(
+      "SELECT status FROM wallet_withdrawals WHERE id=$1", [legacyWithdrawalId]
+    );
+    assert.equal(stillPending.rows[0].status, "Pending");
+
+    const rejectedLegacy = await fetchChecked("reject legacy withdrawal and return full held amount",
+      base + "/api/admin/wallet/withdrawals/" + legacyWithdrawalId, {
+        method: "PATCH",
+        headers: {
+          "content-type": "application/json",
+          cookie: adminCookie,
+          "x-csrf-token": adminLoginBody.csrfToken
+        },
+        body: JSON.stringify({ status: "Rejected", rejection_reason: "Synthetic legacy rejection" })
+      });
+    assert.equal(rejectedLegacy.status, 200);
+    const refundedLegacy = await pool.query(
+      "SELECT balance FROM wallets WHERE customer_id=$1", [legacyCustomerId]
+    );
+    assert.equal(String(refundedLegacy.rows[0].balance), "5250",
+      "Legacy rejection must return the full held amount, including the fee, to Wallet");
+    const legacyRefundLedger = await pool.query(
+      "SELECT amount,reference_id FROM wallet_transactions WHERE customer_id=$1 AND reference_id=$2",
+      [legacyCustomerId, "WITHDRAWAL_REFUND:" + legacyWithdrawalId]
+    );
+    assert.equal(legacyRefundLedger.rowCount, 1);
+    assert.equal(String(legacyRefundLedger.rows[0].amount), "5250");
+
+
+    const gameResponse = await fetchChecked("admin game creation", base + "/api/admin/games", {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -182,7 +304,7 @@ async function waitForHealth(child, base, output) {
     const gameBody = await gameResponse.json();
     assert.ok(Number.isInteger(gameBody.id) && gameBody.id > 0);
 
-    const packageResponse = await fetch(base + "/api/admin/packages", {
+    const packageResponse = await fetchChecked("admin package creation", base + "/api/admin/packages", {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -195,7 +317,7 @@ async function waitForHealth(child, base, output) {
     const packageBody = await packageResponse.json();
     assert.ok(Number.isInteger(packageBody.id) && packageBody.id > 0);
 
-    const customerLogin = await fetch(base + "/api/customer/login", {
+    const customerLogin = await fetchChecked("customer login", base + "/api/customer/login", {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -223,7 +345,7 @@ async function waitForHealth(child, base, output) {
       [customerRow.rows[0].id]
     );
 
-    const walletOrder = await fetch(base + "/api/orders", {
+    const walletOrder = await fetchChecked("wallet order creation", base + "/api/orders", {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -257,7 +379,7 @@ async function waitForHealth(child, base, output) {
       "(SELECT COUNT(*)::int FROM games WHERE name='CI Existing Schema Game') AS games, " +
       "(SELECT COUNT(*)::int FROM packages WHERE title='CI Existing Schema Package') AS packages"
     );
-    assert.equal(insertedCoreIds.rows[0].customers, 1);
+    assert.equal(insertedCoreIds.rows[0].customers, 2, "registered and legacy fixture customers must both be preserved");
     assert.equal(insertedCoreIds.rows[0].games, 1);
     assert.equal(insertedCoreIds.rows[0].packages, 1);
 
@@ -272,7 +394,7 @@ async function waitForHealth(child, base, output) {
       "SELECT (SELECT COUNT(*)::int FROM customers) AS customers, " +
       "(SELECT COUNT(*)::int FROM orders WHERE customer_id IS NULL) AS guest_orders"
     );
-    assert.equal(syntheticCounts.rows[0].customers, 1);
+    assert.equal(syntheticCounts.rows[0].customers, 2, "legacy fixture customer remains alongside the registered customer");
     assert.equal(syntheticCounts.rows[0].guest_orders, 1);
 
     const identityShape = await pool.query(`
