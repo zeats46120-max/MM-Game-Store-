@@ -46,10 +46,25 @@ async function navigateWithTransientRetry(page, path) {
         waitUntil: "networkidle",
         timeout: 120000
       });
-      if (response && response.status() >= 500 && attempt < 4) {
+      if (response && (response.status() === 429 || response.status() >= 500) && attempt < 4) {
+        const retryAfter = response.headers()["retry-after"];
+        let retryAfterMs = 0;
+        if (retryAfter && /^\\d+(?:\\.\\d+)?$/.test(retryAfter)) {
+          retryAfterMs = Math.ceil(Number(retryAfter) * 1000);
+        } else if (retryAfter) {
+          const retryAt = Date.parse(retryAfter);
+          if (Number.isFinite(retryAt)) retryAfterMs = Math.max(0, retryAt - Date.now());
+        }
+        const retryDelayMs = Math.max(5000 * attempt, retryAfterMs);
+        if (retryDelayMs > 60000) {
+          console.warn("STAGING HTTP: " + path + " returned " + response.status() +
+            " with Retry-After beyond the 60s CI retry budget; preserving the response for an explicit failure");
+          return response;
+        }
         console.warn("STAGING HTTP: " + path + " returned " + response.status() +
-          " (attempt " + attempt + "); retrying after possible free-instance cold start");
-        await new Promise(resolve => setTimeout(resolve, 5000 * attempt));
+          " (attempt " + attempt + "); retrying after " + retryDelayMs +
+          "ms" + (response.status() === 429 ? " rate-limit backoff" : " possible free-instance cold start"));
+        await new Promise(resolve => setTimeout(resolve, retryDelayMs));
         continue;
       }
       return response;
