@@ -136,7 +136,7 @@ test("concurrent withdrawal retries with one idempotency key debit Wallet exactl
     await pool.query(`
       CREATE TABLE wallets (
         customer_id INTEGER PRIMARY KEY,
-        balance BIGINT NOT NULL,
+        balance BIGINT NOT NULL DEFAULT 0,
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
       CREATE TABLE wallet_withdrawals (
@@ -343,12 +343,15 @@ test("concurrent withdrawal rejection refunds the held amount exactly once under
         payment_method TEXT NOT NULL CHECK(payment_method IN ('KBZPay','WavePay')),
         account_number TEXT NOT NULL,
         account_name TEXT NOT NULL,
+        request_key TEXT,
         status TEXT NOT NULL DEFAULT 'Pending' CHECK(status IN ('Pending','Completed','Rejected')),
         rejection_reason TEXT,
         reviewed_by TEXT,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         reviewed_at TIMESTAMPTZ
       );
+      CREATE UNIQUE INDEX wallet_withdrawals_customer_request_key_uidx
+        ON wallet_withdrawals(customer_id,request_key) WHERE request_key IS NOT NULL;
       CREATE TABLE wallet_transactions (
         id BIGSERIAL PRIMARY KEY,
         customer_id BIGINT NOT NULL,
@@ -438,6 +441,8 @@ test("withdrawal request and review transactions hold, refund, and finalize bala
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         reviewed_at TIMESTAMPTZ
       );
+      CREATE UNIQUE INDEX wallet_withdrawals_customer_request_key_uidx
+        ON wallet_withdrawals(customer_id,request_key) WHERE request_key IS NOT NULL;
       CREATE TEMP TABLE wallet_transactions (
         id BIGSERIAL PRIMARY KEY,
         customer_id BIGINT NOT NULL,
