@@ -11,6 +11,8 @@ const path=require("path");
 const fs=require("fs");
 const crypto=require("crypto");
 const {Pool}=require("pg");
+const { normalizeDatabaseConnectionString }=require("./db-connection-config");
+const { assertSupplierAttemptHistorySafe, assertWalletWithdrawalColumnsSafe }=require("./scripts/legacy-schema-preflight");
 const { calculateWithdrawal, createWithdrawalRequest, reviewWithdrawal, creditReferralRewards, ensureWalletTransactionReferenceSchema, ensureWalletTransactionTypeSchema, ensureWalletDepositStatusSchema }=require("./wallet-finance");
 const { createProofStorageRuntime }=require("./proof-storage-runtime");
 const { ensureProofDeletionOutboxSchema, ensureProofRetentionSchema, ensureLegacyApprovedProofRetentionSchema, enqueueExpiredProofDeletions, processProofDeletionBatch }=require("./proof-deletion-outbox");
@@ -25,7 +27,7 @@ if(!process.env.DATABASE_URL||!process.env.SESSION_SECRET){
 const app=express();
 app.set("trust proxy",1);
 const pool=new Pool({
-  connectionString:process.env.DATABASE_URL,
+  connectionString:normalizeDatabaseConnectionString(process.env.DATABASE_URL),
   max:10,
   connectionTimeoutMillis:10000,
   idleTimeoutMillis:30000
@@ -3392,6 +3394,8 @@ async function start(){
     )
   `);
 
+  await assertSupplierAttemptHistorySafe(pool);
+
   await pool.query(`
     CREATE INDEX IF NOT EXISTS supplier_orders_provider_status_idx
     ON supplier_orders(provider_id, status, id DESC)
@@ -3539,6 +3543,7 @@ async function start(){
       reviewed_at TIMESTAMPTZ
     )
   `);
+  await assertWalletWithdrawalColumnsSafe(pool);
   // Upgrade the older wallet schema in place without deleting financial rows.
   await pool.query(`
     DO $migration$
