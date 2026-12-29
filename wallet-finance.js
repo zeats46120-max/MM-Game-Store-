@@ -138,6 +138,9 @@ async function ensureWalletTransactionReferenceSchema(pool) {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+    // Bound startup DDL waits if another transaction holds the ledger index/table.
+    await client.query("SET LOCAL lock_timeout='5s'");
+    await client.query("SET LOCAL statement_timeout='120s'");
     await client.query("SELECT pg_advisory_xact_lock(74125, 4)");
     await client.query(sql);
     await client.query("COMMIT");

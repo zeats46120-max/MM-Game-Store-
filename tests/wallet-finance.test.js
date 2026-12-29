@@ -214,3 +214,17 @@ test("withdrawal rejection refunds the full held amount to Wallet for both KBZPa
  }
 });
 
+test("wallet reference migration bounds startup lock and statement waits before acquiring its advisory lock",async()=>{
+ const {ensureWalletTransactionReferenceSchema}=require("../wallet-finance");
+ const calls=[];
+ const client={
+  async query(sql){calls.push(String(sql));return {rows:[],rowCount:0};},
+  release(){}
+ };
+ await ensureWalletTransactionReferenceSchema({connect:async()=>client});
+ assert.ok(calls.indexOf("BEGIN")>=0);
+ assert.ok(calls.indexOf("SET LOCAL lock_timeout='5s'")<calls.indexOf("SELECT pg_advisory_xact_lock(74125, 4)"));
+ assert.ok(calls.indexOf("SET LOCAL statement_timeout='120s'")<calls.indexOf("SELECT pg_advisory_xact_lock(74125, 4)"));
+ assert.ok(calls.indexOf("SET LOCAL lock_timeout='5s'")<calls.indexOf((await require("node:fs/promises").readFile(require("node:path").join(__dirname,"..","migrations","0004_wallet_transaction_reference_unique.sql"),"utf8")).trim());
+ assert.equal(calls.at(-1),"COMMIT");
+});
