@@ -2,6 +2,7 @@
 
 const fs = require("node:fs/promises");
 const { detectProofType } = require("./proof-storage");
+const { hashProofBuffer } = require("./wallet-deposit-proof-hash");
 const { compensateProofUpload } = require("./proof-upload-compensation");
 
 async function discardUpload(file) {
@@ -42,6 +43,16 @@ function createWalletDepositUploadHandler({ pool, getStorage, logger = console }
         return res.status(400).json({ error: "JPG, PNG သို့မဟုတ် WEBP ပုံအစစ်ကိုသာ တင်နိုင်ပါတယ်။" });
       }
 
+      const proofSha256 = hashProofBuffer(body);
+      const duplicate = await pool.query(
+        "SELECT id FROM wallet_deposits WHERE proof_sha256=$1 LIMIT 1",
+        [proofSha256]
+      );
+      if (duplicate.rowCount > 0) {
+        await discardUpload(req.file);
+        return res.status(409).json({ error: "ဒီ Screenshot ကို Deposit တင်ပြီးသားဖြစ်ပါတယ်။" });
+      }
+
       const stored = await storage.put({ body, contentType, contentLength: body.length });
       if (!stored || typeof stored.reference !== "string" || !stored.reference) {
         const error = new Error("Proof storage returned an invalid reference");
@@ -56,9 +67,9 @@ function createWalletDepositUploadHandler({ pool, getStorage, logger = console }
         [req.session.customerId]
       );
       const inserted = await pool.query(
-        `INSERT INTO wallet_deposits(customer_id,amount,payment_method,proof_file)
-         VALUES($1,$2,$3,$4) RETURNING id`,
-        [req.session.customerId, amount, payment, storedReference]
+        `INSERT INTO wallet_deposits(customer_id,amount,payment_method,proof_file,proof_sha256)
+         VALUES($1,$2,$3,$4,$5) RETURNING id`,
+        [req.session.customerId, amount, payment, storedReference, proofSha256]
       );
       recordCreated = true;
       return res.json({ ok: true, depositId: inserted.rows[0].id });
@@ -117,7 +128,12 @@ function createWalletDepositUploadHandler({ pool, getStorage, logger = console }
         }
       }
       logger.error?.("Wallet deposit proof upload failed:", String(error.code || "DEPOSIT_UPLOAD_FAILED").slice(0, 64));
-      if (!res.headersSent) return res.status(500).json({ error: "Deposit request failed" });
+      if (!res.headersSent) {
+        if (error?.code === "23505" && error?.constraint === "wallet_deposits_proof_sha256_uidx") {
+          return res.status(409).json({ error: "ဒီ Screenshot ကို Deposit တင်ပြီးသားဖြစ်ပါတယ်။" });
+        }
+        return res.status(500).json({ error: "Deposit request failed" });
+      }
     }
   };
 }
