@@ -6,14 +6,14 @@ Scope: source-code and disposable-CI evidence review only. No database schema wa
 
 ## Verified status
 
-- The migration runner mechanics are covered by unit tests and a disposable PostgreSQL integration test.
-- The exact MR !43 head `4fe2476d5fdf11c8f3de66ab788eb815b45d9b83` passed pipeline `3260204428` (both jobs SUCCESS).
-- The migration runner unit suite reported 7/7 passed, 0 failed. It covers migration discovery/order, empty and duplicate files, apply/re-run, checksum drift, zero-padded version identity, rollback, and advisory-lock contention.
-- The fresh-database migration integration passed on the loopback-only `customer_order_migration_test` database.
-- The new legacy-schema migration integration passed on the loopback-only `customer_order_migration_legacy_test` database. It built a synthetic non-empty schema, fingerprinted columns/constraints/indexes/triggers/FKs, verified ledger bootstrap did not alter that schema, applied and repeated an additive migration, and preserved synthetic customer/withdrawal/session rows.
-- The legacy fixture proves session-row preservation during migration, not session validity across an application restart; a separate restart test remains required.
-- No executable SQL files currently exist in `migrations/versioned/`; the passing pipeline proves runner mechanics, not application-schema migration completeness.
-- Staging was not modified by this audit. Its public schema currently has 30 base tables and its store catalog remains empty.
+- The latest MR !43 head at the time of this audit is `befbf0b6638b2530021a764bd16b5e4f3c9ecdc1`; its exact-head pipeline `3260311706` is waiting for a Termux runner slot.
+- Earlier exact-head pipeline `3260276023` at `9a3fe12d888681abf934c87d4c87a9ec27c0d141` completed SUCCESS: Customer/Privacy JUnit 96/96 PASS; migration runner unit suite 9/9 PASS; fresh PostgreSQL migration integration PASS; synthetic legacy-schema migration integration PASS; and a separate full app restart test confirmed the same synthetic customer session remained valid after restart.
+- Pipeline `3260292338` at `30bca7416e9d477e86698f6350bb052a0f4cb6aa` passed the migration unit job 9/9 but failed the independent customer browser audit at the 320px viewport: document width 341px. JUnit still reported 96/96 PASS. This responsive CSS blocker is recorded separately; UI/design changes are deferred and the browser assertion must not be weakened.
+- Pipeline `3260306642` at `5c169cf1f120a31a0a6a3c1b1f7807ab68a6ba05` was still running at the latest poll. Its fresh PostgreSQL and synthetic legacy-schema migration integrations both passed; existing-schema compatibility also passed. Its final browser and unit results were not yet available.
+- New runner unit coverage has since been extended for missing migration directories, zero/overlong versions, and malformed SQL filenames. Expected total is 12 tests; the exact-head result is pending.
+- Fresh PostgreSQL integration was extended to exercise missing-applied-file and out-of-order rejection against a real disposable PostgreSQL ledger. That updated integration is also pending in latest-head CI.
+- No executable SQL migration files currently exist in `migrations/versioned/`; runner dry-run confirms zero migration files and no database changes. Passing runner mechanics do not establish application-schema migration completeness.
+- Staging was not modified by this audit. Its public schema/catalog observations are not a substitute for a full disposable schema migration fixture.
 
 ## Reconciliation blockers
 
@@ -49,15 +49,17 @@ Do not seed games or packages. Keep the Staging catalog empty. Do not treat the 
 
 ### 4. Session storage is a bootstrap dependency
 
-Express session middleware currently configures `connect-pg-simple` with `createTableIfMissing: true`. The session table must be created and validated before the application starts accepting requests if runtime schema creation is later disabled.
+Express session middleware currently configures `connect-pg-simple@10.0.0` with `createTableIfMissing: true`. A separate application restart test has passed: a synthetic customer session created and authenticated before restart remained valid after the app restarted against the same disposable database.
 
-The migration plan must capture the exact compatible session-table definition, indexes, expiry cleanup behavior, and permissions. Add a persistence test that creates a session, restarts the app, and confirms the same session remains valid before changing the current setting.
+This does not yet prove exact schema/permissions/expiry equivalence for an independently precreated session table. See `docs/SESSION-STORE-BOOTSTRAP-AUDIT.md` for the upstream table contract and required disposable checks of types, nullability, primary key, expiry index, ownership/grants, cleanup timing, and `createTableIfMissing: false` behavior.
+
+Keep `createTableIfMissing: true` until those parity tests pass. Do not extract session DDL or change runtime configuration now.
 
 ### 5. Existing-schema migration coverage is partial, not application-wide
 
-A new disposable legacy-schema migration job now exercises the runner against a synthetic non-empty database and compares schema fingerprints before/after ledger bootstrap. It also applies and reruns one additive test migration while checking existing rows, constraints, indexes, triggers, foreign keys, and a synthetic session row.
+The disposable legacy-schema migration job exercises the runner against a synthetic non-empty database and compares schema fingerprints before/after ledger bootstrap. It also applies and reruns one additive test migration while checking existing rows, constraints, indexes, triggers, foreign keys, and a synthetic session row. A separate staging-shaped synthetic application compatibility job verifies app startup, catalog remains empty initially, registration, admin operations, legacy withdrawal behavior/refund, wallet order, and guest-order insert.
 
-This is a narrow migration-engine compatibility fixture. It is not a full fingerprint of the application's staging-shaped schema, does not migrate the 22 startup-created application tables or the five root-level helper migrations, and does not prove a session remains valid across an app restart. Keep the broader staging-shaped application compatibility job separate; build a complete schema migration fixture only after the authoritative ledger and extraction plan are designed.
+These are distinct fixtures. The legacy migration-engine fixture is not a full fingerprint of the application's startup schema, does not migrate the startup-created application tables or the five root-level helper migrations, and does not prove the session table can be independently precreated with equivalent grants/expiry behavior. The app restart test proves session persistence only for the tested auto-created table configuration. Keep the broader app compatibility job separate and build complete schema migration coverage only after the authoritative ledger and extraction plan are designed.
 
 ## Required next implementation sequence
 
