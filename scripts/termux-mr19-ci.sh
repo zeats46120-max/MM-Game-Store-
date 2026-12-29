@@ -78,7 +78,7 @@ npm ci --no-audit --no-fund
 export PROOF_STORAGE_DRIVER=local PROOF_RETENTION_CLEANUP_ENABLED=false
 echo "=== RUN PRIVATE PROOF STORAGE + ROUTE REGRESSION TESTS ==="
 timeout 120s node --test tests/termux-mr19-summary.test.js
-timeout 180s node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-01-private-proof.xml" tests/proof-storage.test.js tests/proof-storage-runtime.test.js tests/proof-upload-compensation.test.js tests/proof-storage-fixes.test.js tests/proof-http.test.js tests/proof-route-integration.test.js tests/proof-retention-config.test.js tests/multer-v2-compat.test.js
+timeout 180s node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-01-private-proof.xml" tests/proof-storage.test.js tests/proof-storage-runtime.test.js tests/proof-upload-compensation.test.js tests/proof-storage-fixes.test.js tests/proof-http.test.js tests/proof-route-integration.test.js tests/proof-retention-config.test.js tests/multer-v2-compat.test.js tests/proof-retention-schedule.test.js
 
 echo "=== START ISOLATED DISPOSABLE POSTGRESQL ==="
 runuser -u "$PG_OS_USER" -- initdb -D "$PGDATA" -U "$DB_USER" --no-locale -E UTF8

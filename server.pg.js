@@ -3644,7 +3644,7 @@ async function start(){
     };
     const proofDeletionWorkerTimer=setInterval(runProofDeletionWorker,60000);
     proofDeletionWorkerTimer.unref();
-    const proofRetentionTimer=setInterval(runProofRetentionSweep,60*60*1000);
+    const proofRetentionTimer=setInterval(runProofRetentionSweep,5*60*1000);
     proofRetentionTimer.unref();
     await runProofRetentionSweep();
     console.info("[PROOF_RETENTION] cleanup enabled");
