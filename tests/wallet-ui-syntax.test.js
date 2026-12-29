@@ -12,6 +12,7 @@ const adminHtml=read("public/admin.html");
 const customerJs=read("public/js/customer-page.js");
 const adminJs=read("public/js/admin-page.js");
 const serverJs=read("server.pg.js");
+const walletFinanceJs=read("wallet-finance.js");
 
 for(const [file,source] of [
  ["public/js/customer-page.js",customerJs],
@@ -43,7 +44,7 @@ test("withdrawal retry reuses a session-persisted idempotency key end to end",()
  assert.ok(customerJs.includes("crypto.randomUUID()"));
  assert.ok(customerJs.includes("'Idempotency-Key':requestKey"));
  assert.ok(serverJs.includes('q.get("Idempotency-Key")'));
- assert.ok(serverJs.includes("request_key=$2"));
+ assert.ok(walletFinanceJs.includes("request_key=$2"));
  assert.ok(serverJs.includes("wallet_withdrawals_customer_request_key_uidx"));
 });
 
