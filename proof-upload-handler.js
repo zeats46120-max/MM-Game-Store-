@@ -65,16 +65,45 @@ function createWalletDepositUploadHandler({ pool, getStorage, logger = console }
     } catch (error) {
       await discardUpload(req.file);
       if (storedReference && !recordCreated) {
-        const compensation = await compensateProofUpload({
-          storage: getStorage(), pool, reference: storedReference,
-          logger: {
-            error(message, details) {
-              logger.error?.(message, details);
-            }
+        // A rejected/lost database response does not prove that INSERT failed:
+        // PostgreSQL may have committed the row before the connection dropped.
+        // Confirm the reference is unused before deleting the stored object.
+        // If the confirmation query itself fails, prefer a possible orphan over
+        // deleting a proof that may already belong to a persisted deposit.
+        let safeToCompensate = false;
+        try {
+          const persisted = await pool.query(
+            "SELECT 1 FROM wallet_deposits WHERE proof_file=$1 LIMIT 1",
+            [storedReference]
+          );
+          if (!Number.isInteger(persisted?.rowCount)) {
+            throw Object.assign(new Error("Proof persistence state could not be verified"), {
+              code: "PERSISTENCE_CHECK_INVALID"
+            });
           }
-        });
-        if (compensation.status === "deferred") {
-          logger.error?.("PROOF_CLEANUP_DEFERRED", { source: "wallet_deposits" });
+          safeToCompensate = persisted.rowCount === 0;
+        } catch (verificationError) {
+          const code = String(verificationError?.code || "PERSISTENCE_CHECK_FAILED")
+            .replace(/[^A-Za-z0-9_.-]/g, "_").slice(0, 64);
+          logger.error?.("PROOF_CLEANUP_DEFERRED", {
+            source: "wallet_deposits",
+            reason: "persistence_state_unknown",
+            errorCode: code
+          });
+        }
+
+        if (safeToCompensate) {
+          const compensation = await compensateProofUpload({
+            storage: getStorage(), pool, reference: storedReference,
+            logger: {
+              error(message, details) {
+                logger.error?.(message, details);
+              }
+            }
+          });
+          if (compensation.status === "deferred") {
+            logger.error?.("PROOF_CLEANUP_DEFERRED", { source: "wallet_deposits" });
+          }
         }
       }
       logger.error?.("Wallet deposit proof upload failed:", String(error.code || "DEPOSIT_UPLOAD_FAILED").slice(0, 64));
