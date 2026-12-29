@@ -172,7 +172,8 @@ async function freePort() {
         FROM information_schema.columns
         WHERE table_schema=$1
           AND table_name IN ('customers','games','packages','orders')
-          AND column_name <> 'price_usd'
+          -- Exclude columns introduced by later runtime migrations, not by 0001.
+          AND column_name NOT IN ('price_usd','proof_retention_at')
         ORDER BY table_name,column_name
       `;
       const runtimeColumns = await pool.query(columnsSql, ["public"]);
