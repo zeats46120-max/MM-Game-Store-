@@ -99,7 +99,7 @@ timeout 120s node scripts/ci-existing-schema-compat.js
 
 export FRESH_BOOTSTRAP_DATABASE_URL="postgresql://${DB_USER}@127.0.0.1:${PGPORT}/customer_order_bootstrap_test"
 echo "=== VERIFY FRESH DATABASE BOOTSTRAP (NO PRE-CREATED TABLES) ==="
-timeout 120s node scripts/ci-fresh-db-bootstrap.js
+timeout 120s timeout 90s node scripts/ci-fresh-db-bootstrap.js
 
 export TEST_DATABASE_URL="postgresql://${DB_USER}@127.0.0.1:${PGPORT}/customer_order_privacy_test"
 ACTUAL_DB="$(psql "$TEST_DATABASE_URL" -XAtc 'SELECT current_database()')"
