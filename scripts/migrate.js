@@ -24,7 +24,12 @@ async function discoverMigrations(directory = MIGRATIONS_DIR) {
   for (const entry of entries) {
     if (!entry.isFile()) continue;
     const match = entry.name.match(MIGRATION_FILE_PATTERN);
-    if (!match) continue;
+    if (!match) {
+      if (/\.sql$/i.test(entry.name)) {
+        throw new Error(`Invalid migration filename ${entry.name}; expected NNNN_lowercase_name.sql`);
+      }
+      continue;
+    }
     const version = match[1];
     if (version.length > 32) {
       throw new Error(`Migration version in ${entry.name} exceeds the 32-character ledger limit`);

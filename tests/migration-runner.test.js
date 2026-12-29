@@ -57,6 +57,16 @@ test("discovers only named SQL migrations and sorts by numeric version", async (
   });
 });
 
+test("rejects malformed SQL migration filenames instead of silently skipping them", async () => {
+  await withMigrationDir({
+    "0001-core.sql": "SELECT 1;",
+    "0002_Uppercase_Name.sql": "SELECT 2;",
+    "0003_core.SQL": "SELECT 3;"
+  }, async directory => {
+    await assert.rejects(discoverMigrations(directory), /Invalid migration filename/);
+  });
+});
+
 test("fails closed when the migration directory is missing", async () => {
   const missing = path.join(os.tmpdir(), "mmgs-migrations-directory-that-does-not-exist");
   await assert.rejects(discoverMigrations(missing), /Migration directory does not exist/);
