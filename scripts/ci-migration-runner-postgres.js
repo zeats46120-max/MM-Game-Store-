@@ -119,17 +119,18 @@ async function main() {
     }
 
     const finalSql = "CREATE TABLE public.migration_final_probe (id INTEGER PRIMARY KEY);";
+    const finalMigration = migration("0004", "0004_final.sql", finalSql);
     const finalRun = await runMigrations({
       client: runnerClient,
-      migrations: [first, migration("0002", "0002_final.sql", finalSql)],
+      migrations: [first, finalMigration],
       logger: {}
     });
-    assert.deepEqual(finalRun, { applied: ["0002"], skipped: ["0001"] });
+    assert.deepEqual(finalRun, { applied: ["0004"], skipped: ["0001"] });
 
     const finalState = await runnerClient.query(
       "SELECT version, name, checksum FROM public.schema_migrations ORDER BY version"
     );
-    assert.deepEqual(finalState.rows.map(row => row.version), ["0001", "0002"]);
+    assert.deepEqual(finalState.rows.map(row => row.version), ["0001", "0004"]);
     assert.equal(finalState.rows[0].checksum, first.checksum);
     const finalTables = await runnerClient.query(
       "SELECT to_regclass('public.migration_probe') IS NOT NULL AS first_exists, " +
@@ -138,9 +139,42 @@ async function main() {
     assert.equal(finalTables.rows[0].first_exists, true);
     assert.equal(finalTables.rows[0].final_exists, true);
 
+    // Exercise fail-closed history checks against a real PostgreSQL ledger.
+    await assert.rejects(
+      runMigrations({ client: runnerClient, migrations: [finalMigration], logger: {} }),
+      /missing from the repository/
+    );
+    const missingFileState = await runnerClient.query(
+      "SELECT COUNT(*)::int AS ledger_count, " +
+      "to_regclass('public.migration_final_probe') IS NOT NULL AS final_exists"
+    );
+    assert.equal(missingFileState.rows[0].ledger_count, 2);
+    assert.equal(missingFileState.rows[0].final_exists, true);
+
+    const outOfOrder = migration(
+      "0003",
+      "0003_out_of_order.sql",
+      "CREATE TABLE public.migration_out_of_order_probe (id INTEGER PRIMARY KEY);"
+    );
+    await assert.rejects(
+      runMigrations({
+        client: runnerClient,
+        migrations: [first, outOfOrder, finalMigration],
+        logger: {}
+      }),
+      /refusing out-of-order migration/
+    );
+    const outOfOrderState = await runnerClient.query(
+      "SELECT COUNT(*)::int AS ledger_count, " +
+      "to_regclass('public.migration_out_of_order_probe') AS out_of_order_table"
+    );
+    assert.equal(outOfOrderState.rows[0].ledger_count, 2);
+    assert.equal(outOfOrderState.rows[0].out_of_order_table, null);
+
     process.stdout.write(
       "Migration PostgreSQL integration: PASS (fresh DB, apply, idempotency, checksum drift, " +
-      "transaction rollback, advisory-lock contention, and ordered ledger)\n"
+      "transaction rollback, advisory-lock contention, ordered ledger, missing-file rejection, " +
+      "and out-of-order rejection)\\n"
     );
   } finally {
     lockClient?.release();
