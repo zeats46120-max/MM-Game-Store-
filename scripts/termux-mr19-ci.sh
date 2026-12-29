@@ -115,7 +115,7 @@ timeout 120s node --test tests/admin-page-router.test.js
 
 echo "=== RUN EXISTING API + DATABASE REGRESSION TESTS (HARD PROCESS LIMITS) ==="
 timeout 120s node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-04-order-privacy.xml" tests/customer-order-privacy.test.js
-timeout 180s env DATABASE_URL="$TEST_DATABASE_URL" node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-05-wallet.xml" tests/wallet-finance.test.js tests/wallet-ui-syntax.test.js tests/wallet-finance-postgres.test.js tests/wallet-deposit-proof-hash.test.js
+timeout 180s env DATABASE_URL="$TEST_DATABASE_URL" node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-05-wallet.xml" tests/wallet-finance.test.js tests/wallet-ui-syntax.test.js tests/wallet-finance-postgres.test.js tests/wallet-order-idempotency.test.js tests/wallet-deposit-proof-hash.test.js
 echo "=== RUN WALLET HTTP E2E (180s HARD LIMIT; REQUEST + SQL PROGRESS LOGS) ==="
 timeout 180s env DATABASE_URL="$TEST_DATABASE_URL" node scripts/ci-wallet-http-e2e.js
 
