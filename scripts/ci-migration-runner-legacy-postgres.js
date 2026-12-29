@@ -55,7 +55,7 @@ async function schemaFingerprint(client) {
              conname,pg_get_constraintdef(oid,true) AS definition
       FROM pg_constraint WHERE contype='f'
         AND connamespace='public'::regnamespace
-        AND conrelid <> 'public.schema_migrations'::regclass
+        AND conrelid::regclass::text <> 'schema_migrations'
       ORDER BY 1,3
     `)
   ]);
