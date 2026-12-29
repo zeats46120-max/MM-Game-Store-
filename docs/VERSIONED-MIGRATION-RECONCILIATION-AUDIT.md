@@ -61,6 +61,41 @@ The disposable legacy-schema migration job exercises the runner against a synthe
 
 These are distinct fixtures. The legacy migration-engine fixture is not a full fingerprint of the application's startup schema, does not migrate the startup-created application tables or the five root-level helper migrations, and does not prove the session table can be independently precreated with equivalent grants/expiry behavior. The app restart test proves session persistence only for the tested auto-created table configuration. Keep the broader app compatibility job separate and build complete schema migration coverage only after the authoritative ledger and extraction plan are designed.
 
+
+## Follow-up source findings and current CI checkpoint (2026-12-29)
+
+### 6. Supplier attempt history needs a collision-safe legacy backfill
+
+The startup path conditionally drops the legacy unique constraint `supplier_orders_order_id_key`, adds `attempt_number INTEGER NOT NULL DEFAULT 1`, then creates a unique index on `(order_id, attempt_number)`. If a legacy database already contains multiple supplier-order rows for one order, adding the column gives every historical row the same value (`1`), so the unique-index creation can fail. The existing startup sequence does not first assign distinct attempt numbers.
+
+Before any migration extraction, build a disposable fixture with:
+- one order with one supplier attempt;
+- one order with multiple historical attempts and different statuses/providers;
+- tied and null historical timestamps if the schema permits them;
+- representative supplier order IDs, idempotency keys, retry counters, error text, and completion timestamps.
+
+Define a deterministic historical ordering based on persisted row identity (currently `supplier_orders.id`), not provider response order. Backfill unique attempt numbers per order, preserve every existing field and row, and assert row count, per-order attempt uniqueness, and stable ordering before creating the unique index. Do not change startup behavior until the fixture and rollback/repair strategy pass.
+
+### 7. Wallet withdrawal legacy/new column coexistence must fail closed
+
+Startup renames legacy columns only when the destination column does not exist:
+- `amount` → `payout_amount`
+- `held_amount` → `total_debit`
+- `phone_number` → `account_number`
+
+When both source and destination columns exist, the current conditional rename leaves both untouched, while application queries read the destination columns. Legacy values may therefore remain present but be invisible to the current application. This is financial/account-routing data, so do not automatically coalesce, overwrite, or drop either column.
+
+Add disposable PostgreSQL cases for old-only, new-only, both-identical, both-divergent, old NULL/new value, and old value/new NULL for each pair. Assert that ambiguous/divergent states fail closed and preserve both values until an explicit owner-approved reconciliation rule exists. Verify payout, held/debit, and destination-account values independently; do not infer one from another.
+
+### Current exact-head CI checkpoint
+
+- Commit `adfbdcc14d182b2ed2e2a910467f3c0c6f6856c6` corrected the contradictory malformed-filename fixture. Its exact-head migration unit job passed **12/12**, and dry-run reported **0 SQL migration files; database unchanged**.
+- Fresh PostgreSQL integration then failed at `scripts/ci-migration-runner-postgres.js:151`: ledger row count was 1 where the test expected 2 after missing-file refusal. The assertion is not being weakened. Commit `e049add9ac8b776198b4c62e4454296f430463d6` adds diagnostic output of the exact ledger rows so the discrepancy can be explained before changing behavior.
+- At this checkpoint, exact-head pipeline `3260335676` is running; its migration unit job passed, while its customer/API job is waiting for the shared Termux resource group. No result is claimed yet for that job.
+- The earlier 320px browser overflow (341px document width at a 320px viewport) remains a separate unresolved responsive blocker. The latest customer job failed earlier in migration integration and therefore did not reach the responsive browser audit. No CSS or UI change was made.
+
+No application startup DDL, migration SQL, wallet data, supplier data, Neon branch, Render service, catalog, or production resource was changed by these follow-up source reviews.
+
 ## Required next implementation sequence
 
 1. Define the single-ledger adoption strategy and stable migration version namespace.
