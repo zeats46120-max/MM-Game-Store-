@@ -149,11 +149,13 @@ msg.hidden=true;
 try{
 await ensureCsrfToken();
 
+const requestKey=getOrderRequestKey(data);
 const r=await fetch('/api/orders',{
  method:'POST',
  headers:{
   'Content-Type':'application/json',
-  'x-csrf-token':csrfToken
+  'x-csrf-token':csrfToken,
+  'Idempotency-Key':requestKey
  },
  body:JSON.stringify(data)
 });
@@ -173,6 +175,7 @@ if(!r.ok){
 msg.hidden=false;
 msg.classList.remove('message--error');
 msg.classList.add('message--success');
+clearOrderRequestKey();
 msg.textContent='အော်ဒါတင်ခြင်း အောင်မြင်ပါသည်။';
 
 form.reset();
@@ -378,6 +381,23 @@ function updateWithdrawalFeePreview(){
 }
 withdrawalAmountInput.addEventListener('input',updateWithdrawalFeePreview);
 let withdrawalKeyFallback=null,withdrawalPayloadFallback=null;
+const orderKeyStorage="mmgs:wallet-order:pending";
+let orderKeyFallback=null,orderPayloadFallback=null;
+function getOrderRequestKey(payload){
+ const serialized=JSON.stringify(payload);
+ try{
+  const saved=JSON.parse(sessionStorage.getItem(orderKeyStorage)||"null");
+  if(saved&&saved.payload===serialized&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(saved.key))return saved.key;
+  const key=crypto.randomUUID();sessionStorage.setItem(orderKeyStorage,JSON.stringify({payload:serialized,key}));return key;
+ }catch{
+  if(orderKeyFallback&&orderPayloadFallback===serialized)return orderKeyFallback;
+  orderPayloadFallback=serialized;orderKeyFallback=crypto.randomUUID();return orderKeyFallback;
+ }
+}
+function clearOrderRequestKey(){
+ orderKeyFallback=null;orderPayloadFallback=null;
+ try{sessionStorage.removeItem(orderKeyStorage);}catch{}
+}
 const withdrawalKeyStorage="mmgs:wallet-withdrawal:pending";
 function getWithdrawalRequestKey(payload){
  try{

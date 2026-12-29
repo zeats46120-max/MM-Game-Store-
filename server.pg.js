@@ -18,6 +18,7 @@ const { createProofStorageRuntime }=require("./proof-storage-runtime");
 const { ensureProofDeletionOutboxSchema, ensureProofRetentionSchema, ensureLegacyApprovedProofRetentionSchema, enqueueExpiredProofDeletions, processProofDeletionBatch }=require("./proof-deletion-outbox");
 const { registerPrivateProofRoutes }=require("./proof-routes");
 const { createWalletDepositUploadHandler }=require("./proof-upload-handler");
+const { hashWalletOrderRequest, ensureWalletOrderIdempotencySchema }=require("./wallet-order-idempotency");
 const { isProofRetentionCleanupEnabled }=require("./proof-retention-config");
 
 if(!process.env.DATABASE_URL||!process.env.SESSION_SECRET){
@@ -880,9 +881,37 @@ app.post("/api/orders",customer,async(q,s)=>{
       return s.status(400).json({error:"ဂိမ်း၊ Package နဲ့ Player ID မှန်ကန်စွာ ဖြည့်ပေးပါ။"});
     }
 
+    const requestKey=String(q.get("Idempotency-Key")||"").trim();
+    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestKey)){
+      return s.status(400).json({error:"Order request key မမှန်ပါ။ ပြန်ကြိုးစားပါ။"});
+    }
+    const normalizedRequest={gameId:gid,packageId:pid,playerId:typeof playerId==="string"?playerId.trim():"",serverId:typeof serverId==="string"&&serverId.trim()?serverId.trim():null};
+    const requestHash=hashWalletOrderRequest(normalizedRequest);
     client=await pool.connect();
     await client.query("BEGIN");
     inTransaction=true;
+    const claimed=await client.query(
+      `INSERT INTO wallet_order_idempotency(customer_id,request_key,request_hash)
+       VALUES($1,$2,$3) ON CONFLICT(customer_id,request_key) DO NOTHING RETURNING request_key`,
+      [q.session.customerId,requestKey,requestHash]
+    );
+    if(!claimed.rowCount){
+      const prior=await client.query(
+        `SELECT request_hash,order_id,balance_after FROM wallet_order_idempotency
+         WHERE customer_id=$1 AND request_key=$2 FOR UPDATE`,
+        [q.session.customerId,requestKey]
+      );
+      if(!prior.rowCount||prior.rows[0].request_hash.trim()!==requestHash){
+        await client.query("ROLLBACK");inTransaction=false;
+        return s.status(409).json({error:"ဒီ Order request key ကို မတူညီသော အချက်အလက်ဖြင့် ပြန်အသုံးပြု၍ မရပါ။"});
+      }
+      if(prior.rows[0].order_id==null||prior.rows[0].balance_after==null){
+        await client.query("ROLLBACK");inTransaction=false;
+        return s.status(409).json({error:"ယခင် Order request အခြေအနေကို အတည်မပြုနိုင်ပါ။ Support ကို ဆက်သွယ်ပါ။"});
+      }
+      await client.query("COMMIT");inTransaction=false;
+      return s.status(200).json({ok:true,orderId:prior.rows[0].order_id,balance:prior.rows[0].balance_after,replayed:true});
+    }
     await lockSupplierPricePackages(client,[pid]);
 
     const g=await client.query(
@@ -1003,14 +1032,15 @@ app.post("/api/orders",customer,async(q,s)=>{
       ]
     );
 
+    const receipt=await client.query(
+      `UPDATE wallet_order_idempotency SET order_id=$3,balance_after=$4::bigint
+       WHERE customer_id=$1 AND request_key=$2 AND request_hash=$5`,
+      [customerId,requestKey,order.rows[0].id,debit.rows[0].balance,requestHash]
+    );
+    if(receipt.rowCount!==1)throw new Error("Wallet order idempotency receipt could not be finalized");
     await client.query("COMMIT");
     inTransaction=false;
-
-    s.json({
-      ok:true,
-      orderId:order.rows[0].id,
-      balance:debit.rows[0].balance
-    });
+    s.status(201).json({ok:true,orderId:order.rows[0].id,balance:debit.rows[0].balance,replayed:false});
 
   }catch(e){
     if(client&&inTransaction){
@@ -3630,6 +3660,7 @@ async function start(){
 
   // Enforce referral ledger idempotency before accepting wallet operations.
   await ensureWalletTransactionReferenceSchema(pool);
+  await ensureWalletOrderIdempotencySchema(pool);
 
   // Prepare durable proof retention state. The deletion worker is opt-in only.
   await ensureProofDeletionOutboxSchema(pool);
