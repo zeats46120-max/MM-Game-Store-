@@ -22,7 +22,7 @@ workflow:
 
 customer-order-privacy-termux:
   stage: test
-  resource_group: mmgs-termux-heavy-ci-v3
+  resource_group: mmgs-termux-heavy-ci-v4
   hooks:
     pre_get_sources_script:
       - echo "Applying bounded Termux Git transport settings before source fetch"
@@ -48,10 +48,10 @@ customer-order-privacy-termux:
       - test-results/mmgs-audit/
 
 # Focused migration-runner verification stays separate from the heavyweight
-# API/browser job but shares its resource group to avoid Termux contention.
+# API/browser job and shares the v4 queue to serialize Termux resource use.
 migration-runner-unit-tests:
   stage: test
-  resource_group: mmgs-termux-heavy-ci-v3
+  resource_group: mmgs-termux-heavy-ci-v4
   tags:
     - termux-arm64
   rules:
