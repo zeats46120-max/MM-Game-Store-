@@ -21,44 +21,44 @@ function checksum(value) {
 }
 
 async function schemaFingerprint(client) {
-  const [columns, constraints, indexes, triggers, foreignKeys] = await Promise.all([
-    client.query(`
+  // Use one query at a time on this checked-out pg Client. pg Client queues
+  // concurrent calls today, but that behavior is deprecated in pg 9.
+  const columns = await client.query(`
       SELECT table_name,column_name,ordinal_position,data_type,is_nullable,
              column_default,character_maximum_length,numeric_precision,numeric_scale,
              is_identity,identity_generation
       FROM information_schema.columns
       WHERE table_schema='public' AND table_name <> 'schema_migrations'
       ORDER BY table_name,ordinal_position
-    `),
-    client.query(`
+    `);
+  const constraints = await client.query(`
       SELECT c.relname AS table_name, con.conname AS constraint_name,
              con.contype AS constraint_type, pg_get_constraintdef(con.oid,true) AS definition
       FROM pg_constraint con JOIN pg_class c ON c.oid=con.conrelid
       JOIN pg_namespace n ON n.oid=c.relnamespace
       WHERE n.nspname='public' AND c.relname <> 'schema_migrations'
       ORDER BY c.relname,con.conname
-    `),
-    client.query(`
+    `);
+  const indexes = await client.query(`
       SELECT tablename,indexname,indexdef FROM pg_indexes
       WHERE schemaname='public' AND tablename <> 'schema_migrations'
       ORDER BY tablename,indexname
-    `),
-    client.query(`
+    `);
+  const triggers = await client.query(`
       SELECT event_object_table AS table_name,trigger_name,event_manipulation,
              action_timing,action_statement
       FROM information_schema.triggers
       WHERE trigger_schema='public' AND event_object_table <> 'schema_migrations'
       ORDER BY event_object_table,trigger_name,event_manipulation
-    `),
-    client.query(`
+    `);
+  const foreignKeys = await client.query(`
       SELECT conrelid::regclass::text AS table_name,confrelid::regclass::text AS referenced_table,
              conname,pg_get_constraintdef(oid,true) AS definition
       FROM pg_constraint WHERE contype='f'
         AND connamespace='public'::regnamespace
         AND conrelid::regclass::text <> 'schema_migrations'
       ORDER BY 1,3
-    `)
-  ]);
+    `);
   return {
     columns: columns.rows,
     constraints: constraints.rows,
