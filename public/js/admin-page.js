@@ -533,6 +533,7 @@ function showAdminPage(name,button,fromPop=false){
  if(button)button.classList.add('active');
  else{
   const nav=[...document.querySelectorAll('.nav-item')];
+  const index={dashboard:0,games:1,suppliers:2,'supplier-cost-changes':3,wallet:4,customers:5,orders:6,reports:7}[name];
   if(nav[index])nav[index].classList.add('active');
  }
 }

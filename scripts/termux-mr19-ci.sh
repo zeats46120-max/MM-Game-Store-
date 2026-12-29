@@ -111,6 +111,7 @@ echo "Disposable test database: $ACTUAL_DB"
 
 echo "=== RUN OWNER CONTROL CENTER SECURITY + UI REGRESSION TESTS ==="
 node --check public/js/admin-page.js
+timeout 120s node --test tests/admin-page-router.test.js
 
 echo "=== RUN EXISTING API + DATABASE REGRESSION TESTS (HARD PROCESS LIMITS) ==="
 timeout 120s node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-04-order-privacy.xml" tests/customer-order-privacy.test.js
