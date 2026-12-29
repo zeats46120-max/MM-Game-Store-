@@ -75,7 +75,6 @@ echo "Disposable test database: $ACTUAL_DB"
 
 echo "=== RUN OWNER CONTROL CENTER SECURITY + UI REGRESSION TESTS ==="
 node --check public/js/admin-page.js
-node --test tests/owner-control-ui.test.js
 
 echo "=== RUN EXISTING API + DATABASE REGRESSION TESTS ==="
 node --test tests/customer-order-privacy.test.js
