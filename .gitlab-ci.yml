@@ -47,11 +47,11 @@ customer-order-privacy-termux:
     paths:
       - test-results/mmgs-audit/
 
-# Focused migration-runner verification stays separate from the heavyweight
-# API/browser job and shares the v4 queue to serialize Termux resource use.
+# The migration suite is lightweight and uses its own queue so a stale
+# heavyweight cancellation lock cannot block independent migration verification.
 migration-runner-unit-tests:
   stage: test
-  resource_group: mmgs-termux-heavy-ci-v4
+  resource_group: mmgs-termux-migration-ci-v1
   tags:
     - termux-arm64
   rules:
