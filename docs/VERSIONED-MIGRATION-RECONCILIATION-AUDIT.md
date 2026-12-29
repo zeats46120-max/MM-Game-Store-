@@ -21,9 +21,11 @@ Scope: source-code and disposable-CI evidence review only. No database schema wa
 
 The new runner creates and reads `public.schema_migrations`, with SHA-256 checksums and session advisory lock `(74125, 9001)`.
 
-The existing proof helper uses a separate `public.mmgs_schema_migrations` ledger with version strings and transaction advisory locks. The helper currently owns proof migrations 0002, 0003, and 0005. The wallet helper applies migration 0004 under transaction advisory lock `(74125, 4)`; wallet schema helpers also use lock ID 5.
+The existing proof helper uses a separate `public.mmgs_schema_migrations` ledger with version strings and transaction advisory locks `(74125, 2)`, `(74125, 3)`, and `(74125, 5)` for proof migrations 0002, 0003, and 0005. It creates the ledger lazily and records those three helper migrations.
 
-These systems must not be copied into each other blindly or run independently against the same DDL. Before extraction, choose one authoritative ledger and define a one-time adoption/compatibility rule for already-applied helper migrations. Preserve the current advisory-lock namespace and ensure the new session lock cannot overlap existing transaction lock IDs.
+The wallet transaction-reference helper executes migration 0004 under transaction advisory lock `(74125, 4)` on every startup; it does not record that migration in either ledger. The wallet transaction-type and deposit-status constraint helpers use transaction advisory locks `(74125, 5)` and `(74125, 6)` respectively and also have no migration-ledger records. The new runner uses a session-level lock `(74125, 9001)`, which is currently distinct from these transaction locks.
+
+These paths must not be copied into each other blindly or run independently against the same DDL. Before extraction, define a one-time adoption/compatibility rule for the three proof-ledger rows, the untracked wallet index migration, and both untracked wallet constraint helpers. Verify exact schema postconditions before recording any adopted migration; never infer that a DDL operation ran merely because a helper was called. Preserve the current advisory-lock namespace and confirm lock scopes/IDs remain non-overlapping.
 
 ### 2. Root-level SQL files have live startup/helper ownership
 
