@@ -104,6 +104,7 @@ async function newSession(){
 
   // Synthetic Deposit upload + customer/admin review E2E. Uses a tiny PNG-signature fixture only.
   const pngFixture=Buffer.from([137,80,78,71,13,10,26,10,0,0,0,0]);
+  const rejectedPngFixture=Buffer.from([137,80,78,71,13,10,26,10,0,0,0,1]);
   const depositUpload=await uploadRequest("/api/customer/wallet/deposits",{
    cookie:customer.cookie,csrf:customer.csrf,amount:5000,payment:"KBZPay",bytes:pngFixture
   });
@@ -129,7 +130,7 @@ async function newSession(){
   assert.equal(duplicateDeposit.response.status,409,"Reviewed deposit must not be reviewed twice");
 
   const rejectedUpload=await uploadRequest("/api/customer/wallet/deposits",{
-   cookie:customer.cookie,csrf:customer.csrf,amount:5000,payment:"WavePay",bytes:pngFixture
+   cookie:customer.cookie,csrf:customer.csrf,amount:5000,payment:"WavePay",bytes:rejectedPngFixture
   });
   assert.equal(rejectedUpload.response.status,200);
   const rejectedDeposit=await request("/api/admin/wallet/deposits/"+rejectedUpload.data.depositId,{method:"PATCH",cookie:admin.cookie,csrf:admin.csrf,body:{status:"Rejected"}});
