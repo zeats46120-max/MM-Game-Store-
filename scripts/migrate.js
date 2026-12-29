@@ -34,7 +34,11 @@ async function discoverMigrations(directory = MIGRATIONS_DIR) {
     });
   }
 
-  migrations.sort((a, b) => a.version.localeCompare(b.version));
+  migrations.sort((a, b) => {
+    const left = BigInt(a.version);
+    const right = BigInt(b.version);
+    return left < right ? -1 : left > right ? 1 : 0;
+  });
   for (let i = 1; i < migrations.length; i += 1) {
     if (migrations[i - 1].version === migrations[i].version) {
       throw new Error(`Duplicate migration version ${migrations[i].version}`);
@@ -114,6 +118,7 @@ async function runMigrations({ client, migrations, logger = console }) {
 }
 
 async function main(argv = process.argv.slice(2)) {
+  require("dotenv").config();
   const migrations = await discoverMigrations();
   if (argv.includes("--dry-run")) {
     for (const migration of migrations) {
