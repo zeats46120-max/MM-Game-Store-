@@ -94,6 +94,11 @@ createdb --host=127.0.0.1 --port="$PGPORT" --username="$DB_USER" customer_order_
 createdb --host=127.0.0.1 --port="$PGPORT" --username="$DB_USER" customer_order_bootstrap_test
 createdb --host=127.0.0.1 --port="$PGPORT" --username="$DB_USER" customer_order_existing_schema_test
 createdb --host=127.0.0.1 --port="$PGPORT" --username="$DB_USER" customer_order_outbox_test
+createdb --host=127.0.0.1 --port="$PGPORT" --username="$DB_USER" customer_order_migration_test
+
+echo "=== RUN VERSIONED MIGRATION RUNNER AGAINST FRESH DISPOSABLE POSTGRESQL ==="
+timeout -k 5s 120s env MIGRATION_TEST_DATABASE_URL="postgresql://${DB_USER}@127.0.0.1:${PGPORT}/customer_order_migration_test" npm run test:migrations:postgres
+
 echo "=== RUN LEGACY-COMPATIBLE PROOF DELETION OUTBOX POSTGRES TESTS ==="
 timeout -k 5s 180s env DATABASE_URL="postgresql://${DB_USER}@127.0.0.1:${PGPORT}/customer_order_outbox_test" node --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-02-proof-outbox.xml" tests/proof-deletion-outbox.test.js
 
