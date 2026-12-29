@@ -57,7 +57,13 @@ async function runMigrations({ client, migrations, logger = console }) {
   const skipped = [];
 
   try {
-    await client.query("SELECT pg_advisory_lock($1, $2)", [LOCK_NAMESPACE, LOCK_ID]);
+    const lockResult = await client.query(
+      "SELECT pg_try_advisory_lock($1, $2) AS locked",
+      [LOCK_NAMESPACE, LOCK_ID]
+    );
+    if (lockResult.rows?.[0]?.locked !== true) {
+      throw new Error("Another migration run already holds the migration advisory lock");
+    }
     locked = true;
 
     await client.query(`
