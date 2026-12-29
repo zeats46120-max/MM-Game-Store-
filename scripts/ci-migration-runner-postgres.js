@@ -174,7 +174,7 @@ async function main() {
     process.stdout.write(
       "Migration PostgreSQL integration: PASS (fresh DB, apply, idempotency, checksum drift, " +
       "transaction rollback, advisory-lock contention, ordered ledger, missing-file rejection, " +
-      "and out-of-order rejection)\\n"
+      "and out-of-order rejection)\n"
     );
   } finally {
     lockClient?.release();
