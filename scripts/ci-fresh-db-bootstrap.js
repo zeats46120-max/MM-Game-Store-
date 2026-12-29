@@ -172,7 +172,6 @@ async function freePort() {
         FROM information_schema.columns
         WHERE table_schema=$1
           AND table_name IN ('customers','games','packages','orders')
-          -- Exclude columns introduced by later runtime migrations, not by 0001.
           AND column_name NOT IN ('price_usd','proof_retention_at')
         ORDER BY table_name,column_name
       `;
@@ -185,7 +184,7 @@ async function freePort() {
       );
       assert.deepEqual(seededCatalog.rows[0], { games: 0, packages: 0 },
         "baseline migration must not seed an owner-managed catalog");
-      process.stdout.write("BASE SCHEMA MIGRATION CONTRACT: PASS (runtime types/nullability match; no catalog seed rows)\\n");
+      process.stdout.write("BASE SCHEMA MIGRATION CONTRACT: PASS (runtime types/nullability match; no catalog seed rows)\n");
     } finally {
       await baselinePool.end();
       await pool.query('DROP SCHEMA IF EXISTS "' + baselineSchema + '" CASCADE');
