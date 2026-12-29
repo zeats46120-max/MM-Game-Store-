@@ -25,7 +25,7 @@ test("Termux cleanup summary printf formats each emit a physical line break", ()
 
 test("Termux CI cleanup bounds PostgreSQL shutdown and preserves data when stop fails", () => {
   const script = fs.readFileSync(require.resolve("../scripts/termux-mr19-ci.sh"), "utf8");
-  assert.match(script, /timeout 20s runuser -u "\$PG_OS_USER" -- pg_ctl -D "\$PGDATA" -m fast -w -t 10 stop/);
+  assert.match(script, /timeout -k 5s 20s runuser -u "\$PG_OS_USER" -- pg_ctl -D "\$PGDATA" -m fast -w -t 10 stop/);
   assert.match(script, /cleanup_db_ok=0[\s\S]*?preserving \$TMP/);
   assert.match(script, /if \[ "\$cleanup_db_ok" -eq 1 \]; then\s+rm -rf -- "\$TMP"\s+fi/);
   assert.match(script, /trap - EXIT HUP INT TERM/);
