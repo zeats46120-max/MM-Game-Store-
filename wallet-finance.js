@@ -143,7 +143,7 @@ async function ensureWalletTransactionTypeSchema(pool) {
           ADD CONSTRAINT wallet_transactions_transaction_type_check
           CHECK(transaction_type IN ('DEPOSIT','PURCHASE','REFUND','ADJUSTMENT','REFERRAL_BONUS','WITHDRAWAL','WITHDRAWAL_DEBIT','WITHDRAWAL_PAYOUT','WITHDRAWAL_FEE','WITHDRAWAL_REFUND'));
       END IF;
-    END
+    END;
     $migration$;
   `);
 }
