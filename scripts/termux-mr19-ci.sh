@@ -60,13 +60,19 @@ cleanup() {
     printf 'commit=%s\n' "$(git rev-parse HEAD 2>/dev/null || echo unknown)"
     printf 'finished_at=%s\n' "$(date -Is)"
   } > "$AUDIT_FILE" 2>/dev/null || true
-  rm -rf -- "$ROOT/node_modules"
+  if ! timeout -k 5s 60s rm -rf -- "$ROOT/node_modules"; then
+    echo "WARNING: timed out removing disposable node_modules; marking CI cleanup failed" >&2
+    status=1
+  fi
   if [ "$cleanup_db_ok" -eq 1 ]; then
     rm -rf -- "$TMP"
   fi
   exit "$status"
 }
-trap cleanup EXIT HUP INT TERM
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 echo "=== MMGS ISOLATED CI ==="
 echo "Node: $(node --version)"
