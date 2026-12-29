@@ -190,7 +190,7 @@ async function newSession(){
   );
   assert.equal(purchaseLedger.rows[0].count,1,"only one purchase debit may be recorded");
   const orderWalletAfter=await dbQuery("SELECT balance FROM wallets WHERE customer_id=$1",[customerId]);
-  assert.equal(String(orderWalletAfter.rows[0].balance),String(orderBalanceBefore-1000n),
+  assert.equal(String(orderWalletAfter.rows[0].balance),String(walletBalanceBeforeIdem-1000n),
     "same-key retry must debit Wallet exactly once");
   process.stdout.write("WALLET GAME ORDER IDEMPOTENCY HTTP E2E: PASS\\n");
   process.stdout.write("Concurrent same-key retry = one order/one debit; changed-payload replay = HTTP 409: PASS\\n");
