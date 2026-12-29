@@ -148,7 +148,9 @@ async function main() {
       "SELECT COUNT(*)::int AS ledger_count, " +
       "to_regclass('public.migration_final_probe') IS NOT NULL AS final_exists"
     );
-    assert.equal(missingFileState.rows[0].ledger_count, 2);
+    const diagnosticLedger = await runnerClient.query("SELECT version, name FROM public.schema_migrations ORDER BY version");
+    process.stdout.write(`Migration ledger after missing-file refusal: ${JSON.stringify(diagnosticLedger.rows)}; count=${missingFileState.rows[0].ledger_count}\\n`);
+    assert.equal(missingFileState.rows[0].ledger_count, 2, `Unexpected migration ledger rows: ${JSON.stringify(diagnosticLedger.rows)}`);
     assert.equal(missingFileState.rows[0].final_exists, true);
 
     const outOfOrder = migration(
