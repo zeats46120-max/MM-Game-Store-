@@ -6,24 +6,24 @@ async function assertSupplierAttemptHistorySafe(client) {
   );
   const hasAttemptNumber = columns.rows?.[0]?.has_attempt_number === true;
   const duplicateQuery = hasAttemptNumber
-    ? \`SELECT COUNT(*)::int AS conflict_groups FROM (
+    ? `SELECT COUNT(*)::int AS conflict_groups FROM (
          SELECT order_id, attempt_number
          FROM public.supplier_orders
          GROUP BY order_id, attempt_number
          HAVING COUNT(*) > 1
-       ) conflicts\`
-    : \`SELECT COUNT(*)::int AS conflict_groups FROM (
+       ) conflicts`
+    : `SELECT COUNT(*)::int AS conflict_groups FROM (
          SELECT order_id
          FROM public.supplier_orders
          GROUP BY order_id
          HAVING COUNT(*) > 1
-       ) conflicts\`;
+       ) conflicts`;
   const result = await client.query(duplicateQuery);
   const conflictGroups = Number(result.rows?.[0]?.conflict_groups || 0);
   if (conflictGroups > 0) {
     const shape = hasAttemptNumber ? "(order_id, attempt_number)" : "(order_id)";
     throw new Error(
-      \`Unsafe legacy supplier_orders history: \${conflictGroups} duplicate \${shape} groups; refusing to drop constraints or add attempt_number until historical attempt ordering is owner-approved and reconciled\`
+      `Unsafe legacy supplier_orders history: ${conflictGroups} duplicate ${shape} groups; refusing to drop constraints or add attempt_number until historical attempt ordering is owner-approved and reconciled`
     );
   }
 }

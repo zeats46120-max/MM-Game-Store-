@@ -29,7 +29,7 @@ async function main() {
       await pool.query("DROP TABLE IF EXISTS public.supplier_orders");
       await pool.query("CREATE TABLE public.supplier_orders(id integer PRIMARY KEY, order_id integer NOT NULL, provider_id integer NOT NULL, idempotency_key text NOT NULL, status text NOT NULL)");
       await pool.query("INSERT INTO public.supplier_orders VALUES (1, 77, 1, 'synthetic-a', 'Failed'), (2, 77, 2, 'synthetic-b', 'Failed')");
-      await assert.rejects(assertSupplierAttemptHistorySafe(pool), /2 duplicate \\(order_id\\) groups|1 duplicate \\(order_id\\) groups/);
+      await assert.rejects(assertSupplierAttemptHistorySafe(pool), /2 duplicate \(order_id\) groups|1 duplicate \(order_id\) groups/);
       const state = await pool.query("SELECT COUNT(*)::int AS rows, COUNT(*) FILTER (WHERE id=1)::int AS first_row FROM public.supplier_orders");
       assert.equal(state.rows[0].rows, 2);
       assert.equal(state.rows[0].first_row, 1);
@@ -50,7 +50,7 @@ async function main() {
       await pool.query("DROP TABLE public.supplier_orders");
       await pool.query("CREATE TABLE public.supplier_orders(id integer PRIMARY KEY, order_id integer NOT NULL, attempt_number integer NOT NULL)");
       await pool.query("INSERT INTO public.supplier_orders VALUES (1, 77, 1), (2, 77, 1)");
-      await assert.rejects(assertSupplierAttemptHistorySafe(pool), /duplicate \\(order_id, attempt_number\\) groups/);
+      await assert.rejects(assertSupplierAttemptHistorySafe(pool), /duplicate \(order_id, attempt_number\) groups/);
       await pool.query("UPDATE public.supplier_orders SET attempt_number=2 WHERE id=2");
       await assertWalletWithdrawalColumnsSafe(pool);
       await assertSupplierAttemptHistorySafe(pool);
