@@ -1308,36 +1308,3 @@ body:not(.light-theme) #walletSection #refreshWallet{
   }
   .hero-art-label{right:0}
 }
-
-
-/* Keep the main account card and its grid descendants inside narrow viewports. */
-main.wrap{
-  width:100%;
-  min-width:0;
-}
-main.wrap > .card{
-  width:100%;
-  min-width:0;
-  max-width:100%;
-}
-#accountSection,
-#accountSection > *,
-#accountGuest,
-#accountGuest > *{
-  min-width:0;
-  max-width:100%;
-}
-#accountGuest{
-  grid-template-columns:repeat(2,minmax(0,1fr));
-}
-@media(max-width:380px){
-  #accountGuest{
-    grid-template-columns:minmax(0,1fr);
-  }
-}
-#accountSection input,
-#accountSection select,
-#accountSection textarea{
-  width:100%;
-  max-width:100%;
-}
