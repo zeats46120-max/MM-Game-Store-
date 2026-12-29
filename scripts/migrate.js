@@ -7,7 +7,7 @@ const path = require("node:path");
 const MIGRATIONS_DIR = path.join(__dirname, "..", "migrations", "versioned");
 const LOCK_NAMESPACE = 74125;
 const LOCK_ID = 9001;
-const MIGRATION_FILE_PATTERN = /^(\\d{4,})_([a-z0-9_]+)\\.sql$/;
+const MIGRATION_FILE_PATTERN = /^(\d{4,})_([a-z0-9_]+)\.sql$/;
 
 async function discoverMigrations(directory = MIGRATIONS_DIR) {
   let entries;
