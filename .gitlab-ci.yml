@@ -1,7 +1,8 @@
 stages:
   - test
 
-# Termux runner network mitigation: avoid HTTP/2 fetch stalls and bound low-throughput waits.
+# The Android/Termux runner has intermittent HTTP/2 and low-throughput fetch stalls.
+# Bound Git transport and prefer HTTP/1.1 so get_sources fails visibly instead of hanging.
 variables:
   GIT_DEPTH: "20"
   GIT_CONFIG_COUNT: "3"
@@ -32,5 +33,8 @@ customer-order-privacy-termux:
   artifacts:
     when: always
     expire_in: 14 days
+    reports:
+      junit:
+        - test-results/mmgs-audit/junit-*.xml
     paths:
       - test-results/mmgs-audit/
