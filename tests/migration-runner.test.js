@@ -67,6 +67,12 @@ test("rejects empty migration files and duplicate versions", async () => {
   }, async directory => {
     await assert.rejects(discoverMigrations(directory), /Duplicate migration version 0001/);
   });
+  await withMigrationDir({
+    "0001_core.sql": "SELECT 1;",
+    "00001_other.sql": "SELECT 2;"
+  }, async directory => {
+    await assert.rejects(discoverMigrations(directory), /Duplicate migration version/);
+  });
 });
 
 test("applies migrations once, records checksums, and skips exact repeats", async () => {
