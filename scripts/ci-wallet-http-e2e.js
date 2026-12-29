@@ -73,6 +73,39 @@ async function newSession(){
   const adminLogin=await request("/api/admin/login",{method:"POST",cookie:adminSession.cookie,csrf:adminSession.csrf,body:{username:"Amiga",password:adminPassword}});
   assert.equal(adminLogin.response.status,200,"CI admin login should succeed");
   const admin={cookie:cookieFrom(adminLogin.response),csrf:adminLogin.data.csrfToken};
+
+  // Negative authorization matrix: protected Admin reads reject anonymous and customer sessions.
+  const anonymousSession=await newSession();
+  const protectedReads=[
+   "/api/admin/wallet/payment-settings",
+   "/api/admin/wallet/withdrawals",
+   "/api/admin/orders",
+   "/api/admin/suppliers"
+  ];
+  for(const endpoint of protectedReads){
+   const anonymousRead=await request(endpoint);
+   assert.equal(anonymousRead.response.status,401,"Anonymous access must be denied: "+endpoint);
+   const customerRead=await request(endpoint,{cookie:customer.cookie});
+   assert.equal(customerRead.response.status,401,"Customer session must not access Admin data: "+endpoint);
+  }
+  // Valid CSRF for a non-admin session reaches the Admin authorization guard.
+  const customerMutation=await request("/api/admin/wallet/withdrawals/2147483647",{
+   method:"PATCH",cookie:customer.cookie,csrf:customer.csrf,body:{status:"Rejected",rejection_reason:"authorization-negative-test"}
+  });
+  assert.equal(customerMutation.response.status,401,"Customer session must not mutate Admin resources");
+  const anonymousMutation=await request("/api/admin/wallet/withdrawals/2147483647",{
+   method:"PATCH",cookie:anonymousSession.cookie,csrf:anonymousSession.csrf,body:{status:"Rejected",rejection_reason:"authorization-negative-test"}
+  });
+  assert.equal(anonymousMutation.response.status,401,"Anonymous session must not mutate Admin resources");
+  const missingAdminCsrf=await request("/api/admin/wallet/withdrawals/2147483647",{
+   method:"PATCH",cookie:admin.cookie,body:{status:"Rejected",rejection_reason:"authorization-negative-test"}
+  });
+  assert.equal(missingAdminCsrf.response.status,403,"Admin mutation without CSRF must be rejected");
+  const invalidAdminCsrf=await request("/api/admin/wallet/withdrawals/2147483647",{
+   method:"PATCH",cookie:admin.cookie,csrf:"invalid-csrf-token",body:{status:"Rejected",rejection_reason:"authorization-negative-test"}
+  });
+  assert.equal(invalidAdminCsrf.response.status,403,"Admin mutation with invalid CSRF must be rejected");
+  process.stdout.write("Admin authorization matrix + missing/invalid CSRF negative tests: PASS\\n");
   const rejectedKey=crypto.randomUUID();
   const rejectedBody={amount:"5000",payment_method:"WavePay",phone_number:"09123456789",account_name:"CI Synthetic Reject"};
   const rejectedRequest=await request("/api/customer/wallet/withdrawals",{method:"POST",cookie:customer.cookie,csrf:customer.csrf,idempotencyKey:rejectedKey,body:rejectedBody});
