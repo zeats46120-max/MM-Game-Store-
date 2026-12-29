@@ -1,6 +1,17 @@
 stages:
   - test
 
+# Termux runner network mitigation: avoid HTTP/2 fetch stalls and bound low-throughput waits.
+variables:
+  GIT_DEPTH: "20"
+  GIT_CONFIG_COUNT: "3"
+  GIT_CONFIG_KEY_0: "http.version"
+  GIT_CONFIG_VALUE_0: "HTTP/1.1"
+  GIT_CONFIG_KEY_1: "http.lowSpeedLimit"
+  GIT_CONFIG_VALUE_1: "128"
+  GIT_CONFIG_KEY_2: "http.lowSpeedTime"
+  GIT_CONFIG_VALUE_2: "60"
+
 workflow:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
