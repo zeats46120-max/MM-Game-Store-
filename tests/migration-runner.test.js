@@ -57,6 +57,22 @@ test("discovers only named SQL migrations and sorts by numeric version", async (
   });
 });
 
+test("fails closed when the migration directory is missing", async () => {
+  const missing = path.join(os.tmpdir(), "mmgs-migrations-directory-that-does-not-exist");
+  await assert.rejects(discoverMigrations(missing), /Migration directory does not exist/);
+});
+
+test("rejects zero and overlong migration versions before database access", async () => {
+  await withMigrationDir({ "0000_invalid.sql": "SELECT 0;" }, async directory => {
+    await assert.rejects(discoverMigrations(directory), /must be greater than zero/);
+  });
+  await withMigrationDir({
+    ["1".repeat(33) + "_too_long.sql"]: "SELECT 1;"
+  }, async directory => {
+    await assert.rejects(discoverMigrations(directory), /exceeds the 32-character ledger limit/);
+  });
+});
+
 test("rejects empty migration files and duplicate versions", async () => {
   await withMigrationDir({ "0001_empty.sql": "  \n" }, async directory => {
     await assert.rejects(discoverMigrations(directory), /is empty/);

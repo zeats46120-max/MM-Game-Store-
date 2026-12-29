@@ -14,7 +14,9 @@ async function discoverMigrations(directory = MIGRATIONS_DIR) {
   try {
     entries = await fs.readdir(directory, { withFileTypes: true });
   } catch (error) {
-    if (error.code === "ENOENT") return [];
+    if (error.code === "ENOENT") {
+      throw new Error(`Migration directory does not exist: ${directory}`, { cause: error });
+    }
     throw error;
   }
 
@@ -24,6 +26,12 @@ async function discoverMigrations(directory = MIGRATIONS_DIR) {
     const match = entry.name.match(MIGRATION_FILE_PATTERN);
     if (!match) continue;
     const version = match[1];
+    if (version.length > 32) {
+      throw new Error(`Migration version in ${entry.name} exceeds the 32-character ledger limit`);
+    }
+    if (BigInt(version) <= 0n) {
+      throw new Error(`Migration version in ${entry.name} must be greater than zero`);
+    }
     const sql = await fs.readFile(path.join(directory, entry.name), "utf8");
     if (!sql.trim()) throw new Error(`Migration ${entry.name} is empty`);
     migrations.push({
