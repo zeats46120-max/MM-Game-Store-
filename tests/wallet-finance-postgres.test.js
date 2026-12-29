@@ -435,6 +435,7 @@ test("withdrawal request and review transactions hold, refund, and finalize bala
         payment_method TEXT NOT NULL CHECK(payment_method IN ('KBZPay','WavePay')),
         account_number TEXT NOT NULL,
         account_name TEXT NOT NULL,
+        request_key TEXT,
         status TEXT NOT NULL DEFAULT 'Pending' CHECK(status IN ('Pending','Completed','Rejected')),
         rejection_reason TEXT,
         reviewed_by TEXT,
