@@ -173,7 +173,7 @@ test("database insert failure compensates only after confirming no deposit refer
   const pool = {
     async query(sql) {
       if (sql.startsWith("INSERT INTO wallet_deposits")) {
-        throw Object.assign(new Error("db unavailable"), { code: "08006" });
+        throw Object.assign(new Error("constraint rejected"), { code: "23514" });
       }
       if (sql.startsWith("SELECT 1 FROM wallet_deposits")) return { rowCount: 0, rows: [] };
       return { rows: [], rowCount: 1 };
@@ -209,7 +209,7 @@ test("ambiguous database insert outcome preserves a proof already referenced by 
         throw Object.assign(new Error("connection lost after commit"), { code: "08006" });
       }
       if (sql.startsWith("SELECT 1 FROM wallet_deposits")) {
-        return { rowCount: committed ? 1 : 0, rows: committed ? [{ "?column?": 1 }] : [] };
+        assert.fail("ambiguous connection failure must not rely on a follow-up visibility query");
       }
       return { rows: [], rowCount: 1 };
     }
@@ -233,6 +233,44 @@ test("ambiguous database insert outcome preserves a proof already referenced by 
   }
 });
 
+test("ambiguous database connection failure defers proof deletion even when no row is currently visible", async () => {
+  const reference = "s3:v1:proofs/v1/" + "9".repeat(48) + ".png";
+  const calls = [];
+  const logs = [];
+  const pool = {
+    async query(sql) {
+      if (sql.startsWith("INSERT INTO wallet_deposits")) {
+        throw Object.assign(new Error("connection lost during commit"), { code: "08006" });
+      }
+      if (sql.startsWith("SELECT 1 FROM wallet_deposits")) {
+        assert.fail("a visibility check cannot prove an in-flight commit will not finish");
+      }
+      return { rows: [], rowCount: 1 };
+    }
+  };
+  const storage = {
+    async put() { return { reference }; },
+    async deleteReference(ref) { calls.push(ref); }
+  };
+  const { app, uploadDir } = await createUploadHarness({
+    pool, storage, logger: { error(...args) { logs.push(args); } }
+  });
+  try {
+    await withServer(app, async base => {
+      const response = await fetch(base + "/api/customer/wallet/deposits", {
+        method: "POST", body: makeForm()
+      });
+      assert.equal(response.status, 500);
+    });
+    assert.deepEqual(calls, [], "ambiguous connection failure must never delete the proof");
+    assert.ok(logs.some(entry => entry[0] === "PROOF_CLEANUP_DEFERRED" &&
+      entry[1]?.reason === "ambiguous_database_outcome"));
+    assert.deepEqual(await fs.readdir(uploadDir), []);
+  } finally {
+    await fs.rm(uploadDir, { recursive: true, force: true });
+  }
+});
+
 test("unknown database persistence state defers deletion instead of risking a live proof", async () => {
   const reference = "s3:v1:proofs/v1/" + "f".repeat(48) + ".webp";
   const calls = [];
@@ -240,7 +278,7 @@ test("unknown database persistence state defers deletion instead of risking a li
   const pool = {
     async query(sql) {
       if (sql.startsWith("INSERT INTO wallet_deposits")) {
-        throw Object.assign(new Error("db unavailable"), { code: "08006" });
+        throw Object.assign(new Error("constraint rejected"), { code: "23514" });
       }
       if (sql.startsWith("SELECT 1 FROM wallet_deposits")) {
         throw Object.assign(new Error("verification query unavailable"), { code: "08006" });
