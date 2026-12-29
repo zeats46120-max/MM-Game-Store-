@@ -7,9 +7,11 @@ Scope: source-code and disposable-CI evidence review only. No database schema wa
 ## Verified status
 
 - The migration runner mechanics are covered by unit tests and a disposable PostgreSQL integration test.
-- The exact MR !43 head `7f7e0ac4dc3fdf8cf9b7e2e72062a9fd9fdf5d85` passed pipeline `3260143155`.
-- The pipeline's customer/order suite reported 96/96 passed, 0 failed, 0 skipped; the migration unit-test job and PostgreSQL integration job both succeeded.
-- The integration database is explicitly restricted by the test script to loopback and database name `customer_order_migration_test`.
+- The exact MR !43 head `4fe2476d5fdf11c8f3de66ab788eb815b45d9b83` passed pipeline `3260204428` (both jobs SUCCESS).
+- The migration runner unit suite reported 7/7 passed, 0 failed. It covers migration discovery/order, empty and duplicate files, apply/re-run, checksum drift, zero-padded version identity, rollback, and advisory-lock contention.
+- The fresh-database migration integration passed on the loopback-only `customer_order_migration_test` database.
+- The new legacy-schema migration integration passed on the loopback-only `customer_order_migration_legacy_test` database. It built a synthetic non-empty schema, fingerprinted columns/constraints/indexes/triggers/FKs, verified ledger bootstrap did not alter that schema, applied and repeated an additive migration, and preserved synthetic customer/withdrawal/session rows.
+- The legacy fixture proves session-row preservation during migration, not session validity across an application restart; a separate restart test remains required.
 - No executable SQL files currently exist in `migrations/versioned/`; the passing pipeline proves runner mechanics, not application-schema migration completeness.
 - Staging was not modified by this audit. Its public schema currently has 30 base tables and its store catalog remains empty.
 
@@ -49,11 +51,11 @@ Express session middleware currently configures `connect-pg-simple` with `create
 
 The migration plan must capture the exact compatible session-table definition, indexes, expiry cleanup behavior, and permissions. Add a persistence test that creates a session, restarts the app, and confirms the same session remains valid before changing the current setting.
 
-### 5. Existing-schema CI does not yet exercise the new runner
+### 5. Existing-schema migration coverage is partial, not application-wide
 
-The current existing-schema compatibility job reconstructs a synthetic staging-shaped schema and starts the application to test legacy withdrawal compatibility and API behavior. It does not run the new versioned migration runner against that fixture or compare before/after schema fingerprints.
+A new disposable legacy-schema migration job now exercises the runner against a synthetic non-empty database and compares schema fingerprints before/after ledger bootstrap. It also applies and reruns one additive test migration while checking existing rows, constraints, indexes, triggers, foreign keys, and a synthetic session row.
 
-The current migration PostgreSQL integration test covers an empty database, apply/re-run, checksum drift, transactional rollback, advisory-lock contention, and ordered ledger entries. Add a separate synthetic existing-schema migration fixture and schema comparison before claiming both migration paths are validated.
+This is a narrow migration-engine compatibility fixture. It is not a full fingerprint of the application's staging-shaped schema, does not migrate the 22 startup-created application tables or the five root-level helper migrations, and does not prove a session remains valid across an app restart. Keep the broader staging-shaped application compatibility job separate; build a complete schema migration fixture only after the authoritative ledger and extraction plan are designed.
 
 ## Required next implementation sequence
 
