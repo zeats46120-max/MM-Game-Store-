@@ -401,8 +401,8 @@ test("server registers private proof routes after session middleware and before 
   assert.notEqual(csrfIndex, -1, "API CSRF middleware must be present");
   assert.ok(sessionIndex < proofRouteIndex, "session middleware must run before private proof routes");
   assert.ok(proofRouteIndex < csrfIndex, "private GET proof routes must remain before API CSRF middleware");
-  assert.match(serverSource, /customer,\\s*customerDepositLimiter,\\s*uploadProof/);
-  assert.match(serverSource, /customerDepositLimiter=rateLimit\\(\\{windowMs:900000,limit:5/);
+  assert.ok(serverSource.includes('customer,\n  customerDepositLimiter,\n  uploadProof,'));
+  assert.ok(serverSource.includes('const customerDepositLimiter=rateLimit({windowMs:900000,limit:5'));
   assert.equal(serverSource.indexOf("registerPrivateProofRoutes(app,", proofRouteIndex + 1), -1,
     "private proof routes must be registered exactly once");
 });
