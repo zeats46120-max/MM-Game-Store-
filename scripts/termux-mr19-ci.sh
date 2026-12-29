@@ -1,4 +1,5 @@
 #!/bin/sh
+# Git transport is bounded in .gitlab-ci.yml; keep test execution deterministic/offline after checkout.
 set -eu
 
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
