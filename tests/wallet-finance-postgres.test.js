@@ -116,6 +116,87 @@ test("wallet transaction type schema is idempotent across repeated startup check
 });
 
 
+test("concurrent withdrawal retries with one idempotency key debit Wallet exactly once", {
+  skip: !process.env.DATABASE_URL && "DATABASE_URL is required for PostgreSQL migration coverage",
+  timeout: 30000
+}, async () => {
+  const schema = "withdrawal_idem_" + crypto.randomBytes(8).toString("hex");
+  const admin = new Client({ connectionString: process.env.DATABASE_URL });
+  let pool;
+  try {
+    await admin.connect();
+    await admin.query('CREATE SCHEMA "' + schema + '"');
+    pool = new Pool({
+      connectionString: process.env.DATABASE_URL,
+      max: 4,
+      connectionTimeoutMillis: 5000,
+      query_timeout: 10000,
+      options: "-c search_path=" + schema
+    });
+    await pool.query(`
+      CREATE TABLE wallets (
+        customer_id INTEGER PRIMARY KEY,
+        balance BIGINT NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE TABLE wallet_withdrawals (
+        id BIGSERIAL PRIMARY KEY,
+        customer_id INTEGER NOT NULL,
+        payout_amount BIGINT NOT NULL,
+        fee_amount BIGINT NOT NULL,
+        total_debit BIGINT NOT NULL,
+        payment_method TEXT NOT NULL,
+        account_number TEXT NOT NULL,
+        account_name TEXT NOT NULL,
+        request_key TEXT,
+        status TEXT NOT NULL DEFAULT 'Pending',
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE UNIQUE INDEX wallet_withdrawals_customer_request_key_uidx
+        ON wallet_withdrawals(customer_id,request_key) WHERE request_key IS NOT NULL;
+      CREATE TABLE wallet_transactions (
+        id BIGSERIAL PRIMARY KEY,
+        customer_id INTEGER NOT NULL,
+        transaction_type TEXT NOT NULL,
+        amount BIGINT NOT NULL,
+        reference_id TEXT,
+        description TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      INSERT INTO wallets(customer_id,balance) VALUES (77,20000);
+    `);
+    const request = {
+      customerId: 77,
+      amount: "10000",
+      paymentMethod: "KBZPay",
+      phoneNumber: "0912345678",
+      accountName: "Idempotency Test",
+      requestKey: "7a2f3b1c-2d4e-4a5b-8c6d-7e8f90123456"
+    };
+    const results = await Promise.all([
+      createWithdrawalRequest(pool, request),
+      createWithdrawalRequest(pool, request)
+    ]);
+    assert.equal(results[0].withdrawalId, results[1].withdrawalId);
+    assert.equal(results.filter(x => x.replayed).length, 1);
+    const wallet = await pool.query("SELECT balance FROM wallets WHERE customer_id=77");
+    assert.equal(String(wallet.rows[0].balance), "9500");
+    const withdrawals = await pool.query(
+      "SELECT COUNT(*)::int AS count,MIN(request_key) AS request_key FROM wallet_withdrawals WHERE customer_id=77"
+    );
+    assert.equal(withdrawals.rows[0].count, 1);
+    assert.equal(withdrawals.rows[0].request_key, request.requestKey);
+    const transactions = await pool.query(
+      "SELECT COUNT(*)::int AS count FROM wallet_transactions WHERE customer_id=77 AND transaction_type='WITHDRAWAL_DEBIT'"
+    );
+    assert.equal(transactions.rows[0].count, 1);
+  } finally {
+    await pool?.end().catch(() => {});
+    await admin.query('DROP SCHEMA IF EXISTS "' + schema + '" CASCADE').catch(() => {});
+    await admin.end().catch(() => {});
+  }
+});
+
 test("wallet deposit status schema preserves legacy Approved and is idempotent", {
   skip: !process.env.DATABASE_URL && "DATABASE_URL is required for PostgreSQL migration coverage",
   timeout: 30000

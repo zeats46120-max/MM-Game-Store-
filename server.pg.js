@@ -809,14 +809,18 @@ app.get("/api/customer/wallet/withdrawals",customer,async(q,s)=>{
   }catch(e){console.error("Customer withdrawals load failed:",e);s.status(500).json({error:"Withdrawal history load failed"});}
 });
 app.post("/api/customer/wallet/withdrawals",customer,customerLimiter,async(q,s)=>{
-  const amount=String(q.body.amount??""),paymentMethod=String(q.body.payment_method??""),phone=String(q.body.phone_number??"").trim(),account=String(q.body.account_name??"").trim();
+  const amount=String(q.body.amount??""),paymentMethod=String(q.body.payment_method??""),phone=String(q.body.phone_number??"").trim(),account=String(q.body.account_name??"").trim(),requestKey=String(q.get("Idempotency-Key")||"").trim();
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestKey))
+    return s.status(400).json({error:"Withdrawal request key မမှန်ပါ။ ပြန်တင်ကြည့်ပါ။"});
   if(!/^[1-9][0-9]{0,6}$/.test(amount)||BigInt(amount)<5000n||BigInt(amount)>1000000n||!["KBZPay","WavePay"].includes(paymentMethod)||!phone||phone.length>30||!/^[+0-9() -]{5,30}$/.test(phone)||!account||account.length>100)
     return s.status(400).json({error:"ငွေထုတ်ပမာဏ၊ ငွေလက်ခံနည်းလမ်း၊ ဖုန်းနံပါတ် သို့မဟုတ် အကောင့်အမည် မမှန်ပါ။"});
   try{
-    const result=await createWithdrawalRequest(pool,{customerId:q.session.customerId,amount,paymentMethod,phoneNumber:phone,accountName:account});
-    s.status(201).json({ok:true,...result});
+    const result=await createWithdrawalRequest(pool,{customerId:q.session.customerId,amount,paymentMethod,phoneNumber:phone,accountName:account,requestKey});
+    s.status(result.replayed?200:201).json({ok:true,...result});
   }catch(e){
     if(e.code==="INSUFFICIENT_BALANCE")return s.status(400).json({error:"Wallet လက်ကျန်ငွေ မလုံလောက်ပါ။"});
+    if(e.code==="IDEMPOTENCY_KEY_REUSED")return s.status(409).json({error:"တူညီသော request key ကို မတူညီသော withdrawal အချက်အလက်ဖြင့် ပြန်အသုံးပြု၍ မရပါ။"});
+    if(e.code==="INVALID_IDEMPOTENCY_KEY")return s.status(400).json({error:"Withdrawal request key မမှန်ပါ။"});
     console.error("Withdrawal request failed:",e.code||e.message);s.status(500).json({error:"Withdrawal request တင်မရပါ။"});
   }
 });

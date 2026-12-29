@@ -18,15 +18,49 @@ function calculateWithdrawal(amountInput) {
   return {amount:amount.toString(),feeAmount:fee.toString(),heldAmount:(amount+fee).toString()};
 }
 
-async function createWithdrawalRequest(pool,{customerId,amount,paymentMethod,phoneNumber,accountName}) {
+async function createWithdrawalRequest(pool,{customerId,amount,paymentMethod,phoneNumber,accountName,requestKey}) {
   if(!["KBZPay","WavePay"].includes(paymentMethod)) { const error=new Error("INVALID_WITHDRAWAL_METHOD"); error.code="INVALID_WITHDRAWAL_METHOD"; throw error; }
+  const key=requestKey==null||requestKey===""?null:String(requestKey).trim();
+  if(key&&!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(key)) {
+    const error=new Error("INVALID_IDEMPOTENCY_KEY"); error.code="INVALID_IDEMPOTENCY_KEY"; throw error;
+  }
   const calculated=calculateWithdrawal(amount);
   const client=await pool.connect();
   try {
     await client.query("BEGIN");
     await client.query("INSERT INTO wallets(customer_id) VALUES($1) ON CONFLICT(customer_id) DO NOTHING",[customerId]);
     const wallet=await client.query("SELECT balance FROM wallets WHERE customer_id=$1 FOR UPDATE",[customerId]);
-    if(!wallet.rowCount || BigInt(String(wallet.rows[0].balance))<BigInt(calculated.heldAmount)) {
+    if(!wallet.rowCount) {
+      const error=new Error("INSUFFICIENT_BALANCE"); error.code="INSUFFICIENT_BALANCE"; throw error;
+    }
+    if(key) {
+      const existing=await client.query(
+        `SELECT id,payout_amount,fee_amount,total_debit,payment_method,account_number,account_name,status
+         FROM wallet_withdrawals WHERE customer_id=$1 AND request_key=$2`,
+        [customerId,key]
+      );
+      if(existing.rowCount) {
+        const prior=existing.rows[0];
+        if(String(prior.payout_amount)!==calculated.amount
+          ||String(prior.fee_amount)!==calculated.feeAmount
+          ||String(prior.total_debit)!==calculated.heldAmount
+          ||prior.payment_method!==paymentMethod
+          ||prior.account_number!==phoneNumber
+          ||prior.account_name!==accountName) {
+          const error=new Error("IDEMPOTENCY_KEY_REUSED"); error.code="IDEMPOTENCY_KEY_REUSED"; throw error;
+        }
+        await client.query("COMMIT");
+        return {
+          withdrawalId:prior.id,
+          amount:String(prior.payout_amount),
+          feeAmount:String(prior.fee_amount),
+          heldAmount:String(prior.total_debit),
+          balance:String(wallet.rows[0].balance),
+          replayed:true
+        };
+      }
+    }
+    if(BigInt(String(wallet.rows[0].balance))<BigInt(calculated.heldAmount)) {
       const error=new Error("INSUFFICIENT_BALANCE"); error.code="INSUFFICIENT_BALANCE"; throw error;
     }
     const updated=await client.query(
@@ -35,10 +69,10 @@ async function createWithdrawalRequest(pool,{customerId,amount,paymentMethod,pho
     );
     if(updated.rowCount!==1){const error=new Error("INSUFFICIENT_BALANCE");error.code="INSUFFICIENT_BALANCE";throw error;}
     const inserted=await client.query(
-      `INSERT INTO wallet_withdrawals(customer_id,payout_amount,fee_amount,total_debit,payment_method,account_number,account_name)
-       VALUES($1,$2::bigint,$3::bigint,$4::bigint,$5,$6,$7)
+      `INSERT INTO wallet_withdrawals(customer_id,payout_amount,fee_amount,total_debit,payment_method,account_number,account_name,request_key)
+       VALUES($1,$2::bigint,$3::bigint,$4::bigint,$5,$6,$7,$8)
        RETURNING id,payout_amount AS amount,fee_amount,total_debit AS held_amount,payment_method,account_number AS phone_number,status,created_at`,
-      [customerId,calculated.amount,calculated.feeAmount,calculated.heldAmount,paymentMethod,phoneNumber,accountName]
+      [customerId,calculated.amount,calculated.feeAmount,calculated.heldAmount,paymentMethod,phoneNumber,accountName,key]
     );
     const withdrawal=inserted.rows[0];
     await client.query(

@@ -71,6 +71,17 @@ test("invalid withdrawal payout method is rejected before opening a DB connectio
  assert.equal(connected,false);
 });
 
+test("withdrawal idempotency keys must be UUID v4 before opening a DB connection",async()=>{
+ const {createWithdrawalRequest}=require("../wallet-finance");
+ let connected=false;
+ const pool={connect:async()=>{connected=true;throw new Error("should not connect");}};
+ await assert.rejects(
+  createWithdrawalRequest(pool,{customerId:4,amount:"5000",paymentMethod:"KBZPay",phoneNumber:"0912345678",accountName:"Test",requestKey:"not-a-uuid"}),
+  error=>error.code==="INVALID_IDEMPOTENCY_KEY"
+ );
+ assert.equal(connected,false);
+});
+
 test("insufficient withdrawal balance rolls back before creating a request",async()=>{
  const {createWithdrawalRequest}=require("../wallet-finance");
  const pool=mockPool({balance:"10499"});
