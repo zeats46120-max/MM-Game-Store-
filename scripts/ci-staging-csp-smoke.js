@@ -49,7 +49,7 @@ async function navigateWithTransientRetry(page, path) {
       if (response && (response.status() === 429 || response.status() >= 500) && attempt < 4) {
         const retryAfter = response.headers()["retry-after"];
         let retryAfterMs = 0;
-        if (retryAfter && /^\\d+(?:\\.\\d+)?$/.test(retryAfter)) {
+        if (retryAfter && /^\d+(?:\.\d+)?$/.test(retryAfter)) {
           retryAfterMs = Math.ceil(Number(retryAfter) * 1000);
         } else if (retryAfter) {
           const retryAt = Date.parse(retryAfter);
