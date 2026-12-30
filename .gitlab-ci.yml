@@ -4,7 +4,7 @@ stages:
 # The Android/Termux runner has intermittent HTTP/2 and low-throughput fetch stalls.
 # Bound Git transport and prefer HTTP/1.1 so get_sources fails visibly instead of hanging.
 variables:
-  GIT_DEPTH: "20"
+  GIT_DEPTH: "1"
   GIT_CONFIG_COUNT: "4"
   GIT_CONFIG_KEY_0: "http.version"
   GIT_CONFIG_VALUE_0: "HTTP/1.1"
@@ -24,7 +24,7 @@ workflow:
 
 customer-order-privacy-termux:
   stage: test
-  resource_group: mmgs-termux-heavy-ci-v7
+  resource_group: mmgs-termux-heavy-ci-v8
   tags:
     - termux-arm64
   rules:
@@ -47,7 +47,7 @@ customer-order-privacy-termux:
 # API/browser job but shares its resource group to avoid Termux contention.
 migration-runner-unit-tests:
   stage: test
-  resource_group: mmgs-termux-heavy-ci-v7
+  resource_group: mmgs-termux-heavy-ci-v8
   tags:
     - termux-arm64
   rules:
