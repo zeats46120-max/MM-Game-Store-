@@ -1,19 +1,21 @@
 # Versioned Migration Reconciliation Audit
 
-Date: 2026-12-29
-Branch: `feat/mmgs-versioned-migration-runner-v1`
-Scope: source-code and disposable-CI evidence review only. No database schema was changed.
+Date: 2026-12-30
+Branch under review: `automation/website-auditor-v1`
+Scope: source-code, CI evidence, and read-only Neon Staging metadata review. No database schema was changed.
 
-## Verified status
+## Latest verified CI evidence
 
-- The latest MR !43 head at the time of this audit is `befbf0b6638b2530021a764bd16b5e4f3c9ecdc1`; its exact-head pipeline `3260311706` is waiting for a Termux runner slot.
-- Earlier exact-head pipeline `3260276023` at `9a3fe12d888681abf934c87d4c87a9ec27c0d141` completed SUCCESS: Customer/Privacy JUnit 96/96 PASS; migration runner unit suite 9/9 PASS; fresh PostgreSQL migration integration PASS; synthetic legacy-schema migration integration PASS; and a separate full app restart test confirmed the same synthetic customer session remained valid after restart.
-- Pipeline `3260292338` at `30bca7416e9d477e86698f6350bb052a0f4cb6aa` passed the migration unit job 9/9 but failed the independent customer browser audit at the 320px viewport: document width 341px. JUnit still reported 96/96 PASS. This responsive CSS blocker is recorded separately; UI/design changes are deferred and the browser assertion must not be weakened.
-- Pipeline `3260306642` at `5c169cf1f120a31a0a6a3c1b1f7807ab68a6ba05` was still running at the latest poll. Its fresh PostgreSQL and synthetic legacy-schema migration integrations both passed; existing-schema compatibility also passed. Its final browser and unit results were not yet available.
-- New runner unit coverage has since been extended for missing migration directories, zero/overlong versions, and malformed SQL filenames. Expected total is 12 tests; the exact-head result is pending.
-- Fresh PostgreSQL integration was extended to exercise missing-applied-file and out-of-order rejection against a real disposable PostgreSQL ledger. That updated integration is also pending in latest-head CI.
-- No executable SQL migration files currently exist in `migrations/versioned/`; runner dry-run confirms zero migration files and no database changes. Passing runner mechanics do not establish application-schema migration completeness.
-- Staging was not modified by this audit. Its public schema/catalog observations are not a substitute for a full disposable schema migration fixture.
+- MR !28 exact head `7e66e24c9dfa42c2d1b982389956830736b1fac0` completed pipeline `3262190447` with status **SUCCESS**. Both jobs ran on the Termux ARM64 runner: `customer-order-privacy-termux` (job `19401483072`) and `migration-runner-unit-tests` (job `19401483073`).
+- The heavyweight job passed private proof/storage and route regression tests **45/45**, fresh PostgreSQL migration integration, synthetic legacy-schema migration integration, fail-closed supplier/withdrawal preflight **5/5**, proof-deletion outbox PostgreSQL tests **9/9**, staging-shaped synthetic app compatibility, fresh-database bootstrap, session persistence across app restart, supplier CRUD/pricing HTTP E2E, server-level storage configuration **1/1**, and the customer/admin browser audit.
+- The migration-runner PostgreSQL integration reported PASS for fresh DB, apply/idempotency, checksum drift, transaction rollback, advisory-lock contention, ordered ledger, missing-file rejection, and out-of-order rejection.
+- MR !47, !48, !49, and !50 also have exact-head pipelines in SUCCESS state. All four remain Draft, have no conflicts, and have no unresolved non-system discussion threads. No merge was performed.
+- The migration runner's dry-run still finds **zero executable SQL files** in `migrations/versioned/`. Passing runner mechanics do not establish application-schema migration completeness.
+- Read-only Staging inspection found `public.mmgs_schema_migrations` with versions `0002_proof_deletion_outbox`, `0003_proof_retention`, and `0005_legacy_approved_deposit_proof_retention`; `public.schema_migrations` is absent. This confirms the two-ledger reconciliation issue remains.
+- Staging catalog tables `games`, `packages`, `supplier_catalog_games`, `supplier_catalog_packages`, `supplier_game_mappings`, and `supplier_package_mappings` all remain at zero rows. Three `supplier_providers` rows are configuration records, not catalog entries.
+- Staging session table currently matches the expected three columns and expiry index. The read-only audit found the table owned by `neondb_owner`, no explicit table ACL, and 30 expired rows out of 36 at query time. Exact cleanup timing, app-role separation, and precreated-table parity are not yet established; keep `createTableIfMissing: true`.
+- Render Staging remains on commit `073fa506957fd293f045e2abefaa723d47fa2d7a`, with auto-deploy off. The Render service exposes the S3 proof-storage environment-variable names, but secret values and the external bucket's actual privacy/access policy were not inspected. Neon Object Storage is enabled on the staging branch but has no buckets; this does not establish the state of the separately configured S3 bucket.
+- No Staging or Production schema, customer data, payment flow, supplier operation, or deployment was modified.
 
 ## Reconciliation blockers
 
