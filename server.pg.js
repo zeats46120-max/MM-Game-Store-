@@ -11,7 +11,15 @@ const path=require("path");
 const fs=require("fs");
 const crypto=require("crypto");
 const {Pool}=require("pg");
-const { calculateWithdrawal, createWithdrawalRequest, reviewWithdrawal, creditReferralRewards }=require("./wallet-finance");
+const { normalizeDatabaseConnectionString }=require("./db-connection-config");
+const { assertSupplierAttemptHistorySafe, assertWalletWithdrawalColumnsSafe }=require("./scripts/legacy-schema-preflight");
+const { calculateWithdrawal, createWithdrawalRequest, reviewWithdrawal, creditReferralRewards, ensureWalletTransactionReferenceSchema, ensureWalletTransactionTypeSchema, ensureWalletDepositStatusSchema }=require("./wallet-finance");
+const { createProofStorageRuntime }=require("./proof-storage-runtime");
+const { ensureProofDeletionOutboxSchema, ensureProofRetentionSchema, ensureLegacyApprovedProofRetentionSchema, enqueueExpiredProofDeletions, processProofDeletionBatch }=require("./proof-deletion-outbox");
+const { registerPrivateProofRoutes }=require("./proof-routes");
+const { createWalletDepositUploadHandler }=require("./proof-upload-handler");
+const { hashWalletOrderRequest, ensureWalletOrderIdempotencySchema }=require("./wallet-order-idempotency");
+const { isProofRetentionCleanupEnabled }=require("./proof-retention-config");
 
 if(!process.env.DATABASE_URL||!process.env.SESSION_SECRET){
   throw new Error("DATABASE_URL or SESSION_SECRET missing in .env");
@@ -20,17 +28,49 @@ if(!process.env.DATABASE_URL||!process.env.SESSION_SECRET){
 const app=express();
 app.set("trust proxy",1);
 const pool=new Pool({
-  connectionString:process.env.DATABASE_URL,
+  connectionString:normalizeDatabaseConnectionString(process.env.DATABASE_URL),
   max:10,
   connectionTimeoutMillis:10000,
   idleTimeoutMillis:30000
 });
 const uploadDir=path.join(__dirname,"uploads");
-fs.mkdirSync(uploadDir,{recursive:true});
+fs.mkdirSync(uploadDir,{recursive:true,mode:0o700});
+const uploadDirStat=fs.lstatSync(uploadDir);
+if(!uploadDirStat.isDirectory()||uploadDirStat.isSymbolicLink()){
+  throw new Error("Proof upload directory must be a real directory");
+}
+fs.chmodSync(uploadDir,0o700);
+const securedUploadDirStat=fs.lstatSync(uploadDir);
+if(!securedUploadDirStat.isDirectory()||(securedUploadDirStat.mode&0o077)!==0){
+  throw new Error("Proof upload directory permissions must be private");
+}
+let proofStorage=null;
 
 pool.on("error",e=>console.error("PostgreSQL pool error:",e.message));
 
-app.use(helmet({contentSecurityPolicy:false}));
+app.use(helmet({
+  contentSecurityPolicy:{
+    reportOnly:true,
+    useDefaults:false,
+    directives:{
+      defaultSrc:["'self'"],
+      baseUri:["'self'"],
+      connectSrc:["'self'"],
+      fontSrc:["'self'","data:"],
+      formAction:["'self'"],
+      frameAncestors:["'self'"],
+      imgSrc:["'self'","data:","https://play-lh.googleusercontent.com"],
+      manifestSrc:["'self'"],
+      mediaSrc:["'self'"],
+      objectSrc:["'none'"],
+      scriptSrc:["'self'"],
+      scriptSrcAttr:["'none'"],
+      styleSrc:["'self'"],
+      styleSrcAttr:["'none'"],
+      workerSrc:["'self'"]
+    }
+  }
+}));
 app.use(express.json());
 app.use(express.urlencoded({extended:true}));
 
@@ -47,6 +87,9 @@ app.use(session({
       maxAge:28800000
   }
 }));
+
+// Register authenticated proof routes only after express-session populates req.session.
+registerPrivateProofRoutes(app,{pool,getStorage:()=>proofStorage,logger:console});
 
 app.get("/api/csrf-token",(q,s)=>{
   if(!q.session.csrfToken){
@@ -462,6 +505,7 @@ app.get("/api/catalog",async(q,s)=>{
 
 // Customer registration
 app.post("/api/customer/register",customerLimiter,async(q,s)=>{
+  let client=null;
   try{
     const username=String(q.body.username||"").trim();
     const email=String(q.body.email||"").trim().toLowerCase();
@@ -470,62 +514,73 @@ app.post("/api/customer/register",customerLimiter,async(q,s)=>{
     if(username.length>64||Buffer.byteLength(password,"utf8")>72){
       return s.status(400).json({error:"Login အချက်အလက် မမှန်ကန်ပါ။"});
     }
-
-    if(username.length<3||username.length>30||
-       !/^[a-zA-Z0-9_]+$/.test(username)){
-      return s.status(400).json({
-        error:"Username ကို အင်္ဂလိပ်စာလုံး၊ နံပါတ်၊ _ ဖြင့် အနည်းဆုံး ၃ လုံးထည့်ပါ။"
-      });
+    if(username.length<3||username.length>30||!/^[a-zA-Z0-9_]+$/.test(username)){
+      return s.status(400).json({error:"Username ကို အင်္ဂလိပ်စာလုံး၊ နံပါတ်၊ _ ဖြင့် အနည်းဆုံး ၃ လုံးထည့်ပါ။"});
     }
-
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
       return s.status(400).json({error:"မှန်ကန်သော Email ထည့်ပါ။"});
     }
-
     if(password.length<8||password.length>72){
       return s.status(400).json({error:"Password ကို ၈ လုံးမှ ၇၂ လုံးအတွင်း ထည့်ပါ။"});
     }
 
-    const exists=await pool.query(
+    const referralCode=String(q.body.referralCode||"").trim().toUpperCase();
+    if(referralCode&&(referralCode.length>32||!/^[A-Z0-9_-]+$/.test(referralCode))){
+      return s.status(400).json({error:"Referral Code ပုံစံ မမှန်ပါ။"});
+    }
+
+    const hash=await bcrypt.hash(password,12);
+    const ownReferralCode="MMGS"+crypto.randomBytes(5).toString("hex").toUpperCase();
+    client=await pool.connect();
+    await client.query("BEGIN");
+
+    // Serialize registrations by normalized username and email across app instances.
+    const lockKeys=[
+      "customer-username:"+username.toLowerCase(),
+      "customer-email:"+email
+    ].sort();
+    for(const lockKey of lockKeys){
+      await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",[lockKey]);
+    }
+
+    const exists=await client.query(
       "SELECT id FROM customers WHERE LOWER(username)=LOWER($1) OR email=$2",
       [username,email]
     );
-
     if(exists.rowCount){
-      return s.status(409).json({
-        error:"Username သို့မဟုတ် Email အသုံးပြုပြီးသားပါ။"
-      });
+      await client.query("ROLLBACK");
+      return s.status(409).json({error:"Username သို့မဟုတ် Email အသုံးပြုပြီးသားပါ။"});
     }
 
-    const referralCode=String(q.body.referralCode||"").trim().toUpperCase();
     let referrerId=null;
-
     if(referralCode){
-      if(referralCode.length>32 || !/^[A-Z0-9_-]+$/.test(referralCode)){
-        return s.status(400).json({error:"Referral Code ပုံစံ မမှန်ပါ။"});
-      }
-      const ref=await pool.query(
+      const ref=await client.query(
         "SELECT id FROM customers WHERE UPPER(referral_code)=UPPER($1)",
         [referralCode]
       );
       if(!ref.rowCount){
+        await client.query("ROLLBACK");
         return s.status(400).json({error:"Referral Code မတွေ့ပါ။ ပြန်စစ်ပေးပါ။"});
       }
       referrerId=ref.rows[0].id;
     }
 
-    const hash=await bcrypt.hash(password,12);
-    const ownReferralCode="MMGS"+crypto.randomBytes(5).toString("hex").toUpperCase();
-    const result=await pool.query(
+    const result=await client.query(
       `INSERT INTO customers(username,email,password_hash,created_at,referral_code,referred_by_customer_id)
        VALUES($1,$2,$3,NOW(),$4,$5) RETURNING id`,
       [username,email,hash,ownReferralCode,referrerId]
     );
-
+    await client.query("COMMIT");
     startCustomerSession(q,s,result.rows[0].id);
   }catch(e){
+    if(client)await client.query("ROLLBACK").catch(()=>{});
+    if(e.code==="23505"){
+      return s.status(409).json({error:"Username သို့မဟုတ် Email အသုံးပြုပြီးသားပါ။"});
+    }
     console.error(e);
     s.status(500).json({error:"Registration failed"});
+  }finally{
+    if(client)client.release();
   }
 });
 
@@ -692,63 +747,7 @@ app.get("/api/customer/rankings",customer,async(q,s)=>{
   }
 });
 
-// Private payment proof access: admin or owning customer only
-app.get("/api/orders/:id/proof",async(q,s)=>{
-  try{
-    const id=Number(q.params.id);
-    if(!Number.isSafeInteger(id)||id<1){
-      return s.status(400).json({error:"Invalid order ID"});
-    }
-
-    let r;
-    if(q.session?.admin){
-      r=await pool.query(
-        "SELECT proof_file FROM orders WHERE id=$1",
-        [id]
-      );
-    }else if(q.session?.customerId){
-      r=await pool.query(
-        "SELECT proof_file FROM orders WHERE id=$1 AND customer_id=$2",
-        [id,q.session.customerId]
-      );
-    }else{
-      return s.status(401).json({error:"Login လုပ်ပါ။"});
-    }
-
-    if(!r.rowCount||!r.rows[0].proof_file){
-      return s.status(404).json({error:"Screenshot မတွေ့ပါ။"});
-    }
-
-    const filename=String(r.rows[0].proof_file);
-    if(path.basename(filename)!==filename){
-      return s.status(404).json({error:"Screenshot မတွေ့ပါ။"});
-    }
-
-    const ext=path.extname(filename).toLowerCase();
-    const types={
-      ".jpg":"image/jpeg",
-      ".jpeg":"image/jpeg",
-      ".png":"image/png",
-      ".webp":"image/webp"
-    };
-    if(!types[ext]){
-      return s.status(404).json({error:"Invalid image type"});
-    }
-
-    s.set("Content-Type",types[ext]);
-    s.set("X-Content-Type-Options","nosniff");
-    s.set("Cache-Control","private, no-store");
-    s.sendFile(path.join(uploadDir,filename),err=>{
-      if(err&&!s.headersSent){
-        s.status(err.statusCode===404?404:500)
-          .json({error:"Screenshot ဖွင့်မရပါ။"});
-      }
-    });
-  }catch(e){
-    console.error(e);
-    if(!s.headersSent)s.status(500).json({error:"Screenshot load failed"});
-  }
-});
+// Private order/deposit proof routes are registered after session middleware above.
 
 // Secure payment proof upload
 function uploadProof(q,s,n){
@@ -764,13 +763,6 @@ function uploadProof(q,s,n){
     n();
   });
 }
-
-async function discardUpload(file){
-  if(file?.path){
-    try{await fs.promises.unlink(file.path);}catch(e){}
-  }
-}
-
 
 // Customer can view payment account details after login
 app.get("/api/customer/wallet/payment-settings",customer,async(q,s)=>{
@@ -824,7 +816,7 @@ app.get("/api/customer/wallet/deposits",customer,async(q,s)=>{
 app.get("/api/customer/wallet/withdrawals",customer,async(q,s)=>{
   try{
     const result=await pool.query(
-      `SELECT id,amount,fee_amount,held_amount,phone_number,account_name,status,rejection_reason,created_at,reviewed_at
+      `SELECT id,payout_amount AS amount,fee_amount,total_debit AS held_amount,payment_method,account_number AS phone_number,account_name,status,rejection_reason,created_at,reviewed_at
        FROM wallet_withdrawals WHERE customer_id=$1 ORDER BY id DESC`,
       [q.session.customerId]
     );
@@ -832,14 +824,18 @@ app.get("/api/customer/wallet/withdrawals",customer,async(q,s)=>{
   }catch(e){console.error("Customer withdrawals load failed:",e);s.status(500).json({error:"Withdrawal history load failed"});}
 });
 app.post("/api/customer/wallet/withdrawals",customer,customerLimiter,async(q,s)=>{
-  const amount=String(q.body.amount??""),phone=String(q.body.phone_number??"").trim(),account=String(q.body.account_name??"").trim();
-  if(!/^[1-9][0-9]{0,6}$/.test(amount)||BigInt(amount)<5000n||BigInt(amount)>1000000n||!phone||phone.length>30||!/^[+0-9() -]{5,30}$/.test(phone)||!account||account.length>100)
-    return s.status(400).json({error:"ငွေထုတ်ပမာဏ၊ ဖုန်းနံပါတ် သို့မဟုတ် အကောင့်အမည် မမှန်ပါ။"});
+  const amount=String(q.body.amount??""),paymentMethod=String(q.body.payment_method??""),phone=String(q.body.phone_number??"").trim(),account=String(q.body.account_name??"").trim(),requestKey=String(q.get("Idempotency-Key")||"").trim();
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestKey))
+    return s.status(400).json({error:"Withdrawal request key မမှန်ပါ။ ပြန်တင်ကြည့်ပါ။"});
+  if(!/^[1-9][0-9]{0,6}$/.test(amount)||BigInt(amount)<5000n||BigInt(amount)>1000000n||!["KBZPay","WavePay"].includes(paymentMethod)||!phone||phone.length>30||!/^[+0-9() -]{5,30}$/.test(phone)||!account||account.length>100)
+    return s.status(400).json({error:"ငွေထုတ်ပမာဏ၊ ငွေလက်ခံနည်းလမ်း၊ ဖုန်းနံပါတ် သို့မဟုတ် အကောင့်အမည် မမှန်ပါ။"});
   try{
-    const result=await createWithdrawalRequest(pool,{customerId:q.session.customerId,amount,phoneNumber:phone,accountName:account});
-    s.status(201).json({ok:true,...result});
+    const result=await createWithdrawalRequest(pool,{customerId:q.session.customerId,amount,paymentMethod,phoneNumber:phone,accountName:account,requestKey});
+    s.status(result.replayed?200:201).json({ok:true,...result});
   }catch(e){
     if(e.code==="INSUFFICIENT_BALANCE")return s.status(400).json({error:"Wallet လက်ကျန်ငွေ မလုံလောက်ပါ။"});
+    if(e.code==="IDEMPOTENCY_KEY_REUSED")return s.status(409).json({error:"တူညီသော request key ကို မတူညီသော withdrawal အချက်အလက်ဖြင့် ပြန်အသုံးပြု၍ မရပါ။"});
+    if(e.code==="INVALID_IDEMPOTENCY_KEY")return s.status(400).json({error:"Withdrawal request key မမှန်ပါ။"});
     console.error("Withdrawal request failed:",e.code||e.message);s.status(500).json({error:"Withdrawal request တင်မရပါ။"});
   }
 });
@@ -859,96 +855,13 @@ app.get("/api/customer/wallet/transactions",customer,async(q,s)=>{
   }
 });
 
-// Submit wallet deposit request
-app.post("/api/customer/wallet/deposits",customer,uploadProof,async(q,s)=>{
-  let savedFile=null;
-  try{
-    if(!q.file){
-      return s.status(400).json({error:"ငွေလွှဲ Screenshot တင်ပေးပါ။"});
-    }
-
-    const amount=Number(q.body.amount);
-    const payment=String(q.body.payment||"");
-    if(!Number.isSafeInteger(amount)||amount<5000||amount>1000000){
-      await discardUpload(q.file);
-      return s.status(400).json({error:"ငွေဖြည့်ပမာဏသည် 5,000 မှ 1,000,000 MMK အတွင်း ဖြစ်ရပါမည်။"});
-    }
-    if(!["KBZPay","WavePay"].includes(payment)){
-      await discardUpload(q.file);
-      return s.status(400).json({error:"KBZPay သို့မဟုတ် WavePay ရွေးပါ။"});
-    }
-
-    const head=await fs.promises.readFile(q.file.path);
-    let ext="";
-    if(head.length>=3&&head[0]===0xff&&head[1]===0xd8&&head[2]===0xff) ext="jpg";
-    else if(head.length>=8&&head.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))) ext="png";
-    else if(head.length>=12&&head.toString("ascii",0,4)==="RIFF"&&head.toString("ascii",8,12)==="WEBP") ext="webp";
-
-    if(!ext){
-      await discardUpload(q.file);
-      return s.status(400).json({error:"JPG, PNG သို့မဟုတ် WEBP ပုံအစစ်ကိုသာ တင်နိုင်ပါတယ်။"});
-    }
-
-    const safeName=q.file.filename+"."+ext;
-    const safePath=path.join(uploadDir,safeName);
-    await fs.promises.rename(q.file.path,safePath);
-    q.file.filename=safeName;
-    q.file.path=safePath;
-    savedFile=q.file;
-
-    await pool.query(
-      "INSERT INTO wallets(customer_id) VALUES($1) ON CONFLICT(customer_id) DO NOTHING",
-      [q.session.customerId]
-    );
-
-    const r=await pool.query(
-      `INSERT INTO wallet_deposits(customer_id,amount,payment_method,proof_file)
-       VALUES($1,$2,$3,$4) RETURNING id`,
-      [q.session.customerId,amount,payment,safeName]
-    );
-    s.json({ok:true,depositId:r.rows[0].id});
-  }catch(e){
-    await discardUpload(savedFile||q.file);
-    console.error(e);
-    s.status(500).json({error:"Deposit request failed"});
-  }
-});
-
-// Private wallet deposit screenshot
-app.get("/api/wallet/deposits/:id/proof",async(q,s)=>{
-  try{
-    const id=Number(q.params.id);
-    if(!Number.isSafeInteger(id)||id<1){
-      return s.status(400).json({error:"Invalid deposit ID"});
-    }
-    let r;
-    if(q.session?.admin){
-      r=await pool.query("SELECT proof_file FROM wallet_deposits WHERE id=$1",[id]);
-    }else if(q.session?.customerId){
-      r=await pool.query(
-        "SELECT proof_file FROM wallet_deposits WHERE id=$1 AND customer_id=$2",
-        [id,q.session.customerId]
-      );
-    }else{
-      return s.status(401).json({error:"Login လုပ်ပါ။"});
-    }
-    if(!r.rowCount)return s.status(404).json({error:"Screenshot မတွေ့ပါ။"});
-    const filename=String(r.rows[0].proof_file);
-    if(path.basename(filename)!==filename)return s.status(404).end();
-    const ext=path.extname(filename).toLowerCase();
-    const types={".jpg":"image/jpeg",".jpeg":"image/jpeg",".png":"image/png",".webp":"image/webp"};
-    if(!types[ext])return s.status(404).end();
-    s.set("Content-Type",types[ext]);
-    s.set("X-Content-Type-Options","nosniff");
-    s.set("Cache-Control","private, no-store");
-    s.sendFile(path.join(uploadDir,filename),err=>{
-      if(err&&!s.headersSent)s.status(404).json({error:"Screenshot မဖွင့်နိုင်ပါ။"});
-    });
-  }catch(e){
-    console.error(e);
-    if(!s.headersSent)s.status(500).json({error:"Screenshot load failed"});
-  }
-});
+// Store wallet deposit proofs through the configured private storage adapter.
+app.post(
+  "/api/customer/wallet/deposits",
+  customer,
+  uploadProof,
+  createWalletDepositUploadHandler({ pool, getStorage: () => proofStorage, logger: console })
+);
 
 // Place order
 app.post("/api/orders",customer,async(q,s)=>{
@@ -968,9 +881,37 @@ app.post("/api/orders",customer,async(q,s)=>{
       return s.status(400).json({error:"ဂိမ်း၊ Package နဲ့ Player ID မှန်ကန်စွာ ဖြည့်ပေးပါ။"});
     }
 
+    const requestKey=String(q.get("Idempotency-Key")||"").trim();
+    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestKey)){
+      return s.status(400).json({error:"Order request key မမှန်ပါ။ ပြန်ကြိုးစားပါ။"});
+    }
+    const normalizedRequest={gameId:gid,packageId:pid,playerId:typeof playerId==="string"?playerId.trim():"",serverId:typeof serverId==="string"&&serverId.trim()?serverId.trim():null};
+    const requestHash=hashWalletOrderRequest(normalizedRequest);
     client=await pool.connect();
     await client.query("BEGIN");
     inTransaction=true;
+    const claimed=await client.query(
+      `INSERT INTO wallet_order_idempotency(customer_id,request_key,request_hash)
+       VALUES($1,$2,$3) ON CONFLICT(customer_id,request_key) DO NOTHING RETURNING request_key`,
+      [q.session.customerId,requestKey,requestHash]
+    );
+    if(!claimed.rowCount){
+      const prior=await client.query(
+        `SELECT request_hash,order_id,balance_after FROM wallet_order_idempotency
+         WHERE customer_id=$1 AND request_key=$2 FOR UPDATE`,
+        [q.session.customerId,requestKey]
+      );
+      if(!prior.rowCount||prior.rows[0].request_hash.trim()!==requestHash){
+        await client.query("ROLLBACK");inTransaction=false;
+        return s.status(409).json({error:"ဒီ Order request key ကို မတူညီသော အချက်အလက်ဖြင့် ပြန်အသုံးပြု၍ မရပါ။"});
+      }
+      if(prior.rows[0].order_id==null||prior.rows[0].balance_after==null){
+        await client.query("ROLLBACK");inTransaction=false;
+        return s.status(409).json({error:"ယခင် Order request အခြေအနေကို အတည်မပြုနိုင်ပါ။ Support ကို ဆက်သွယ်ပါ။"});
+      }
+      await client.query("COMMIT");inTransaction=false;
+      return s.status(200).json({ok:true,orderId:prior.rows[0].order_id,balance:prior.rows[0].balance_after,replayed:true});
+    }
     await lockSupplierPricePackages(client,[pid]);
 
     const g=await client.query(
@@ -1091,14 +1032,15 @@ app.post("/api/orders",customer,async(q,s)=>{
       ]
     );
 
+    const receipt=await client.query(
+      `UPDATE wallet_order_idempotency SET order_id=$3,balance_after=$4::bigint
+       WHERE customer_id=$1 AND request_key=$2 AND request_hash=$5`,
+      [customerId,requestKey,order.rows[0].id,debit.rows[0].balance,requestHash]
+    );
+    if(receipt.rowCount!==1)throw new Error("Wallet order idempotency receipt could not be finalized");
     await client.query("COMMIT");
     inTransaction=false;
-
-    s.json({
-      ok:true,
-      orderId:order.rows[0].id,
-      balance:debit.rows[0].balance
-    });
+    s.status(201).json({ok:true,orderId:order.rows[0].id,balance:debit.rows[0].balance,replayed:false});
 
   }catch(e){
     if(client&&inTransaction){
@@ -1215,7 +1157,7 @@ app.get("/api/admin/wallet/transactions",admin,async(q,s)=>{
 // Admin withdrawal queue and one-time review.
 app.get("/api/admin/wallet/withdrawals",admin,async(q,s)=>{
  try{
-  const result=await pool.query(`SELECT w.id,w.customer_id,c.username,c.email,w.amount,w.fee_amount,w.held_amount,w.phone_number,w.account_name,w.status,w.rejection_reason,w.created_at,w.reviewed_at FROM wallet_withdrawals w JOIN customers c ON c.id=w.customer_id ORDER BY CASE WHEN w.status='Pending' THEN 0 ELSE 1 END,w.id DESC`);
+  const result=await pool.query(`SELECT w.id,w.customer_id,c.username,c.email,w.payout_amount AS amount,w.fee_amount,w.total_debit AS held_amount,w.payment_method,w.account_number AS phone_number,w.account_name,w.status,w.rejection_reason,w.created_at,w.reviewed_at FROM wallet_withdrawals w JOIN customers c ON c.id=w.customer_id ORDER BY CASE WHEN w.status='Pending' THEN 0 ELSE 1 END,w.id DESC`);
   s.json(result.rows);
  }catch(e){console.error("Admin withdrawals load failed:",e);s.status(500).json({error:"Withdrawal queue load failed"});}
 });
@@ -1229,6 +1171,7 @@ app.patch("/api/admin/wallet/withdrawals/:id",admin,async(q,s)=>{
  }catch(e){
   if(e.code==="WITHDRAWAL_NOT_FOUND")return s.status(404).json({error:"Withdrawal မတွေ့ပါ။"});
   if(e.code==="WITHDRAWAL_ALREADY_REVIEWED")return s.status(409).json({error:"ဒီ Withdrawal ကို စစ်ဆေးပြီးသားဖြစ်ပါတယ်။"});
+  if(e.code==="WITHDRAWAL_PAYMENT_METHOD_UNKNOWN")return s.status(409).json({error:"Payout နည်းလမ်း မသတ်မှတ်ထားသော အဟောင်း Withdrawal ကို Completed မလုပ်နိုင်ပါ။"});
   console.error("Withdrawal review failed:",e.code||e.message);s.status(500).json({error:"Withdrawal review မအောင်မြင်ပါ။"});
  }
 });
@@ -1417,7 +1360,7 @@ app.patch("/api/admin/orders/:id",admin,async(q,s)=>{
     inTransaction=true;
 
     const found=await client.query(
-      "SELECT id,customer_id,price,status FROM orders WHERE id=$1 FOR UPDATE",
+      "SELECT id,customer_id,price,status,payment FROM orders WHERE id=$1 FOR UPDATE",
       [orderId]
     );
 
@@ -1479,30 +1422,36 @@ app.patch("/api/admin/orders/:id",admin,async(q,s)=>{
         });
       }
 
-      if(!order.customer_id || !Number.isSafeInteger(Number(order.price)) || Number(order.price)<=0){
-        throw new Error("Invalid order refund data");
+      // Only Wallet-paid orders may receive an in-app wallet refund.
+      // KBZPay/WavePay were external payments in the legacy checkout and
+      // require a separately verified, manual external refund by the owner.
+      if(order.payment==="Wallet"){
+        const refundAmount=Number(order.price);
+        if(!order.customer_id || !Number.isSafeInteger(refundAmount) || refundAmount<=0){
+          throw new Error("Invalid wallet order refund data");
+        }
+
+        const refund=await client.query(
+          "UPDATE wallets SET balance=balance+$1,updated_at=NOW() WHERE customer_id=$2 RETURNING balance",
+          [refundAmount,order.customer_id]
+        );
+
+        if(!refund.rowCount){
+          throw new Error("Wallet not found for order refund");
+        }
+
+        await client.query(
+          `INSERT INTO wallet_transactions
+           (customer_id,transaction_type,amount,reference_id,description)
+           VALUES($1,'REFUND',$2,$3,$4)`,
+          [
+            order.customer_id,
+            refundAmount,
+            "ORDER_REFUND:"+order.id,
+            "Refund for rejected game order #"+order.id
+          ]
+        );
       }
-
-      const refund=await client.query(
-        "UPDATE wallets SET balance=balance+$1,updated_at=NOW() WHERE customer_id=$2 RETURNING balance",
-        [order.price,order.customer_id]
-      );
-
-      if(!refund.rowCount){
-        throw new Error("Wallet not found for order refund");
-      }
-
-      await client.query(
-        `INSERT INTO wallet_transactions
-         (customer_id,transaction_type,amount,reference_id,description)
-         VALUES($1,'REFUND',$2,$3,$4)`,
-        [
-          order.customer_id,
-          order.price,
-          "ORDER_REFUND:"+order.id,
-          "Refund for rejected game order #"+order.id
-        ]
-      );
     }
 
     await client.query(
@@ -1513,7 +1462,11 @@ app.patch("/api/admin/orders/:id",admin,async(q,s)=>{
     await client.query("COMMIT");
     inTransaction=false;
 
-    s.json({ok:true,refunded:status==="Rejected"});
+    s.json({
+      ok:true,
+      refunded:status==="Rejected"&&order.payment==="Wallet",
+      refund_mode:status!=="Rejected"?"none":order.payment==="Wallet"?"wallet":"manual_external"
+    });
   }catch(e){
     if(client&&inTransaction){
       try{await client.query("ROLLBACK");}catch(_){}
@@ -3130,6 +3083,55 @@ app.get("/admin",(q,s)=>{
 async function start(){
   await pool.query("SELECT 1");
 
+  // Create the four core tables before dependent feature tables. These definitions
+  // are for genuinely fresh databases; existing tables and their data are untouched.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS customers (
+      id SERIAL PRIMARY KEY,
+      username TEXT NOT NULL UNIQUE,
+      email TEXT NOT NULL UNIQUE,
+      password_hash TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      referral_code TEXT UNIQUE,
+      referred_by_customer_id INTEGER REFERENCES customers(id)
+    )
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS games (
+      id SERIAL PRIMARY KEY,
+      name TEXT NOT NULL,
+      active INTEGER NOT NULL DEFAULT 1
+    )
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS packages (
+      id SERIAL PRIMARY KEY,
+      game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      price NUMERIC(14,2) NOT NULL DEFAULT 0,
+      active INTEGER NOT NULL DEFAULT 1
+    )
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS orders (
+      id SERIAL PRIMARY KEY,
+      game_name TEXT NOT NULL,
+      package_name TEXT NOT NULL,
+      price NUMERIC(14,2) NOT NULL,
+      player_id TEXT,
+      server_id TEXT,
+      contact TEXT NOT NULL DEFAULT '',
+      payment TEXT,
+      proof_file TEXT,
+      customer_id INTEGER REFERENCES customers(id) ON DELETE SET NULL,
+      status TEXT NOT NULL DEFAULT 'Pending',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+
   await pool.query(`
     CREATE TABLE IF NOT EXISTS customer_daily_visits (
       id BIGSERIAL PRIMARY KEY,
@@ -3310,9 +3312,30 @@ async function start(){
     ADD COLUMN IF NOT EXISTS old_package_title TEXT
   `);
   await pool.query(`
-    ALTER TABLE store_package_price_history
-    ALTER COLUMN old_supplier_cost_usd DROP NOT NULL,
-    ALTER COLUMN new_supplier_cost_usd DROP NOT NULL
+    DO $migration$
+    BEGIN
+      IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema=current_schema()
+          AND table_name='store_package_price_history'
+          AND column_name='old_supplier_cost_usd'
+          AND is_nullable='NO'
+      ) THEN
+        ALTER TABLE store_package_price_history
+          ALTER COLUMN old_supplier_cost_usd DROP NOT NULL;
+      END IF;
+      IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema=current_schema()
+          AND table_name='store_package_price_history'
+          AND column_name='new_supplier_cost_usd'
+          AND is_nullable='NO'
+      ) THEN
+        ALTER TABLE store_package_price_history
+          ALTER COLUMN new_supplier_cost_usd DROP NOT NULL;
+      END IF;
+    END;
+    $migration$;
   `);
 
   // Admin USD/MMK rate and profit margin change history.
@@ -3333,8 +3356,20 @@ async function start(){
 
   // Link store mappings to supplier catalog records.
   await pool.query(`
-    ALTER TABLE supplier_game_mappings
-    ALTER COLUMN supplier_game_code DROP NOT NULL
+    DO $migration$
+    BEGIN
+      IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema=current_schema()
+          AND table_name='supplier_game_mappings'
+          AND column_name='supplier_game_code'
+          AND is_nullable='NO'
+      ) THEN
+        ALTER TABLE supplier_game_mappings
+          ALTER COLUMN supplier_game_code DROP NOT NULL;
+      END IF;
+    END;
+    $migration$;
   `);
   await pool.query(`
     ALTER TABLE supplier_game_mappings
@@ -3347,8 +3382,20 @@ async function start(){
   `);
 
   await pool.query(`
-    ALTER TABLE supplier_package_mappings
-    ALTER COLUMN supplier_package_code DROP NOT NULL
+    DO $migration$
+    BEGIN
+      IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema=current_schema()
+          AND table_name='supplier_package_mappings'
+          AND column_name='supplier_package_code'
+          AND is_nullable='NO'
+      ) THEN
+        ALTER TABLE supplier_package_mappings
+          ALTER COLUMN supplier_package_code DROP NOT NULL;
+      END IF;
+    END;
+    $migration$;
   `);
   await pool.query(`
     ALTER TABLE supplier_package_mappings
@@ -3377,14 +3424,26 @@ async function start(){
     )
   `);
 
+  await assertSupplierAttemptHistorySafe(pool);
+
   await pool.query(`
     CREATE INDEX IF NOT EXISTS supplier_orders_provider_status_idx
     ON supplier_orders(provider_id, status, id DESC)
   `);
-  // Allow multiple supplier attempts for one customer order.
+  // Drop the legacy one-order uniqueness constraint once; do not issue table DDL on every boot.
   await pool.query(`
-    ALTER TABLE supplier_orders
-    DROP CONSTRAINT IF EXISTS supplier_orders_order_id_key
+    DO $migration$
+    BEGIN
+      IF EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conrelid='supplier_orders'::regclass
+          AND conname='supplier_orders_order_id_key'
+      ) THEN
+        ALTER TABLE supplier_orders
+          DROP CONSTRAINT supplier_orders_order_id_key;
+      END IF;
+    END;
+    $migration$;
   `);
   await pool.query(`
     ALTER TABLE supplier_orders
@@ -3476,17 +3535,8 @@ async function start(){
     )
   `);
 
-  // Wallet deposit status migration: preserve legacy Approved records.
-  await pool.query(`
-    ALTER TABLE wallet_deposits
-    DROP CONSTRAINT IF EXISTS wallet_deposits_status_check
-  `);
-
-  await pool.query(`
-    ALTER TABLE wallet_deposits
-    ADD CONSTRAINT wallet_deposits_status_check
-    CHECK(status IN ('Pending','Approved','Completed','Rejected'))
-  `);
+  // Preserve legacy Approved deposits without rebuilding the status constraint on every boot.
+  await ensureWalletDepositStatusSchema(pool);
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS wallet_transactions (
@@ -3502,32 +3552,72 @@ async function start(){
     )
   `);
 
-  // Allow referral bonus transactions while preserving existing wallet records.
-  await pool.query(`
-    ALTER TABLE wallet_transactions
-    DROP CONSTRAINT IF EXISTS wallet_transactions_transaction_type_check
-  `);
-  await pool.query(`
-    ALTER TABLE wallet_transactions
-    ADD CONSTRAINT wallet_transactions_transaction_type_check
-    CHECK(transaction_type IN ('DEPOSIT','PURCHASE','REFUND','ADJUSTMENT','REFERRAL_BONUS','WITHDRAWAL','WITHDRAWAL_REFUND'))
-  `);
+  // Install the expanded wallet ledger type constraint only when its definition changes.
+  await ensureWalletTransactionTypeSchema(pool);
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS wallet_withdrawals (
       id BIGSERIAL PRIMARY KEY,
       customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
-      amount BIGINT NOT NULL CHECK(amount > 0),
+      payout_amount BIGINT NOT NULL CHECK(payout_amount > 0),
       fee_amount BIGINT NOT NULL CHECK(fee_amount >= 0),
-      held_amount BIGINT NOT NULL CHECK(held_amount = amount + fee_amount),
-      phone_number TEXT NOT NULL,
+      total_debit BIGINT NOT NULL CHECK(total_debit = payout_amount + fee_amount),
+      payment_method TEXT NOT NULL CHECK(payment_method IN ('KBZPay','WavePay')),
       account_name TEXT NOT NULL,
+      account_number TEXT NOT NULL,
+      request_key TEXT,
       status TEXT NOT NULL DEFAULT 'Pending' CHECK(status IN ('Pending','Completed','Rejected')),
       rejection_reason TEXT,
       reviewed_by TEXT,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       reviewed_at TIMESTAMPTZ
     )
+  `);
+  await assertWalletWithdrawalColumnsSafe(pool);
+  // Upgrade the older wallet schema in place without deleting financial rows.
+  await pool.query(`
+    DO $migration$
+    BEGIN
+      IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='wallet_withdrawals' AND column_name='amount')
+         AND NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='wallet_withdrawals' AND column_name='payout_amount') THEN
+        ALTER TABLE wallet_withdrawals RENAME COLUMN amount TO payout_amount;
+      END IF;
+      IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='wallet_withdrawals' AND column_name='held_amount')
+         AND NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='wallet_withdrawals' AND column_name='total_debit') THEN
+        ALTER TABLE wallet_withdrawals RENAME COLUMN held_amount TO total_debit;
+      END IF;
+      IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='wallet_withdrawals' AND column_name='phone_number')
+         AND NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='wallet_withdrawals' AND column_name='account_number') THEN
+        ALTER TABLE wallet_withdrawals RENAME COLUMN phone_number TO account_number;
+      END IF;
+    END $migration$;
+  `);
+  await pool.query(`
+    ALTER TABLE wallet_withdrawals
+      ADD COLUMN IF NOT EXISTS rejection_reason TEXT,
+      ADD COLUMN IF NOT EXISTS reviewed_by TEXT,
+      ADD COLUMN IF NOT EXISTS request_key TEXT,
+      ADD COLUMN IF NOT EXISTS payment_method TEXT
+  `);
+  // Historical withdrawals may predate payment-method capture. Keep them unknown
+  // instead of assigning an invented KBZPay/WavePay value.
+  await pool.query(`
+    DO $migration$
+    BEGIN
+      IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conrelid='wallet_withdrawals'::regclass
+          AND conname='wallet_withdrawals_payment_method_check'
+      ) THEN
+        ALTER TABLE wallet_withdrawals
+          ADD CONSTRAINT wallet_withdrawals_payment_method_check
+          CHECK(payment_method IS NULL OR payment_method IN ('KBZPay','WavePay'));
+      END IF;
+    END $migration$;
+  `);
+  await pool.query(`
+    CREATE UNIQUE INDEX IF NOT EXISTS wallet_withdrawals_customer_request_key_uidx
+    ON wallet_withdrawals(customer_id,request_key) WHERE request_key IS NOT NULL
   `);
   await pool.query(`
     CREATE INDEX IF NOT EXISTS wallet_withdrawals_customer_idx
@@ -3567,6 +3657,49 @@ async function start(){
     SELECT id FROM games
     ON CONFLICT(game_id) DO NOTHING
   `);
+
+  // Enforce referral ledger idempotency before accepting wallet operations.
+  await ensureWalletTransactionReferenceSchema(pool);
+  await ensureWalletOrderIdempotencySchema(pool);
+
+  // Prepare durable proof retention state. The deletion worker is opt-in only.
+  await ensureProofDeletionOutboxSchema(pool);
+  await ensureProofRetentionSchema(pool);
+  await ensureLegacyApprovedProofRetentionSchema(pool);
+  const proofStorageRuntime=createProofStorageRuntime({ uploadDir });
+  console.info("[PROOF_STORAGE] selected driver: "+proofStorageRuntime.driver);
+  proofStorage=proofStorageRuntime.storage;
+  if(isProofRetentionCleanupEnabled()){
+    let proofDeletionWorkerRunning=false;
+    const runProofDeletionWorker=async()=>{
+      if(proofDeletionWorkerRunning)return;
+      proofDeletionWorkerRunning=true;
+      try{
+        await processProofDeletionBatch({pool,storage:proofStorageRuntime.storage,batchSize:10,leaseSeconds:600,maxAttempts:12});
+      }catch(e){
+        const code=String(e?.code||"WORKER_FAILED").replace(/[^A-Za-z0-9_.-]/g,"_").slice(0,64);
+        console.error("Proof deletion worker failed:",code);
+      }finally{proofDeletionWorkerRunning=false;}
+    };
+    let proofRetentionSweepRunning=false;
+    const runProofRetentionSweep=async()=>{
+      if(proofRetentionSweepRunning)return;
+      proofRetentionSweepRunning=true;
+      try{await enqueueExpiredProofDeletions(pool);await runProofDeletionWorker();}
+      catch(e){
+        const code=String(e?.code||"RETENTION_SWEEP_FAILED").replace(/[^A-Za-z0-9_.-]/g,"_").slice(0,64);
+        console.error("Proof retention sweep failed:",code);
+      }finally{proofRetentionSweepRunning=false;}
+    };
+    const proofDeletionWorkerTimer=setInterval(runProofDeletionWorker,60000);
+    proofDeletionWorkerTimer.unref();
+    const proofRetentionTimer=setInterval(runProofRetentionSweep,5*60*1000);
+    proofRetentionTimer.unref();
+    await runProofRetentionSweep();
+    console.info("[PROOF_RETENTION] cleanup enabled");
+  }else{
+    console.info("[PROOF_RETENTION] cleanup disabled; deletion worker not started");
+  }
 
   app.get("/health",(_req,res)=>{
     res.status(200).json({ok:true});

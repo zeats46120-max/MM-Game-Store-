@@ -33,7 +33,7 @@ test("withdrawal rejects zero, negative, fractional, unsafe and malformed amount
   }
 });
 
-function mockPool({balance="20000",withdrawal={id:"7",customer_id:4,amount:"10000",fee_amount:"500",held_amount:"10500",status:"Pending"}}={}){
+function mockPool({balance="20000",withdrawal={id:"7",customer_id:4,payout_amount:"10000",fee_amount:"500",total_debit:"10500",payment_method:"KBZPay",status:"Pending"}}={}){
  const calls=[];
  const client={
   async query(sql,values=[]){
@@ -46,7 +46,7 @@ function mockPool({balance="20000",withdrawal={id:"7",customer_id:4,amount:"1000
    if(q.startsWith("INSERT INTO wallet_transactions"))return {rowCount:1,rows:[]};
    if(q.startsWith("SELECT * FROM wallet_withdrawals"))return withdrawal?{rowCount:1,rows:[withdrawal]}:{rowCount:0,rows:[]};
    if(q.startsWith("UPDATE wallets SET balance=balance+"))return {rowCount:1,rows:[]};
-   if(q.startsWith("UPDATE wallet_withdrawals SET status="))return {rowCount:1,rows:[{id:7,status:values[0],amount:"10000",fee_amount:"500",held_amount:"10500"}]};
+   if(q.startsWith("UPDATE wallet_withdrawals SET status=")){withdrawal.status=values[0];return {rowCount:1,rows:[{id:7,status:values[0],amount:"10000",fee_amount:"500",held_amount:"10500"}]};}
    throw new Error("Unexpected SQL: "+q);
   },
   release(){calls.push({q:"RELEASE",values:[]});}
@@ -57,17 +57,35 @@ function mockPool({balance="20000",withdrawal={id:"7",customer_id:4,amount:"1000
 test("withdrawal request atomically holds requested amount plus fee",async()=>{
  const {createWithdrawalRequest}=require("../wallet-finance");
  const pool=mockPool({balance:"20000"});
- const result=await createWithdrawalRequest(pool,{customerId:4,amount:"10000",phoneNumber:"0912345678",accountName:"Test Account"});
+ const result=await createWithdrawalRequest(pool,{customerId:4,amount:"10000",paymentMethod:"KBZPay",phoneNumber:"0912345678",accountName:"Test Account"});
  assert.deepEqual(result,{withdrawalId:7,amount:"10000",feeAmount:"500",heldAmount:"10500",balance:"9500"});
  assert.ok(pool.calls.some(x=>x.q.startsWith("UPDATE wallets SET balance=balance-")&&x.values[0]==="10500"));
- assert.ok(pool.calls.some(x=>x.q.startsWith("INSERT INTO wallet_transactions")&&x.values[1]==="10500"));
+ assert.ok(pool.calls.some(x=>x.q.startsWith("INSERT INTO wallet_transactions")&&x.q.includes("WITHDRAWAL_DEBIT")&&x.values[1]==="10500"));
  assert.equal(pool.calls.at(-2).q,"COMMIT");
+});
+
+test("invalid withdrawal payout method is rejected before opening a DB connection",async()=>{
+ const {createWithdrawalRequest}=require("../wallet-finance");let connected=false;
+ const pool={connect:async()=>{connected=true;throw new Error("should not connect");}};
+ await assert.rejects(createWithdrawalRequest(pool,{customerId:4,amount:"5000",paymentMethod:"Other",phoneNumber:"0912345678",accountName:"Test"}),e=>e.code==="INVALID_WITHDRAWAL_METHOD");
+ assert.equal(connected,false);
+});
+
+test("withdrawal idempotency keys must be UUID v4 before opening a DB connection",async()=>{
+ const {createWithdrawalRequest}=require("../wallet-finance");
+ let connected=false;
+ const pool={connect:async()=>{connected=true;throw new Error("should not connect");}};
+ await assert.rejects(
+  createWithdrawalRequest(pool,{customerId:4,amount:"5000",paymentMethod:"KBZPay",phoneNumber:"0912345678",accountName:"Test",requestKey:"not-a-uuid"}),
+  error=>error.code==="INVALID_IDEMPOTENCY_KEY"
+ );
+ assert.equal(connected,false);
 });
 
 test("insufficient withdrawal balance rolls back before creating a request",async()=>{
  const {createWithdrawalRequest}=require("../wallet-finance");
  const pool=mockPool({balance:"10499"});
- await assert.rejects(createWithdrawalRequest(pool,{customerId:4,amount:"10000",phoneNumber:"0912345678",accountName:"Test"}),e=>e.code==="INSUFFICIENT_BALANCE");
+ await assert.rejects(createWithdrawalRequest(pool,{customerId:4,amount:"10000",paymentMethod:"WavePay",phoneNumber:"0912345678",accountName:"Test"}),e=>e.code==="INSUFFICIENT_BALANCE");
  assert.ok(pool.calls.some(x=>x.q==="ROLLBACK"));
  assert.equal(pool.calls.some(x=>x.q.startsWith("INSERT INTO wallet_withdrawals")),false);
 });
@@ -88,6 +106,33 @@ test("rejected withdrawal refunds the entire held amount including fee",async()=
  assert.equal(result.status,"Rejected");
  assert.ok(pool.calls.some(x=>x.q.startsWith("UPDATE wallets SET balance=balance+")&&x.values[0]==="10500"));
  assert.ok(pool.calls.some(x=>x.q.startsWith("INSERT INTO wallet_transactions")&&x.values[1]==="10500"&&x.values[2]==="WITHDRAWAL_REFUND:7"));
+});
+
+test("rejected withdrawal can refund the held amount only once",async()=>{
+ const {reviewWithdrawal}=require("../wallet-finance");
+ const pool=mockPool();
+ await reviewWithdrawal(pool,{withdrawalId:7,status:"Rejected",rejectionReason:"First review"});
+ await assert.rejects(
+  reviewWithdrawal(pool,{withdrawalId:7,status:"Rejected",rejectionReason:"Duplicate review"}),
+  error=>error.code==="WITHDRAWAL_ALREADY_REVIEWED"
+ );
+ assert.equal(pool.calls.filter(x=>x.q.startsWith("UPDATE wallets SET balance=balance+")).length,1);
+ assert.equal(pool.calls.filter(x=>x.q.startsWith("INSERT INTO wallet_transactions")&&x.values[2]==="WITHDRAWAL_REFUND:7").length,1);
+});
+
+test("legacy withdrawal with unknown payout method cannot be marked Completed",async()=>{
+ const {reviewWithdrawal}=require("../wallet-finance");
+ const pool=mockPool({withdrawal:{
+  id:"7",customer_id:4,payout_amount:"5000",fee_amount:"250",total_debit:"5250",
+  payment_method:null,status:"Pending"
+ }});
+ await assert.rejects(
+  reviewWithdrawal(pool,{withdrawalId:7,status:"Completed"}),
+  error=>error.code==="WITHDRAWAL_PAYMENT_METHOD_UNKNOWN"
+ );
+ assert.equal(pool.calls.some(x=>x.q.startsWith("UPDATE wallet_withdrawals SET status=")),false);
+ assert.equal(pool.calls.some(x=>x.q.startsWith("UPDATE wallets SET balance=balance+")),false);
+ assert.ok(pool.calls.some(x=>x.q==="ROLLBACK"));
 });
 
 test("completed withdrawal is final and does not refund held balance",async()=>{
@@ -147,4 +192,40 @@ test("referral recursive CTE seeds its cycle path from the customers primary key
   await creditReferralRewards({query:async statement=>{sql=String(statement);return {rowCount:0,rows:[]};}},{depositId:1,customerId:2,depositAmount:"10000"});
   assert.ok(sql.includes("ARRAY[id,referred_by_customer_id]"));
   assert.ok(!sql.includes("ARRAY[customer_id,referred_by_customer_id]"));
+});
+
+test("withdrawal rejection refunds the full held amount to Wallet for both KBZPay and WavePay",async()=>{
+ const {createWithdrawalRequest,reviewWithdrawal}=require("../wallet-finance");
+ for(const paymentMethod of ["KBZPay","WavePay"]){
+  const pool=mockPool({balance:"20000"});
+  const request=await createWithdrawalRequest(pool,{
+   customerId:4,amount:"10000",paymentMethod,phoneNumber:"0912345678",accountName:"Synthetic "+paymentMethod
+  });
+  assert.equal(request.feeAmount,"500");
+  assert.equal(request.heldAmount,"10500");
+  const insert=pool.calls.find(x=>x.q.startsWith("INSERT INTO wallet_withdrawals"));
+  assert.equal(insert.values[4],paymentMethod,"Payout channel should be recorded without changing the refund destination");
+  await reviewWithdrawal(pool,{withdrawalId:7,status:"Rejected",rejectionReason:"Synthetic rejection"});
+  assert.ok(pool.calls.some(x=>x.q.startsWith("UPDATE wallets SET balance=balance+")&&x.values[0]==="10500"),
+   paymentMethod+" rejection must return amount plus fee to Wallet Amount");
+  assert.ok(pool.calls.some(x=>x.q.startsWith("INSERT INTO wallet_transactions")&&
+   x.q.includes("WITHDRAWAL_REFUND")&&x.values[1]==="10500"&&x.values[2]==="WITHDRAWAL_REFUND:7"),
+   paymentMethod+" rejection must record the full Wallet refund");
+ }
+});
+
+test("wallet reference migration bounds startup lock and statement waits before acquiring its advisory lock",async()=>{
+ const {ensureWalletTransactionReferenceSchema}=require("../wallet-finance");
+ const calls=[];
+ const client={
+  async query(sql){calls.push(String(sql));return {rows:[],rowCount:0};},
+  release(){}
+ };
+ await ensureWalletTransactionReferenceSchema({connect:async()=>client});
+ assert.ok(calls.indexOf("BEGIN")>=0);
+ assert.ok(calls.indexOf("SET LOCAL lock_timeout='5s'")<calls.indexOf("SELECT pg_advisory_xact_lock(74125, 4)"));
+ assert.ok(calls.indexOf("SET LOCAL statement_timeout='120s'")<calls.indexOf("SELECT pg_advisory_xact_lock(74125, 4)"));
+ const migrationIndex=calls.findIndex(sql=>sql.includes("DROP INDEX IF EXISTS wallet_transactions_type_ref_unique"));
+ assert.ok(migrationIndex>calls.indexOf("SELECT pg_advisory_xact_lock(74125, 4)"));
+ assert.equal(calls.at(-1),"COMMIT");
 });

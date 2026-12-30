@@ -1,5 +1,8 @@
 "use strict";
 
+const fs = require("node:fs");
+const path = require("node:path");
+
 const REFERRAL_RATES_BPS = Object.freeze([100, 30, 15, 5]);
 
 function calculateWithdrawal(amountInput) {
@@ -15,14 +18,49 @@ function calculateWithdrawal(amountInput) {
   return {amount:amount.toString(),feeAmount:fee.toString(),heldAmount:(amount+fee).toString()};
 }
 
-async function createWithdrawalRequest(pool,{customerId,amount,phoneNumber,accountName}) {
+async function createWithdrawalRequest(pool,{customerId,amount,paymentMethod,phoneNumber,accountName,requestKey}) {
+  if(!["KBZPay","WavePay"].includes(paymentMethod)) { const error=new Error("INVALID_WITHDRAWAL_METHOD"); error.code="INVALID_WITHDRAWAL_METHOD"; throw error; }
+  const key=requestKey==null||requestKey===""?null:String(requestKey).trim();
+  if(key&&!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(key)) {
+    const error=new Error("INVALID_IDEMPOTENCY_KEY"); error.code="INVALID_IDEMPOTENCY_KEY"; throw error;
+  }
   const calculated=calculateWithdrawal(amount);
   const client=await pool.connect();
   try {
     await client.query("BEGIN");
     await client.query("INSERT INTO wallets(customer_id) VALUES($1) ON CONFLICT(customer_id) DO NOTHING",[customerId]);
     const wallet=await client.query("SELECT balance FROM wallets WHERE customer_id=$1 FOR UPDATE",[customerId]);
-    if(!wallet.rowCount || BigInt(String(wallet.rows[0].balance))<BigInt(calculated.heldAmount)) {
+    if(!wallet.rowCount) {
+      const error=new Error("INSUFFICIENT_BALANCE"); error.code="INSUFFICIENT_BALANCE"; throw error;
+    }
+    if(key) {
+      const existing=await client.query(
+        `SELECT id,payout_amount,fee_amount,total_debit,payment_method,account_number,account_name,status
+         FROM wallet_withdrawals WHERE customer_id=$1 AND request_key=$2`,
+        [customerId,key]
+      );
+      if(existing.rowCount) {
+        const prior=existing.rows[0];
+        if(String(prior.payout_amount)!==calculated.amount
+          ||String(prior.fee_amount)!==calculated.feeAmount
+          ||String(prior.total_debit)!==calculated.heldAmount
+          ||prior.payment_method!==paymentMethod
+          ||prior.account_number!==phoneNumber
+          ||prior.account_name!==accountName) {
+          const error=new Error("IDEMPOTENCY_KEY_REUSED"); error.code="IDEMPOTENCY_KEY_REUSED"; throw error;
+        }
+        await client.query("COMMIT");
+        return {
+          withdrawalId:prior.id,
+          amount:String(prior.payout_amount),
+          feeAmount:String(prior.fee_amount),
+          heldAmount:String(prior.total_debit),
+          balance:String(wallet.rows[0].balance),
+          replayed:true
+        };
+      }
+    }
+    if(BigInt(String(wallet.rows[0].balance))<BigInt(calculated.heldAmount)) {
       const error=new Error("INSUFFICIENT_BALANCE"); error.code="INSUFFICIENT_BALANCE"; throw error;
     }
     const updated=await client.query(
@@ -31,15 +69,15 @@ async function createWithdrawalRequest(pool,{customerId,amount,phoneNumber,accou
     );
     if(updated.rowCount!==1){const error=new Error("INSUFFICIENT_BALANCE");error.code="INSUFFICIENT_BALANCE";throw error;}
     const inserted=await client.query(
-      `INSERT INTO wallet_withdrawals(customer_id,amount,fee_amount,held_amount,phone_number,account_name)
-       VALUES($1,$2::bigint,$3::bigint,$4::bigint,$5,$6)
-       RETURNING id,amount,fee_amount,held_amount,status,created_at`,
-      [customerId,calculated.amount,calculated.feeAmount,calculated.heldAmount,phoneNumber,accountName]
+      `INSERT INTO wallet_withdrawals(customer_id,payout_amount,fee_amount,total_debit,payment_method,account_number,account_name,request_key)
+       VALUES($1,$2::bigint,$3::bigint,$4::bigint,$5,$6,$7,$8)
+       RETURNING id,payout_amount AS amount,fee_amount,total_debit AS held_amount,payment_method,account_number AS phone_number,status,created_at`,
+      [customerId,calculated.amount,calculated.feeAmount,calculated.heldAmount,paymentMethod,phoneNumber,accountName,key]
     );
     const withdrawal=inserted.rows[0];
     await client.query(
       `INSERT INTO wallet_transactions(customer_id,transaction_type,amount,reference_id,description)
-       VALUES($1,'WITHDRAWAL',$2::bigint,$3,$4)`,
+       VALUES($1,'WITHDRAWAL_DEBIT',$2::bigint,$3,$4)`,
       [customerId,calculated.heldAmount,"WITHDRAWAL:"+withdrawal.id,"Withdrawal request #"+withdrawal.id+" (amount + 5% fee held)"]
     );
     await client.query("COMMIT");
@@ -61,18 +99,23 @@ async function reviewWithdrawal(pool,{withdrawalId,status,rejectionReason="",rev
     if(!found.rowCount){const error=new Error("WITHDRAWAL_NOT_FOUND");error.code="WITHDRAWAL_NOT_FOUND";throw error;}
     const withdrawal=found.rows[0];
     if(withdrawal.status!=="Pending"){const error=new Error("WITHDRAWAL_ALREADY_REVIEWED");error.code="WITHDRAWAL_ALREADY_REVIEWED";throw error;}
+    if(status==="Completed"&& !["KBZPay","WavePay"].includes(withdrawal.payment_method)){
+      const error=new Error("WITHDRAWAL_PAYMENT_METHOD_UNKNOWN");
+      error.code="WITHDRAWAL_PAYMENT_METHOD_UNKNOWN";
+      throw error;
+    }
     if(status==="Rejected"){
       await client.query("INSERT INTO wallets(customer_id) VALUES($1) ON CONFLICT(customer_id) DO NOTHING",[withdrawal.customer_id]);
-      await client.query("UPDATE wallets SET balance=balance+$1::bigint,updated_at=NOW() WHERE customer_id=$2",[String(withdrawal.held_amount),withdrawal.customer_id]);
+      await client.query("UPDATE wallets SET balance=balance+$1::bigint,updated_at=NOW() WHERE customer_id=$2",[String(withdrawal.total_debit),withdrawal.customer_id]);
       await client.query(
         `INSERT INTO wallet_transactions(customer_id,transaction_type,amount,reference_id,description)
          VALUES($1,'WITHDRAWAL_REFUND',$2::bigint,$3,$4)`,
-        [withdrawal.customer_id,String(withdrawal.held_amount),"WITHDRAWAL_REFUND:"+withdrawal.id,"Full refund for rejected withdrawal #"+withdrawal.id]
+        [withdrawal.customer_id,String(withdrawal.total_debit),"WITHDRAWAL_REFUND:"+withdrawal.id,"Full refund for rejected withdrawal #"+withdrawal.id]
       );
     }
     const updated=await client.query(
       `UPDATE wallet_withdrawals SET status=$1,rejection_reason=$2,reviewed_by=$3,reviewed_at=NOW()
-       WHERE id=$4 AND status='Pending' RETURNING id,status,amount,fee_amount,held_amount`,
+       WHERE id=$4 AND status='Pending' RETURNING id,status,payout_amount AS amount,fee_amount,total_debit AS held_amount`,
       [status,status==="Rejected"?rejectionReason:null,reviewedBy,withdrawalId]
     );
     if(updated.rowCount!==1){const error=new Error("WITHDRAWAL_ALREADY_REVIEWED");error.code="WITHDRAWAL_ALREADY_REVIEWED";throw error;}
@@ -82,6 +125,121 @@ async function reviewWithdrawal(pool,{withdrawalId,status,rejectionReason="",rev
     await client.query("ROLLBACK").catch(()=>{});
     throw error;
   } finally { client.release(); }
+}
+
+async function ensureWalletTransactionReferenceSchema(pool) {
+  if (!pool || typeof pool.connect !== "function") {
+    throw new TypeError("A PostgreSQL pool is required");
+  }
+  const sql = fs.readFileSync(
+    path.join(__dirname, "migrations", "0004_wallet_transaction_reference_unique.sql"),
+    "utf8"
+  );
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    // Bound startup DDL waits if another transaction holds the ledger index/table.
+    await client.query("SET LOCAL lock_timeout='5s'");
+    await client.query("SET LOCAL statement_timeout='120s'");
+    await client.query("SELECT pg_advisory_xact_lock(74125, 4)");
+    await client.query(sql);
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+
+async function ensureWalletTransactionTypeSchema(pool) {
+  if (!pool || typeof pool.connect !== "function") {
+    throw new TypeError("A PostgreSQL pool is required");
+  }
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SET LOCAL lock_timeout='5s'");
+    await client.query("SET LOCAL statement_timeout='15s'");
+    await client.query("SELECT pg_advisory_xact_lock(74125, 5)");
+    await client.query(`
+      DO $migration$
+      DECLARE
+        current_definition TEXT;
+      BEGIN
+        SELECT pg_get_constraintdef(oid)
+        INTO current_definition
+        FROM pg_constraint
+        WHERE conrelid='wallet_transactions'::regclass
+          AND conname='wallet_transactions_transaction_type_check';
+
+        IF current_definition IS NULL
+           OR position('REFERRAL_BONUS' IN current_definition)=0
+           OR position('WITHDRAWAL_DEBIT' IN current_definition)=0
+           OR position('WITHDRAWAL_PAYOUT' IN current_definition)=0
+           OR position('WITHDRAWAL_FEE' IN current_definition)=0
+           OR position('WITHDRAWAL_REFUND' IN current_definition)=0 THEN
+          ALTER TABLE wallet_transactions
+            DROP CONSTRAINT IF EXISTS wallet_transactions_transaction_type_check;
+          ALTER TABLE wallet_transactions
+            ADD CONSTRAINT wallet_transactions_transaction_type_check
+            CHECK(transaction_type IN ('DEPOSIT','PURCHASE','REFUND','ADJUSTMENT','REFERRAL_BONUS','WITHDRAWAL','WITHDRAWAL_DEBIT','WITHDRAWAL_PAYOUT','WITHDRAWAL_FEE','WITHDRAWAL_REFUND'));
+        END IF;
+      END;
+      $migration$;
+    `);
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function ensureWalletDepositStatusSchema(pool) {
+  if (!pool || typeof pool.connect !== "function") {
+    throw new TypeError("A PostgreSQL pool is required");
+  }
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SET LOCAL lock_timeout='5s'");
+    await client.query("SET LOCAL statement_timeout='15s'");
+    await client.query("SELECT pg_advisory_xact_lock(74125, 6)");
+    await client.query(`
+      DO $migration$
+      DECLARE
+        current_definition TEXT;
+      BEGIN
+        SELECT pg_get_constraintdef(oid)
+        INTO current_definition
+        FROM pg_constraint
+        WHERE conrelid='wallet_deposits'::regclass
+          AND conname='wallet_deposits_status_check';
+
+        IF current_definition IS NULL
+           OR position('Pending' IN current_definition)=0
+           OR position('Approved' IN current_definition)=0
+           OR position('Completed' IN current_definition)=0
+           OR position('Rejected' IN current_definition)=0 THEN
+          ALTER TABLE wallet_deposits
+            DROP CONSTRAINT IF EXISTS wallet_deposits_status_check;
+          ALTER TABLE wallet_deposits
+            ADD CONSTRAINT wallet_deposits_status_check
+            CHECK(status IN ('Pending','Approved','Completed','Rejected'));
+        END IF;
+      END;
+      $migration$;
+    `);
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 async function creditReferralRewards(client,{depositId,customerId,depositAmount}) {
@@ -117,4 +275,4 @@ async function creditReferralRewards(client,{depositId,customerId,depositAmount}
   }
 }
 
-module.exports={REFERRAL_RATES_BPS,calculateWithdrawal,createWithdrawalRequest,reviewWithdrawal,creditReferralRewards};
+module.exports={REFERRAL_RATES_BPS,calculateWithdrawal,createWithdrawalRequest,reviewWithdrawal,creditReferralRewards,ensureWalletTransactionReferenceSchema,ensureWalletTransactionTypeSchema,ensureWalletDepositStatusSchema};

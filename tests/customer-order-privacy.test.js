@@ -48,7 +48,10 @@ async function waitForServer(child, url, readOutput) {
   throw new Error(`Application did not become ready: ${lastError}\n${readOutput()}`);
 }
 
-test("customer order history is private and omits payment and proof storage fields", { timeout: 45000 }, async () => {
+test("customer order history is private and omits payment and proof storage fields", {
+  skip: !process.env.TEST_DATABASE_URL && "TEST_DATABASE_URL is required for PostgreSQL integration coverage",
+  timeout: 45000
+}, async () => {
   const databaseUrl = process.env.TEST_DATABASE_URL;
   assert.ok(databaseUrl, "Set TEST_DATABASE_URL to the disposable customer_order_privacy_test database");
 
@@ -106,6 +109,8 @@ test("customer order history is private and omits payment and proof storage fiel
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       )
     `);
+    // Match the legacy orders schema used by the application in this disposable test database.
+    await pool.query("ALTER TABLE orders ADD COLUMN IF NOT EXISTS contact TEXT NOT NULL DEFAULT ''");
 
     const port = await freePort();
     const baseUrl = `http://127.0.0.1:${port}`;
@@ -128,6 +133,14 @@ test("customer order history is private and omits payment and proof storage fiel
       `${baseUrl}/api/csrf-token`,
       () => childOutput,
     );
+    const reportOnlyPolicy = csrfResponse.headers.get("content-security-policy-report-only") || "";
+    assert.ok(reportOnlyPolicy, "CSP report-only header should be present");
+    assert.match(reportOnlyPolicy, /default-src 'self'/);
+    assert.match(reportOnlyPolicy, /script-src-attr 'none'/);
+    assert.match(reportOnlyPolicy, /style-src-attr 'none'/);
+    assert.match(reportOnlyPolicy, /https:\/\/play-lh\.googleusercontent\.com/);
+    assert.equal(csrfResponse.headers.get("content-security-policy"), null, "CSP must remain report-only, not enforced");
+
     const healthResponse = await fetch(`${baseUrl}/health`);
     assert.equal(healthResponse.status, 200);
     assert.deepEqual(await healthResponse.json(), { ok: true });
@@ -203,6 +216,25 @@ test("customer order history is private and omits payment and proof storage fiel
     assert.equal(secondCustomer.rowCount, 1);
     assert.notEqual(secondCustomer.rows[0].id, customer.rows[0].id);
 
+    // Concurrent case-insensitive username registrations must serialize and reject one request.
+    const raceSessions = await Promise.all([0, 1].map(async () => {
+      const response = await fetch(`${baseUrl}/api/csrf-token`);
+      return { cookie: cookieFrom(response), csrf: (await response.json()).csrfToken };
+    }));
+    const raceResults = await Promise.all(raceSessions.map((session, index) =>
+      fetch(`${baseUrl}/api/customer/register`, {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: session.cookie, "x-csrf-token": session.csrf },
+        body: JSON.stringify({
+          username: index === 0 ? `RaceUser_${unique}` : `raceuser_${unique}`,
+          email: `race-${index}-${unique}@example.test`,
+          password: "test-only-password-123",
+        }),
+      })
+    ));
+    assert.deepEqual(raceResults.map((response) => response.status).sort((a, b) => a - b), [200, 409]);
+    const raceCustomers = await pool.query("SELECT id FROM customers WHERE LOWER(username)=LOWER($1)", [`RaceUser_${unique}`]);
+    assert.equal(raceCustomers.rowCount, 1, "concurrent registration must create exactly one customer");
     const secondOrder = await pool.query(
       `INSERT INTO orders
         (customer_id,game_name,package_name,price,player_id,server_id,payment,proof_file,status)

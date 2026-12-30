@@ -1,6 +1,20 @@
 stages:
   - test
 
+# The Android/Termux runner has intermittent HTTP/2 and low-throughput fetch stalls.
+# Bound Git transport and prefer HTTP/1.1 so get_sources fails visibly instead of hanging.
+variables:
+  GIT_DEPTH: "1"
+  GIT_CONFIG_COUNT: "4"
+  GIT_CONFIG_KEY_0: "http.version"
+  GIT_CONFIG_VALUE_0: "HTTP/1.1"
+  GIT_CONFIG_KEY_1: "http.lowSpeedLimit"
+  GIT_CONFIG_VALUE_1: "128"
+  GIT_CONFIG_KEY_2: "http.lowSpeedTime"
+  GIT_CONFIG_VALUE_2: "60"
+  GIT_CONFIG_KEY_3: "http.maxRequests"
+  GIT_CONFIG_VALUE_3: "1"
+
 workflow:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
@@ -10,6 +24,7 @@ workflow:
 
 customer-order-privacy-termux:
   stage: test
+  resource_group: mmgs-termux-heavy-ci-v8
   tags:
     - termux-arm64
   rules:
@@ -18,3 +33,26 @@ customer-order-privacy-termux:
     - if: '$CI_COMMIT_BRANCH == "proposal/customer-order-privacy-main"'
   script:
     - sh scripts/termux-mr19-ci.sh
+  artifacts:
+    when: always
+    expire_in: 14 days
+    reports:
+      junit:
+        - test-results/mmgs-audit/junit-*.xml
+    paths:
+      - test-results/mmgs-audit/report.json
+      - test-results/mmgs-audit/run-summary.txt
+
+# Run the complete default Node test suite in its no-database mode.
+# Database-mutating tests skip without a URL and reject non-loopback/unexpected databases.
+migration-runner-unit-tests:
+  stage: test
+  resource_group: mmgs-termux-heavy-ci-v8
+  tags:
+    - termux-arm64
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+  script:
+    - npm ci --no-audit --no-fund
+    - npm test
+    - npm run migrate:dry-run
