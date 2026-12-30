@@ -10,6 +10,7 @@ const multer = require("multer");
 const { Readable } = require("node:stream");
 const { registerPrivateProofRoutes } = require("../proof-routes");
 const { createWalletDepositUploadHandler } = require("../proof-upload-handler");
+const { hashProofBuffer } = require("../wallet-deposit-proof-hash");
 
 async function withServer(app, callback) {
   const server = await new Promise(resolve => {
@@ -122,6 +123,7 @@ test("actual multipart wallet deposit route stores proof reference without chang
   const pool = {
     async query(sql, values) {
       queries.push({ sql, values });
+      if (sql.startsWith("SELECT id FROM wallet_deposits WHERE proof_sha256=$1")) return { rows: [], rowCount: 0 };
       if (sql.startsWith("INSERT INTO wallet_deposits")) return { rows: [{ id: 501 }], rowCount: 1 };
       return { rows: [], rowCount: 1 };
     }
@@ -141,11 +143,54 @@ test("actual multipart wallet deposit route stores proof reference without chang
     });
     assert.deepEqual(storedBody, imageBytes());
     const deposit = queries.find(call => call.sql.startsWith("INSERT INTO wallet_deposits"));
-    assert.deepEqual(deposit.values, [77, 5000, "KBZPay", reference]);
+    assert.deepEqual(deposit.values, [77, 5000, "KBZPay", reference, hashProofBuffer(imageBytes())]);
     assert.deepEqual(await fs.readdir(uploadDir), []);
   } finally {
     await fs.rm(uploadDir, { recursive: true, force: true });
   }
+});
+
+test("multipart wallet deposit rejects a proof already used by another deposit before storage", async () => {
+  const calls=[];
+  const pool={async query(sql,values){
+    calls.push({sql,values});
+    if(sql.startsWith("SELECT id FROM wallet_deposits WHERE proof_sha256=$1"))return {rowCount:1,rows:[{id:88}]};
+    assert.fail("duplicate proof must be rejected before Wallet or deposit writes");
+  }};
+  const storage={async put(){assert.fail("duplicate proof must not be stored twice");}};
+  const {app,uploadDir}=await createUploadHarness({pool,storage});
+  try{
+    await withServer(app,async base=>{
+      const response=await fetch(base+"/api/customer/wallet/deposits",{method:"POST",body:makeForm()});
+      assert.equal(response.status,409);
+      assert.match((await response.json()).error,/Screenshot/);
+    });
+    assert.equal(calls.length,1);
+    assert.equal(calls[0].values[0],hashProofBuffer(imageBytes()));
+    assert.deepEqual(await fs.readdir(uploadDir),[]);
+  }finally{await fs.rm(uploadDir,{recursive:true,force:true});}
+});
+
+test("concurrent duplicate proof insert compensates the losing S3 object and returns conflict", async () => {
+  const reference="s3:v1:proofs/v1/"+"8".repeat(48)+".jpg";
+  const deleted=[];
+  const pool={async query(sql){
+    if(sql.startsWith("SELECT id FROM wallet_deposits WHERE proof_sha256=$1"))return {rowCount:0,rows:[]};
+    if(sql.startsWith("INSERT INTO wallets"))return {rowCount:1,rows:[]};
+    if(sql.startsWith("INSERT INTO wallet_deposits"))throw Object.assign(new Error("duplicate proof hash"),{code:"23505",constraint:"wallet_deposits_proof_sha256_uidx"});
+    if(sql.startsWith("SELECT 1 FROM wallet_deposits"))return {rowCount:0,rows:[]};
+    return {rowCount:1,rows:[]};
+  }};
+  const storage={async put(){return {reference};},async deleteReference(value){deleted.push(value);}};
+  const {app,uploadDir}=await createUploadHarness({pool,storage});
+  try{
+    await withServer(app,async base=>{
+      const response=await fetch(base+"/api/customer/wallet/deposits",{method:"POST",body:makeForm()});
+      assert.equal(response.status,409);
+    });
+    assert.deepEqual(deleted,[reference]);
+    assert.deepEqual(await fs.readdir(uploadDir),[]);
+  }finally{await fs.rm(uploadDir,{recursive:true,force:true});}
 });
 
 test("multipart upload rejects fake image bytes and cleans its temporary file", async () => {
@@ -172,6 +217,7 @@ test("database insert failure compensates only after confirming no deposit refer
   const calls = [];
   const pool = {
     async query(sql) {
+      if (sql.startsWith("SELECT id FROM wallet_deposits WHERE proof_sha256=$1")) return { rowCount: 0, rows: [] };
       if (sql.startsWith("INSERT INTO wallet_deposits")) {
         throw Object.assign(new Error("constraint rejected"), { code: "23514" });
       }
@@ -204,6 +250,7 @@ test("ambiguous database insert outcome preserves a proof already referenced by 
   let committed = false;
   const pool = {
     async query(sql) {
+      if (sql.startsWith("SELECT id FROM wallet_deposits WHERE proof_sha256=$1")) return { rowCount: 0, rows: [] };
       if (sql.startsWith("INSERT INTO wallet_deposits")) {
         committed = true;
         throw Object.assign(new Error("connection lost after commit"), { code: "08006" });
@@ -239,6 +286,7 @@ test("ambiguous database connection failure defers proof deletion even when no r
   const logs = [];
   const pool = {
     async query(sql) {
+      if (sql.startsWith("SELECT id FROM wallet_deposits WHERE proof_sha256=$1")) return { rowCount: 0, rows: [] };
       if (sql.startsWith("INSERT INTO wallet_deposits")) {
         throw Object.assign(new Error("connection lost during commit"), { code: "08006" });
       }
@@ -277,6 +325,7 @@ test("unknown database persistence state defers deletion instead of risking a li
   const logs = [];
   const pool = {
     async query(sql) {
+      if (sql.startsWith("SELECT id FROM wallet_deposits WHERE proof_sha256=$1")) return { rowCount: 0, rows: [] };
       if (sql.startsWith("INSERT INTO wallet_deposits")) {
         throw Object.assign(new Error("constraint rejected"), { code: "23514" });
       }
@@ -313,6 +362,7 @@ test("failed immediate compensation is persisted to the deletion outbox", async 
   const outbox = [];
   const pool = {
     async query(sql, values) {
+      if (sql.startsWith("SELECT id FROM wallet_deposits WHERE proof_sha256=$1")) return { rowCount: 0, rows: [] };
       if (sql.startsWith("INSERT INTO wallet_deposits")) {
         throw Object.assign(new Error("constraint rejected"), { code: "23514" });
       }
@@ -351,6 +401,8 @@ test("server registers private proof routes after session middleware and before 
   assert.notEqual(csrfIndex, -1, "API CSRF middleware must be present");
   assert.ok(sessionIndex < proofRouteIndex, "session middleware must run before private proof routes");
   assert.ok(proofRouteIndex < csrfIndex, "private GET proof routes must remain before API CSRF middleware");
+  assert.ok(serverSource.includes('customer,\n  customerDepositLimiter,\n  uploadProof,'));
+  assert.ok(serverSource.includes('const customerDepositLimiter=rateLimit({windowMs:900000,limit:5'));
   assert.equal(serverSource.indexOf("registerPrivateProofRoutes(app,", proofRouteIndex + 1), -1,
     "private proof routes must be registered exactly once");
 });

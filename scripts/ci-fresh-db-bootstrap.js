@@ -166,6 +166,26 @@ async function freePort() {
       const actual = new Set(result.rows.map(row => row.column_name));
       for (const column of columns) assert.ok(actual.has(column), table + "." + column + " must exist");
     }
+    const walletSafetySchema = await pool.query(`
+      SELECT
+        EXISTS (
+          SELECT 1 FROM information_schema.tables
+          WHERE table_schema='public' AND table_name='wallet_order_idempotency'
+        ) AS order_idempotency_table,
+        EXISTS (
+          SELECT 1 FROM information_schema.columns
+          WHERE table_schema='public' AND table_name='wallet_deposits' AND column_name='proof_sha256'
+        ) AS deposit_proof_hash_column,
+        EXISTS (
+          SELECT 1 FROM pg_indexes
+          WHERE schemaname='public' AND indexname='wallet_deposits_proof_sha256_uidx'
+        ) AS deposit_proof_hash_unique_index
+    `);
+    assert.deepEqual(walletSafetySchema.rows[0], {
+      order_idempotency_table: true,
+      deposit_proof_hash_column: true,
+      deposit_proof_hash_unique_index: true
+    }, "Wallet order and deposit proof safety migrations must be installed on a fresh database");
     process.stdout.write("BOOTSTRAP DIAGNOSTIC: required core schema verified\\n");
     const schemaAfterFirstStartup = await pool.query(
       "SELECT COUNT(*)::int AS count FROM information_schema.tables WHERE table_schema='public'"
