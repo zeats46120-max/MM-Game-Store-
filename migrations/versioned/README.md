@@ -99,3 +99,30 @@ in bootstrap reconciliation before runtime schema auto-creation can be disabled.
 Until all six steps pass, the versioned directory must remain without executable
 application schema SQL. The currently passing CI validates the runner mechanics,
 not the completeness of a production-ready schema migration.
+
+
+### Additional Staging catalog objects requiring provenance review
+
+A read-only Neon Staging catalog inventory on 2026-12-30 found five additional
+public tables outside the 22 inline `server.pg.js` table declarations and the
+three separately identified helper/session objects above:
+
+| Staging table | Observed columns | Catalog-stat live-row estimate | Review status |
+|---|---:|---:|---|
+| `customer_order_idempotency` | 5 | 0 | Origin and current owner not established |
+| `order_refund_ledger` | 5 | 0 | Origin and current owner not established |
+| `supplier_order_outbox` | 16 | 0 | Origin and current owner not established |
+| `supplier_webhook_events` | 11 | 0 | Origin and current owner not established |
+| `orders_backup_20261121` | 11 | 0 | Legacy backup; retention/owner not established |
+
+The live-row values are PostgreSQL statistics estimates, not exact row counts;
+no row contents were read. These objects are not explained by the current
+inline table declarations or the helper migration files inspected in this
+audit. Their creation history, constraints, indexes, grants, dependencies,
+and retention requirements remain unresolved.
+
+Treat all five as protected legacy schema until their provenance and
+dependencies are traced. Do not drop, rename, truncate, or silently omit them
+from schema fingerprints or migration compatibility fixtures. Add a synthetic
+shape for each to the legacy reconciliation test plan before any executable
+schema migration is proposed.
