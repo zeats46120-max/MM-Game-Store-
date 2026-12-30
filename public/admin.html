@@ -332,6 +332,80 @@ a{color:var(--cyan)}small{color:var(--muted)}
 #amiChatFooter{padding:10px 13px;border-top:1px solid #4b315e;color:#bda5cc;font-size:11px}
 @media(max-width:480px){#amiCompanion{right:12px;bottom:12px}#amiChat{right:0;width:calc(100vw - 24px);height:min(440px,calc(100dvh - 100px))}}
 
+
+/* MMGS Admin Design System v1 — Dark Navy + Electric Blue */
+:root{
+ --bg:#071426;
+ --panel:#0d1c30;
+ --panel2:#122741;
+ --line:#254361;
+ --text:#eaf4ff;
+ --muted:#9ab2ca;
+ --blue:#168cff;
+ --cyan:#42d9ff;
+}
+body{background:var(--bg)!important;color:var(--text)!important}
+.admin-shell{background:var(--bg)!important}
+.admin-sidebar,
+.admin-topbar,
+.admin-main .card,
+#loginBox{
+ background:linear-gradient(155deg,#10233a,#0b1a2d)!important;
+ border-color:var(--line)!important;
+ box-shadow:0 10px 30px #0005!important;
+}
+.admin-brand span{
+ background:linear-gradient(120deg,#168cff,#42d9ff)!important;
+ color:#041426!important;
+}
+.nav-item{color:#a9bfd5!important}
+.nav-item:hover,.nav-item.active{
+ background:#103354!important;
+ border-color:#168cff!important;
+ color:#55d5ff!important;
+}
+.admin-topbar small,.page-heading small{color:#42d9ff!important}
+input,select,textarea{
+ background:#09182a!important;color:#eaf4ff!important;border-color:#345472!important;
+}
+input:focus,select:focus,textarea:focus{
+ outline:2px solid #168cff55!important;border-color:#42baff!important;
+}
+button:not(#amiChatClose){
+ background:linear-gradient(110deg,#0878e8,#168cff)!important;
+ border-color:#399fff88!important;
+ color:#fff!important;
+ box-shadow:0 5px 14px #087cff30!important;
+}
+button.secondary,
+button.danger,
+#amiChatClose{
+ box-shadow:none!important;
+}
+.stat-card{
+ background:linear-gradient(145deg,#122741,#0b1a2d)!important;
+ border-color:#2b4b69!important;
+}
+.stat-card h2{color:#42d9ff!important}
+#salesChart{
+ background:linear-gradient(145deg,#0d2742,#08182a)!important;
+ border-color:#28608d!important;
+}
+#dashboardPage>.page-heading{
+ background:linear-gradient(110deg,#0d3457,#10243a 70%,#0b1a2d)!important;
+ border-color:#28608d!important;
+}
+#dashboardQuickActions,
+#dashboardRecentOrders{
+ background:linear-gradient(145deg,#102741,#0b1a2d)!important;
+ border-color:#28608d!important;
+}
+#dashboardQuickActions h3,#dashboardRecentOrders h3{color:#42d9ff!important}
+@media(max-width:800px){
+ .admin-sidebar{background:#0d1c30!important}
+ .nav-item:hover,.nav-item.active{background:#103354!important}
+}
+
 </style>
 </head>
 <body>

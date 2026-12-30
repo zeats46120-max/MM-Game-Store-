@@ -1202,6 +1202,190 @@ body:not(.light-theme) #walletSection #refreshWallet{
  border-color:#365472!important;
 }
 
+
+/* MMGS Design System v1 — Dark Navy + Electric Blue */
+:root{
+ --mmgs-bg:#071426;
+ --mmgs-surface:#0d1c30;
+ --mmgs-surface-raised:#122741;
+ --mmgs-line:#254361;
+ --mmgs-blue:#168cff;
+ --mmgs-blue-bright:#39b8ff;
+ --mmgs-cyan:#42d9ff;
+ --mmgs-text:#eaf4ff;
+ --mmgs-muted:#9ab2ca;
+}
+body:not(.light-theme){
+ background:var(--mmgs-bg)!important;
+ color:var(--mmgs-text)!important;
+}
+body:not(.light-theme) #siteHeader{
+ background:rgba(7,20,38,.96)!important;
+ border-bottom:1px solid var(--mmgs-line)!important;
+ box-shadow:0 8px 28px #020a16a8!important;
+}
+body:not(.light-theme) #siteHeader .brand span{color:var(--mmgs-cyan)!important}
+body:not(.light-theme) #siteHeader .tag{color:var(--mmgs-muted)!important}
+body:not(.light-theme) #menuToggle,
+body:not(.light-theme) #themeToggle{
+ background:var(--mmgs-surface-raised)!important;
+ border-color:#315675!important;
+ color:var(--mmgs-text)!important;
+}
+body:not(.light-theme) #sideMenu{
+ background:#09182b!important;
+ border-color:var(--mmgs-line)!important;
+}
+body:not(.light-theme) #sideMenu>button{
+ color:#c5d8eb!important;
+ border-color:transparent!important;
+}
+body:not(.light-theme) #sideMenu>button:hover,
+body:not(.light-theme) #sideMenu>button:focus-visible,
+body:not(.light-theme) #sideMenu>button:active{
+ background:#103354!important;
+ border-color:var(--mmgs-blue)!important;
+ color:#fff!important;
+}
+body:not(.light-theme) .hero{
+ background:
+ radial-gradient(ellipse at 82% 18%,#168cff40,transparent 38%),
+ linear-gradient(120deg,#061326 0%,#0a2b4b 54%,#075b9d 100%)!important;
+}
+body:not(.light-theme) .hero h1 strong{color:var(--mmgs-cyan)!important}
+body:not(.light-theme) .hero-kicker{color:#a9ddff!important}
+body:not(.light-theme) .hero .hero-cta{
+ background:linear-gradient(110deg,var(--mmgs-blue),#0872d6)!important;
+ color:#fff!important;
+ border:1px solid #66c7ff88!important;
+ box-shadow:0 8px 24px #007bff45!important;
+}
+body:not(.light-theme) .hero .hero-cta:hover{filter:brightness(1.12)}
+body:not(.light-theme) .hero-controller{
+ background:linear-gradient(145deg,#168cff55,#0d3154aa)!important;
+ border-color:#5bc5ff88!important;
+ box-shadow:0 15px 45px #001b3c99,0 0 28px #168cff33!important;
+}
+body:not(.light-theme) .hero-orbit{border-color:#55c5ff55!important}
+body:not(.light-theme) .hero-art-label{color:#bfeaff!important}
+body:not(.light-theme) .featured-kicker{color:var(--mmgs-cyan)!important}
+body:not(.light-theme) .section-title,
+body:not(.light-theme) .featured-heading h2{color:var(--mmgs-text)!important}
+body:not(.light-theme) .card,
+body:not(.light-theme) main.wrap>section,
+body:not(.light-theme) #accountSection,
+body:not(.light-theme) #referSection,
+body:not(.light-theme) #gameCatalogSection,
+body:not(.light-theme) #gameDetailSection,
+body:not(.light-theme) #walletSection{
+ background:var(--mmgs-surface)!important;
+ border-color:var(--mmgs-line)!important;
+ color:var(--mmgs-text)!important;
+ box-shadow:0 10px 28px #0003!important;
+}
+body:not(.light-theme) #games .game,
+body:not(.light-theme) #homeGames .game{
+ background:linear-gradient(155deg,#142b45,#0c1b2e)!important;
+ border:1px solid #294967!important;
+ color:var(--mmgs-text)!important;
+}
+body:not(.light-theme) #games .game:hover,
+body:not(.light-theme) #homeGames .game:hover{
+ border-color:#3a9fff!important;
+ box-shadow:0 10px 24px #087cff2b!important;
+}
+body:not(.light-theme) #games .game.active,
+body:not(.light-theme) #homeGames .game.active{
+ border:2px solid var(--mmgs-blue-bright)!important;
+ background:linear-gradient(145deg,#123f68,#10253e)!important;
+ box-shadow:0 0 0 2px #168cff33,0 10px 24px #087cff26!important;
+}
+body:not(.light-theme) input,
+body:not(.light-theme) select,
+body:not(.light-theme) textarea{
+ background:#09182a!important;
+ color:var(--mmgs-text)!important;
+ border-color:#345472!important;
+}
+body:not(.light-theme) input:focus,
+body:not(.light-theme) select:focus,
+body:not(.light-theme) textarea:focus{
+ border-color:var(--mmgs-blue-bright)!important;
+ box-shadow:0 0 0 3px #168cff30!important;
+ outline:none!important;
+}
+body:not(.light-theme) button:not(#amiChatClose):not(#amiLauncher){
+ accent-color:var(--mmgs-blue);
+}
+body:not(.light-theme) #orderForm #submitBtn,
+body:not(.light-theme) #loginForm button,
+body:not(.light-theme) #registerForm button,
+body:not(.light-theme) #walletSection button:not(#refreshWallet),
+body:not(.light-theme) .hero .hero-cta{
+ background:linear-gradient(110deg,#0878e8,#19a9ff)!important;
+ color:#fff!important;
+ border:1px solid #54bfff88!important;
+ box-shadow:0 6px 18px #087cff35!important;
+}
+body:not(.light-theme) #packageCards .package-card{
+ border-color:#294967!important;
+ background:linear-gradient(155deg,#12263d,#0b192b)!important;
+ color:var(--mmgs-text)!important;
+}
+body:not(.light-theme) #packageCards .package-card.selected{
+ border-color:var(--mmgs-cyan)!important;
+ background:linear-gradient(155deg,#123e65,#10263e)!important;
+ box-shadow:0 0 0 2px #42d9ff30,0 8px 22px #0005!important;
+}
+body:not(.light-theme) #packageCards .package-art{
+ background:radial-gradient(circle at 50% 20%,#1c4d78,#0a1b2e 76%)!important;
+}
+body:not(.light-theme) #packageCards .package-card .package-price{color:var(--mmgs-cyan)!important}
+body:not(.light-theme) #packageCards .package-card .package-hint{
+ color:#d8edff!important;border-color:#3b6487!important;background:#142d47!important;
+}
+body:not(.light-theme) #bottomNavigation{
+ background:rgba(7,20,38,.97)!important;
+ border-color:#294967!important;
+ box-shadow:0 -8px 26px #0006!important;
+}
+body:not(.light-theme) #bottomNavigation button{color:#8fa9c3!important}
+body:not(.light-theme) #bottomNavigation button.active{
+ color:var(--mmgs-cyan)!important;
+ background:#103354!important;
+ box-shadow:inset 0 0 0 1px #168cff55!important;
+}
+body:not(.light-theme) .order-card,
+body:not(.light-theme) .profile-panel,
+body:not(.light-theme) .account-stats>div,
+body:not(.light-theme) #walletDeposits>div,
+body:not(.light-theme) #walletTransactions>div{
+ background:#12263d!important;
+ border-color:#2b4967!important;
+ color:var(--mmgs-text)!important;
+}
+body:not(.light-theme) #accountWelcome,
+body:not(.light-theme) .account-stats strong,
+body:not(.light-theme) .order-card .order-id,
+body:not(.light-theme) .order-card .order-price{color:var(--mmgs-cyan)!important}
+body:not(.light-theme) #orderNotification{
+ background:#0d2b48!important;border-color:#176bb0!important;color:#cceaff!important;
+}
+body:not(.light-theme) .show-more-button{
+ background:#102f4d!important;border-color:#286394!important;color:#bce6ff!important;
+}
+body:not(.light-theme) #globalToast{
+ background:#10243a!important;border:1px solid #3678aa!important;color:#eaf6ff!important;
+}
+body:not(.light-theme) footer{
+ background:#08172a!important;border-top:1px solid var(--mmgs-line)!important;color:var(--mmgs-muted)!important;
+}
+@media(max-width:600px){
+ body:not(.light-theme) .hero{padding:38px 16px 32px!important}
+ body:not(.light-theme) .hero-art{transform:scale(.9);transform-origin:center}
+ body:not(.light-theme) #bottomNavigation button.active{border-radius:11px}
+}
+
 </style>
 </head>
 <body>
