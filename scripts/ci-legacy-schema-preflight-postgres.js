@@ -25,10 +25,18 @@ async function main() {
   async function resetSupplier(sql, rows = []) {
     await pool.query("DROP TABLE IF EXISTS public.supplier_orders");
     await pool.query(sql);
+    const result = await pool.query(
+      "SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='supplier_orders'"
+    );
+    const present = new Set(result.rows.map(row => row.column_name));
+    const allColumns = ["id","order_id","provider_id","idempotency_key","status","created_at","attempt_number","attempts","error_message"];
+    const columns = allColumns.filter(column => present.has(column));
     for (const row of rows) {
+      const values = row.filter((value, index) => present.has(allColumns[index]));
+      const placeholders = values.map((_, index) => "$" + (index + 1)).join(",");
       await pool.query(
-        "INSERT INTO public.supplier_orders(id,order_id,provider_id,idempotency_key,status,created_at,attempt_number,attempts,error_message) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)",
-        row
+        "INSERT INTO public.supplier_orders(" + columns.join(",") + ") VALUES(" + placeholders + ")",
+        values
       );
     }
   }
