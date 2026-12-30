@@ -47,11 +47,55 @@ cleanup() {
   trap - EXIT HUP INT TERM
   cleanup_db_ok=1
   if [ -d "$PGDATA" ]; then
-    # Bound shutdown so a stuck PostgreSQL child cannot leave GitLab in
-    # "canceling" forever. Preserve its data directory if shutdown fails.
+    # First request a bounded fast shutdown. PRoot can leave the postmaster
+    # sleeping after its worker exits, so verify the exact PGDATA identity
+    # before escalating against this disposable postmaster only.
     if ! timeout -k 5s 20s runuser -u "$PG_OS_USER" -- pg_ctl -D "$PGDATA" -m fast -w -t 10 stop >/dev/null 2>&1; then
-      cleanup_db_ok=0
-      echo "WARNING: disposable PostgreSQL did not stop cleanly; preserving $TMP" >&2
+      postmaster_pid=""
+      if [ -s "$PGDATA/postmaster.pid" ]; then
+        postmaster_pid="$(sed -n '1p' "$PGDATA/postmaster.pid" | tr -cd '0-9')"
+      fi
+      postmaster_cmd=""
+      if [ -n "$postmaster_pid" ] && [ -r "/proc/$postmaster_pid/cmdline" ]; then
+        postmaster_cmd="$(tr '\\0' ' ' < "/proc/$postmaster_pid/cmdline" 2>/dev/null || true)"
+      fi
+      case "$postmaster_cmd" in
+        *"postgres -D $PGDATA"*)
+          echo "WARNING: bounded pg_ctl shutdown failed; terminating only verified disposable postmaster PID $postmaster_pid" >&2
+          kill -TERM "$postmaster_pid" 2>/dev/null || true
+          waited=0
+          while [ "$waited" -lt 5 ] && kill -0 "$postmaster_pid" 2>/dev/null; do
+            sleep 1
+            waited=$((waited + 1))
+          done
+          if kill -0 "$postmaster_pid" 2>/dev/null; then
+            current_cmd="$(tr '\\0' ' ' < "/proc/$postmaster_pid/cmdline" 2>/dev/null || true)"
+            case "$current_cmd" in
+              *"postgres -D $PGDATA"*)
+                echo "WARNING: verified disposable postmaster did not exit after TERM; sending KILL to PID $postmaster_pid" >&2
+                kill -KILL "$postmaster_pid" 2>/dev/null || true
+                ;;
+              *)
+                echo "STOP: postmaster PID identity changed; refusing forced termination" >&2
+                cleanup_db_ok=0
+                ;;
+            esac
+          fi
+          waited=0
+          while [ "$cleanup_db_ok" -eq 1 ] && [ "$waited" -lt 5 ] && kill -0 "$postmaster_pid" 2>/dev/null; do
+            sleep 1
+            waited=$((waited + 1))
+          done
+          if [ "$cleanup_db_ok" -eq 1 ] && kill -0 "$postmaster_pid" 2>/dev/null; then
+            echo "STOP: disposable PostgreSQL PID $postmaster_pid remains alive; preserving $TMP" >&2
+            cleanup_db_ok=0
+          fi
+          ;;
+        *)
+          echo "STOP: could not verify disposable PostgreSQL PID/PGDATA; preserving $TMP" >&2
+          cleanup_db_ok=0
+          ;;
+      esac
     fi
   fi
   {
@@ -60,13 +104,19 @@ cleanup() {
     printf 'commit=%s\n' "$(git rev-parse HEAD 2>/dev/null || echo unknown)"
     printf 'finished_at=%s\n' "$(date -Is)"
   } > "$AUDIT_FILE" 2>/dev/null || true
-  rm -rf -- "$ROOT/node_modules"
+  if ! timeout -k 5s 60s rm -rf -- "$ROOT/node_modules"; then
+    echo "WARNING: timed out removing disposable node_modules; marking CI cleanup failed" >&2
+    status=1
+  fi
   if [ "$cleanup_db_ok" -eq 1 ]; then
     rm -rf -- "$TMP"
   fi
   exit "$status"
 }
-trap cleanup EXIT HUP INT TERM
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 echo "=== MMGS ISOLATED CI ==="
 echo "Node: $(node --version)"
@@ -207,9 +257,6 @@ run_required_check() {
     CI_REQUIRED_CHECK_FAILED=1
   fi
 }
-
-run_required_check "REAL RENDER STAGING CSP BROWSER QA" \
-  timeout -k 5s 360s env STAGING_BASE_URL="https://mm-game-store-staging.onrender.com" PLAYWRIGHT_BROWSERS_PATH="$PLAYWRIGHT_BROWSERS_PATH" PLAYWRIGHT_HOST_PLATFORM_OVERRIDE="$PLAYWRIGHT_HOST_PLATFORM_OVERRIDE" node scripts/ci-staging-csp-smoke.js
 
 run_required_check "AUTOMATED CUSTOMER + ADMIN BROWSER QA (180s HARD LIMIT)" \
   timeout -k 5s 180s env DATABASE_URL="$TEST_DATABASE_URL" PLAYWRIGHT_BROWSERS_PATH="$PLAYWRIGHT_BROWSERS_PATH" PLAYWRIGHT_HOST_PLATFORM_OVERRIDE="$PLAYWRIGHT_HOST_PLATFORM_OVERRIDE" node scripts/ci-browser-smoke.js

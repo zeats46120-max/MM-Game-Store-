@@ -6,6 +6,9 @@ const net = require("node:net");
 const fs = require("node:fs");
 const { spawn } = require("node:child_process");
 const path = require("node:path");
+
+const { assertDisposableTestDatabase } = require("./test-database-safety");
+if (process.env.DATABASE_URL) assertDisposableTestDatabase(process.env.DATABASE_URL, "customer_order_privacy_test");
 const { setTimeout: delay } = require("node:timers/promises");
 
 const ROOT = path.join(__dirname, "..");
