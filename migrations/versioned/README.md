@@ -24,7 +24,7 @@ The first real migration must be validated on a fresh disposable Neon branch and
 existing-schema disposable branch before any Staging rollout. Runtime role separation
 is a later phase, after startup no longer performs schema DDL.
 
-## Legacy schema reconciliation inventory (2026-12-29)
+## Legacy schema reconciliation inventory (2026-12-30)
 
 The following is an inventory only. It is not an executable migration and does
 not authorize running schema changes against Staging or Production.
@@ -38,26 +38,30 @@ not authorize running schema changes against Staging or Production.
 | `migrations/0003_proof_retention.sql` | Adds proof-retention timestamps, backfills historical records, and installs retention triggers/indexes | Preserve the exact retention eligibility and legacy backfill behavior |
 | `migrations/0004_wallet_transaction_reference_unique.sql` | Replaces broad transaction-reference uniqueness with referral-only uniqueness | Preserve referral idempotency without blocking unrelated transaction references |
 | `migrations/0005_legacy_approved_deposit_proof_retention.sql` | Backfills retention for legacy approved deposits and rebuilds the relevant index | Preserve historical Approved-deposit retention semantics |
+| `migrations/0006_wallet_order_idempotency.sql` | Creates the durable per-customer wallet-order idempotency table and order lookup index | Preserve request-key/hash uniqueness, completion-state constraint, customer FK behavior, and existing receipts |
 
-These root-level files remain owned by the existing helper/startup flow until a
-versioned replacement has been tested. Do not copy them blindly or apply both
-paths as if they were independent migrations.
+The root-level files remain owned by the existing helper/startup flow until a
+versioned replacement has been tested. In particular, `0006` is currently read
+directly by `ensureWalletOrderIdempotencySchema`; it is not discovered by
+`scripts/migrate.js` and does not write to either migration ledger. Do not copy
+these files blindly or apply both paths as if they were independent migrations.
 
 ### Application startup schema inventory
 
 The current `server.pg.js` startup path contains 22 `CREATE TABLE IF NOT EXISTS`
 operations, 17 `ALTER TABLE` operations, 17 `CREATE INDEX IF NOT EXISTS`
 operations, one conditional constraint drop, four seed/configuration inserts,
-and one price backfill update. It calls six schema helpers:
+and one price backfill update. It invokes seven schema-preparation helpers:
 
 - `ensureWalletDepositStatusSchema`
 - `ensureWalletTransactionTypeSchema`
 - `ensureWalletTransactionReferenceSchema`
+- `ensureWalletOrderIdempotencySchema`
 - `ensureProofDeletionOutboxSchema`
 - `ensureProofRetentionSchema`
 - `ensureLegacyApprovedProofRetentionSchema`
 
-The 22 startup-created application tables are:
+The 22 tables created directly by `server.pg.js` are:
 
 - Core/storefront: `customers`, `games`, `packages`, `orders`,
   `customer_daily_visits`, `store_settings`
@@ -69,10 +73,11 @@ The 22 startup-created application tables are:
 - Wallet/top-up: `wallet_payment_settings`, `wallets`, `wallet_deposits`,
   `wallet_transactions`, `wallet_withdrawals`, `game_topup_settings`
 
-The proof deletion outbox is managed by the proof helper migration. The
-`connect-pg-simple` session table is currently created by
-`createTableIfMissing: true`; it must be included in bootstrap reconciliation
-before runtime session auto-creation can be disabled.
+Additional schema objects are prepared outside those 22 inline table declarations:
+the proof helper creates `proof_deletion_outbox`, the wallet-order helper applies
+`wallet_order_idempotency`, and `connect-pg-simple` currently creates the
+`session` table because `createTableIfMissing: true`. All three must be included
+in bootstrap reconciliation before runtime schema auto-creation can be disabled.
 
 ### Required extraction order
 
@@ -86,8 +91,8 @@ before runtime session auto-creation can be disabled.
 5. Test the complete migration sequence twice on an empty disposable database,
    then against a staging-shaped disposable database with synthetic data.
 6. Compare resulting schemas and exercise customer registration, wallet,
-   deposits, withdrawals, proof retention/outbox, supplier-attempt history, and
-   session flows before considering any Staging rollout.
+   deposits, withdrawals, proof retention/outbox, supplier-attempt history,
+   wallet-order idempotency, and session flows before considering any Staging rollout.
 
 Until all six steps pass, the versioned directory must remain without executable
 application schema SQL. The currently passing CI validates the runner mechanics,
