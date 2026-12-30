@@ -45,7 +45,8 @@ customer-order-privacy-termux:
       junit:
         - test-results/mmgs-audit/junit-*.xml
     paths:
-      - test-results/mmgs-audit/
+      - test-results/mmgs-audit/report.json
+      - test-results/mmgs-audit/run-summary.txt
 
 # Run the complete default Node test suite in its no-database mode.
 # Database-mutating tests skip without a URL and reject non-loopback/unexpected databases.
