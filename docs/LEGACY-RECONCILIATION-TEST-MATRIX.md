@@ -97,7 +97,7 @@ Cases W2–W7 require an owner-approved reconciliation policy before any automat
 
 - Source-level hazard identified for supplier attempt numbering.
 - Source-level hazard identified for dual legacy/destination wallet columns.
-- No fixture for these two hazard families has been implemented yet.
-- Existing-schema CI already tests legacy withdrawal queue behavior and full refund semantics, but does not exercise dual-column conflict shapes.
+- A fail-closed PostgreSQL preflight fixture is implemented in `scripts/legacy-schema-preflight.js` and `scripts/ci-legacy-schema-preflight-postgres.js`. Exact-head MR !28 pipeline `3262190447` (commit `7e66e24c9dfa42c2d1b982389956830736b1fac0`) ran this fixture on the Termux ARM64 runner and reported **5/5 PASS**. Coverage includes duplicate supplier history with and without `attempt_number`, single-row history, distinct attempt numbers, legacy-only/destination-only withdrawal columns, and dual-column fixtures containing both equal and divergent values. This is partial matrix coverage; the full S2/S3/S5 supplier cases and each individual W2-W7 wallet combination remain unverified.
+- Existing-schema CI tests legacy withdrawal queue behavior and full refund semantics. The separate PostgreSQL preflight fixture now exercises a dual-column conflict shape and proves values remain unchanged on rejection; it does not yet cover every W2-W7 combination.
 - Existing migration-engine legacy fixture remains a narrow runner compatibility test, not a full application schema migration.
 - This matrix is documentation only; it is not an executable migration or authorization to change Staging.
