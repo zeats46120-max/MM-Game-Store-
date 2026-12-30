@@ -51,7 +51,7 @@ customer-order-privacy-termux:
 # API/browser job but shares its resource group to avoid Termux contention.
 migration-runner-unit-tests:
   stage: test
-  resource_group: mmgs-termux-migration-ci-v1
+  resource_group: mmgs-termux-heavy-ci-v5
   tags:
     - termux-arm64
   rules:
