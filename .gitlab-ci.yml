@@ -5,13 +5,15 @@ stages:
 # Bound Git transport and prefer HTTP/1.1 so get_sources fails visibly instead of hanging.
 variables:
   GIT_DEPTH: "20"
-  GIT_CONFIG_COUNT: "3"
+  GIT_CONFIG_COUNT: "4"
   GIT_CONFIG_KEY_0: "http.version"
   GIT_CONFIG_VALUE_0: "HTTP/1.1"
   GIT_CONFIG_KEY_1: "http.lowSpeedLimit"
   GIT_CONFIG_VALUE_1: "128"
   GIT_CONFIG_KEY_2: "http.lowSpeedTime"
   GIT_CONFIG_VALUE_2: "60"
+  GIT_CONFIG_KEY_3: "http.maxRequests"
+  GIT_CONFIG_VALUE_3: "1"
 
 workflow:
   rules:
@@ -22,14 +24,7 @@ workflow:
 
 customer-order-privacy-termux:
   stage: test
-  resource_group: mmgs-termux-heavy-ci-v6
-  hooks:
-    pre_get_sources_script:
-      - echo "Applying bounded Termux Git transport settings before source fetch"
-      - git config --global http.version HTTP/1.1
-      - git config --global http.lowSpeedLimit 128
-      - git config --global http.lowSpeedTime 60
-      - git config --global http.maxRequests 1
+  resource_group: mmgs-termux-heavy-ci-v7
   tags:
     - termux-arm64
   rules:
@@ -52,7 +47,7 @@ customer-order-privacy-termux:
 # API/browser job but shares its resource group to avoid Termux contention.
 migration-runner-unit-tests:
   stage: test
-  resource_group: mmgs-termux-heavy-ci-v6
+  resource_group: mmgs-termux-heavy-ci-v7
   tags:
     - termux-arm64
   rules:
