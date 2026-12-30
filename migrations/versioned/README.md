@@ -40,6 +40,8 @@ not authorize running schema changes against Staging or Production.
 | `migrations/0005_legacy_approved_deposit_proof_retention.sql` | Backfills retention for legacy approved deposits and rebuilds the relevant index | Preserve historical Approved-deposit retention semantics |
 | `migrations/0006_wallet_order_idempotency.sql` | Creates the durable per-customer wallet-order idempotency table and order lookup index | Preserve request-key/hash uniqueness, completion-state constraint, customer FK behavior, and existing receipts |
 
+The current helper lock IDs are not all unique: `ensureWalletTransactionTypeSchema` and `ensureLegacyApprovedProofRetentionSchema` both use transaction lock `(74125, 5)`. This currently serializes unrelated startup DDL. Assign distinct documented IDs during consolidation; do not assume the current lock set is non-overlapping. The versioned runner's session lock `(74125, 9001)` is separate.
+
 The root-level files remain owned by the existing helper/startup flow until a
 versioned replacement has been tested. In particular, `0006` is currently read
 directly by `ensureWalletOrderIdempotencySchema`; it is not discovered by

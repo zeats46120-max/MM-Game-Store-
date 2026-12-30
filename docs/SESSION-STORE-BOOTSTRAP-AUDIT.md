@@ -1,6 +1,6 @@
 # PostgreSQL session-store bootstrap audit
 
-Date: 2026-12-29
+Date: 2026-12-30
 Application dependency: `connect-pg-simple@10.0.0` (verified from package-lock)
 Application configuration: `new PgSession({ pool, createTableIfMissing: true })`
 Cookie max age: 28,800,000 ms (8 hours)
@@ -27,8 +27,9 @@ The app cookie maxAge is eight hours. The database expiry and cleanup settings m
 ## Current verified application behavior
 
 - The application currently creates/ensures the session table through `connect-pg-simple` with `createTableIfMissing: true`.
-- Exact-head CI pipeline `3260276023` verified a synthetic customer session remained valid after a full app restart using the same PostgreSQL fixture database.
-- This proves persistence through restart for that fixture; it does not prove exact table grants, ownership, schema search path, expiry cleanup timing, or that an independently precreated table is equivalent.
+- Exact-head CI pipeline `3262241448` verified a synthetic customer session remained valid after a full app restart using the same disposable PostgreSQL fixture database. The full pipeline passed 96/96 JUnit tests.
+- Read-only Staging metadata currently shows the expected `sid varchar NOT NULL`, `sess json NOT NULL`, and `expire timestamp without time zone NOT NULL` columns plus `session_pkey` and `IDX_session_expire`. The table has 5 rows, including 1 expired row at query time, and is owned by `neondb_owner` with no explicit table ACL. This does not identify the role Render uses at runtime.
+- This proves persistence through restart for the disposable fixture; it does not prove exact runtime-role grants, schema search path, expiry cleanup timing, or that an independently precreated table is equivalent.
 
 ## Required disposable verification before disabling automatic creation
 
