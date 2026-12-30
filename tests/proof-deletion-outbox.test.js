@@ -6,6 +6,11 @@ const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 const { Pool } = require("pg");
+const { assertDisposableTestDatabase } = require("./test-database-safety");
+
+if (process.env.DATABASE_URL) {
+  assertDisposableTestDatabase(process.env.DATABASE_URL, "customer_order_outbox_test");
+}
 const {
   ensureProofDeletionOutboxSchema,
   ensureProofRetentionSchema,
@@ -14,7 +19,10 @@ const {
   processProofDeletionBatch
 } = require("../proof-deletion-outbox");
 
-test("PostgreSQL retention queues only finalized proofs after 15 days and revalidates before deletion", async () => {
+test("PostgreSQL retention queues only finalized proofs after 15 days and revalidates before deletion", {
+  skip: !process.env.DATABASE_URL && "DATABASE_URL is required for outbox PostgreSQL integration tests",
+  timeout: 30000
+}, async () => {
   const connectionString = process.env.DATABASE_URL;
   assert.ok(connectionString, "DATABASE_URL is required for outbox PostgreSQL integration test");
   const pool = new Pool({ connectionString, max: 3 });
@@ -275,7 +283,10 @@ test("PostgreSQL retention queues only finalized proofs after 15 days and revali
   }
 });
 
-test("orphan compensation jobs can be retried and terminally dead-lettered", async () => {
+test("orphan compensation jobs can be retried and terminally dead-lettered", {
+  skip: !process.env.DATABASE_URL && "DATABASE_URL is required for outbox PostgreSQL integration tests",
+  timeout: 30000
+}, async () => {
   const connectionString = process.env.DATABASE_URL;
   assert.ok(connectionString, "DATABASE_URL is required for outbox PostgreSQL integration test");
   const pool = new Pool({ connectionString, max: 2 });
@@ -324,7 +335,10 @@ test("orphan compensation jobs can be retried and terminally dead-lettered", asy
   }
 });
 
-test("worker uses PostgreSQL time for the final 15-day retention boundary", async () => {
+test("worker uses PostgreSQL time for the final 15-day retention boundary", {
+  skip: !process.env.DATABASE_URL && "DATABASE_URL is required for outbox PostgreSQL integration tests",
+  timeout: 30000
+}, async () => {
   const connectionString = process.env.DATABASE_URL;
   assert.ok(connectionString, "DATABASE_URL is required for outbox PostgreSQL integration test");
   const pool = new Pool({ connectionString, max: 2 });
@@ -385,7 +399,10 @@ test("outbox worker rejects unsafe batch and lease settings", async () => {
 });
 
 
-test("upgrades the existing staging outbox schema and preserves retry scheduling", async () => {
+test("upgrades the existing staging outbox schema and preserves retry scheduling", {
+  skip: !process.env.DATABASE_URL && "DATABASE_URL is required for outbox PostgreSQL integration tests",
+  timeout: 30000
+}, async () => {
   const connectionString = process.env.DATABASE_URL;
   assert.ok(connectionString, "DATABASE_URL is required for outbox PostgreSQL integration test");
   const rootPool = new Pool({ connectionString, max: 2 });
@@ -492,7 +509,10 @@ test("upgrades the existing staging outbox schema and preserves retry scheduling
 });
 
 
-test("transient proof deletion failure is retried when due and completes exactly once", async () => {
+test("transient proof deletion failure is retried when due and completes exactly once", {
+  skip: !process.env.DATABASE_URL && "DATABASE_URL is required for outbox PostgreSQL integration tests",
+  timeout: 30000
+}, async () => {
   const connectionString = process.env.DATABASE_URL;
   assert.ok(connectionString, "DATABASE_URL is required for outbox PostgreSQL integration test");
   const pool = new Pool({ connectionString, max: 2 });
@@ -572,7 +592,10 @@ test("transient proof deletion failure is retried when due and completes exactly
 });
 
 
-test("worker uses PostgreSQL time for final retention eligibility even when the Node host clock is ahead", async () => {
+test("worker uses PostgreSQL time for final retention eligibility even when the Node host clock is ahead", {
+  skip: !process.env.DATABASE_URL && "DATABASE_URL is required for outbox PostgreSQL integration tests",
+  timeout: 30000
+}, async () => {
   const connectionString = process.env.DATABASE_URL;
   assert.ok(connectionString, "DATABASE_URL is required for outbox PostgreSQL integration test");
   const pool = new Pool({ connectionString, max: 2 });
@@ -646,7 +669,10 @@ test("worker uses PostgreSQL time for final retention eligibility even when the 
 });
 
 
-test("a worker whose lease was replaced cannot mark another worker's deletion complete", async () => {
+test("a worker whose lease was replaced cannot mark another worker's deletion complete", {
+  skip: !process.env.DATABASE_URL && "DATABASE_URL is required for outbox PostgreSQL integration tests",
+  timeout: 30000
+}, async () => {
   const connectionString = process.env.DATABASE_URL;
   assert.ok(connectionString, "DATABASE_URL is required for outbox PostgreSQL integration test");
   const pool = new Pool({ connectionString, max: 2 });
@@ -690,7 +716,10 @@ test("a worker whose lease was replaced cannot mark another worker's deletion co
   }
 });
 
-test("a worker that loses its lease cannot overwrite the replacement worker after a delete error", async () => {
+test("a worker that loses its lease cannot overwrite the replacement worker after a delete error", {
+  skip: !process.env.DATABASE_URL && "DATABASE_URL is required for outbox PostgreSQL integration tests",
+  timeout: 30000
+}, async () => {
   const connectionString = process.env.DATABASE_URL;
   assert.ok(connectionString, "DATABASE_URL is required for outbox PostgreSQL integration test");
   const pool = new Pool({ connectionString, max: 2 });

@@ -1,6 +1,8 @@
 "use strict";
 const test=require("node:test"),assert=require("node:assert/strict"),crypto=require("node:crypto");
 const {Client,Pool}=require("pg");
+const { assertDisposableTestDatabase } = require("./test-database-safety");
+if (process.env.DATABASE_URL) assertDisposableTestDatabase(process.env.DATABASE_URL, "customer_order_privacy_test");
 const {hashWalletOrderRequest,ensureWalletOrderIdempotencySchema}=require("../wallet-order-idempotency");
 test("wallet order request fingerprints are deterministic and payload-specific",()=>{
  const p={gameId:1,packageId:2,playerId:"player",serverId:null};

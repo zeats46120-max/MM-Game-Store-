@@ -3,6 +3,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { Pool, Client } = require("pg");
+const { assertDisposableTestDatabase } = require("./test-database-safety");
+if (process.env.DATABASE_URL) assertDisposableTestDatabase(process.env.DATABASE_URL, "customer_order_privacy_test");
 const crypto = require("node:crypto");
 const {
   creditReferralRewards,

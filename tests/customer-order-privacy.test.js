@@ -48,7 +48,10 @@ async function waitForServer(child, url, readOutput) {
   throw new Error(`Application did not become ready: ${lastError}\n${readOutput()}`);
 }
 
-test("customer order history is private and omits payment and proof storage fields", { timeout: 45000 }, async () => {
+test("customer order history is private and omits payment and proof storage fields", {
+  skip: !process.env.TEST_DATABASE_URL && "TEST_DATABASE_URL is required for PostgreSQL integration coverage",
+  timeout: 45000
+}, async () => {
   const databaseUrl = process.env.TEST_DATABASE_URL;
   assert.ok(databaseUrl, "Set TEST_DATABASE_URL to the disposable customer_order_privacy_test database");
 

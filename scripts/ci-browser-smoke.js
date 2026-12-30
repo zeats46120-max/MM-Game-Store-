@@ -7,10 +7,11 @@ const crypto = require("node:crypto");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { chromium } = require("playwright");
+const net = require("node:net");
 const { Pool } = require("pg");
 
-const port = 3121;
-const base = `http://127.0.0.1:${port}`;
+let port;
+let base;
 const adminUsername = "Amiga";
 const adminPassword = "ci-only-browser-admin-password";
 const runId = crypto.randomBytes(6).toString("hex");
@@ -20,9 +21,31 @@ let child;
 let output = "";
 let browser;
 let page;
-const db = new Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
+const db = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  max: 2,
+  connectionTimeoutMillis: 5000,
+  query_timeout: 10000,
+  statement_timeout: 10000,
+  application_name: "mmgs-ci-browser-smoke",
+  options: "-c lock_timeout=5s"
+});
+db.on("error", error => {
+  console.error("BROWSER DB POOL ERROR: " + error.message);
+});
 let auditGameId;
 let auditPackageId;
+
+async function findFreePort() {
+  const server = net.createServer();
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  const selected = server.address().port;
+  await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  return selected;
+}
 
 function check(name, details = {}) {
   report.checks.push({ name, status: "passed", ...details });
@@ -89,34 +112,68 @@ async function launchBrowserPage() {
     assert.ok(["localhost", "127.0.0.1", "[::1]"].includes(dbUrl.hostname), "Refusing non-local test database");
     assert.equal(decodeURIComponent(dbUrl.pathname.replace(/^\//, "")), "customer_order_privacy_test",
       "Refusing to seed anything except the disposable CI database");
+    console.log("BROWSER DB: connection probe started");
+    await db.query("SELECT 1");
+    console.log("BROWSER DB: connection probe passed");
+    console.log("BROWSER DB: ensure games.name column started");
     await db.query("ALTER TABLE games ADD COLUMN IF NOT EXISTS name TEXT");
+    console.log("BROWSER DB: ensure games.name column passed");
+    console.log("BROWSER DB: insert synthetic audit game started");
     const game = await db.query(
       "INSERT INTO games(name,active) VALUES($1,1) RETURNING id",
       ["CI Audit Game " + runId]
     );
     auditGameId = game.rows[0].id;
+    console.log("BROWSER DB: insert synthetic audit game passed");
+    console.log("BROWSER DB: insert synthetic audit package started");
     const pkg = await db.query(
       "INSERT INTO packages(game_id,title,price,active) VALUES($1,$2,1000,1) RETURNING id",
       [auditGameId, "CI Test Package 1000"]
     );
     auditPackageId = pkg.rows[0].id;
+    console.log("BROWSER DB: insert synthetic audit package passed");
     await fs.mkdir(reportDir, { recursive: true });
     const passwordHash = await bcrypt.hash(adminPassword, 4);
-    child = spawn(process.execPath, ["server.pg.js"], {
-      env: {
-        ...process.env,
-        PORT: String(port),
-        NODE_ENV: "test",
-        SESSION_SECRET: "ci-only-browser-session-secret",
-        ADMIN_USERNAME: adminUsername,
-        ADMIN_PASSWORD_HASH: passwordHash,
-        PROOF_STORAGE_DRIVER: "local"
-      },
-      stdio: ["ignore", "pipe", "pipe"]
-    });
-    child.stdout.on("data", chunk => output = (output + chunk.toString()).slice(-12000));
-    child.stderr.on("data", chunk => output = (output + chunk.toString()).slice(-12000));
-    await waitForServer();
+    let serverReady = false;
+    for (let attempt = 1; attempt <= 4; attempt++) {
+      port = await findFreePort();
+      base = `http://127.0.0.1:${port}`;
+      output = "";
+      child = spawn(process.execPath, ["server.pg.js"], {
+        env: {
+          ...process.env,
+          PORT: String(port),
+          NODE_ENV: "test",
+          SESSION_SECRET: "ci-only-browser-session-secret",
+          ADMIN_USERNAME: adminUsername,
+          ADMIN_PASSWORD_HASH: passwordHash,
+          PROOF_STORAGE_DRIVER: "local"
+        },
+        stdio: ["ignore", "pipe", "pipe"]
+      });
+      child.stdout.on("data", chunk => output = (output + chunk.toString()).slice(-12000));
+      child.stderr.on("data", chunk => output = (output + chunk.toString()).slice(-12000));
+      try {
+        await waitForServer();
+        serverReady = true;
+        console.log("BROWSER DIAGNOSTIC: application selected isolated port " + port);
+        break;
+      } catch (error) {
+        if (!/EADDRINUSE/.test(output) || attempt === 4) throw error;
+        if (child && child.exitCode === null) {
+          await new Promise(resolve => {
+            const timer = setTimeout(() => {
+              if (child.exitCode === null) child.kill("SIGKILL");
+              resolve();
+            }, 1500);
+            child.once("exit", () => { clearTimeout(timer); resolve(); });
+            child.kill("SIGTERM");
+          });
+        }
+        console.warn("BROWSER DIAGNOSTIC: selected port was occupied; retrying with a new port");
+      }
+    }
+    assert.ok(serverReady, "Application should start on an isolated ephemeral port");
     check("isolated application starts with disposable PostgreSQL");
 
     console.log("BROWSER DIAGNOSTIC: launching headless Chromium (45s limit, up to 3 page-creation attempts)");
