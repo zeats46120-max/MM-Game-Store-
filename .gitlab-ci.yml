@@ -45,7 +45,8 @@ customer-order-privacy-termux:
       junit:
         - test-results/mmgs-audit/junit-*.xml
     paths:
-      - test-results/mmgs-audit/
+      - test-results/mmgs-audit/report.json
+      - test-results/mmgs-audit/run-summary.txt
 
 # Focused migration-runner verification stays separate from the heavyweight
 # API/browser job but shares its resource group to avoid Termux contention.
