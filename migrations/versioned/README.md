@@ -121,6 +121,29 @@ inline table declarations or the helper migration files inspected in this
 audit. Their creation history, constraints, indexes, grants, dependencies,
 and retention requirements remain unresolved.
 
+A follow-up read-only catalog inspection captured the structural details needed
+for a future synthetic legacy fixture (still no row contents):
+
+- `customer_order_idempotency`: composite primary key
+  `(customer_id,idempotency_key)`, unique `order_id`, foreign keys to
+  `customers` and `orders`, and checks on key/hash fields.
+- `order_refund_ledger`: primary key `order_id`, unique
+  `wallet_transaction_id`, foreign keys to `orders`, `customers`, and
+  `wallet_transactions`, with a positive-amount check.
+- `supplier_order_outbox`: primary key `id`, unique `order_id` and
+  `idempotency_key`, foreign key to `orders`, pending-work and order-history
+  indexes, and attempts/status/lease checks.
+- `supplier_webhook_events`: primary key `event_id`, pending-work index,
+  provider/status defaults, attempts and payload-hash checks.
+- `orders_backup_20261121`: 11 nullable legacy order columns; no indexes or
+  constraints were returned by the catalog inspection.
+
+These summaries describe observed Staging metadata only. They do not establish
+which application version created the objects or whether an external process
+still depends on them. Preserve the original definitions and verify grants,
+constraint expressions, sequences, and dependencies on a disposable clone
+before building any migration fixture.
+
 Treat all five as protected legacy schema until their provenance and
 dependencies are traced. Do not drop, rename, truncate, or silently omit them
 from schema fingerprints or migration compatibility fixtures. Add a synthetic
