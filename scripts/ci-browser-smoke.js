@@ -20,7 +20,18 @@ let child;
 let output = "";
 let browser;
 let page;
-const db = new Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
+const db = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  max: 2,
+  connectionTimeoutMillis: 5000,
+  query_timeout: 10000,
+  statement_timeout: 10000,
+  application_name: "mmgs-ci-browser-smoke",
+  options: "-c lock_timeout=5s"
+});
+db.on("error", error => {
+  console.error("BROWSER DB POOL ERROR: " + error.message);
+});
 let auditGameId;
 let auditPackageId;
 
@@ -89,17 +100,26 @@ async function launchBrowserPage() {
     assert.ok(["localhost", "127.0.0.1", "[::1]"].includes(dbUrl.hostname), "Refusing non-local test database");
     assert.equal(decodeURIComponent(dbUrl.pathname.replace(/^\//, "")), "customer_order_privacy_test",
       "Refusing to seed anything except the disposable CI database");
+    console.log("BROWSER DB: connection probe started");
+    await db.query("SELECT 1");
+    console.log("BROWSER DB: connection probe passed");
+    console.log("BROWSER DB: ensure games.name column started");
     await db.query("ALTER TABLE games ADD COLUMN IF NOT EXISTS name TEXT");
+    console.log("BROWSER DB: ensure games.name column passed");
+    console.log("BROWSER DB: insert synthetic audit game started");
     const game = await db.query(
       "INSERT INTO games(name,active) VALUES($1,1) RETURNING id",
       ["CI Audit Game " + runId]
     );
     auditGameId = game.rows[0].id;
+    console.log("BROWSER DB: insert synthetic audit game passed");
+    console.log("BROWSER DB: insert synthetic audit package started");
     const pkg = await db.query(
       "INSERT INTO packages(game_id,title,price,active) VALUES($1,$2,1000,1) RETURNING id",
       [auditGameId, "CI Test Package 1000"]
     );
     auditPackageId = pkg.rows[0].id;
+    console.log("BROWSER DB: insert synthetic audit package passed");
     await fs.mkdir(reportDir, { recursive: true });
     const passwordHash = await bcrypt.hash(adminPassword, 4);
     child = spawn(process.execPath, ["server.pg.js"], {
