@@ -18,7 +18,7 @@ function assertDisposableTestDatabase(connectionString, expectedDatabaseName) {
   );
   assert.ok(LOOPBACK_HOSTS.has(parsed.hostname),
     "Refusing non-loopback PostgreSQL test database");
-  const databaseName = decodeURIComponent(parsed.pathname.replace(/^\\/+/, ""));
+  const databaseName = decodeURIComponent(parsed.pathname.slice(1));
   assert.equal(databaseName, expectedDatabaseName,
     "Refusing unexpected database; only the named disposable CI database is allowed");
   return connectionString;
