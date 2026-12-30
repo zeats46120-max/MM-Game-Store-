@@ -47,8 +47,8 @@ async function main() {
       await resetSupplier(
         "CREATE TABLE public.supplier_orders(id integer PRIMARY KEY, order_id integer NOT NULL, provider_id integer NOT NULL, idempotency_key text NOT NULL, status text NOT NULL, created_at timestamptz, attempts integer, error_message text)",
         [
-          [1,77,1,"synthetic-a","Failed","2026-01-01T00:00:00Z",1,"first"],
-          [2,77,2,"synthetic-b","Completed","2026-01-01T00:00:00Z",3,"second"]
+          [1,77,1,"synthetic-a","Failed","2026-01-01T00:00:00Z",null,1,"first"],
+          [2,77,2,"synthetic-b","Completed","2026-01-01T00:00:00Z",null,3,"second"]
         ]
       );
       await assert.rejects(assertSupplierAttemptHistorySafe(pool), /duplicate \(order_id\) groups/);
@@ -64,8 +64,8 @@ async function main() {
       await resetSupplier(
         "CREATE TABLE public.supplier_orders(id integer PRIMARY KEY, order_id integer NOT NULL, provider_id integer NOT NULL, idempotency_key text NOT NULL, status text NOT NULL, created_at timestamptz, attempts integer, error_message text)",
         [
-          [1,77,1,"synthetic-a","Failed",null,1,"timeout"],
-          [2,88,2,"synthetic-b","Completed","2026-01-02T00:00:00Z",2,null]
+          [1,77,1,"synthetic-a","Failed",null,null,1,"timeout"],
+          [2,88,2,"synthetic-b","Completed","2026-01-02T00:00:00Z",null,2,null]
         ]
       );
       const before = await pool.query("SELECT * FROM public.supplier_orders ORDER BY id");
