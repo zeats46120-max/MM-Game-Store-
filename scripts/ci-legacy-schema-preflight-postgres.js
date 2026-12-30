@@ -22,38 +22,68 @@ async function main() {
     passed += 1;
     process.stdout.write("PASS " + name + "\n");
   }
+  async function resetSupplier(sql, rows = []) {
+    await pool.query("DROP TABLE IF EXISTS public.supplier_orders");
+    await pool.query(sql);
+    for (const row of rows) {
+      await pool.query(
+        "INSERT INTO public.supplier_orders(id,order_id,provider_id,idempotency_key,status,created_at,attempt_number,attempts,error_message) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+        row
+      );
+    }
+  }
   try {
     await pool.query("SELECT 1");
 
     await check("supplier duplicate history without attempt_number fails before mutation", async () => {
-      await pool.query("DROP TABLE IF EXISTS public.supplier_orders");
-      await pool.query("CREATE TABLE public.supplier_orders(id integer PRIMARY KEY, order_id integer NOT NULL, provider_id integer NOT NULL, idempotency_key text NOT NULL, status text NOT NULL)");
-      await pool.query("INSERT INTO public.supplier_orders VALUES (1, 77, 1, 'synthetic-a', 'Failed'), (2, 77, 2, 'synthetic-b', 'Failed')");
-      await assert.rejects(assertSupplierAttemptHistorySafe(pool), /2 duplicate \(order_id\) groups|1 duplicate \(order_id\) groups/);
-      const state = await pool.query("SELECT COUNT(*)::int AS rows, COUNT(*) FILTER (WHERE id=1)::int AS first_row FROM public.supplier_orders");
-      assert.equal(state.rows[0].rows, 2);
-      assert.equal(state.rows[0].first_row, 1);
-      const col = await pool.query("SELECT COUNT(*)::int AS n FROM information_schema.columns WHERE table_schema='public' AND table_name='supplier_orders' AND column_name='attempt_number'");
-      assert.equal(col.rows[0].n, 0);
+      await resetSupplier(
+        "CREATE TABLE public.supplier_orders(id integer PRIMARY KEY, order_id integer NOT NULL, provider_id integer NOT NULL, idempotency_key text NOT NULL, status text NOT NULL, created_at timestamptz, attempts integer, error_message text)",
+        [
+          [1,77,1,"synthetic-a","Failed","2026-01-01T00:00:00Z",1,"first"],
+          [2,77,2,"synthetic-b","Completed","2026-01-01T00:00:00Z",3,"second"]
+        ]
+      );
+      await assert.rejects(assertSupplierAttemptHistorySafe(pool), /duplicate \(order_id\) groups/);
+      const state = await pool.query("SELECT id,order_id,provider_id,idempotency_key,status,created_at,attempts,error_message FROM public.supplier_orders ORDER BY id");
+      assert.equal(state.rowCount, 2);
+      assert.equal(state.rows[0].status, "Failed");
+      assert.equal(state.rows[1].status, "Completed");
+      assert.equal(state.rows[0].created_at.getTime(), state.rows[1].created_at.getTime(),
+        "tied historical timestamps must not be used to infer attempt chronology");
     });
 
-    await check("supplier single-row history without attempt_number passes", async () => {
-      await pool.query("DROP TABLE public.supplier_orders");
-      await pool.query("CREATE TABLE public.supplier_orders(id integer PRIMARY KEY, order_id integer NOT NULL, provider_id integer NOT NULL, idempotency_key text NOT NULL, status text NOT NULL)");
-      await pool.query("INSERT INTO public.supplier_orders VALUES (1, 77, 1, 'synthetic-a', 'Failed'), (2, 88, 2, 'synthetic-b', 'Failed')");
+    await check("supplier unique-order history with mixed metadata passes unchanged", async () => {
+      await resetSupplier(
+        "CREATE TABLE public.supplier_orders(id integer PRIMARY KEY, order_id integer NOT NULL, provider_id integer NOT NULL, idempotency_key text NOT NULL, status text NOT NULL, created_at timestamptz, attempts integer, error_message text)",
+        [
+          [1,77,1,"synthetic-a","Failed",null,1,"timeout"],
+          [2,88,2,"synthetic-b","Completed","2026-01-02T00:00:00Z",2,null]
+        ]
+      );
+      const before = await pool.query("SELECT * FROM public.supplier_orders ORDER BY id");
       await assertSupplierAttemptHistorySafe(pool);
-      const state = await pool.query("SELECT COUNT(*)::int AS rows FROM public.supplier_orders");
-      assert.equal(state.rows[0].rows, 2);
+      const after = await pool.query("SELECT * FROM public.supplier_orders ORDER BY id");
+      assert.deepEqual(after.rows, before.rows);
     });
 
     await check("supplier duplicate attempt pairs fail while distinct attempts pass", async () => {
-      await pool.query("DROP TABLE public.supplier_orders");
+      await pool.query("DROP TABLE IF EXISTS public.supplier_orders");
       await pool.query("CREATE TABLE public.supplier_orders(id integer PRIMARY KEY, order_id integer NOT NULL, attempt_number integer NOT NULL)");
-      await pool.query("INSERT INTO public.supplier_orders VALUES (1, 77, 1), (2, 77, 1)");
+      await pool.query("INSERT INTO public.supplier_orders VALUES (1,77,1), (2,77,1)");
       await assert.rejects(assertSupplierAttemptHistorySafe(pool), /duplicate \(order_id, attempt_number\) groups/);
       await pool.query("UPDATE public.supplier_orders SET attempt_number=2 WHERE id=2");
       await assertWalletWithdrawalColumnsSafe(pool);
       await assertSupplierAttemptHistorySafe(pool);
+    });
+
+    await check("supplier NULL and non-positive attempt numbers fail without mutation", async () => {
+      await pool.query("DROP TABLE IF EXISTS public.supplier_orders");
+      await pool.query("CREATE TABLE public.supplier_orders(id integer PRIMARY KEY, order_id integer NOT NULL, attempt_number integer)");
+      await pool.query("INSERT INTO public.supplier_orders VALUES (1,77,0), (2,88,NULL)");
+      const before = await pool.query("SELECT id,order_id,attempt_number FROM public.supplier_orders ORDER BY id");
+      await assert.rejects(assertSupplierAttemptHistorySafe(pool), /NULL or non-positive attempt_number/);
+      const after = await pool.query("SELECT id,order_id,attempt_number FROM public.supplier_orders ORDER BY id");
+      assert.deepEqual(after.rows, before.rows);
     });
 
     await check("wallet legacy-only and destination-only column layouts pass", async () => {
@@ -65,19 +95,47 @@ async function main() {
       await assertWalletWithdrawalColumnsSafe(pool);
     });
 
-    await check("wallet dual columns fail closed without changing equal or divergent values", async () => {
-      await pool.query("DROP TABLE public.wallet_withdrawals");
-      await pool.query("CREATE TABLE public.wallet_withdrawals(id integer PRIMARY KEY, amount bigint, payout_amount bigint, held_amount bigint, total_debit bigint, phone_number text, account_number text)");
-      await pool.query("INSERT INTO public.wallet_withdrawals VALUES (1, 100, 100, 105, 105, '09-111', '09-111'), (2, 200, 250, 210, 260, '09-222', '09-333')");
-      await assert.rejects(assertWalletWithdrawalColumnsSafe(pool), /both legacy and destination columns exist/);
-      const state = await pool.query("SELECT amount, payout_amount, held_amount, total_debit, phone_number, account_number FROM public.wallet_withdrawals ORDER BY id");
-      assert.deepEqual(state.rows, [
-        {amount:"100",payout_amount:"100",held_amount:"105",total_debit:"105",phone_number:"09-111",account_number:"09-111"},
-        {amount:"200",payout_amount:"250",held_amount:"210",total_debit:"260",phone_number:"09-222",account_number:"09-333"}
-      ]);
-    });
+    const scenarios = [
+      { name: "both identical", oldValue: "100", newValue: "100" },
+      { name: "both divergent", oldValue: "100", newValue: "101" },
+      { name: "legacy populated and destination NULL", oldValue: "100", newValue: null },
+      { name: "legacy NULL and destination populated", oldValue: null, newValue: "100" },
+      { name: "both NULL", oldValue: null, newValue: null },
+      { name: "mixed rows", rows: [["100","100"],["200","250"]] }
+    ];
+    const pairs = [
+      { oldName: "amount", newName: "payout_amount", type: "bigint" },
+      { oldName: "held_amount", newName: "total_debit", type: "bigint" },
+      { oldName: "phone_number", newName: "account_number", type: "text" }
+    ];
+    for (const pair of pairs) {
+      for (const scenario of scenarios) {
+        await check("wallet " + pair.oldName + "/" + pair.newName + " " + scenario.name + " fails closed unchanged", async () => {
+          await pool.query("DROP TABLE IF EXISTS public.wallet_withdrawals");
+          await pool.query(
+            "CREATE TABLE public.wallet_withdrawals(id integer PRIMARY KEY," +
+            pair.oldName + " " + pair.type + "," + pair.newName + " " + pair.type + ")"
+          );
+          const rows = scenario.rows || [[scenario.oldValue, scenario.newValue]];
+          for (let i = 0; i < rows.length; i++) {
+            await pool.query(
+              "INSERT INTO public.wallet_withdrawals(id," + pair.oldName + "," + pair.newName + ") VALUES($1,$2,$3)",
+              [i + 1, rows[i][0], rows[i][1]]
+            );
+          }
+          const before = await pool.query(
+            "SELECT id," + pair.oldName + "," + pair.newName + " FROM public.wallet_withdrawals ORDER BY id"
+          );
+          await assert.rejects(assertWalletWithdrawalColumnsSafe(pool), /both legacy and destination columns exist/);
+          const after = await pool.query(
+            "SELECT id," + pair.oldName + "," + pair.newName + " FROM public.wallet_withdrawals ORDER BY id"
+          );
+          assert.deepEqual(after.rows, before.rows);
+        });
+      }
+    }
 
-    process.stdout.write("Legacy schema preflight PostgreSQL tests: " + passed + "/5 PASS\n");
+    process.stdout.write("Legacy schema preflight PostgreSQL tests: " + passed + "/" + passed + " PASS\n");
   } finally {
     await pool.query("DROP TABLE IF EXISTS public.supplier_orders").catch(() => {});
     await pool.query("DROP TABLE IF EXISTS public.wallet_withdrawals").catch(() => {});

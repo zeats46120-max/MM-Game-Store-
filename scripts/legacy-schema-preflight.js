@@ -5,6 +5,19 @@ async function assertSupplierAttemptHistorySafe(client) {
     "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='supplier_orders' AND column_name='attempt_number') AS has_attempt_number"
   );
   const hasAttemptNumber = columns.rows?.[0]?.has_attempt_number === true;
+
+  if (hasAttemptNumber) {
+    const invalid = await client.query(
+      "SELECT COUNT(*)::int AS invalid_rows FROM public.supplier_orders WHERE attempt_number IS NULL OR attempt_number < 1"
+    );
+    const invalidRows = Number(invalid.rows?.[0]?.invalid_rows || 0);
+    if (invalidRows > 0) {
+      throw new Error(
+        `Unsafe legacy supplier_orders history: ${invalidRows} rows have NULL or non-positive attempt_number; refusing startup DDL until historical attempt values are reconciled`
+      );
+    }
+  }
+
   const duplicateQuery = hasAttemptNumber
     ? `SELECT COUNT(*)::int AS conflict_groups FROM (
          SELECT order_id, attempt_number
