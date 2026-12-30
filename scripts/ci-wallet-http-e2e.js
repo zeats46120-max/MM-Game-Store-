@@ -137,11 +137,23 @@ async function newSession(){
 
   // Synthetic Deposit upload + customer/admin review E2E. Uses a tiny PNG-signature fixture only.
   const pngFixture=Buffer.from([137,80,78,71,13,10,26,10,0,0,0,0]);
+  const rejectedPngFixture=Buffer.from([137,80,78,71,13,10,26,10,0,0,0,1]);
   const depositUpload=await uploadRequest("/api/customer/wallet/deposits",{
    cookie:customer.cookie,csrf:customer.csrf,amount:5000,payment:"KBZPay",bytes:pngFixture
   });
   assert.equal(depositUpload.response.status,200,"Customer should submit a valid synthetic deposit proof");
   assert.equal(depositUpload.data.ok,true);
+  const reusedProof=await uploadRequest("/api/customer/wallet/deposits",{
+   cookie:customer.cookie,csrf:customer.csrf,amount:5000,payment:"WavePay",bytes:pngFixture
+  });
+  assert.equal(reusedProof.response.status,409,"byte-identical proof reuse must be rejected over the authenticated HTTP route");
+  const uploadedProofHash=crypto.createHash("sha256").update(pngFixture).digest("hex");
+  const proofReuseCount=await dbQuery(
+   "SELECT COUNT(*)::int AS count FROM wallet_deposits WHERE customer_id=$1 AND proof_sha256=$2",
+   [customerId,uploadedProofHash]
+  );
+  assert.equal(proofReuseCount.rows[0].count,1,"a duplicate proof must not create another deposit row");
+  process.stdout.write("WALLET DEPOSIT PROOF REUSE HTTP E2E: PASS\\n");
   const depositId=depositUpload.data.depositId;
   const customerDeposits=await request("/api/customer/wallet/deposits",{cookie:customer.cookie});
   assert.equal(customerDeposits.response.status,200);
@@ -162,7 +174,7 @@ async function newSession(){
   assert.equal(duplicateDeposit.response.status,409,"Reviewed deposit must not be reviewed twice");
 
   const rejectedUpload=await uploadRequest("/api/customer/wallet/deposits",{
-   cookie:customer.cookie,csrf:customer.csrf,amount:5000,payment:"WavePay",bytes:pngFixture
+   cookie:customer.cookie,csrf:customer.csrf,amount:5000,payment:"WavePay",bytes:rejectedPngFixture
   });
   assert.equal(rejectedUpload.response.status,200);
   const rejectedDeposit=await request("/api/admin/wallet/deposits/"+rejectedUpload.data.depositId,{method:"PATCH",cookie:admin.cookie,csrf:admin.csrf,body:{status:"Rejected"}});
