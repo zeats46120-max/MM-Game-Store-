@@ -161,15 +161,22 @@ export PLAYWRIGHT_BROWSERS_PATH="/runner/.cache/ms-playwright"
 mkdir -p "$PLAYWRIGHT_BROWSERS_PATH"
 # The browser test uses headless:true, so the full headed Chromium build is unnecessary.
 export PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=debian13-arm64
-echo "=== INSTALL PLAYWRIGHT PACKAGE (BOUNDED NETWORK + PERSISTENT NPM CACHE) ==="
-# Keep npm's tarball cache on the Termux bind mount so canceled/retried jobs do
-# not repeatedly download the same package. Bound each registry fetch and log
-# resolver/fetch progress; the outer hard limit prevents an indefinite runner hold.
+echo "=== PREPARE PERSISTENT PLAYWRIGHT NODE RUNTIME ==="
+# Keep the test-only package separate from application node_modules. This avoids
+# npm reifying the entire application dependency tree a second time, and keeps
+# the pinned package available across Termux CI jobs on the host bind mount.
+export PLAYWRIGHT_RUNTIME="/runner/.cache/mmgs-playwright-runtime"
 export PLAYWRIGHT_NPM_CACHE="/runner/.cache/npm"
-mkdir -p "$PLAYWRIGHT_NPM_CACHE"
-if ! timeout -k 5s 180s env npm_config_cache="$PLAYWRIGHT_NPM_CACHE" npm_config_fetch_timeout=30000 npm_config_fetch_retries=1 npm_config_fetch_retry_mintimeout=1000 npm_config_fetch_retry_maxtimeout=3000 npm_config_maxsockets=1 npm install --no-save --package-lock=false --no-audit --no-fund --loglevel=verbose playwright@1.58.2; then
-  echo "STOP: Playwright npm install failed or exceeded 180 seconds; inspect the last npm fetch/resolver log lines." >&2
-  exit 1
+mkdir -p "$PLAYWRIGHT_RUNTIME" "$PLAYWRIGHT_NPM_CACHE"
+export NODE_PATH="$PLAYWRIGHT_RUNTIME/node_modules${NODE_PATH:+:$NODE_PATH}"
+if ! node -e 'require.resolve("playwright")' >/dev/null 2>&1; then
+  echo "=== INSTALL PINNED PLAYWRIGHT PACKAGE (BOUNDED NETWORK) ==="
+  if ! timeout -k 5s 180s env npm_config_cache="$PLAYWRIGHT_NPM_CACHE" npm_config_fetch_timeout=30000 npm_config_fetch_retries=1 npm_config_fetch_retry_mintimeout=1000 npm_config_fetch_retry_maxtimeout=3000 npm_config_maxsockets=1 npm install --prefix "$PLAYWRIGHT_RUNTIME" --no-save --package-lock=false --ignore-scripts --no-audit --no-fund --loglevel=verbose playwright@1.58.2; then
+    echo "STOP: Playwright install failed or exceeded 180 seconds; inspect npm fetch/resolver logs." >&2
+    exit 1
+  fi
+else
+  echo "=== REUSING PERSISTENT PLAYWRIGHT NODE PACKAGE ==="
 fi
 echo "=== PLAYWRIGHT PACKAGE INSTALL COMPLETE ==="
 echo "=== VERIFY OR INSTALL HEADLESS CHROMIUM ==="
