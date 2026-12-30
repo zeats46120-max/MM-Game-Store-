@@ -170,7 +170,7 @@ if timeout -k 5s 45s node -e '
     const browser = await chromium.launch({
       headless: true,
       timeout: 30000,
-      args: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu", "--disable-crashpad-for-testing"]
+      args: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu", "--disable-gpu-sandbox", "--disable-crashpad-for-testing"]
     });
     const page = await browser.newPage();
     await page.setContent("<title>MMGS Playwright cache check</title><main>ready</main>");
@@ -183,7 +183,7 @@ if timeout -k 5s 45s node -e '
 else
   echo "Cached Playwright Chromium is missing or failed its launch check; installing the pinned browser."
   echo "=== INSTALL HEADLESS CHROMIUM (600s HARD LIMIT) ==="
-  if ! timeout -k 5s 600s npx playwright install --only-shell chromium; then
+  if ! timeout -k 5s 600s npx playwright install --force --only-shell chromium; then
     echo "STOP: headless Chromium install failed or exceeded 600 seconds." >&2
     echo "Browser cache contents:" >&2
     find "$PLAYWRIGHT_BROWSERS_PATH" -maxdepth 3 -mindepth 1 -type d -print >&2 || true
