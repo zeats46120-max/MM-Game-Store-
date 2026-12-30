@@ -22,7 +22,7 @@ Run the Node.js test suite:
 ```sh
 npm test
 ```
-PostgreSQL-dependent tests require `DATABASE_URL`; tests declaring that requirement are skipped when it is absent. Use a disposable isolated test database, never production or a database containing customer/financial records.
+PostgreSQL-dependent tests are skipped when their test database URL is absent. When supplied, database-mutating tests accept only loopback PostgreSQL URLs with the exact disposable CI database name; remote/Staging/Production URLs are rejected before connecting. Never point tests at a database containing customer or financial records.
 
 Wallet-focused tests:
 ```sh
