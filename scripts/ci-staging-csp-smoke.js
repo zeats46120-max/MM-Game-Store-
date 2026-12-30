@@ -7,6 +7,25 @@ const base = (process.env.STAGING_BASE_URL || "https://mm-game-store-staging.onr
 const violations = [];
 const cspConsole = [];
 
+function withTimeout(promise, timeoutMs, label) {
+  let timer;
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(label + " exceeded " + timeoutMs + "ms")), timeoutMs);
+    })
+  ]).finally(() => clearTimeout(timer));
+}
+
+async function closeBrowserQuietly(browser) {
+  if (!browser) return;
+  try {
+    await withTimeout(browser.close(), 10000, "Chromium close");
+  } catch (_) {
+    // A disconnected Chromium process must not pin CI cleanup.
+  }
+}
+
 async function launchStagingPage() {
   const args = [
     "--no-sandbox",
@@ -21,16 +40,24 @@ async function launchStagingPage() {
   for (let attempt = 1; attempt <= 3; attempt++) {
     let candidate;
     try {
-      candidate = await chromium.launch({ headless: true, timeout: 45000, dumpio: true, args });
+      candidate = await withTimeout(
+        chromium.launch({ headless: true, timeout: 45000, dumpio: true, args }),
+        50000,
+        "Chromium launch"
+      );
       candidate.on("disconnected", () => {
         console.warn("STAGING BROWSER: Chromium disconnected (attempt " + attempt + ")");
       });
-      const page = await candidate.newPage({ viewport: { width: 1280, height: 800 } });
+      const page = await withTimeout(
+        candidate.newPage({ viewport: { width: 1280, height: 800 } }),
+        30000,
+        "Chromium newPage"
+      );
       console.log("STAGING BROWSER: page created on launch attempt " + attempt);
       return { browser: candidate, page };
     } catch (error) {
       lastError = error;
-      if (candidate) await candidate.close().catch(() => {});
+      if (candidate) await closeBrowserQuietly(candidate);
       console.warn("STAGING BROWSER: launch/page attempt " + attempt + " failed: " + error.message);
       if (attempt < 3) await new Promise(resolve => setTimeout(resolve, attempt * 1500));
     }
@@ -199,6 +226,6 @@ async function inspectPage(page, path, width) {
     console.error((error && error.stack) || String(error));
     process.exitCode = 1;
   } finally {
-    if (browser) await browser.close().catch(() => {});
+    if (browser) await closeBrowserQuietly(browser);
   }
 })();
