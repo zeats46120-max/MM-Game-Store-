@@ -47,8 +47,8 @@ customer-order-privacy-termux:
     paths:
       - test-results/mmgs-audit/
 
-# Focused migration-runner verification stays separate from the heavyweight
-# API/browser job but shares its resource group to avoid Termux contention.
+# Run the complete default Node test suite in its no-database mode.
+# Database-mutating tests skip without a URL and reject non-loopback/unexpected databases.
 migration-runner-unit-tests:
   stage: test
   resource_group: mmgs-termux-migration-ci-v1
@@ -58,5 +58,5 @@ migration-runner-unit-tests:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
   script:
     - npm ci --no-audit --no-fund
-    - node --test --test-reporter=spec tests/migration-runner.test.js
+    - npm test
     - npm run migrate:dry-run
