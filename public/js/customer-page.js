@@ -10,6 +10,14 @@ const icons=[
 let games=[],packages=[],selectedGame='';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function showCatalogMessage(message){
+  for(const id of ['homeGames','games']){
+    const notice=document.createElement('p');
+    notice.setAttribute('role','status');
+    notice.textContent=message;
+    $(id).replaceChildren(notice);
+  }
+}
 async function loadCatalog(){
 try{
 const r=await fetch('/api/catalog');
@@ -21,8 +29,9 @@ $('games').querySelectorAll('.game').forEach(el=>el.onclick=()=>openGameDetail(e
 $('homeGames').innerHTML=games.slice(0,4).map(g=>`<div class="game" data-id="${g.id}">${icons[Number(g.id)-1]?`<img src="${icons[Number(g.id)-1]}" alt="" class="game-icon-image">`:'<span class="game-fallback-icon">🎮</span>'}<b>${esc(g.name)}</b></div>`).join('');
 $('homeGames').querySelectorAll('.game').forEach(el=>el.onclick=()=>{showAppPage('games');openGameDetail(el.dataset.id)});
 
+if(!games.length)showCatalogMessage('လောလောဆယ် ရွေးချယ်နိုင်တဲ့ ဂိမ်း မရှိသေးပါ။ / No games available yet.');
 $('gameSelect').onchange=()=>chooseGame($('gameSelect').value);
-}catch(e){$('games').innerHTML='<p>ဂိမ်းများ ရယူမရပါ။ Server ကို စစ်ဆေးပါ။</p>'}
+}catch(e){showCatalogMessage('ဂိမ်းစာရင်းကို ရယူမရပါ။ ပြန်ဖွင့်ကြည့်ပါ။ / Could not load games. Please reload.')}
 }
 function chooseGame(id){
 selectedGame=String(id);
