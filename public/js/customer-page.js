@@ -665,11 +665,14 @@ loadCatalog();
    if(event.key==='Escape')closeMenu();
  });
 
+ document.querySelectorAll('[data-store-year]').forEach(el=>el.textContent=String(new Date().getFullYear()));
  const themeButton=$('themeToggle');
  let savedTheme='dark';
  try{savedTheme=localStorage.getItem('mmgs-theme')||'dark';}catch(e){}
  const applyTheme=theme=>{
    document.body.classList.toggle('light-theme',theme==='light');
+   const themeColor=document.querySelector('meta[name="theme-color"]');
+   if(themeColor)themeColor.content=theme==='light'?'#f4f9ff':'#071426';
    themeButton.textContent=theme==='light'?'🌙':'☀️';
    themeButton.setAttribute('aria-label',theme==='light'?'Switch to dark theme':'Switch to light theme');
    try{localStorage.setItem('mmgs-theme',theme);}catch(e){}

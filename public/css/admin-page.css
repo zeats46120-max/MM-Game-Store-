@@ -339,7 +339,7 @@ a{color:var(--cyan)}small{color:var(--muted)}
 #amiCompanion{position:fixed;right:18px;bottom:18px;z-index:10000;font-family:Arial,sans-serif;color:#f8efff}
 #amiLauncher{display:flex;align-items:center;gap:10px;padding:9px 14px 9px 9px;border:1px solid #a56bd8;border-radius:999px;background:linear-gradient(135deg,#21142f,#100d19 70%);box-shadow:0 8px 30px #0009,0 0 18px #a855f744;cursor:grab;user-select:none;touch-action:none}
 #amiLauncher:active{cursor:grabbing}
-#amiAvatar{display:grid;place-items:center;width:44px;height:44px;flex:0 0 44px;border-radius:50%;background:radial-gradient(circle at 35% 25%,#f3b5ff,#a855d8 48%,#39204f 82%);border:2px solid #e8b7ff;color:#fff;font-size:17px;font-weight:800;box-shadow:0 0 16px #c084fc88}
+.amiAvatar{display:grid;place-items:center;width:44px;height:44px;flex:0 0 44px;border-radius:50%;background:radial-gradient(circle at 35% 25%,#f3b5ff,#a855d8 48%,#39204f 82%);border:2px solid #e8b7ff;color:#fff;font-size:17px;font-weight:800;box-shadow:0 0 16px #c084fc88}
 #amiLauncherText{display:flex;flex-direction:column;gap:3px}
 #amiLauncherText strong{font-size:14px;letter-spacing:.7px}
 #amiLauncherText small{font-size:11px;color:#d5b8e8}
@@ -463,3 +463,86 @@ a{color:var(--cyan)}small{color:var(--muted)}
 [hidden]{display:none!important}
 .ami-status--error{color:#ff6677}.ami-status--info{color:#20d9e8}.ami-status--success{color:#35d995}
 #amiLauncher{cursor:pointer}
+
+/* Dark Navy + Electric Blue admin design system (external-CSS port of !54). */
+/* MMGS Admin Design System v1 — Dark Navy + Electric Blue */
+:root{
+ --bg:#071426;
+ --panel:#0d1c30;
+ --panel2:#122741;
+ --line:#254361;
+ --text:#eaf4ff;
+ --muted:#9ab2ca;
+ --blue:#168cff;
+ --cyan:#42d9ff;
+}
+body{background:var(--bg)!important;color:var(--text)!important}
+.admin-shell{background:var(--bg)!important}
+.admin-sidebar,
+.admin-topbar,
+.admin-main .card,
+#loginBox{
+ background:linear-gradient(155deg,#10233a,#0b1a2d)!important;
+ border-color:var(--line)!important;
+ box-shadow:0 10px 30px #0005!important;
+}
+.admin-brand span{
+ background:linear-gradient(120deg,#168cff,#42d9ff)!important;
+ color:#041426!important;
+}
+.nav-item{color:#a9bfd5!important}
+.nav-item:hover,.nav-item.active{
+ background:#103354!important;
+ border-color:#168cff!important;
+ color:#55d5ff!important;
+}
+.admin-topbar small,.page-heading small{color:#42d9ff!important}
+input,select,textarea{
+ background:#09182a!important;color:#eaf4ff!important;border-color:#345472!important;
+}
+input:focus,select:focus,textarea:focus{
+ outline:2px solid #168cff55!important;border-color:#42baff!important;
+}
+button:not(#amiChatClose):not(#amiLauncher):not(.secondary):not(.danger){
+ background:linear-gradient(110deg,#0878e8,#168cff)!important;
+ border-color:#399fff88!important;
+ color:#fff!important;
+ box-shadow:0 5px 14px #087cff30!important;
+}
+button.secondary,
+button.danger,
+#amiChatClose{
+ box-shadow:none!important;
+}
+.stat-card{
+ background:linear-gradient(145deg,#122741,#0b1a2d)!important;
+ border-color:#2b4b69!important;
+}
+.stat-card h2{color:#42d9ff!important}
+#salesChart{
+ background:linear-gradient(145deg,#0d2742,#08182a)!important;
+ border-color:#28608d!important;
+}
+#dashboardPage>.page-heading{
+ background:linear-gradient(110deg,#0d3457,#10243a 70%,#0b1a2d)!important;
+ border-color:#28608d!important;
+}
+#dashboardQuickActions,
+#dashboardRecentOrders{
+ background:linear-gradient(145deg,#102741,#0b1a2d)!important;
+ border-color:#28608d!important;
+}
+#dashboardQuickActions h3,#dashboardRecentOrders h3{color:#42d9ff!important}
+@media(max-width:800px){
+ .admin-sidebar{background:#0d1c30!important}
+ .nav-item:hover,.nav-item.active{background:#103354!important}
+}
+
+/* Preserve semantic and companion button identities in the dark theme. */
+button.secondary{
+ background:#18334e!important;color:#bde7ff!important;border:1px solid #315778!important;
+}
+button.danger{
+ background:#792b42!important;color:#ffe4e9!important;border:1px solid #a8445c!important;
+}
+

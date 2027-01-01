@@ -142,6 +142,7 @@ async function launchBrowserPage() {
       child = spawn(process.execPath, ["server.pg.js"], {
         env: {
           ...process.env,
+          MMGS_CSP_ENFORCE: "true",
           PORT: String(port),
           NODE_ENV: "test",
           SESSION_SECRET: "ci-only-browser-session-secret",
@@ -178,6 +179,10 @@ async function launchBrowserPage() {
 
     console.log("BROWSER DIAGNOSTIC: launching headless Chromium (45s limit, up to 3 page-creation attempts)");
     page = await launchBrowserPage();
+    await page.exposeFunction("recordPolicyViolation", directive => pageErrors.push("CSP " + directive));
+    await page.addInitScript(() => document.addEventListener("securitypolicyviolation", event => {
+      window.recordPolicyViolation(event.effectiveDirective);
+    }));
     page.on("pageerror", error => pageErrors.push(error.message));
     page.on("requestfailed", request => failedRequests.push({ url: request.url(), error: request.failure()?.errorText }));
     const supplierMutationRequests = [];
@@ -190,10 +195,16 @@ async function launchBrowserPage() {
 
     console.log("BROWSER DIAGNOSTIC: opening customer storefront");
     let response = await page.goto(base + "/", { waitUntil: "domcontentloaded", timeout: 30000 });
+    assert.match(response.headers()["content-security-policy"] || "", /script-src 'self'/);
+    assert.equal(response.headers()["content-security-policy-report-only"], undefined);
     console.log("BROWSER DIAGNOSTIC: customer storefront navigation completed");
     assert.equal(response.status(), 200);
     assert.match(await page.title(), /MM GAME STORE/i);
     await page.locator("#accountSection").waitFor({ state: "attached" });
+    const fontFaces = await page.evaluate(async () =>
+      (await document.fonts.load('16px "MMGS Myanmar"', 'မြန်မာ')).length);
+    assert.ok(fontFaces > 0, "Bundled Myanmar font must load");
+    assert.equal(await page.locator("#bottomNavigation button svg").count(), 5);
     // Verify the actual home hero and full customer page at common phone,
     // tablet and desktop widths before changing the route via the hero CTA.
     const customerViewportWidths = [320, 360, 375, 390, 414, 520, 640, 768, 1024, 1280, 1440];
@@ -517,6 +528,8 @@ async function launchBrowserPage() {
     await capture("customer-authenticated");
 
     response = await page.goto(base + "/admin.html", { waitUntil: "domcontentloaded", timeout: 30000 });
+    assert.match(response.headers()["content-security-policy"] || "", /script-src 'self'/);
+    assert.equal(response.headers()["content-security-policy-report-only"], undefined);
     assert.equal(response.status(), 200);
     assert.ok(await page.locator("#login").isVisible());
     check("admin login page renders");
