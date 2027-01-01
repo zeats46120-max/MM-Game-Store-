@@ -114,11 +114,14 @@ async function inspectPage(page, path, width) {
   assert.equal(response.status(), 200, path + " must return HTTP 200");
 
   const headers = response.headers();
-  const reportOnly = headers["content-security-policy-report-only"];
-  assert.ok(reportOnly, path + " must include Content-Security-Policy-Report-Only");
-  assert.equal(headers["content-security-policy"], undefined, "CSP must remain report-only, not enforced");
+  const enforce = process.env.MMGS_CSP_ENFORCE === "true";
+  const normal = "content-security-policy";
+  const monitor = normal + "-report-only";
+  const policy = headers[enforce ? normal : monitor];
+  assert.ok(policy, path + " missing expected CSP header");
+  assert.equal(headers[enforce ? monitor : normal], undefined);
   for (const directive of ["script-src 'self'", "style-src 'self'", "script-src-attr 'none'", "style-src-attr 'none'"]) {
-    assert.ok(reportOnly.includes(directive), "Report-only CSP missing directive: " + directive);
+    assert.ok(policy.includes(directive), "CSP missing directive: " + directive);
   }
 
   if (width === 360 && process.env.MMGS_STAGING_RESPONSIVE_QA === "true") {
@@ -132,7 +135,7 @@ async function inspectPage(page, path, width) {
 
   const pageViolations = await page.evaluate(() => window.__mmgsCspViolations || []);
   violations.push(...pageViolations.map(item => ({ path, ...item })));
-  console.log("STAGING PASS: " + path + " HTTP 200, report-only CSP header present, enforcement absent" + (width === 360 ? ", mobile 360px layout" : ""));
+  console.log("STAGING PASS: " + path + " HTTP 200, CSP " + (enforce ? "enforced" : "report-only") + "" + (width === 360 ? ", mobile 360px layout" : ""));
 }
 
 (async () => {

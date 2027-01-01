@@ -51,7 +51,7 @@ pool.on("error",e=>console.error("PostgreSQL pool error:",e.message));
 
 app.use(helmet({
   contentSecurityPolicy:{
-    reportOnly:true,
+    reportOnly:process.env.MMGS_CSP_ENFORCE !== "true",
     useDefaults:false,
     directives:{
       defaultSrc:["'self'"],
