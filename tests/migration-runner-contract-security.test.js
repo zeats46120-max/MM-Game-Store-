@@ -46,7 +46,7 @@ test("migration verifier identity is data-only, checksummed, and shared by apply
   assert.ok(contract.includes("no production startup/CLI callsite uses this parser"));
   assert.ok(contract.includes("it does not switch to or verify a restricted SELECT-only role"));
   assert.ok(contract.includes("not a database privilege boundary"));
-  assert.ok(review.includes("The candidate SQL wrapper is a conservative text filter only"));
+  assert.ok(review.includes("The legacy v2 `runMigrations` / `verifyReadiness` APIs still accept manifest-provided SQL and do not use the probe-role guard."));
   assert.ok(contract.includes("MIGRATION-POSTCONDITION-PRIVILEGE-BOUNDARY.md"));
   assert.ok(privilegeBoundary.includes("NOT IMPLEMENTED — release blocker"));
   assert.ok(privilegeBoundary.includes("Additional prerequisite: code-owned postcondition query registry"));
