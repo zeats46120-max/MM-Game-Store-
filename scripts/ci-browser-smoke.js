@@ -201,6 +201,10 @@ async function launchBrowserPage() {
     assert.equal(response.status(), 200);
     assert.match(await page.title(), /MM GAME STORE/i);
     await page.locator("#accountSection").waitFor({ state: "attached" });
+    const fontFaces = await page.evaluate(async () =>
+      (await document.fonts.load('16px "MMGS Myanmar"', 'မြန်မာ')).length);
+    assert.ok(fontFaces > 0, "Bundled Myanmar font must load");
+    assert.equal(await page.locator("#bottomNavigation button svg").count(), 5);
     // Verify the actual home hero and full customer page at common phone,
     // tablet and desktop widths before changing the route via the hero CTA.
     const customerViewportWidths = [320, 360, 375, 390, 414, 520, 640, 768, 1024, 1280, 1440];
