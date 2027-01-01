@@ -1501,6 +1501,7 @@ body:not(.light-theme) .hero-art-label{background:#082445!important;color:#e5f7f
 .home-featured.wrap{box-sizing:border-box;padding-inline:clamp(16px,3vw,28px)}
 @media(max-width:480px){
  #siteHeader .site-nav{padding-inline:12px;gap:10px}
+ #siteHeader .brand{font-size:clamp(14px,4.3vw,19px);letter-spacing:.2px;white-space:nowrap}
  #siteHeader .pill{display:none!important}
  .hero-art-label{display:none}
  .hero-copy p{line-height:1.85}

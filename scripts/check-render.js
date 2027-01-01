@@ -113,6 +113,23 @@ async function inspectPage(page, path, width) {
   assert.ok(response, path + " navigation must return a response");
   assert.equal(response.status(), 200, path + " must return HTTP 200");
 
+  assert.ok(await page.evaluate(async () => {
+    const font = await document.fonts.load('16px "MMGS Myanmar"', 'မြန်မာ');
+    return font.length && font.every(face => face.status === 'loaded');
+  }), 'Myanmar font missing on ' + path);
+  if (path === '/') {
+    assert.equal(await page.locator('#bottomNavigation .store-icon').count(),5);
+    const brandWidth = await page.locator('#siteHeader .brand').evaluate(el=>el.scrollWidth - el.clientWidth);
+    assert.ok(brandWidth <= 1, 'Header text overflow at '+width);
+    await page.locator('#themeToggle').click();
+    assert.equal(await page.locator('body.light-theme').count(),1);
+    await page.locator('#themeToggle').click();
+    assert.equal(await page.locator('body.light-theme').count(),0);
+  } else {
+    assert.ok(await page.locator('#loginBox').isVisible());
+    assert.equal(await page.locator('#amiLauncher .amiAvatar').count(),1);
+  }
+  console.log('STAGING FONT + THEME PASS: ' + path + ' ' + width);
   const headers = response.headers();
   const enforce = process.env.MMGS_CSP_ENFORCE === "true";
   const normal = "content-security-policy";
