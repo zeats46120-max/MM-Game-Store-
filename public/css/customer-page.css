@@ -1492,3 +1492,16 @@ body:not(.light-theme) footer{
  body:not(.light-theme) .hero-art{transform:scale(.9);transform-origin:center}
  body:not(.light-theme) #bottomNavigation button.active{border-radius:11px}
 }
+
+.store-icon{width:1.1em;height:1.1em;vertical-align:-.15em;flex:none}
+#bottomNavigation .store-icon{width:21px;height:21px}
+.hero-controller .store-icon{width:72%;height:72%;color:#edfaff}
+body:not(.light-theme) .hero-art-label{background:#082445!important;color:#e5f7ff!important;border:1px solid #528cbd}
+#homeGames [role=status],#games [role=status]{grid-column:1/-1;line-height:1.9;margin:0;padding:18px;border:1px dashed #5782ac;border-radius:14px}
+.home-featured.wrap{box-sizing:border-box;padding-inline:clamp(16px,3vw,28px)}
+@media(max-width:480px){
+ #siteHeader .site-nav{padding-inline:12px;gap:10px}
+ #siteHeader .pill{display:none!important}
+ .hero-art-label{display:none}
+ .hero-copy p{line-height:1.85}
+}

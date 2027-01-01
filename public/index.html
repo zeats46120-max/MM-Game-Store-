@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#071426">
 <title>MM GAME STORE | Game Top Up</title>
 <link rel="stylesheet" href="/css/customer-page.css">
+<link rel="stylesheet" href="/css/myanmar.css">
 </head>
 <body>
 <header id="siteHeader">
@@ -14,20 +15,20 @@
 <div class="site-brand"><div class="brand">MM <span>GAME STORE</span></div><div class="tag">YOUR GAME TOP-UP PARTNER</div></div>
 <div class="header-actions">
 <button type="button" id="themeToggle" aria-label="Toggle theme">☀️</button>
-<div class="pill">Myanmar 🇲🇲</div>
+<div class="pill">Myanmar</div>
 </div>
 </nav>
 </header>
 <div id="menuBackdrop" hidden></div>
 <aside id="sideMenu" aria-label="Main menu" aria-hidden="true">
-<div class="drawer-head"><strong>MM GAME STORE</strong><button type="button" id="menuClose">✕</button></div>
+<div class="drawer-head"><strong>MM GAME STORE</strong><button type="button" id="menuClose">×</button></div>
 <p class="drawer-label">MAIN MENU</p>
-<button type="button" data-menu-page="home">⌂ <span>Home</span></button>
-<button type="button" data-menu-page="games">🎮 <span>Games</span></button>
-<button type="button" data-menu-page="refer">🤝 <span>Referral & Rankings</span></button>
-<button type="button" data-menu-page="wallet">💰 <span>My Wallet</span></button>
-<button type="button" data-menu-page="orders">📦 <span>My Orders</span></button>
-<button type="button" data-menu-page="account">👤 <span>My Profile</span></button>
+<button type="button" data-menu-page="home"><svg class="store-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 3 21 11V21H15V14H9V21H3Z"/></svg> <span>Home</span></button>
+<button type="button" data-menu-page="games"><svg class="store-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6H16Q20 6 21 12L22 17Q22 21 18 19L15 16H9L6 19Q2 21 2 17L3 12Q4 6 8 6ZM6 11H10M8 9V13M15 12H15.2M17.5 10H17.7"/></svg> <span>Games</span></button>
+<button type="button" data-menu-page="refer"><svg class="store-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 8A3.5 3.5 0 1 1 6 8A3.5 3.5 0 1 1 13 8M2 20Q2 14 9.5 14T17 20M17 5Q22 8 17 11M18 14Q22 15 22 20"/></svg> <span>Referral & Rankings</span></button>
+<button type="button" data-menu-page="wallet"><svg class="store-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 8H5Q2 8 3 5Q3 4 6 4H18V8M3 6V18Q3 20 5 20H20V16M20 8V12H15V16H21V12Z"/></svg> <span>My Wallet</span></button>
+<button type="button" data-menu-page="orders"><svg class="store-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7 12 2 21 7V17L12 22 3 17ZM3 7 12 12 21 7M12 12V22M8 5 17 9"/></svg> <span>My Orders</span></button>
+<button type="button" data-menu-page="account"><svg class="store-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 8A4 4 0 1 1 8 8A4 4 0 1 1 16 8M4 21V19Q4 15 12 15T20 19V21"/></svg> <span>My Profile</span></button>
 <div class="drawer-footer">© <span data-store-year>2027</span> MM GAME STORE</div>
 </aside>
 <div id="homePage" class="app-page">
@@ -47,7 +48,7 @@
 <div class="hero-art" aria-hidden="true">
 <div class="hero-orbit orbit-one"></div>
 <div class="hero-orbit orbit-two"></div>
-<div class="hero-controller">🎮</div>
+<div class="hero-controller"><svg class="store-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6H16Q20 6 21 12L22 17Q22 21 18 19L15 16H9L6 19Q2 21 2 17L3 12Q4 6 8 6ZM6 11H10M8 9V13M15 12H15.2M17.5 10H17.7"/></svg></div>
 <div class="hero-art-label">LEVEL UP<br><b>YOUR GAME</b></div>
 </div>
 </div>
@@ -82,7 +83,7 @@
 </div>
 <div id="accountMember">
 <div class="profile-panel">
-<div class="profile-avatar">👤</div>
+<div class="profile-avatar"><svg class="store-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 8A4 4 0 1 1 8 8A4 4 0 1 1 16 8M4 21V19Q4 15 12 15T20 19V21"/></svg></div>
 <div><small>CUSTOMER PROFILE</small><p id="accountWelcome"></p><span class="profile-active">● Active Account</span><p>My Referral Code: <strong id="myReferralCode">—</strong></p></div>
 </div>
 <div class="account-stats" id="accountStats">
@@ -92,7 +93,7 @@
 <button type="button" id="logoutBtn" class="logout-button csp-customer-inline-2">Logout / ထွက်ရန်</button>
 
 <div class="csp-customer-inline-3" id="walletSection">
-<h3>💰 My Wallet / ငွေစာရင်း</h3>
+<h3><svg class="store-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 8H5Q2 8 3 5Q3 4 6 4H18V8M3 6V18Q3 20 5 20H20V16M20 8V12H15V16H21V12Z"/></svg> My Wallet / ငွေစာရင်း</h3>
 <div class="csp-customer-inline-4">
 <small>Available Balance / လက်ကျန်ငွေ</small>
 <h2 class="csp-customer-inline-5" id="walletBalance">0 MMK</h2>
@@ -156,7 +157,7 @@
 <div class="csp-customer-inline-10" id="accountMessage"></div>
 </section>
 <section class="card" id="referSection">
-  <h2 class="section-title">🤝 Referral & Rankings</h2>
+  <h2 class="section-title"><svg class="store-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 8A3.5 3.5 0 1 1 6 8A3.5 3.5 0 1 1 13 8M2 20Q2 14 9.5 14T17 20M17 5Q22 8 17 11M18 14Q22 15 22 20"/></svg> Referral & Rankings</h2>
   <div class="card csp-customer-inline-11">
     <h3>My Referral Code</h3>
     <strong id="referPageCode">—</strong>
@@ -171,7 +172,7 @@
   <h3>🏆 Referral Ranking — Top 10</h3>
   <p class="note">အပ်ငွေအတည်ပြုပြီးသော ဖိတ်ခေါ်ခံအကောင့် အရေအတွက်သာ ပြသပါမည်။</p>
   <div id="referralRankingList" class="note">Ranking ရယူနေသည်...</div>
-  <h3 class="csp-customer-inline-13">🎮 Package Purchase Ranking — Top 10</h3>
+  <h3 class="csp-customer-inline-13"><svg class="store-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6H16Q20 6 21 12L22 17Q22 21 18 19L15 16H9L6 19Q2 21 2 17L3 12Q4 6 8 6ZM6 11H10M8 9V13M15 12H15.2M17.5 10H17.7"/></svg> Package Purchase Ranking — Top 10</h3>
   <p class="note">Completed ဖြစ်သော Package အော်ဒါများကိုသာ ရေတွက်ပါမည်။</p>
   <div id="packageRankingList" class="note">Ranking ရယူနေသည်...</div>
   <div id="rankingMessage" role="status"></div>
@@ -205,7 +206,7 @@
 
 
 <div class="note csp-customer-inline-14">
-<strong>💰 Wallet Payment / Wallet ဖြင့် ငွေပေးချေခြင်း</strong>
+<strong><svg class="store-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 8H5Q2 8 3 5Q3 4 6 4H18V8M3 6V18Q3 20 5 20H20V16M20 8V12H15V16H21V12Z"/></svg> Wallet Payment / Wallet ဖြင့် ငွေပေးချေခြင်း</strong>
 <p>Order တင်သည့်အခါ Package ဈေးနှုန်းကို သင့် Wallet Balance ထဲမှ အလိုအလျောက် ဖြတ်ပါမည်။ Wallet လက်ကျန်ငွေ မလုံလောက်ပါက အရင်ငွေဖြည့်ပေးပါ။</p>
 </div>
 
@@ -221,11 +222,11 @@
 </main>
 
 <nav id="bottomNavigation" aria-label="Main navigation">
-<button type="button" data-page="home" class="active">⌂<small>Home</small></button>
-<button type="button" data-page="games">🎮<small>Games</small></button>
-<button type="button" data-page="refer">🤝<small>Refer</small></button>
-<button type="button" data-page="wallet">💰<small>Wallet</small></button>
-<button type="button" data-page="account">👤<small>Profile</small></button>
+<button type="button" data-page="home" class="active"><svg class="store-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 3 21 11V21H15V14H9V21H3Z"/></svg><small>Home</small></button>
+<button type="button" data-page="games"><svg class="store-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6H16Q20 6 21 12L22 17Q22 21 18 19L15 16H9L6 19Q2 21 2 17L3 12Q4 6 8 6ZM6 11H10M8 9V13M15 12H15.2M17.5 10H17.7"/></svg><small>Games</small></button>
+<button type="button" data-page="refer"><svg class="store-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 8A3.5 3.5 0 1 1 6 8A3.5 3.5 0 1 1 13 8M2 20Q2 14 9.5 14T17 20M17 5Q22 8 17 11M18 14Q22 15 22 20"/></svg><small>Refer</small></button>
+<button type="button" data-page="wallet"><svg class="store-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 8H5Q2 8 3 5Q3 4 6 4H18V8M3 6V18Q3 20 5 20H20V16M20 8V12H15V16H21V12Z"/></svg><small>Wallet</small></button>
+<button type="button" data-page="account"><svg class="store-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 8A4 4 0 1 1 8 8A4 4 0 1 1 16 8M4 21V19Q4 15 12 15T20 19V21"/></svg><small>Profile</small></button>
 </nav>
 
 <footer>© <span data-store-year>2027</span> MM GAME STORE. All Rights Reserved.</footer>
