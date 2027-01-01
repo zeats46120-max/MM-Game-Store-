@@ -17,6 +17,7 @@ variables:
 
 workflow:
   rules:
+    - if: '$CI_COMMIT_BRANCH == "test/staging-acceptance-3e777f4f"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_COMMIT_BRANCH == "proposal/customer-order-privacy-main"'
@@ -56,3 +57,18 @@ migration-runner-unit-tests:
     - npm ci --no-audit --no-fund
     - npm test
     - npm run migrate:dry-run
+
+staging-acceptance:
+  stage: test
+  resource_group: mmgs-termux-heavy-ci-v8
+  tags: [termux-arm64]
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "test/staging-acceptance-3e777f4f"'
+      when: manual
+      allow_failure: false
+  script:
+    - export PLAYWRIGHT_BROWSERS_PATH=/runner/.cache/ms-playwright
+    - export PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=debian13-arm64
+    - export NODE_PATH=/runner/.cache/mmgs-playwright-runtime/node_modules
+    - export MMGS_STAGING_RESPONSIVE_QA=true
+    - timeout -k 5s 300s node scripts/ci-staging-csp-smoke.js
