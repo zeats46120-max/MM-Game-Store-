@@ -1,13 +1,13 @@
 name: PostgreSQL transaction tests
 on:
   pull_request:
-    branches: [main, supplier/packetup-client-current-main]
   push:
     branches: [main]
   workflow_dispatch:
 jobs:
   postgres:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:16
@@ -55,3 +55,15 @@ jobs:
         run: node --test tests/supplier-outbox-postgres.integration.test.js
       - name: Run PostgreSQL session and CSRF integration tests
         run: node --test tests/session-auth.integration.test.js
+      - name: Run session store migration PostgreSQL integration test
+        run: node --test tests/session-store-migration.postgres.integration.test.js
+      - name: Run caller-owned migration helper PostgreSQL integration tests
+        run: node --test tests/migration-helper-callbacks.postgres.integration.test.js
+      - name: Run migration readiness read-only role integration test
+        run: node --test tests/migration-readiness.postgres.integration.test.js
+      - name: Replay all historical startup SQL fixtures on disposable PostgreSQL
+        run: node --test tests/startup-fixture-replay.postgres.integration.test.js
+      - name: Verify PostgreSQL 16 migration privilege boundary assumptions
+        run: node --test tests/migration-privilege-boundary.postgres.integration.test.js
+      - name: Run migration runner PostgreSQL integration tests
+        run: node --test tests/migration-runner.postgres.integration.test.js

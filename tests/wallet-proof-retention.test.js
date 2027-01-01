@@ -11,7 +11,8 @@ const {
   drainProofDeletionOutbox,
   enqueueProofStorageOrphan,
   drainProofStorageOrphanOutbox,
-  runProofRetentionMigration
+  runProofRetentionMigration,
+  scheduleDepositProofCleanup
 } = require("../wallet-proof-retention");
 
 function fakePool(rows, { failReferenceUpdate = false } = {}) {
@@ -93,6 +94,52 @@ function fakePool(rows, { failReferenceUpdate = false } = {}) {
     async query(sql) { calls.push({ sql: String(sql).trim(), values: [] }); return { rowCount: 1, rows: [] }; }
   };
 }
+
+
+test("stopping proof cleanup waits for an active run before shutdown can close the pool", async () => {
+  let releaseFirstSelect;
+  let signalFirstSelect;
+  const firstSelectGate = new Promise(resolve => { releaseFirstSelect = resolve; });
+  const firstSelectStarted = new Promise(resolve => { signalFirstSelect = resolve; });
+  let blocked = false;
+  const calls = [];
+  const pool = {
+    async connect() {
+      return {
+        async query(sql) {
+          const query = String(sql).trim();
+          calls.push(query);
+          if (query === "BEGIN" || query === "COMMIT" || query === "ROLLBACK") {
+            return { rowCount: null, rows: [] };
+          }
+          if (query.startsWith("SELECT id, proof_file") && !blocked) {
+            blocked = true;
+            signalFirstSelect();
+            await firstSelectGate;
+          }
+          return { rowCount: 0, rows: [] };
+        },
+        release() { calls.push("RELEASE"); }
+      };
+    }
+  };
+  const stop = scheduleDepositProofCleanup(pool, "/tmp/mmgs-proof-retention-test", {
+    intervalMs: 10,
+    logger: { info() {}, error() {} }
+  });
+
+  await firstSelectStarted;
+  let stopResolved = false;
+  const stopping = stop().then(() => { stopResolved = true; });
+  await new Promise(resolve => setTimeout(resolve, 25));
+  assert.equal(stopResolved, false);
+  releaseFirstSelect();
+  await stopping;
+  assert.equal(stopResolved, true);
+  const completedCallCount = calls.length;
+  await new Promise(resolve => setTimeout(resolve, 35));
+  assert.equal(calls.length, completedCallCount);
+});
 
 test("retention migration creates the durable deletion outbox and index", async () => {
   const pool = fakePool([]);

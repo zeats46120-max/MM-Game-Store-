@@ -27,11 +27,13 @@ function installGracefulShutdown({
     shutdownPromise = (async () => {
       logger.info("Graceful shutdown started:", signal);
 
+      let exitCode = 0;
       for (const stop of stopTasks) {
         try {
-          if (typeof stop === "function") stop();
+          if (typeof stop === "function") await stop();
         } catch (error) {
           logger.error("Background task stop failed:", error.message);
+          exitCode = 1;
         }
       }
 
@@ -58,7 +60,7 @@ function installGracefulShutdown({
         if (timer) clearTimeout(timer);
       }
 
-      let exitCode = closeError ? 1 : 0;
+      if (closeError) exitCode = 1;
       try {
         await pool.end();
       } catch (error) {

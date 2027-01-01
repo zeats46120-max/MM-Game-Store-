@@ -8,6 +8,7 @@ const { createPacketUpClient } = require("./suppliers/packetup-client");
 const { createSupplierOutboxWorker } = require("./supplier-outbox-worker");
 const { processNextPacketUpWebhookEvent } = require("./suppliers/packetup-webhook-processor");
 const { runOrderRefundLedgerMigration } = require("./order-refunds");
+const { createPoolCloseOnce } = require("./pool-close-once");
 
 if (process.env.ENABLE_SUPPLIER_WORKER !== "true") {
   throw new Error("Supplier worker is disabled. Set ENABLE_SUPPLIER_WORKER=true only after staging approval.");
@@ -18,6 +19,7 @@ if (!process.env.PACKETUP_API_KEY || !process.env.PACKETUP_API_SECRET) {
 }
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 3 });
+const closePoolOnce = createPoolCloseOnce(pool);
 pool.on("error", error => {
   console.error("Supplier worker database pool error:", error.code || "DATABASE_ERROR");
 });
@@ -64,13 +66,13 @@ async function main() {
       }
     }
   } finally {
-    await pool.end();
+    await closePoolOnce();
     console.log("Supplier outbox worker stopped.");
   }
 }
 
 main().catch(async error => {
   console.error("Supplier worker stopped:", error.code || error.message || "WORKER_ERROR");
-  await pool.end().catch(() => {});
+  await closePoolOnce().catch(() => {});
   process.exitCode = 1;
 });

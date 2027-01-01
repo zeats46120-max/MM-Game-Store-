@@ -1,0 +1,682 @@
+{
+  "formatVersion": 1,
+  "sourceCommit": "90405705d680530846cbc66ff32ba1753ff93b91",
+  "sourceBlobSha": "d61e2744256e4cc7846bee1f9121828547819ee9",
+  "captureMethod": "literal-template-extraction",
+  "fixtureCount": 42,
+  "hashes": "pending-node-crypto-verification",
+  "fixtures": [
+    {
+      "id": "WEB-001",
+      "globalOrdinal": 1,
+      "source": {
+        "path": "server.pg.js",
+        "blobSha": "d61e2744256e4cc7846bee1f9121828547819ee9",
+        "startLine": 3066,
+        "endLine": 3074
+      },
+      "payload": {
+        "encoding": "utf-8",
+        "byteLength": 297,
+        "sha256": "a9d9fde0c0ad54efd902380cec5da03a567b1f9f6baa945f8a8c1790aaafc042",
+        "sql": "\n    CREATE TABLE IF NOT EXISTS customer_daily_visits (\n      id BIGSERIAL PRIMARY KEY,\n      customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,\n      visit_date DATE NOT NULL,\n      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),\n      UNIQUE(customer_id,visit_date)\n    )\n  "
+      }
+    },
+    {
+      "id": "WEB-002",
+      "globalOrdinal": 2,
+      "source": {
+        "path": "server.pg.js",
+        "blobSha": "d61e2744256e4cc7846bee1f9121828547819ee9",
+        "startLine": 3076,
+        "endLine": 3079
+      },
+      "payload": {
+        "encoding": "utf-8",
+        "byteLength": 118,
+        "sha256": "eff960fc32a5eb2a3f256a720a94b91970e06b615890b5a5d35f3f1f6e467625",
+        "sql": "\n    CREATE INDEX IF NOT EXISTS customer_daily_visits_date_idx\n    ON customer_daily_visits(visit_date,customer_id)\n  "
+      }
+    },
+    {
+      "id": "WEB-003",
+      "globalOrdinal": 3,
+      "source": {
+        "path": "server.pg.js",
+        "blobSha": "d61e2744256e4cc7846bee1f9121828547819ee9",
+        "startLine": 3082,
+        "endLine": 3087
+      },
+      "payload": {
+        "encoding": "utf-8",
+        "byteLength": 120,
+        "sha256": "1229ba9877d0a261703ea81b97db45983474d0cc5145a4245c65c31a98a45c11",
+        "sql": "\n    CREATE TABLE IF NOT EXISTS store_settings (\n      key TEXT PRIMARY KEY,\n      value NUMERIC(14,4) NOT NULL\n    )\n  "
+      }
+    },
+    {
+      "id": "WEB-004",
+      "globalOrdinal": 4,
+      "source": {
+        "path": "server.pg.js",
+        "blobSha": "d61e2744256e4cc7846bee1f9121828547819ee9",
+        "startLine": 3088,
+        "endLine": 3092
+      },
+      "payload": {
+        "encoding": "utf-8",
+        "byteLength": 139,
+        "sha256": "5ecf99800bc575bdcd96cec9a947950be56bc71896e4f9f63d6807a305f1b133",
+        "sql": "\n    INSERT INTO store_settings(key,value)\n    VALUES('usd_mmk_rate',6000),('profit_margin_percent',3.5)\n    ON CONFLICT(key) DO NOTHING\n  "
+      }
+    },
+    {
+      "id": "WEB-005",
+      "globalOrdinal": 5,
+      "source": {
+        "path": "server.pg.js",
+        "blobSha": "d61e2744256e4cc7846bee1f9121828547819ee9",
+        "startLine": 3093,
+        "endLine": 3096
+      },
+      "payload": {
+        "encoding": "utf-8",
+        "byteLength": 81,
+        "sha256": "f37905f6fdffe6c267846177614b8afc687b9144742359085db164e85cc8cfd7",
+        "sql": "\n    ALTER TABLE packages\n    ADD COLUMN IF NOT EXISTS price_usd NUMERIC(18,6)\n  "
+      }
+    },
+    {
+      "id": "WEB-006",
+      "globalOrdinal": 6,
+      "source": {
+        "path": "server.pg.js",
+        "blobSha": "d61e2744256e4cc7846bee1f9121828547819ee9",
+        "startLine": 3097,
+        "endLine": 3112
+      },
+      "payload": {
+        "encoding": "utf-8",
+        "byteLength": 423,
+        "sha256": "01ea7f97f9e9e678e5ac1b4dc8fb13b5491aa848b85f30ccabc659b94643d817",
+        "sql": "\n    DO $$\n    BEGIN\n      IF EXISTS (\n        SELECT 1 FROM information_schema.columns\n        WHERE table_schema=current_schema()\n          AND table_name='packages'\n          AND column_name='price_usd'\n          AND (numeric_precision<>18 OR numeric_scale<>6)\n      ) THEN\n        ALTER TABLE packages\n        ALTER COLUMN price_usd TYPE NUMERIC(18,6)\n        USING price_usd::numeric(18,6);\n      END IF;\n    END $$\n  "
+      }
+    },
+    {
+      "id": "WEB-007",
+      "globalOrdinal": 7,
+      "source": {
+        "path": "server.pg.js",
+        "blobSha": "d61e2744256e4cc7846bee1f9121828547819ee9",
+        "startLine": 3113,
+        "endLine": 3117
+      },
+      "payload": {
+        "encoding": "utf-8",
+        "byteLength": 98,
+        "sha256": "0ca2d3ff107e181a5c88ad105ca4eeb558ae63125dc44eccec0c044c9713433f",
+        "sql": "\n    UPDATE packages\n    SET price_usd=ROUND(price::numeric/6000,4)\n    WHERE price_usd IS NULL\n  "
+      }
+    },
+    {
+      "id": "WEB-008",
+      "globalOrdinal": 8,
+      "source": {
+        "path": "server.pg.js",
+        "blobSha": "d61e2744256e4cc7846bee1f9121828547819ee9",
+        "startLine": 3120,
+        "endLine": 3130
+      },
+      "payload": {
+        "encoding": "utf-8",
+        "byteLength": 321,
+        "sha256": "ad3950fc3a2860e824ba7c2fcbb9231f8b0b4ecd02e5eb20637886b380bfc0f6",
+        "sql": "\n    CREATE TABLE IF NOT EXISTS supplier_providers (\n      id SERIAL PRIMARY KEY,\n      code TEXT NOT NULL UNIQUE,\n      name TEXT NOT NULL,\n      base_url TEXT,\n      enabled BOOLEAN NOT NULL DEFAULT FALSE,\n      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),\n      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()\n    )\n  "
+      }
+    },
+    {
+      "id": "WEB-009",
+      "globalOrdinal": 9,
+      "source": {
+        "path": "server.pg.js",
+        "blobSha": "d61e2744256e4cc7846bee1f9121828547819ee9",
+        "startLine": 3132,
+        "endLine": 3143
+      },
+      "payload": {
+        "encoding": "utf-8",
+        "byteLength": 473,
+        "sha256": "c92ec390e6894d909d524085c9784a53e2cc1141a125d9c85d62c3d6d56501ff",
+        "sql": "\n    CREATE TABLE IF NOT EXISTS supplier_game_mappings (\n      id SERIAL PRIMARY KEY,\n      provider_id INTEGER NOT NULL REFERENCES supplier_providers(id) ON DELETE CASCADE,\n      game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,\n      supplier_game_code TEXT NOT NULL,\n      active BOOLEAN NOT NULL DEFAULT FALSE,\n      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),\n      UNIQUE(provider_id, game_id),\n      UNIQUE(provider_id, supplier_game_code)\n    )\n  "
+      }
+    },
+    {
+      "id": "WEB-010",
+      "globalOrdinal": 10,
+      "source": {
+        "path": "server.pg.js",
+        "blobSha": "d61e2744256e4cc7846bee1f9121828547819ee9",
+        "startLine": 3145,
+        "endLine": 3156
+      },
+      "payload": {
+        "encoding": "utf-8",
+        "byteLength": 491,
+        "sha256": "1b7fd74aca3757cd5effae49940036a7393004806bc5388ec24c3a8408f4d653",
+        "sql": "\n    CREATE TABLE IF NOT EXISTS supplier_package_mappings (\n      id SERIAL PRIMARY KEY,\n      provider_id INTEGER NOT NULL REFERENCES supplier_providers(id) ON DELETE CASCADE,\n      package_id INTEGER NOT NULL REFERENCES packages(id) ON DELETE CASCADE,\n      supplier_package_code TEXT NOT NULL,\n      active BOOLEAN NOT NULL DEFAULT FALSE,\n      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),\n      UNIQUE(provider_id, package_id),\n      UNIQUE(provider_id, supplier_package_code)\n    )\n  "
+      }
+    },
+    {
+      "id": "WEB-011",
+      "globalOrdinal": 11,
+      "source": {
+        "path": "server.pg.js",
+        "blobSha": "d61e2744256e4cc7846bee1f9121828547819ee9",
+        "startLine": 3159,
+        "endLine": 3169
+      },
+      "payload": {
+        "encoding": "utf-8",
+        "byteLength": 389,
+        "sha256": "904e65973eafd476aa4108c99a1107c01745e814e5279ac93d9a05067d2c7778",
+        "sql": "\n    CREATE TABLE IF NOT EXISTS supplier_catalog_games (\n      id SERIAL PRIMARY KEY,\n      provider_id INTEGER NOT NULL REFERENCES supplier_providers(id) ON DELETE CASCADE,\n      supplier_game_code TEXT,\n      name TEXT NOT NULL,\n      active BOOLEAN NOT NULL DEFAULT FALSE,\n      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),\n      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()\n    )\n  "
+      }
+    },
+    {
+      "id": "WEB-012",
+      "globalOrdinal": 12,
+      "source": {
+        "path": "server.pg.js",
+        "blobSha": "d61e2744256e4cc7846bee1f9121828547819ee9",
+        "startLine": 3171,
+        "endLine": 3175
+      },
+      "payload": {
+        "encoding": "utf-8",
+        "byteLength": 209,
+        "sha256": "0720556b585e1e58fbd2ba3487da6e3e867e373dc46d7718d9f077fe0d53bae5",
+        "sql": "\n    CREATE UNIQUE INDEX IF NOT EXISTS supplier_catalog_games_code_unique\n    ON supplier_catalog_games(provider_id, supplier_game_code)\n    WHERE supplier_game_code IS NOT NULL AND supplier_game_code <> ''\n  "
+      }
+    },
+    {
+      "id": "WEB-013",
+      "globalOrdinal": 13,
+      "source": {
+        "path": "server.pg.js",
+        "blobSha": "d61e2744256e4cc7846bee1f9121828547819ee9",
+        "startLine": 3177,
+        "endLine": 3190
+      },
+      "payload": {
+        "encoding": "utf-8",
+        "byteLength": 562,
+        "sha256": "111208cdf5100a1ad25fada90be3eb1d37894de801b38ee585230f8bd83e83dc",
+        "sql": "\n    CREATE TABLE IF NOT EXISTS supplier_catalog_packages (\n      id SERIAL PRIMARY KEY,\n      provider_id INTEGER NOT NULL REFERENCES supplier_providers(id) ON DELETE CASCADE,\n      supplier_game_id INTEGER NOT NULL REFERENCES supplier_catalog_games(id) ON DELETE CASCADE,\n      supplier_package_code TEXT,\n      name TEXT NOT NULL,\n      cost NUMERIC(18,6),\n      currency TEXT NOT NULL DEFAULT 'USD',\n      active BOOLEAN NOT NULL DEFAULT FALSE,\n      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),\n      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()\n    )\n  "
+      }
+    },
+    {
+      "id": "WEB-014",
+      "globalOrdinal": 14,
+      "source": {
+        "path": "server.pg.js",
+        "blobSha": "d61e2744256e4cc7846bee1f9121828547819ee9",
+        "startLine": 3192,
+        "endLine": 3196
+      },
+      "payload": {
+        "encoding": "utf-8",
+        "byteLength": 224,
+        "sha256": "e24de3d496d26fb0ba0c7d16fc97d63a468ac9229c51c6f52809003db2bc421d",
+        "sql": "\n    CREATE UNIQUE INDEX IF NOT EXISTS supplier_catalog_packages_code_unique\n    ON supplier_catalog_packages(provider_id, supplier_package_code)\n    WHERE supplier_package_code IS NOT NULL AND supplier_package_code <> ''\n  "
+      }
+    },
+    {
+      "id": "WEB-015",
+      "globalOrdinal": 15,
+      "source": {
+        "path": "server.pg.js",
+        "blobSha": "d61e2744256e4cc7846bee1f9121828547819ee9",
+        "startLine": 3199,
+        "endLine": 3211
+      },
+      "payload": {
+        "encoding": "utf-8",
+        "byteLength": 502,
+        "sha256": "f0b5aff80a67432b2fffe8f1a06717c804a26a1196d87930dfaa19dd495dd33e",
+        "sql": "\n    CREATE TABLE IF NOT EXISTS supplier_price_history (\n      id BIGSERIAL PRIMARY KEY,\n      provider_id INTEGER NOT NULL REFERENCES supplier_providers(id) ON DELETE CASCADE,\n      supplier_catalog_package_id INTEGER REFERENCES supplier_catalog_packages(id) ON DELETE SET NULL,\n      package_name TEXT NOT NULL,\n      old_cost NUMERIC(18,6),\n      new_cost NUMERIC(18,6),\n      old_currency TEXT NOT NULL,\n      new_currency TEXT NOT NULL,\n      changed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()\n    )\n  "
+      }
+    },
+    {
+      "id": "WEB-016",
+      "globalOrdinal": 16,
+      "source": {
+        "path": "server.pg.js",
+        "blobSha": "d61e2744256e4cc7846bee1f9121828547819ee9",
+        "startLine": 3213,
+        "endLine": 3216
+      },
+      "payload": {
+        "encoding": "utf-8",
+        "byteLength": 158,
+        "sha256": "2bbda9b1afd57e5756dc30c23108731a29a7544792a2abe875e15f542616d36e",
+        "sql": "\n    CREATE INDEX IF NOT EXISTS supplier_price_history_package_idx\n    ON supplier_price_history(provider_id, supplier_catalog_package_id, changed_at DESC)\n  "
+      }
+    },
+    {
+      "id": "WEB-017",
+      "globalOrdinal": 17,
+      "source": {
+        "path": "server.pg.js",
+        "blobSha": "d61e2744256e4cc7846bee1f9121828547819ee9",
+        "startLine": 3219,
+        "endLine": 3233
+      },
+      "payload": {
+        "encoding": "utf-8",
+        "byteLength": 569,
+        "sha256": "35f82a16fea717a2e24c4a849e7d045639c3237c4ed13076d089659a9514bb67",
+        "sql": "\n    CREATE TABLE IF NOT EXISTS store_package_price_history (\n      id BIGSERIAL PRIMARY KEY,\n      package_id INTEGER REFERENCES packages(id) ON DELETE SET NULL,\n      package_title TEXT NOT NULL,\n      game_name TEXT NOT NULL,\n      old_price_usd NUMERIC(18,6) NOT NULL,\n      new_price_usd NUMERIC(18,6) NOT NULL,\n      old_price_mmk NUMERIC(18,2) NOT NULL,\n      new_price_mmk NUMERIC(18,2) NOT NULL,\n      old_supplier_cost_usd NUMERIC(18,6) NOT NULL,\n      new_supplier_cost_usd NUMERIC(18,6) NOT NULL,\n      changed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()\n    )\n  "
+      }
+    },
+    {
+      "id": "WEB-018",
+      "globalOrdinal": 18,
+      "source": {
+        "path": "server.pg.js",
+        "blobSha": "d61e2744256e4cc7846bee1f9121828547819ee9",
+        "startLine": 3234,
+        "endLine": 3237
+      },
+      "payload": {
+        "encoding": "utf-8",
+        "byteLength": 135,
+        "sha256": "e1df84937ebb1557059a798a44c1c094620c476279cb9735264f0294446599da",
+        "sql": "\n    CREATE INDEX IF NOT EXISTS store_package_price_history_changed_idx\n    ON store_package_price_history(changed_at DESC, id DESC)\n  "
+      }
+    },
+    {
+      "id": "WEB-019",
+      "globalOrdinal": 19,
+      "source": {
+        "path": "server.pg.js",
+        "blobSha": "d61e2744256e4cc7846bee1f9121828547819ee9",
+        "startLine": 3240,
+        "endLine": 3244
+      },
+      "payload": {
+        "encoding": "utf-8",
+        "byteLength": 181,
+        "sha256": "94d3d2cec3e4cba05d9306dd7c24a0d7580d5f151c9a3bb06f4e55d4af916b82",
+        "sql": "\n    ALTER TABLE store_package_price_history\n    ADD COLUMN IF NOT EXISTS change_source TEXT NOT NULL DEFAULT 'supplier_auto',\n    ADD COLUMN IF NOT EXISTS old_package_title TEXT\n  "
+      }
+    },
+    {
+      "id": "WEB-020",
+      "globalOrdinal": 20,
+      "source": {
+        "path": "server.pg.js",
+        "blobSha": "d61e2744256e4cc7846bee1f9121828547819ee9",
+        "startLine": 3245,
+        "endLine": 3249
+      },
+      "payload": {
+        "encoding": "utf-8",
+        "byteLength": 154,
+        "sha256": "31951fbdfbc92ea574cef039626b295f9414d1dab1edd6ea15695ef0e9089fe6",
+        "sql": "\n    ALTER TABLE store_package_price_history\n    ALTER COLUMN old_supplier_cost_usd DROP NOT NULL,\n    ALTER COLUMN new_supplier_cost_usd DROP NOT NULL\n  "
+      }
+    },
+    {
+      "id": "WEB-021",
+      "globalOrdinal": 21,
+      "source": {
+        "path": "server.pg.js",
+        "blobSha": "d61e2744256e4cc7846bee1f9121828547819ee9",
+        "startLine": 3252,
+        "endLine": 3261
+      },
+      "payload": {
+        "encoding": "utf-8",
+        "byteLength": 319,
+        "sha256": "b8239833537848a5a5015517c7a6f7e22e8dae128c8b3569badde7b57c594257",
+        "sql": "\n    CREATE TABLE IF NOT EXISTS pricing_settings_history (\n      id BIGSERIAL PRIMARY KEY,\n      old_usd_mmk_rate NUMERIC(18,4),\n      new_usd_mmk_rate NUMERIC(18,4),\n      old_profit_margin_percent NUMERIC(8,2),\n      new_profit_margin_percent NUMERIC(8,2),\n      changed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()\n    )\n  "
+      }
+    },
+    {
+      "id": "WEB-022",
+      "globalOrdinal": 22,
+      "source": {
+        "path": "server.pg.js",
+        "blobSha": "d61e2744256e4cc7846bee1f9121828547819ee9",
+        "startLine": 3262,
+        "endLine": 3265
+      },
+      "payload": {
+        "encoding": "utf-8",
+        "byteLength": 129,
+        "sha256": "65e7be3b5e2d6676b6c776262a2a78c03492e512b48ec3f87b22e21e3859971b",
+        "sql": "\n    CREATE INDEX IF NOT EXISTS pricing_settings_history_changed_idx\n    ON pricing_settings_history(changed_at DESC, id DESC)\n  "
+      }
+    },
+    {
+      "id": "WEB-023",
+      "globalOrdinal": 23,
+      "source": {
+        "path": "server.pg.js",
+        "blobSha": "d61e2744256e4cc7846bee1f9121828547819ee9",
+        "startLine": 3268,
+        "endLine": 3271
+      },
+      "payload": {
+        "encoding": "utf-8",
+        "byteLength": 92,
+        "sha256": "f206a54dd80f4dd52dbc385511a41af6c878e2d1b6423e0a597cbc27b0d6e74f",
+        "sql": "\n    ALTER TABLE supplier_game_mappings\n    ALTER COLUMN supplier_game_code DROP NOT NULL\n  "
+      }
+    },
+    {
+      "id": "WEB-024",
+      "globalOrdinal": 24,
+      "source": {
+        "path": "server.pg.js",
+        "blobSha": "d61e2744256e4cc7846bee1f9121828547819ee9",
+        "startLine": 3272,
+        "endLine": 3276
+      },
+      "payload": {
+        "encoding": "utf-8",
+        "byteLength": 165,
+        "sha256": "d50ec6d786f125bf09f5229aa0fe1f5dee5d19325471f3388c29add087fd8304",
+        "sql": "\n    ALTER TABLE supplier_game_mappings\n    ADD COLUMN IF NOT EXISTS supplier_catalog_game_id INTEGER\n    REFERENCES supplier_catalog_games(id) ON DELETE SET NULL\n  "
+      }
+    },
+    {
+      "id": "WEB-025",
+      "globalOrdinal": 25,
+      "source": {
+        "path": "server.pg.js",
+        "blobSha": "d61e2744256e4cc7846bee1f9121828547819ee9",
+        "startLine": 3277,
+        "endLine": 3280
+      },
+      "payload": {
+        "encoding": "utf-8",
+        "byteLength": 138,
+        "sha256": "246efcc883ead401ede172bb8de1546949cf570dd0078e48be10e7a50f8c98ed",
+        "sql": "\n    CREATE INDEX IF NOT EXISTS supplier_game_mappings_catalog_idx\n    ON supplier_game_mappings(provider_id, supplier_catalog_game_id)\n  "
+      }
+    },
+    {
+      "id": "WEB-026",
+      "globalOrdinal": 26,
+      "source": {
+        "path": "server.pg.js",
+        "blobSha": "d61e2744256e4cc7846bee1f9121828547819ee9",
+        "startLine": 3282,
+        "endLine": 3285
+      },
+      "payload": {
+        "encoding": "utf-8",
+        "byteLength": 98,
+        "sha256": "45466f40cf94262c486ffa1c61e0b26a7a9ca2a3dbb83957640fc8f6c2fc8a57",
+        "sql": "\n    ALTER TABLE supplier_package_mappings\n    ALTER COLUMN supplier_package_code DROP NOT NULL\n  "
+      }
+    },
+    {
+      "id": "WEB-027",
+      "globalOrdinal": 27,
+      "source": {
+        "path": "server.pg.js",
+        "blobSha": "d61e2744256e4cc7846bee1f9121828547819ee9",
+        "startLine": 3286,
+        "endLine": 3290
+      },
+      "payload": {
+        "encoding": "utf-8",
+        "byteLength": 174,
+        "sha256": "065e8235a790b0260b4426d6fcd66788fcee8e37b6445f35ea10c7f7eb514928",
+        "sql": "\n    ALTER TABLE supplier_package_mappings\n    ADD COLUMN IF NOT EXISTS supplier_catalog_package_id INTEGER\n    REFERENCES supplier_catalog_packages(id) ON DELETE SET NULL\n  "
+      }
+    },
+    {
+      "id": "WEB-028",
+      "globalOrdinal": 28,
+      "source": {
+        "path": "server.pg.js",
+        "blobSha": "d61e2744256e4cc7846bee1f9121828547819ee9",
+        "startLine": 3291,
+        "endLine": 3294
+      },
+      "payload": {
+        "encoding": "utf-8",
+        "byteLength": 147,
+        "sha256": "46e166affc23a00f41e3cbcefd9c07d1a3bb0e0e8dc9705ebe007d42b66665dd",
+        "sql": "\n    CREATE INDEX IF NOT EXISTS supplier_package_mappings_catalog_idx\n    ON supplier_package_mappings(provider_id, supplier_catalog_package_id)\n  "
+      }
+    },
+    {
+      "id": "WEB-029",
+      "globalOrdinal": 29,
+      "source": {
+        "path": "server.pg.js",
+        "blobSha": "d61e2744256e4cc7846bee1f9121828547819ee9",
+        "startLine": 3296,
+        "endLine": 3311
+      },
+      "payload": {
+        "encoding": "utf-8",
+        "byteLength": 674,
+        "sha256": "595fed8f0b6c5a296f29baa40641cf956e7172e5be481606c4c9c92f179e7dcd",
+        "sql": "\n    CREATE TABLE IF NOT EXISTS supplier_orders (\n      id SERIAL PRIMARY KEY,\n      order_id INTEGER NOT NULL UNIQUE REFERENCES orders(id) ON DELETE CASCADE,\n      provider_id INTEGER NOT NULL REFERENCES supplier_providers(id),\n      idempotency_key TEXT NOT NULL UNIQUE,\n      supplier_order_id TEXT,\n      status TEXT NOT NULL DEFAULT 'Pending'\n        CHECK(status IN ('Pending','Submitted','Processing','Completed','Failed','Unknown')),\n      attempts INTEGER NOT NULL DEFAULT 0 CHECK(attempts >= 0),\n      last_error TEXT,\n      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),\n      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),\n      completed_at TIMESTAMPTZ\n    )\n  "
+      }
+    },
+    {
+      "id": "WEB-030",
+      "globalOrdinal": 30,
+      "source": {
+        "path": "server.pg.js",
+        "blobSha": "d61e2744256e4cc7846bee1f9121828547819ee9",
+        "startLine": 3313,
+        "endLine": 3316
+      },
+      "payload": {
+        "encoding": "utf-8",
+        "byteLength": 123,
+        "sha256": "9f77c5fb8f92c68f490159c4264510d8dd0891b3ef298b22d82965ca0605dd4b",
+        "sql": "\n    CREATE INDEX IF NOT EXISTS supplier_orders_provider_status_idx\n    ON supplier_orders(provider_id, status, id DESC)\n  "
+      }
+    },
+    {
+      "id": "WEB-031",
+      "globalOrdinal": 31,
+      "source": {
+        "path": "server.pg.js",
+        "blobSha": "d61e2744256e4cc7846bee1f9121828547819ee9",
+        "startLine": 3318,
+        "endLine": 3321
+      },
+      "payload": {
+        "encoding": "utf-8",
+        "byteLength": 94,
+        "sha256": "4f53c123816578521ddb74eea2eeb74c268a242189d47c943adbae6ee83251ed",
+        "sql": "\n    ALTER TABLE supplier_orders\n    DROP CONSTRAINT IF EXISTS supplier_orders_order_id_key\n  "
+      }
+    },
+    {
+      "id": "WEB-032",
+      "globalOrdinal": 32,
+      "source": {
+        "path": "server.pg.js",
+        "blobSha": "d61e2744256e4cc7846bee1f9121828547819ee9",
+        "startLine": 3322,
+        "endLine": 3326
+      },
+      "payload": {
+        "encoding": "utf-8",
+        "byteLength": 137,
+        "sha256": "7a38d975b142b07ac048e00375b0fab7ab6c09250b8fcdddd9ad89c53b25b566",
+        "sql": "\n    ALTER TABLE supplier_orders\n    ADD COLUMN IF NOT EXISTS attempt_number INTEGER NOT NULL DEFAULT 1\n    CHECK(attempt_number >= 1)\n  "
+      }
+    },
+    {
+      "id": "WEB-033",
+      "globalOrdinal": 33,
+      "source": {
+        "path": "server.pg.js",
+        "blobSha": "d61e2744256e4cc7846bee1f9121828547819ee9",
+        "startLine": 3327,
+        "endLine": 3330
+      },
+      "payload": {
+        "encoding": "utf-8",
+        "byteLength": 127,
+        "sha256": "a98602ded41141904ee8a1e4fb85efc9b2c9bca0e9b2876fbe0c0b4c0f4bfa9b",
+        "sql": "\n    CREATE UNIQUE INDEX IF NOT EXISTS supplier_orders_order_attempt_unique\n    ON supplier_orders(order_id, attempt_number)\n  "
+      }
+    },
+    {
+      "id": "WEB-034",
+      "globalOrdinal": 34,
+      "source": {
+        "path": "server.pg.js",
+        "blobSha": "d61e2744256e4cc7846bee1f9121828547819ee9",
+        "startLine": 3331,
+        "endLine": 3334
+      },
+      "payload": {
+        "encoding": "utf-8",
+        "byteLength": 110,
+        "sha256": "7db412f92a7a81d043c803154f615f8773e0b7a2998be8b578b14e495bba0039",
+        "sql": "\n    CREATE INDEX IF NOT EXISTS supplier_orders_order_history_idx\n    ON supplier_orders(order_id, id DESC)\n  "
+      }
+    },
+    {
+      "id": "WEB-035",
+      "globalOrdinal": 35,
+      "source": {
+        "path": "server.pg.js",
+        "blobSha": "d61e2744256e4cc7846bee1f9121828547819ee9",
+        "startLine": 3338,
+        "endLine": 3347
+      },
+      "payload": {
+        "encoding": "utf-8",
+        "byteLength": 490,
+        "sha256": "f0f519be89d83fc2839d1d3decf3c0446fa7dcd5593ed95a943fe5d0f46c1204",
+        "sql": "\n    CREATE TABLE IF NOT EXISTS customer_order_idempotency (\n      customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,\n      idempotency_key TEXT NOT NULL CHECK(char_length(idempotency_key) BETWEEN 16 AND 100),\n      request_hash TEXT NOT NULL CHECK(char_length(request_hash)=64),\n      order_id INTEGER NOT NULL UNIQUE REFERENCES orders(id) ON DELETE CASCADE,\n      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),\n      PRIMARY KEY(customer_id,idempotency_key)\n    )\n  "
+      }
+    },
+    {
+      "id": "WEB-036",
+      "globalOrdinal": 36,
+      "source": {
+        "path": "server.pg.js",
+        "blobSha": "d61e2744256e4cc7846bee1f9121828547819ee9",
+        "startLine": 3349,
+        "endLine": 3362
+      },
+      "payload": {
+        "encoding": "utf-8",
+        "byteLength": 599,
+        "sha256": "77c8b1d455bd589c9c7d24962c9001ecd15932356432c12cd196582030183427",
+        "sql": "\n    CREATE TABLE IF NOT EXISTS supplier_attempt_reconciliations (\n      id BIGSERIAL PRIMARY KEY,\n      supplier_order_id INTEGER NOT NULL UNIQUE\n        REFERENCES supplier_orders(id) ON DELETE CASCADE,\n      order_id INTEGER NOT NULL\n        REFERENCES orders(id) ON DELETE CASCADE,\n      previous_status TEXT NOT NULL CHECK(previous_status='Unknown'),\n      new_status TEXT NOT NULL CHECK(new_status IN ('Completed','Failed')),\n      admin_actor TEXT NOT NULL,\n      reason TEXT NOT NULL CHECK(char_length(reason) BETWEEN 10 AND 500),\n      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()\n    )\n  "
+      }
+    },
+    {
+      "id": "WEB-037",
+      "globalOrdinal": 37,
+      "source": {
+        "path": "server.pg.js",
+        "blobSha": "d61e2744256e4cc7846bee1f9121828547819ee9",
+        "startLine": 3363,
+        "endLine": 3366
+      },
+      "payload": {
+        "encoding": "utf-8",
+        "byteLength": 153,
+        "sha256": "c854aeb1b6ee8817b96c3332b66d971e96c6ee95ccd3384bc4099197ccee9f60",
+        "sql": "\n    CREATE INDEX IF NOT EXISTS supplier_attempt_reconciliations_order_idx\n    ON supplier_attempt_reconciliations(order_id, created_at DESC, id DESC)\n  "
+      }
+    },
+    {
+      "id": "WEB-038",
+      "globalOrdinal": 38,
+      "source": {
+        "path": "server.pg.js",
+        "blobSha": "d61e2744256e4cc7846bee1f9121828547819ee9",
+        "startLine": 3370,
+        "endLine": 3374
+      },
+      "payload": {
+        "encoding": "utf-8",
+        "byteLength": 118,
+        "sha256": "742c5421d24175478bc00d8fe63e63505b5210804a209953ae0310b244f40abf",
+        "sql": "\n    CREATE INDEX IF NOT EXISTS supplier_package_mappings_package_idx\n\n    ON supplier_package_mappings(package_id)\n  "
+      }
+    },
+    {
+      "id": "WEB-039",
+      "globalOrdinal": 39,
+      "source": {
+        "path": "server.pg.js",
+        "blobSha": "d61e2744256e4cc7846bee1f9121828547819ee9",
+        "startLine": 3377,
+        "endLine": 3384
+      },
+      "payload": {
+        "encoding": "utf-8",
+        "byteLength": 250,
+        "sha256": "8e2e968bcf5b90145fb15f551232192858132bcfae57a8d058ba3fc044fac167",
+        "sql": "\n    INSERT INTO supplier_providers (code, name, base_url, enabled)\n    VALUES\n      ('HEXZ', 'Hexz Distribution', NULL, FALSE),\n      ('PACKETUP', 'PacketUP', NULL, FALSE),\n      ('IMOTOP', 'iMo Top', NULL, FALSE)\n    ON CONFLICT(code) DO NOTHING\n  "
+      }
+    },
+    {
+      "id": "WEB-040",
+      "globalOrdinal": 40,
+      "source": {
+        "path": "server.pg.js",
+        "blobSha": "d61e2744256e4cc7846bee1f9121828547819ee9",
+        "startLine": 3405,
+        "endLine": 3413
+      },
+      "payload": {
+        "encoding": "utf-8",
+        "byteLength": 368,
+        "sha256": "57839791a191faa777347de530dda06d5a0f8528e2128171ac90fe8ad78ccd07",
+        "sql": "\n    CREATE TABLE IF NOT EXISTS game_topup_settings (\n      game_id INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,\n      player_id_required BOOLEAN NOT NULL DEFAULT TRUE,\n      server_id_required BOOLEAN NOT NULL DEFAULT FALSE,\n      account_verification_enabled BOOLEAN NOT NULL DEFAULT FALSE,\n      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()\n    )\n  "
+      }
+    },
+    {
+      "id": "WEB-041",
+      "globalOrdinal": 41,
+      "source": {
+        "path": "server.pg.js",
+        "blobSha": "d61e2744256e4cc7846bee1f9121828547819ee9",
+        "startLine": 3415,
+        "endLine": 3420
+      },
+      "payload": {
+        "encoding": "utf-8",
+        "byteLength": 278,
+        "sha256": "1dab4faab62467c78ad56b5d770c3a85c23e8d7e4765ce52aa6c47b91d89ca56",
+        "sql": "\n    ALTER TABLE game_topup_settings\n      ADD COLUMN IF NOT EXISTS server_input_type TEXT NOT NULL DEFAULT 'text',\n      ADD COLUMN IF NOT EXISTS server_options JSONB NOT NULL DEFAULT '[]'::jsonb,\n      ADD COLUMN IF NOT EXISTS server_label TEXT NOT NULL DEFAULT 'Server ID'\n  "
+      }
+    },
+    {
+      "id": "WEB-042",
+      "globalOrdinal": 42,
+      "source": {
+        "path": "server.pg.js",
+        "blobSha": "d61e2744256e4cc7846bee1f9121828547819ee9",
+        "startLine": 3421,
+        "endLine": 3425
+      },
+      "payload": {
+        "encoding": "utf-8",
+        "byteLength": 109,
+        "sha256": "a48d70757c0335d56f124722936ca9c84d3f1c810b518be948b768b5fb26352b",
+        "sql": "\n    INSERT INTO game_topup_settings(game_id)\n    SELECT id FROM games\n    ON CONFLICT(game_id) DO NOTHING\n  "
+      }
+    }
+  ]
+}

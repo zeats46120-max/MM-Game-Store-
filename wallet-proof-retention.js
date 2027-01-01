@@ -319,7 +319,8 @@ function scheduleDepositProofCleanup(pool, uploadDir, {
   storage = null
 } = {}) {
   let running = false;
-  const run = async () => {
+  let activeRun = Promise.resolve();
+  const execute = async () => {
     if (running) return;
     running = true;
     let depositsRemoved = 0;
@@ -376,10 +377,19 @@ function scheduleDepositProofCleanup(pool, uploadDir, {
     }
   };
 
+  const run = () => {
+    if (running) return activeRun;
+    activeRun = execute();
+    return activeRun;
+  };
+
   void run();
-  const timer = setInterval(run, intervalMs);
+  const timer = setInterval(() => { void run(); }, intervalMs);
   timer.unref?.();
-  return () => clearInterval(timer);
+  return async () => {
+    clearInterval(timer);
+    await activeRun;
+  };
 }
 
 module.exports = {

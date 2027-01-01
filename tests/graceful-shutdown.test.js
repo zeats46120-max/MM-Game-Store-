@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const { EventEmitter } = require("node:events");
 const { installGracefulShutdown } = require("../graceful-shutdown");
 
-function setup({ closeError = null, closeNever = false, poolError = null, timeoutMs = 1000 } = {}) {
+function setup({ closeError = null, closeNever = false, poolError = null, timeoutMs = 1000, stopTasks = null } = {}) {
   const processRef = new EventEmitter();
   const calls = [];
   const server = {
@@ -28,7 +28,7 @@ function setup({ closeError = null, closeNever = false, poolError = null, timeou
   const controller = installGracefulShutdown({
     server,
     pool,
-    stopTasks: [() => calls.push("task.stop")],
+    stopTasks: stopTasks || [() => calls.push("task.stop")],
     processRef,
     logger,
     timeoutMs,
@@ -73,6 +73,34 @@ test("shutdown timeout closes remaining connections and still closes PostgreSQL"
 test("PostgreSQL shutdown errors produce a failure exit code", async () => {
   const state = setup({ poolError: new Error("pool failed") });
   await state.controller.shutdown("SIGTERM");
+  assert.deepEqual(state.exits, [1]);
+});
+
+
+test("asynchronous background task stops settle before HTTP and PostgreSQL close", async () => {
+  const calls = [];
+  const state = setup({
+    stopTasks: [async () => {
+      calls.push("task.stop.begin");
+      await new Promise(resolve => setImmediate(resolve));
+      calls.push("task.stop.end");
+    }]
+  });
+  state.calls.length = 0;
+  state.processRef.emit("SIGTERM");
+  await state.controller.shutdown("duplicate");
+  assert.deepEqual(calls, ["task.stop.begin", "task.stop.end"]);
+  assert.deepEqual(state.calls, ["server.close", "pool.end"]);
+  assert.deepEqual(state.exits, [0]);
+});
+
+test("background task stop rejection still closes HTTP and PostgreSQL and exits unsuccessfully", async () => {
+  const state = setup({
+    stopTasks: [async () => { throw new Error("task stop failed"); }]
+  });
+  state.processRef.emit("SIGTERM");
+  await state.controller.shutdown("duplicate");
+  assert.deepEqual(state.calls, ["server.close", "pool.end"]);
   assert.deepEqual(state.exits, [1]);
 });
 
