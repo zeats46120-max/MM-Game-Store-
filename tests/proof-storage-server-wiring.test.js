@@ -53,7 +53,7 @@ test("private proof responses preserve no-store and nosniff headers and stream S
   assert.match(helper, /Cache-Control", "private, no-store"/);
   assert.match(helper, /X-Content-Type-Options", "nosniff"/);
   assert.match(helper, /await pipeline\(opened\.body, response\)/);
-  assert.match(server, /scheduleDepositProofCleanup\(pool,uploadDir,\{storage:proofStorage\}\)/);
+  assert.match(server, /scheduleDepositProofCleanup\(pool,\s*uploadDir,\s*\{\s*storage:\s*proofStorage\s*\}\)/);
 });
 
 test("migration apply CLI requires a distinct staging database URL and explicit confirmation", () => {
@@ -73,4 +73,16 @@ test("proof inventory, reconciliation, and migration dry-run CLIs enforce read-o
   assert.match(reconcile, /options: "-c default_transaction_read_only=on"/);
   assert.match(migrate, /options: "-c default_transaction_read_only=on"/);
   assert.ok(migrate.includes("...(options.apply ? {} : { options:"));
+});
+
+
+test("staging can disable the proof cleanup scheduler without changing the production default", () => {
+  assert.match(server, /const proofRetentionCleanupEnabled = process\.env\.PROOF_RETENTION_CLEANUP_ENABLED !== "false";/);
+  assert.match(server, /proofRetentionCleanupEnabled\s*\?\s*scheduleDepositProofCleanup\(pool,\s*uploadDir,\s*\{\s*storage:\s*proofStorage\s*\}\)\s*:\s*\(\)\s*=>\s*\{\}/);
+  assert.match(server, /if \(!proofRetentionCleanupEnabled\)\s*\{\s*console\.log\("Proof retention cleanup is disabled by configuration"\);\s*\}/);
+});
+
+test("the documented cleanup default remains enabled", () => {
+  const envExample = fs.readFileSync(path.join(__dirname, "..", ".env.example"), "utf8");
+  assert.match(envExample, /^PROOF_RETENTION_CLEANUP_ENABLED=true$/m);
 });

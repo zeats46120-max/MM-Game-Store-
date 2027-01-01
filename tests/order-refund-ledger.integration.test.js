@@ -4,6 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const crypto = require("node:crypto");
 const { Pool } = require("pg");
+const { runOrderRefundLedgerMigration } = require("../order-refunds");
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 
@@ -48,6 +49,17 @@ if (!databaseUrl) {
     await pool.query("INSERT INTO customers VALUES(1)");
     await pool.query("INSERT INTO wallets VALUES(1,5000)");
     await pool.query("INSERT INTO orders(customer_id,price,status) VALUES(1,12000,'Pending')");
+
+    // Keep the historical refund fixture isolated from the concurrent-refund case.
+    await pool.query("INSERT INTO customers VALUES(2)");
+    await pool.query("INSERT INTO wallets VALUES(2,13000)");
+    const legacyOrder = await pool.query(
+      "INSERT INTO orders(customer_id,price,status) VALUES(2,8000,'Rejected') RETURNING id"
+    );
+    await pool.query(
+      "INSERT INTO wallet_transactions(customer_id,transaction_type,amount,reference_id,description) VALUES(2,'REFUND',8000,$1,'legacy order refund')",
+      ["ORDER_REFUND:" + legacyOrder.rows[0].id]
+    );
   });
 
   async function refundOnce(orderId) {
@@ -96,6 +108,25 @@ if (!databaseUrl) {
       client.release();
     }
   }
+
+  test("refund ledger migration imports legacy refunds without crediting the wallet again", async () => {
+    const before = await pool.query("SELECT balance FROM wallets WHERE customer_id=2");
+    const legacyTransaction = await pool.query(
+      "SELECT id FROM wallet_transactions WHERE customer_id=2 AND reference_id LIKE 'ORDER_REFUND:%'"
+    );
+    await runOrderRefundLedgerMigration(pool);
+    await runOrderRefundLedgerMigration(pool);
+
+    const legacy = await pool.query(
+      "SELECT order_id,customer_id,amount,wallet_transaction_id FROM order_refund_ledger WHERE customer_id=2 AND amount=8000"
+    );
+    assert.equal(legacy.rowCount, 1);
+    assert.equal(legacy.rows[0].customer_id, 2);
+    assert.equal(legacy.rows[0].wallet_transaction_id, legacyTransaction.rows[0].id);
+
+    const after = await pool.query("SELECT balance FROM wallets WHERE customer_id=2");
+    assert.equal(after.rows[0].balance, before.rows[0].balance);
+  });
 
   test("concurrent and repeated refund attempts credit the wallet exactly once", async () => {
     const order = await pool.query("SELECT id FROM orders LIMIT 1");
