@@ -214,6 +214,41 @@ async function inspectPage(page, path, width) {
     }
     assert.deepEqual(violations, [], "Staging browser must not emit securitypolicyviolation events");
     assert.deepEqual(cspConsole, [], "Staging browser console must not report CSP violations");
+    // Browser-only fixture. Requests other than GET and HEAD cannot reach the site.
+    const fixture = {"games":[{"id":1,"name":"Mobile Legends: Bang Bang","player_id_required":true,"server_id_required":true},{"id":2,"name":"PUBG Mobile","player_id_required":true,"server_id_required":false},{"id":3,"name":"Magic Chess: Go Go","player_id_required":true,"server_id_required":true},{"id":4,"name":"Honor of Kings","player_id_required":true,"server_id_required":false},{"id":5,"name":"Delta Force","player_id_required":true,"server_id_required":false},{"id":6,"name":"Genshin Impact","player_id_required":true,"server_id_required":true},{"id":7,"name":"Free Fire","player_id_required":true,"server_id_required":false}],"packages":[{"id":1,"game_id":1,"title":"86 Diamonds","price":2500},{"id":2,"game_id":1,"title":"172 Diamonds","price":4800},{"id":3,"game_id":2,"title":"60 UC","price":2500},{"id":4,"game_id":2,"title":"325 UC","price":12000},{"id":5,"game_id":3,"title":"Weekly Pass","price":5000},{"id":6,"game_id":4,"title":"80 Tokens","price":2500},{"id":7,"game_id":5,"title":"60 Coins","price":2500},{"id":8,"game_id":6,"title":"60 Genesis Crystals","price":5500},{"id":9,"game_id":7,"title":"100 Diamonds","price":3500}]};
+    const demo = await browser.newPage({viewport:{width:360,height:800}});
+    demo.setDefaultTimeout(12000);
+    await demo.route("**/*",route=>{
+      const req=route.request();
+      if(!["GET","HEAD"].includes(req.method())) return route.abort();
+      if(req.url()===base+"/api/catalog")return route.fulfill({json:fixture});
+      return route.continue();
+    });
+    for (const width of [360,1280]) {
+      await demo.setViewportSize({width,height:800});
+      await navigateWithTransientRetry(demo,"/");
+      await demo.locator("#homeGames .game").first().waitFor();
+      assert.equal(await demo.locator("#homeGames .game").count(),4);
+      await demo.locator("#viewAllGames").click();
+      for (const game of fixture.games){
+        await demo.locator('#games .game[data-id="'+game.id+'"]').click();
+        assert.ok((await demo.locator("#gameDetailTitle").innerText()).includes(game.name));
+        const packs=fixture.packages.filter(p=>p.game_id===game.id);
+        assert.equal(await demo.locator("#packageCards .package-card").count(),packs.length);
+        for(const p of packs){
+          const card=demo.locator('#packageCards [data-package-id="'+p.id+'"]');
+          assert.equal(await card.locator(".package-name").innerText(),p.title);
+          assert.equal(Number((await card.locator(".package-price").innerText()).replace(/\D/g,'')),p.price);
+          await card.click();
+          assert.equal(await demo.locator("#packageSelect").inputValue(),String(p.id));
+        }
+        assert.ok(await demo.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),"detail overflow "+width+" game "+game.id);
+        await demo.locator("#backToGames").click();
+        await demo.locator("#gameCatalogSection").waitFor();
+      }
+      console.log("BROWSER FIXTURE PASS: 7 games and 9 package selections at "+width+"px");
+    }
+    await demo.close();
     console.log("MMGS RENDER STAGING CSP BROWSER QA: PASS");
   } catch (error) {
     console.error((error && error.stack) || String(error));
