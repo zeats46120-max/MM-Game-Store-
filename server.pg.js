@@ -9,6 +9,7 @@ const path=require("path");
 const fs=require("fs");
 const crypto=require("crypto");
 const {Pool}=require("pg");
+const {getDraftPreviewPrice,buildPreviewPackages}=require("./catalog-preview");
 const {registerWalletWithdrawalRoutes}=require("./wallet-withdrawals");
 const {registerWalletDepositRoutes}=require("./wallet-deposits");
 const {runWalletMigrations}=require("./wallet-migrations");
@@ -487,7 +488,7 @@ async function applySupplierPriceTransitions(client,packageIds,oldCosts){
 // Customer catalog
 app.get("/api/catalog",async(q,s)=>{
   try{
-    const [g,p]=await Promise.all([
+    const [g,p,drafts]=await Promise.all([
       pool.query(`
         SELECT g.*,
           COALESCE(gs.player_id_required,TRUE) AS player_id_required,
@@ -500,9 +501,10 @@ app.get("/api/catalog",async(q,s)=>{
         LEFT JOIN game_topup_settings gs ON gs.game_id=g.id
         WHERE g.active=1 ORDER BY g.id
       `),
-      pool.query("SELECT p.id,p.game_id,p.title,p.price,p.active FROM packages p JOIN games g ON g.id=p.game_id WHERE p.active=1 AND p.price>0 AND g.active=1 ORDER BY p.id")
+      pool.query("SELECT p.id,p.game_id,p.title,p.price,p.active FROM packages p JOIN games g ON g.id=p.game_id WHERE p.active=1 AND p.price>0 AND g.active=1 ORDER BY p.id"),
+      pool.query("SELECT p.game_id,p.title,p.price,p.active,p.price_usd,g.name AS game_name FROM packages p JOIN games g ON g.id=p.game_id WHERE p.active=0 AND p.price=0 AND p.price_usd IS NULL AND g.active=1 ORDER BY p.id")
     ]);
-    s.json({games:g.rows,packages:p.rows});
+    s.json({games:g.rows,packages:p.rows,previewPackages:buildPreviewPackages(drafts.rows)});
   }catch(e){
     console.error(e);
     s.status(500).json({error:"Catalog load failed"});
@@ -1933,7 +1935,8 @@ app.get("/api/admin/catalog",admin,async(q,s)=>{
       `),
       pool.query("SELECT * FROM packages ORDER BY id")
     ]);
-    s.json({games:g.rows,packages:p.rows});
+    const names=new Map(g.rows.map(game=>[Number(game.id),game.name]));
+    s.json({games:g.rows,packages:p.rows.map(row=>({...row,preview_price_mmk:getDraftPreviewPrice(row,names.get(Number(row.game_id)))}))});
   }catch(e){
     console.error(e);
     s.status(500).json({error:"Admin catalog load failed"});
