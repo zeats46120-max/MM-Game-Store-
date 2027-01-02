@@ -42,3 +42,9 @@ test("read only rollback even on failure",async()=>{
   assert.doesNotMatch(calls[1],/\b(UPDATE|INSERT|DELETE|CALL)\b/i);
   assert.equal(calls[2],"ROLLBACK");
 });
+
+test("catalog supports a full multi-megabyte response with a bounded limit",async()=>{
+  const data=await read([product,{kind:"code",padding:"x".repeat(1100000)}]);
+  assert.equal(data.size,1);
+  await assert.rejects(catalog(env,async()=>new Response("{}",{headers:{"content-length":"17000000"}})),{code:"PACKETUP_RESPONSE_TOO_LARGE"});
+});

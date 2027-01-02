@@ -106,9 +106,12 @@ function createPacketUpClient({
 
     let responseText;
     try {
+      const catalogRequest = verb === "GET" && path === "/v1/products";
+      const byteLimit = catalogRequest ? 16 * MAX_RESPONSE_BYTES : MAX_RESPONSE_BYTES;
+      const limitMessage = catalogRequest ? "Catalog exceeds 16 MiB." : "PacketUP response exceeded the 1 MiB safety limit.";
       const declaredLength = Number(response.headers?.get?.("content-length"));
-      if (Number.isFinite(declaredLength) && declaredLength > MAX_RESPONSE_BYTES) {
-        throw new PacketUpApiError("PacketUP response exceeded the 1 MiB safety limit.", {
+      if (Number.isFinite(declaredLength) && declaredLength > byteLimit) {
+        throw new PacketUpApiError(limitMessage, {
           status: response.status,
           code: "PACKETUP_RESPONSE_TOO_LARGE",
           outcomeUnknown: verb === "POST"
@@ -125,9 +128,9 @@ function createPacketUpClient({
             if (done) break;
             const chunk = Buffer.from(value);
             totalBytes += chunk.length;
-            if (totalBytes > MAX_RESPONSE_BYTES) {
+            if (totalBytes > byteLimit) {
               await reader.cancel().catch(() => {});
-              throw new PacketUpApiError("PacketUP response exceeded the 1 MiB safety limit.", {
+              throw new PacketUpApiError(limitMessage, {
                 status: response.status,
                 code: "PACKETUP_RESPONSE_TOO_LARGE",
                 outcomeUnknown: verb === "POST"
@@ -141,8 +144,8 @@ function createPacketUpClient({
         responseText = Buffer.concat(chunks, totalBytes).toString("utf8");
       } else {
         responseText = await response.text();
-        if (Buffer.byteLength(responseText, "utf8") > MAX_RESPONSE_BYTES) {
-          throw new PacketUpApiError("PacketUP response exceeded the 1 MiB safety limit.", {
+        if (Buffer.byteLength(responseText, "utf8") > byteLimit) {
+          throw new PacketUpApiError(limitMessage, {
             status: response.status,
             code: "PACKETUP_RESPONSE_TOO_LARGE",
             outcomeUnknown: verb === "POST"

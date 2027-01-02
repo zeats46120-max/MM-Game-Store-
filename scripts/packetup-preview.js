@@ -4,7 +4,7 @@ const {targetSupplierUsd}=require("../suppliers/price-target");
 
 async function catalog(env, transport=fetch) {
   const client=createPacketUpClient({
-    apiKey:env.PACKETUP_READ_API_KEY, secret:env.PACKETUP_READ_API_SECRET,
+    timeoutMs:45000, apiKey:env.PACKETUP_READ_API_KEY, secret:env.PACKETUP_READ_API_SECRET,
     fetchImpl(url, options) {
       if (url.href!=="https://packetuphub.com/v1/products" ||
           options.method!=="GET" || options.body || options.redirect!=="error")
@@ -25,7 +25,8 @@ async function catalog(env, transport=fetch) {
         typeof price!=="string" || !/^\d{1,9}\.\d{2,6}$/.test(price))
       throw Error("invalid topup");
     seen.add(sku);
-    products.set(sku,{product,denomination,region,price,zone_label,available});
+    products.set(sku,{product,denomination,region,price,zone_label,available,
+      options:["zones","servers","zone_options","server_options","dropdown"].some(key=>Array.isArray(item[key]) && item[key].length>0)});
   }
   if (!products.size) throw Error("no topups");
   return products;
@@ -66,7 +67,7 @@ function summarize(products, rows){
   const all=[...products.values()];
   const result={games:new Set(all.map(x=>x.product)).size,topupSKUs:products.size,
     uidRequired:products.size,zoneRequired:all.filter(x=>x.zone_label).length,
-    supplierDropdowns:"not documented",mappingChecked:!!rows};
+    supplierDropdowns:all.filter(x=>x.options).length,available:all.filter(x=>x.available).length,positiveUSD:all.filter(x=>Number(x.price)>0).length,mappingChecked:!!rows};
   if (!rows) return result;
   let matched=0,missing=0,inactive=0,fieldMismatch=0,dropdowns=0,emptyDropdowns=0,previewed=0,changes=0;
   for(const row of rows){
@@ -93,14 +94,16 @@ async function run(env){
   if(!env.PACKETUP_READ_API_KEY || !env.PACKETUP_READ_API_SECRET) return {state:"credentials_missing"};
   let products;
   try { products=await catalog(env); }
-  catch(e){ return {state:"catalog_failed",http:Number.isInteger(e.status)?e.status:null}; }
+  catch(e){ const reason=["PACKETUP_RESPONSE_TOO_LARGE","PACKETUP_RESPONSE_READ_FAILED","PACKETUP_INVALID_RESPONSE","PACKETUP_NETWORK_ERROR","ip_not_allowed","forbidden","unauthorized"].includes(e.code)?e.code:
+    ["invalid catalog","invalid topup","no topups"].includes(e.message)?e.message:"unknown";
+    return {state:"catalog_failed",reason,http:Number.isInteger(e.status)?e.status:null}; }
   if(!env.STAGING_DATABASE_URL) return summarize(products);
   const {Client}=require("pg");
   const db=new Client({connectionString:env.STAGING_DATABASE_URL,connectionTimeoutMillis:10000,statement_timeout:15000});
   try {
     await db.connect();
     return summarize(products,await mappings(db));
-  } catch { return {...summarize(products),state:"mapping_failed"}; }
+  } catch(e) { const reason=["42P01","42703","42501","28P01","ENOTFOUND","ECONNREFUSED","ERR_INVALID_URL","ETIMEDOUT","ECONNRESET"].includes(e.code)?e.code:"unknown"; return {...summarize(products),state:"mapping_failed",reason}; }
   finally { await db.end(); }
 }
 
