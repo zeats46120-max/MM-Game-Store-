@@ -37,7 +37,29 @@ fs.mkdirSync(uploadDir,{recursive:true});
 
 pool.on("error",e=>console.error("PostgreSQL pool error:",e.message));
 
-app.use(helmet({contentSecurityPolicy:false}));
+app.use(helmet({
+  contentSecurityPolicy:{
+    reportOnly:false,
+    useDefaults:false,
+    directives:{
+      defaultSrc:["'self'"],
+      baseUri:["'self'"],
+      connectSrc:["'self'"],
+      fontSrc:["'self'","data:"],
+      formAction:["'self'"],
+      frameAncestors:["'self'"],
+      imgSrc:["'self'","data:","https://play-lh.googleusercontent.com"],
+      manifestSrc:["'self'"],
+      mediaSrc:["'self'"],
+      objectSrc:["'none'"],
+      scriptSrc:["'self'"],
+      scriptSrcAttr:["'none'"],
+      styleSrc:["'self'"],
+      styleSrcAttr:["'none'"],
+      workerSrc:["'self'"]
+    }
+  }
+}));
 
 // Render readiness: return healthy only when PostgreSQL answers a lightweight query.
 app.get("/health",async(q,s)=>{

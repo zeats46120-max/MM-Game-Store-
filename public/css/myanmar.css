@@ -1,0 +1,8 @@
+/* Noto Sans Myanmar subset. License in /fonts/OFL.txt. */
+@font-face {
+ font-family:"MMGS Myanmar";
+ src:url("../fonts/mmgs-myanmar.woff") format("woff");
+ font-display:swap;
+ unicode-range:U+1000-109F,U+A9E0-A9FF,U+AA60-AA7F,U+200C-200D,U+25CC;
+}
+body,button,input,textarea,select,#amiCompanion {font-family:Arial,"MMGS Myanmar",sans-serif}

@@ -1,0 +1,45 @@
+stages:
+  - test
+
+# The Android/Termux runner has intermittent HTTP/2 and low-throughput fetch stalls.
+# Bound Git transport and prefer HTTP/1.1 so get_sources fails visibly instead of hanging.
+variables:
+  GIT_DEPTH: "1"
+  GIT_CONFIG_COUNT: "4"
+  GIT_CONFIG_KEY_0: "http.version"
+  GIT_CONFIG_VALUE_0: "HTTP/1.1"
+  GIT_CONFIG_KEY_1: "http.lowSpeedLimit"
+  GIT_CONFIG_VALUE_1: "128"
+  GIT_CONFIG_KEY_2: "http.lowSpeedTime"
+  GIT_CONFIG_VALUE_2: "60"
+  GIT_CONFIG_KEY_3: "http.maxRequests"
+  GIT_CONFIG_VALUE_3: "1"
+
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_COMMIT_BRANCH == "release/mmgs-web-compat-20270102"'
+    - when: never
+
+website-release:
+  stage: test
+  resource_group: mmgs-termux-heavy-ci-v8
+  tags:
+    - termux-arm64
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_COMMIT_BRANCH == "release/mmgs-web-compat-20270102"'
+  script:
+    - sh scripts/ci-web-release.sh
+  artifacts:
+    when: always
+    expire_in: 14 days
+    reports:
+      junit:
+        - test-results/mmgs-audit/junit-*.xml
+    paths:
+      - test-results/mmgs-audit/report.json
+      - test-results/mmgs-audit/run-summary.txt
+
