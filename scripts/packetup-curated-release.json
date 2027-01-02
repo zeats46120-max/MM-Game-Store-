@@ -1,0 +1,2278 @@
+{
+  "source": "PacketUP staging mapping + supplier dashboard verified 2027-01-02",
+  "games": {
+    "Arena Breakout": {
+      "storeGame": "Arena Breakout",
+      "playerRequired": true,
+      "serverRequired": false,
+      "serverInput": "text",
+      "serverLabel": "Server ID",
+      "serverOptions": []
+    },
+    "Blood Strike": {
+      "storeGame": "Blood Strike",
+      "playerRequired": true,
+      "serverRequired": false,
+      "serverInput": "text",
+      "serverLabel": "Server ID",
+      "serverOptions": []
+    },
+    "Delta Force": {
+      "storeGame": "Delta Force",
+      "playerRequired": true,
+      "serverRequired": false,
+      "serverInput": "text",
+      "serverLabel": "Server ID",
+      "serverOptions": []
+    },
+    "Genshin Impact": {
+      "storeGame": "Genshin Impact",
+      "playerRequired": true,
+      "serverRequired": true,
+      "serverInput": "select",
+      "serverLabel": "Server",
+      "serverOptions": [
+        "Asia",
+        "America",
+        "Europe",
+        "TW/HK/MO"
+      ]
+    },
+    "Goddess of Victory: Nikke": {
+      "storeGame": "GOV: Nikke",
+      "playerRequired": true,
+      "serverRequired": true,
+      "serverInput": "text",
+      "serverLabel": "Server",
+      "serverOptions": []
+    },
+    "Heartopia": {
+      "storeGame": "Heartopia",
+      "playerRequired": true,
+      "serverRequired": true,
+      "serverInput": "text",
+      "serverLabel": "Server",
+      "serverOptions": []
+    },
+    "Honkai: Star Rail": {
+      "storeGame": "Honkai Star Rail",
+      "playerRequired": true,
+      "serverRequired": true,
+      "serverInput": "text",
+      "serverLabel": "Server",
+      "serverOptions": []
+    },
+    "Honor of Kings": {
+      "storeGame": "Honor of Kings",
+      "playerRequired": true,
+      "serverRequired": false,
+      "serverInput": "text",
+      "serverLabel": "Server ID",
+      "serverOptions": []
+    },
+    "Identity V": {
+      "storeGame": "Identity V",
+      "playerRequired": true,
+      "serverRequired": true,
+      "serverInput": "text",
+      "serverLabel": "Server",
+      "serverOptions": []
+    },
+    "Kingshot": {
+      "storeGame": "Kingshot",
+      "playerRequired": true,
+      "serverRequired": false,
+      "serverInput": "text",
+      "serverLabel": "Server ID",
+      "serverOptions": []
+    },
+    "LifeAfter": {
+      "storeGame": "LifeAfter",
+      "playerRequired": true,
+      "serverRequired": true,
+      "serverInput": "text",
+      "serverLabel": "Server",
+      "serverOptions": []
+    },
+    "Love and Deepspace": {
+      "storeGame": "Love and Deepspace",
+      "playerRequired": true,
+      "serverRequired": false,
+      "serverInput": "text",
+      "serverLabel": "Server ID",
+      "serverOptions": []
+    },
+    "Magic Chess: Go Go": {
+      "storeGame": "Magic Chess: Go Go",
+      "playerRequired": true,
+      "serverRequired": true,
+      "serverInput": "text",
+      "serverLabel": "Zone ID",
+      "serverOptions": []
+    },
+    "Mobile Legends": {
+      "storeGame": "Mobile Legends: Bang Bang",
+      "playerRequired": true,
+      "serverRequired": true,
+      "serverInput": "text",
+      "serverLabel": "Zone ID",
+      "serverOptions": []
+    },
+    "PUBG Mobile": {
+      "storeGame": "PUBG Mobile",
+      "playerRequired": true,
+      "serverRequired": false,
+      "serverInput": "text",
+      "serverLabel": "Server ID",
+      "serverOptions": []
+    },
+    "Sausage Man": {
+      "storeGame": "Sausage Man",
+      "playerRequired": true,
+      "serverRequired": false,
+      "serverInput": "text",
+      "serverLabel": "Server ID",
+      "serverOptions": []
+    },
+    "Where Winds Meet": {
+      "storeGame": "Where Winds Meet",
+      "playerRequired": true,
+      "serverRequired": false,
+      "serverInput": "text",
+      "serverLabel": "Server ID",
+      "serverOptions": []
+    },
+    "Whiteout Survival": {
+      "storeGame": "Whiteout Survival",
+      "playerRequired": true,
+      "serverRequired": false,
+      "serverInput": "text",
+      "serverLabel": "Server ID",
+      "serverOptions": []
+    },
+    "Wuthering Waves": {
+      "storeGame": "Wuthering Waves",
+      "playerRequired": true,
+      "serverRequired": true,
+      "serverInput": "select",
+      "serverLabel": "Server",
+      "serverOptions": [
+        "Asia",
+        "America",
+        "Europe",
+        "SEA",
+        "TW/HK/MO"
+      ]
+    },
+    "Zenless Zone Zero": {
+      "storeGame": "Zenless Zone Zero",
+      "playerRequired": true,
+      "serverRequired": true,
+      "serverInput": "text",
+      "serverLabel": "Server",
+      "serverOptions": []
+    }
+  },
+  "packages": [
+    {
+      "sku": "arena-breakout-1690",
+      "game": "Arena Breakout",
+      "region": "GLOBAL",
+      "denomination": "1690 Bonds"
+    },
+    {
+      "sku": "arena-breakout-335",
+      "game": "Arena Breakout",
+      "region": "GLOBAL",
+      "denomination": "335 Bonds"
+    },
+    {
+      "sku": "arena-breakout-3400",
+      "game": "Arena Breakout",
+      "region": "GLOBAL",
+      "denomination": "3400 Bonds"
+    },
+    {
+      "sku": "arena-breakout-66",
+      "game": "Arena Breakout",
+      "region": "GLOBAL",
+      "denomination": "66 Bonds"
+    },
+    {
+      "sku": "arena-breakout-675",
+      "game": "Arena Breakout",
+      "region": "GLOBAL",
+      "denomination": "675 Bonds"
+    },
+    {
+      "sku": "arena-breakout-6820",
+      "game": "Arena Breakout",
+      "region": "GLOBAL",
+      "denomination": "6820 Bonds"
+    },
+    {
+      "sku": "arena-breakout-beginner-select",
+      "game": "Arena Breakout",
+      "region": "GLOBAL",
+      "denomination": "Beginner Select"
+    },
+    {
+      "sku": "arena-breakout-bulletproof-case-30d",
+      "game": "Arena Breakout",
+      "region": "GLOBAL",
+      "denomination": "Bulletproof Case (30d)"
+    },
+    {
+      "sku": "arena-breakout-composition-case-30d",
+      "game": "Arena Breakout",
+      "region": "GLOBAL",
+      "denomination": "Composition Case (30d)"
+    },
+    {
+      "sku": "arena-breakout-monthly-advanced-battle-pass-activation-pass",
+      "game": "Arena Breakout",
+      "region": "GLOBAL",
+      "denomination": "Monthly Advanced Battle Pass Activation Pass"
+    },
+    {
+      "sku": "arena-breakout-monthly-premium-battle-pass-activation-pass",
+      "game": "Arena Breakout",
+      "region": "GLOBAL",
+      "denomination": "Monthly Premium Battle Pass Activation Pass"
+    },
+    {
+      "sku": "arena-breakout-quarterly-premium-battle-pass-bundle-activati",
+      "game": "Arena Breakout",
+      "region": "GLOBAL",
+      "denomination": "Quarterly Premium Battle Pass Bundle Activation Pass Bundle"
+    },
+    {
+      "sku": "blood-strike-099deal",
+      "game": "Blood Strike",
+      "region": "GLOBAL",
+      "denomination": "Deal pack $0.99"
+    },
+    {
+      "sku": "blood-strike-105",
+      "game": "Blood Strike",
+      "region": "GLOBAL",
+      "denomination": "105 Gold"
+    },
+    {
+      "sku": "blood-strike-1100",
+      "game": "Blood Strike",
+      "region": "GLOBAL",
+      "denomination": "1100 Gold"
+    },
+    {
+      "sku": "blood-strike-2260",
+      "game": "Blood Strike",
+      "region": "GLOBAL",
+      "denomination": "2260 Gold"
+    },
+    {
+      "sku": "blood-strike-320",
+      "game": "Blood Strike",
+      "region": "GLOBAL",
+      "denomination": "320 Gold"
+    },
+    {
+      "sku": "blood-strike-51",
+      "game": "Blood Strike",
+      "region": "GLOBAL",
+      "denomination": "51 Gold"
+    },
+    {
+      "sku": "blood-strike-540",
+      "game": "Blood Strike",
+      "region": "GLOBAL",
+      "denomination": "540 Gold"
+    },
+    {
+      "sku": "blood-strike-5800",
+      "game": "Blood Strike",
+      "region": "GLOBAL",
+      "denomination": "5800 Gold"
+    },
+    {
+      "sku": "blood-strike-level-up-pass",
+      "game": "Blood Strike",
+      "region": "GLOBAL",
+      "denomination": "Level Up Pass"
+    },
+    {
+      "sku": "blood-strike-lucky-bag-week",
+      "game": "Blood Strike",
+      "region": "GLOBAL",
+      "denomination": "Lucky Bag Week"
+    },
+    {
+      "sku": "blood-strike-strike-pass-elite",
+      "game": "Blood Strike",
+      "region": "GLOBAL",
+      "denomination": "Strike Pass Elite"
+    },
+    {
+      "sku": "blood-strike-strike-pass-premium",
+      "game": "Blood Strike",
+      "region": "GLOBAL",
+      "denomination": "Strike Pass Premium"
+    },
+    {
+      "sku": "blood-strike-ultra-skin-lucky-chest",
+      "game": "Blood Strike",
+      "region": "GLOBAL",
+      "denomination": "Ultra Skin Lucky Chest"
+    },
+    {
+      "sku": "blood-strike-105-gold",
+      "game": "Blood Strike",
+      "region": "MENA",
+      "denomination": "105 Gold"
+    },
+    {
+      "sku": "blood-strike-1100-gold",
+      "game": "Blood Strike",
+      "region": "MENA",
+      "denomination": "1100 Gold"
+    },
+    {
+      "sku": "blood-strike-2260-gold",
+      "game": "Blood Strike",
+      "region": "MENA",
+      "denomination": "2260 Gold"
+    },
+    {
+      "sku": "blood-strike-320-gold",
+      "game": "Blood Strike",
+      "region": "MENA",
+      "denomination": "320 Gold"
+    },
+    {
+      "sku": "blood-strike-51-gold",
+      "game": "Blood Strike",
+      "region": "MENA",
+      "denomination": "51 Gold"
+    },
+    {
+      "sku": "blood-strike-540-gold",
+      "game": "Blood Strike",
+      "region": "MENA",
+      "denomination": "540 Gold"
+    },
+    {
+      "sku": "blood-strike-5800-gold",
+      "game": "Blood Strike",
+      "region": "MENA",
+      "denomination": "5800 Gold"
+    },
+    {
+      "sku": "blood-strike-level-up-pass-2",
+      "game": "Blood Strike",
+      "region": "MENA",
+      "denomination": "Level Up Pass"
+    },
+    {
+      "sku": "blood-strike-strike-pass-elite-2",
+      "game": "Blood Strike",
+      "region": "MENA",
+      "denomination": "Strike Pass Elite"
+    },
+    {
+      "sku": "blood-strike-ultra-skin-lucky-chest-2",
+      "game": "Blood Strike",
+      "region": "MENA",
+      "denomination": "Ultra Skin Lucky Chest"
+    },
+    {
+      "sku": "delta-force-1480",
+      "game": "Delta Force",
+      "region": "GLOBAL",
+      "denomination": "1480 Delta Coins"
+    },
+    {
+      "sku": "delta-force-16200",
+      "game": "Delta Force",
+      "region": "GLOBAL",
+      "denomination": "16200 Delta Coins"
+    },
+    {
+      "sku": "delta-force-18",
+      "game": "Delta Force",
+      "region": "GLOBAL",
+      "denomination": "18 Delta Coins"
+    },
+    {
+      "sku": "delta-force-1980",
+      "game": "Delta Force",
+      "region": "GLOBAL",
+      "denomination": "1980 Delta Coins"
+    },
+    {
+      "sku": "delta-force-24300",
+      "game": "Delta Force",
+      "region": "GLOBAL",
+      "denomination": "24300 Delta Coins"
+    },
+    {
+      "sku": "delta-force-30",
+      "game": "Delta Force",
+      "region": "GLOBAL",
+      "denomination": "30 Delta Coins"
+    },
+    {
+      "sku": "delta-force-320",
+      "game": "Delta Force",
+      "region": "GLOBAL",
+      "denomination": "320 Delta Coins"
+    },
+    {
+      "sku": "delta-force-3950",
+      "game": "Delta Force",
+      "region": "GLOBAL",
+      "denomination": "3950 Delta Coins"
+    },
+    {
+      "sku": "delta-force-460",
+      "game": "Delta Force",
+      "region": "GLOBAL",
+      "denomination": "460 Delta Coins"
+    },
+    {
+      "sku": "delta-force-60",
+      "game": "Delta Force",
+      "region": "GLOBAL",
+      "denomination": "60 Delta Coins"
+    },
+    {
+      "sku": "delta-force-750",
+      "game": "Delta Force",
+      "region": "GLOBAL",
+      "denomination": "750 Delta Coins"
+    },
+    {
+      "sku": "delta-force-8100",
+      "game": "Delta Force",
+      "region": "GLOBAL",
+      "denomination": "8100 Delta Coins"
+    },
+    {
+      "sku": "delta-force-season-pass-delta-force-deluxe",
+      "game": "Delta Force",
+      "region": "GLOBAL",
+      "denomination": "Season Pass Delta Force Deluxe"
+    },
+    {
+      "sku": "delta-force-season-pass-operations-special",
+      "game": "Delta Force",
+      "region": "GLOBAL",
+      "denomination": "Season Pass Operations Special"
+    },
+    {
+      "sku": "delta-force-season-pass-warfare-special",
+      "game": "Delta Force",
+      "region": "GLOBAL",
+      "denomination": "Season Pass Warfare Special"
+    },
+    {
+      "sku": "genshin-impact-1090",
+      "game": "Genshin Impact",
+      "region": "GLOBAL",
+      "denomination": "1090 Genesis Crystals"
+    },
+    {
+      "sku": "genshin-impact-2240",
+      "game": "Genshin Impact",
+      "region": "GLOBAL",
+      "denomination": "2240 Genesis Crystals"
+    },
+    {
+      "sku": "genshin-impact-330",
+      "game": "Genshin Impact",
+      "region": "GLOBAL",
+      "denomination": "330 Genesis Crystals"
+    },
+    {
+      "sku": "genshin-impact-3880",
+      "game": "Genshin Impact",
+      "region": "GLOBAL",
+      "denomination": "3880 Genesis Crystals"
+    },
+    {
+      "sku": "genshin-impact-60",
+      "game": "Genshin Impact",
+      "region": "GLOBAL",
+      "denomination": "60 Genesis Crystals"
+    },
+    {
+      "sku": "genshin-impact-8080",
+      "game": "Genshin Impact",
+      "region": "GLOBAL",
+      "denomination": "8080 Genesis Crystals"
+    },
+    {
+      "sku": "genshin-impact-blessing",
+      "game": "Genshin Impact",
+      "region": "GLOBAL",
+      "denomination": "Blessing of the Welkin Moon"
+    },
+    {
+      "sku": "goddess-of-victory-nikke-123-gems",
+      "game": "Goddess of Victory: Nikke",
+      "region": "GLOBAL",
+      "denomination": "123 Gems"
+    },
+    {
+      "sku": "goddess-of-victory-nikke-1760-gems",
+      "game": "Goddess of Victory: Nikke",
+      "region": "GLOBAL",
+      "denomination": "1760 Gems"
+    },
+    {
+      "sku": "goddess-of-victory-nikke-2700-gems",
+      "game": "Goddess of Victory: Nikke",
+      "region": "GLOBAL",
+      "denomination": "2700 Gems"
+    },
+    {
+      "sku": "goddess-of-victory-nikke-330-gems",
+      "game": "Goddess of Victory: Nikke",
+      "region": "GLOBAL",
+      "denomination": "330 Gems"
+    },
+    {
+      "sku": "goddess-of-victory-nikke-5200-gems",
+      "game": "Goddess of Victory: Nikke",
+      "region": "GLOBAL",
+      "denomination": "5200 Gems"
+    },
+    {
+      "sku": "goddess-of-victory-nikke-61-gems",
+      "game": "Goddess of Victory: Nikke",
+      "region": "GLOBAL",
+      "denomination": "61 Gems"
+    },
+    {
+      "sku": "goddess-of-victory-nikke-7700-gems",
+      "game": "Goddess of Victory: Nikke",
+      "region": "GLOBAL",
+      "denomination": "7700 Gems"
+    },
+    {
+      "sku": "goddess-of-victory-nikke-840-gems",
+      "game": "Goddess of Victory: Nikke",
+      "region": "GLOBAL",
+      "denomination": "840 Gems"
+    },
+    {
+      "sku": "goddess-of-victory-nikke-class-research-set",
+      "game": "Goddess of Victory: Nikke",
+      "region": "GLOBAL",
+      "denomination": "Class Research Set"
+    },
+    {
+      "sku": "goddess-of-victory-nikke-enhanced-module-set",
+      "game": "Goddess of Victory: Nikke",
+      "region": "GLOBAL",
+      "denomination": "Enhanced Module Set"
+    },
+    {
+      "sku": "goddess-of-victory-nikke-grow-selection-set",
+      "game": "Goddess of Victory: Nikke",
+      "region": "GLOBAL",
+      "denomination": "Grow Selection Set"
+    },
+    {
+      "sku": "goddess-of-victory-nikke-manufacturer-backup",
+      "game": "Goddess of Victory: Nikke",
+      "region": "GLOBAL",
+      "denomination": "Manufacturer Backup"
+    },
+    {
+      "sku": "goddess-of-victory-nikke-manufacturer-research-set",
+      "game": "Goddess of Victory: Nikke",
+      "region": "GLOBAL",
+      "denomination": "Manufacturer Research Set"
+    },
+    {
+      "sku": "goddess-of-victory-nikke-monthly-pass",
+      "game": "Goddess of Victory: Nikke",
+      "region": "GLOBAL",
+      "denomination": "Monthly Pass"
+    },
+    {
+      "sku": "goddess-of-victory-nikke-technical-master",
+      "game": "Goddess of Victory: Nikke",
+      "region": "GLOBAL",
+      "denomination": "Technical Master"
+    },
+    {
+      "sku": "goddess-of-victory-nikke-technical-support-s-i",
+      "game": "Goddess of Victory: Nikke",
+      "region": "GLOBAL",
+      "denomination": "Technical Support S I"
+    },
+    {
+      "sku": "goddess-of-victory-nikke-technical-support-s-ii",
+      "game": "Goddess of Victory: Nikke",
+      "region": "GLOBAL",
+      "denomination": "Technical Support S II"
+    },
+    {
+      "sku": "heartopia-1370-heart-diamonds",
+      "game": "Heartopia",
+      "region": "GLOBAL",
+      "denomination": "1370 Heart Diamonds"
+    },
+    {
+      "sku": "heartopia-20-heart-diamonds",
+      "game": "Heartopia",
+      "region": "GLOBAL",
+      "denomination": "20 Heart Diamonds"
+    },
+    {
+      "sku": "heartopia-2130-heart-diamonds",
+      "game": "Heartopia",
+      "region": "GLOBAL",
+      "denomination": "2130 Heart Diamonds"
+    },
+    {
+      "sku": "heartopia-320-heart-diamonds",
+      "game": "Heartopia",
+      "region": "GLOBAL",
+      "denomination": "320 Heart Diamonds"
+    },
+    {
+      "sku": "heartopia-3550-heart-diamonds",
+      "game": "Heartopia",
+      "region": "GLOBAL",
+      "denomination": "3550 Heart Diamonds"
+    },
+    {
+      "sku": "heartopia-60-heart-diamonds",
+      "game": "Heartopia",
+      "region": "GLOBAL",
+      "denomination": "60 Heart Diamonds"
+    },
+    {
+      "sku": "heartopia-7050-heart-diamonds",
+      "game": "Heartopia",
+      "region": "GLOBAL",
+      "denomination": "7050 Heart Diamonds"
+    },
+    {
+      "sku": "heartopia-730-heart-diamonds",
+      "game": "Heartopia",
+      "region": "GLOBAL",
+      "denomination": "730 Heart Diamonds"
+    },
+    {
+      "sku": "honkai-star-rail-1090",
+      "game": "Honkai: Star Rail",
+      "region": "GLOBAL",
+      "denomination": "1090 Oneiric Shards"
+    },
+    {
+      "sku": "honkai-star-rail-2240",
+      "game": "Honkai: Star Rail",
+      "region": "GLOBAL",
+      "denomination": "2240 Oneiric Shards"
+    },
+    {
+      "sku": "honkai-star-rail-330",
+      "game": "Honkai: Star Rail",
+      "region": "GLOBAL",
+      "denomination": "330 Oneiric Shards"
+    },
+    {
+      "sku": "honkai-star-rail-3880",
+      "game": "Honkai: Star Rail",
+      "region": "GLOBAL",
+      "denomination": "3880 Oneiric Shards"
+    },
+    {
+      "sku": "honkai-star-rail-60",
+      "game": "Honkai: Star Rail",
+      "region": "GLOBAL",
+      "denomination": "60 Oneiric Shards"
+    },
+    {
+      "sku": "honkai-star-rail-8080",
+      "game": "Honkai: Star Rail",
+      "region": "GLOBAL",
+      "denomination": "8080 Oneiric Shards"
+    },
+    {
+      "sku": "honkai-star-rail-express",
+      "game": "Honkai: Star Rail",
+      "region": "GLOBAL",
+      "denomination": "Express Supply Pass"
+    },
+    {
+      "sku": "honor-of-kings-1245",
+      "game": "Honor of Kings",
+      "region": "GLOBAL",
+      "denomination": "1245 Tokens"
+    },
+    {
+      "sku": "honor-of-kings-16",
+      "game": "Honor of Kings",
+      "region": "GLOBAL",
+      "denomination": "16 Tokens"
+    },
+    {
+      "sku": "honor-of-kings-240",
+      "game": "Honor of Kings",
+      "region": "GLOBAL",
+      "denomination": "240 Tokens"
+    },
+    {
+      "sku": "honor-of-kings-2508",
+      "game": "Honor of Kings",
+      "region": "GLOBAL",
+      "denomination": "2508 Tokens"
+    },
+    {
+      "sku": "honor-of-kings-400",
+      "game": "Honor of Kings",
+      "region": "GLOBAL",
+      "denomination": "400 Tokens"
+    },
+    {
+      "sku": "honor-of-kings-4180",
+      "game": "Honor of Kings",
+      "region": "GLOBAL",
+      "denomination": "4180 Tokens"
+    },
+    {
+      "sku": "honor-of-kings-560",
+      "game": "Honor of Kings",
+      "region": "GLOBAL",
+      "denomination": "560 Tokens"
+    },
+    {
+      "sku": "honor-of-kings-80",
+      "game": "Honor of Kings",
+      "region": "GLOBAL",
+      "denomination": "80 Tokens"
+    },
+    {
+      "sku": "honor-of-kings-830",
+      "game": "Honor of Kings",
+      "region": "GLOBAL",
+      "denomination": "830 Tokens"
+    },
+    {
+      "sku": "honor-of-kings-8360",
+      "game": "Honor of Kings",
+      "region": "GLOBAL",
+      "denomination": "8360 Tokens"
+    },
+    {
+      "sku": "honor-of-kings-double-token-lucky-bag",
+      "game": "Honor of Kings",
+      "region": "GLOBAL",
+      "denomination": "Double Token Lucky Bag"
+    },
+    {
+      "sku": "honor-of-kings-honor-point-value-pack",
+      "game": "Honor of Kings",
+      "region": "GLOBAL",
+      "denomination": "Honor Point Value Pack"
+    },
+    {
+      "sku": "honor-of-kings-premium-purchase-rebate-pack",
+      "game": "Honor of Kings",
+      "region": "GLOBAL",
+      "denomination": "Premium Purchase Rebate Pack"
+    },
+    {
+      "sku": "honor-of-kings-standard-purchase-rebate-pack",
+      "game": "Honor of Kings",
+      "region": "GLOBAL",
+      "denomination": "Standard Purchase Rebate Pack"
+    },
+    {
+      "sku": "honor-of-kings-weekly-card",
+      "game": "Honor of Kings",
+      "region": "GLOBAL",
+      "denomination": "Weekly Card"
+    },
+    {
+      "sku": "honor-of-kings-weekly-card-plus",
+      "game": "Honor of Kings",
+      "region": "GLOBAL",
+      "denomination": "Weekly Card Plus"
+    },
+    {
+      "sku": "identity-v-203-echoes",
+      "game": "Identity V",
+      "region": "GLOBAL",
+      "denomination": "203 Echoes"
+    },
+    {
+      "sku": "identity-v-2227-echoes",
+      "game": "Identity V",
+      "region": "GLOBAL",
+      "denomination": "2227 Echoes"
+    },
+    {
+      "sku": "identity-v-335-echoes",
+      "game": "Identity V",
+      "region": "GLOBAL",
+      "denomination": "335 Echoes"
+    },
+    {
+      "sku": "identity-v-3663-echoes",
+      "game": "Identity V",
+      "region": "GLOBAL",
+      "denomination": "3663 Echoes"
+    },
+    {
+      "sku": "identity-v-66-echoes",
+      "game": "Identity V",
+      "region": "GLOBAL",
+      "denomination": "66 Echoes"
+    },
+    {
+      "sku": "identity-v-7249-echoes",
+      "game": "Identity V",
+      "region": "GLOBAL",
+      "denomination": "7249 Echoes"
+    },
+    {
+      "sku": "identity-v-759-echoes",
+      "game": "Identity V",
+      "region": "GLOBAL",
+      "denomination": "759 Echoes"
+    },
+    {
+      "sku": "identity-v-clues-package",
+      "game": "Identity V",
+      "region": "GLOBAL",
+      "denomination": "Clues Package"
+    },
+    {
+      "sku": "identity-v-inspirations-package",
+      "game": "Identity V",
+      "region": "GLOBAL",
+      "denomination": "Inspirations Package"
+    },
+    {
+      "sku": "identity-v-memory-sphere-package",
+      "game": "Identity V",
+      "region": "GLOBAL",
+      "denomination": "Memory Sphere Package"
+    },
+    {
+      "sku": "kingshot-18495-gems",
+      "game": "Kingshot",
+      "region": "GLOBAL",
+      "denomination": "18495 Gems"
+    },
+    {
+      "sku": "kingshot-1999-gems",
+      "game": "Kingshot",
+      "region": "GLOBAL",
+      "denomination": "1999 Gems"
+    },
+    {
+      "sku": "kingshot-29999-gems",
+      "game": "Kingshot",
+      "region": "GLOBAL",
+      "denomination": "29999 Gems"
+    },
+    {
+      "sku": "kingshot-4999-gems",
+      "game": "Kingshot",
+      "region": "GLOBAL",
+      "denomination": "4999 Gems"
+    },
+    {
+      "sku": "kingshot-999-gems",
+      "game": "Kingshot",
+      "region": "GLOBAL",
+      "denomination": "999 Gems"
+    },
+    {
+      "sku": "kingshot-9999-gems",
+      "game": "Kingshot",
+      "region": "GLOBAL",
+      "denomination": "9999 Gems"
+    },
+    {
+      "sku": "lifeafter-110-credits",
+      "game": "LifeAfter",
+      "region": "GLOBAL",
+      "denomination": "110 Credits"
+    },
+    {
+      "sku": "lifeafter-1100-credits",
+      "game": "LifeAfter",
+      "region": "GLOBAL",
+      "denomination": "1100 Credits"
+    },
+    {
+      "sku": "lifeafter-275-credits",
+      "game": "LifeAfter",
+      "region": "GLOBAL",
+      "denomination": "275 Credits"
+    },
+    {
+      "sku": "lifeafter-2750-credits",
+      "game": "LifeAfter",
+      "region": "GLOBAL",
+      "denomination": "2750 Credits"
+    },
+    {
+      "sku": "lifeafter-55-credits",
+      "game": "LifeAfter",
+      "region": "GLOBAL",
+      "denomination": "55 Credits"
+    },
+    {
+      "sku": "lifeafter-550-credits",
+      "game": "LifeAfter",
+      "region": "GLOBAL",
+      "denomination": "550 Credits"
+    },
+    {
+      "sku": "lifeafter-5500-credits",
+      "game": "LifeAfter",
+      "region": "GLOBAL",
+      "denomination": "5500 Credits"
+    },
+    {
+      "sku": "lifeafter-federation-membership",
+      "game": "LifeAfter",
+      "region": "GLOBAL",
+      "denomination": "Federation Membership"
+    },
+    {
+      "sku": "lifeafter-lifeafter-lucky-star",
+      "game": "LifeAfter",
+      "region": "GLOBAL",
+      "denomination": "LifeAfter Lucky Star"
+    },
+    {
+      "sku": "lifeafter-survival-expert-card",
+      "game": "LifeAfter",
+      "region": "GLOBAL",
+      "denomination": "Survival Expert Card"
+    },
+    {
+      "sku": "lifeafter-trade-vip-card",
+      "game": "LifeAfter",
+      "region": "GLOBAL",
+      "denomination": "Trade VIP Card"
+    },
+    {
+      "sku": "love-and-deepspace-1980-crystals-360-diamonds",
+      "game": "Love and Deepspace",
+      "region": "GLOBAL",
+      "denomination": "1980 Crystals + 360 Diamonds"
+    },
+    {
+      "sku": "love-and-deepspace-300-crystals-30-diamonds",
+      "game": "Love and Deepspace",
+      "region": "GLOBAL",
+      "denomination": "300 Crystals + 30 Diamonds"
+    },
+    {
+      "sku": "love-and-deepspace-3280-crystals-720-diamonds",
+      "game": "Love and Deepspace",
+      "region": "GLOBAL",
+      "denomination": "3280 Crystals + 720 Diamonds"
+    },
+    {
+      "sku": "love-and-deepspace-450-crystals-90-diamonds",
+      "game": "Love and Deepspace",
+      "region": "GLOBAL",
+      "denomination": "450 Crystals + 90 Diamonds"
+    },
+    {
+      "sku": "love-and-deepspace-60-crystals",
+      "game": "Love and Deepspace",
+      "region": "GLOBAL",
+      "denomination": "60 Crystals"
+    },
+    {
+      "sku": "love-and-deepspace-6480-crystals-1600-diamonds",
+      "game": "Love and Deepspace",
+      "region": "GLOBAL",
+      "denomination": "6480 Crystals + 1600 Diamonds"
+    },
+    {
+      "sku": "love-and-deepspace-980-crystals-150-diamonds",
+      "game": "Love and Deepspace",
+      "region": "GLOBAL",
+      "denomination": "980 Crystals + 150 Diamonds"
+    },
+    {
+      "sku": "love-and-deepspace-aurum-pass-30-days",
+      "game": "Love and Deepspace",
+      "region": "GLOBAL",
+      "denomination": "Aurum Pass (30 Days)"
+    },
+    {
+      "sku": "love-and-deepspace-companionship-pack",
+      "game": "Love and Deepspace",
+      "region": "GLOBAL",
+      "denomination": "Companionship Pack"
+    },
+    {
+      "sku": "magic-chess-go-go-1346-diamonds-2",
+      "game": "Magic Chess: Go Go",
+      "region": "GLOBAL",
+      "denomination": "1346 Diamonds"
+    },
+    {
+      "sku": "magic-chess-go-go-172-diamonds-2",
+      "game": "Magic Chess: Go Go",
+      "region": "GLOBAL",
+      "denomination": "172 Diamonds"
+    },
+    {
+      "sku": "magic-chess-go-go-1825-diamonds-2",
+      "game": "Magic Chess: Go Go",
+      "region": "GLOBAL",
+      "denomination": "1825 Diamonds"
+    },
+    {
+      "sku": "magic-chess-go-go-2195-diamonds-2",
+      "game": "Magic Chess: Go Go",
+      "region": "GLOBAL",
+      "denomination": "2195 Diamonds"
+    },
+    {
+      "sku": "magic-chess-go-go-257-diamonds-2",
+      "game": "Magic Chess: Go Go",
+      "region": "GLOBAL",
+      "denomination": "257 Diamonds"
+    },
+    {
+      "sku": "magic-chess-go-go-344-diamonds-2",
+      "game": "Magic Chess: Go Go",
+      "region": "GLOBAL",
+      "denomination": "344 Diamonds"
+    },
+    {
+      "sku": "magic-chess-go-go-3688-diamonds-2",
+      "game": "Magic Chess: Go Go",
+      "region": "GLOBAL",
+      "denomination": "3688 Diamonds"
+    },
+    {
+      "sku": "magic-chess-go-go-516-diamonds-2",
+      "game": "Magic Chess: Go Go",
+      "region": "GLOBAL",
+      "denomination": "516 Diamonds"
+    },
+    {
+      "sku": "magic-chess-go-go-5532-diamonds-2",
+      "game": "Magic Chess: Go Go",
+      "region": "GLOBAL",
+      "denomination": "5532 Diamonds"
+    },
+    {
+      "sku": "magic-chess-go-go-706-diamonds-2",
+      "game": "Magic Chess: Go Go",
+      "region": "GLOBAL",
+      "denomination": "706 Diamonds"
+    },
+    {
+      "sku": "magic-chess-go-go-86-diamonds-2",
+      "game": "Magic Chess: Go Go",
+      "region": "GLOBAL",
+      "denomination": "86 Diamonds"
+    },
+    {
+      "sku": "magic-chess-go-go-9288-diamonds-2",
+      "game": "Magic Chess: Go Go",
+      "region": "GLOBAL",
+      "denomination": "9288 Diamonds"
+    },
+    {
+      "sku": "magic-chess-go-go-battle-for-discounts-2",
+      "game": "Magic Chess: Go Go",
+      "region": "GLOBAL",
+      "denomination": "Battle for Discounts"
+    },
+    {
+      "sku": "magic-chess-go-go-first-recharge-100-50-50-bonus",
+      "game": "Magic Chess: Go Go",
+      "region": "GLOBAL",
+      "denomination": "First Recharge 100 (50 + 50 Bonus)"
+    },
+    {
+      "sku": "magic-chess-go-go-first-recharge-1000-500-500-bonus",
+      "game": "Magic Chess: Go Go",
+      "region": "GLOBAL",
+      "denomination": "First Recharge 1000 (500 + 500 Bonus)"
+    },
+    {
+      "sku": "magic-chess-go-go-first-recharge-300-150-150-bonus",
+      "game": "Magic Chess: Go Go",
+      "region": "GLOBAL",
+      "denomination": "First Recharge 300 (150 + 150 Bonus)"
+    },
+    {
+      "sku": "magic-chess-go-go-first-recharge-500-250-250-bonus",
+      "game": "Magic Chess: Go Go",
+      "region": "GLOBAL",
+      "denomination": "First Recharge 500 (250 + 250 Bonus)"
+    },
+    {
+      "sku": "magic-chess-go-go-lukas-s-battle-bounty-2",
+      "game": "Magic Chess: Go Go",
+      "region": "GLOBAL",
+      "denomination": "Lukas's Battle Bounty"
+    },
+    {
+      "sku": "magic-chess-go-go-weekly-card-4",
+      "game": "Magic Chess: Go Go",
+      "region": "GLOBAL",
+      "denomination": "Weekly Card"
+    },
+    {
+      "sku": "magic-chess-go-go-1084-diamonds",
+      "game": "Magic Chess: Go Go",
+      "region": "MY",
+      "denomination": "1084 Diamonds"
+    },
+    {
+      "sku": "magic-chess-go-go-14-diamonds",
+      "game": "Magic Chess: Go Go",
+      "region": "MY",
+      "denomination": "14 Diamonds"
+    },
+    {
+      "sku": "magic-chess-go-go-140-diamonds",
+      "game": "Magic Chess: Go Go",
+      "region": "MY",
+      "denomination": "140 Diamonds"
+    },
+    {
+      "sku": "magic-chess-go-go-284-diamonds",
+      "game": "Magic Chess: Go Go",
+      "region": "MY",
+      "denomination": "284 Diamonds"
+    },
+    {
+      "sku": "magic-chess-go-go-2976-diamonds",
+      "game": "Magic Chess: Go Go",
+      "region": "MY",
+      "denomination": "2976 Diamonds"
+    },
+    {
+      "sku": "magic-chess-go-go-42-diamonds",
+      "game": "Magic Chess: Go Go",
+      "region": "MY",
+      "denomination": "42 Diamonds"
+    },
+    {
+      "sku": "magic-chess-go-go-429-diamonds",
+      "game": "Magic Chess: Go Go",
+      "region": "MY",
+      "denomination": "429 Diamonds"
+    },
+    {
+      "sku": "magic-chess-go-go-716-diamonds",
+      "game": "Magic Chess: Go Go",
+      "region": "MY",
+      "denomination": "716 Diamonds"
+    },
+    {
+      "sku": "magic-chess-go-go-7502-diamonds",
+      "game": "Magic Chess: Go Go",
+      "region": "MY",
+      "denomination": "7502 Diamonds"
+    },
+    {
+      "sku": "magic-chess-go-go-weekly-card-2",
+      "game": "Magic Chess: Go Go",
+      "region": "MY",
+      "denomination": "Weekly Card"
+    },
+    {
+      "sku": "magic-chess-go-go-11-diamonds",
+      "game": "Magic Chess: Go Go",
+      "region": "PH",
+      "denomination": "11 Diamonds"
+    },
+    {
+      "sku": "magic-chess-go-go-112-diamonds",
+      "game": "Magic Chess: Go Go",
+      "region": "PH",
+      "denomination": "112 Diamonds"
+    },
+    {
+      "sku": "magic-chess-go-go-1163-diamonds",
+      "game": "Magic Chess: Go Go",
+      "region": "PH",
+      "denomination": "1163 Diamonds"
+    },
+    {
+      "sku": "magic-chess-go-go-22-diamonds",
+      "game": "Magic Chess: Go Go",
+      "region": "PH",
+      "denomination": "22 Diamonds"
+    },
+    {
+      "sku": "magic-chess-go-go-2398-diamonds",
+      "game": "Magic Chess: Go Go",
+      "region": "PH",
+      "denomination": "2398 Diamonds"
+    },
+    {
+      "sku": "magic-chess-go-go-336-diamonds",
+      "game": "Magic Chess: Go Go",
+      "region": "PH",
+      "denomination": "336 Diamonds"
+    },
+    {
+      "sku": "magic-chess-go-go-56-diamonds",
+      "game": "Magic Chess: Go Go",
+      "region": "PH",
+      "denomination": "56 Diamonds"
+    },
+    {
+      "sku": "magic-chess-go-go-570-diamonds",
+      "game": "Magic Chess: Go Go",
+      "region": "PH",
+      "denomination": "570 Diamonds"
+    },
+    {
+      "sku": "magic-chess-go-go-6042-diamonds",
+      "game": "Magic Chess: Go Go",
+      "region": "PH",
+      "denomination": "6042 Diamonds"
+    },
+    {
+      "sku": "magic-chess-go-go-weekly-card-3",
+      "game": "Magic Chess: Go Go",
+      "region": "PH",
+      "denomination": "Weekly Card"
+    },
+    {
+      "sku": "magic-chess-go-go-1060-diamonds-3",
+      "game": "Magic Chess: Go Go",
+      "region": "RU",
+      "denomination": "1060 Diamonds"
+    },
+    {
+      "sku": "magic-chess-go-go-1155-diamonds",
+      "game": "Magic Chess: Go Go",
+      "region": "RU",
+      "denomination": "1155 Diamonds"
+    },
+    {
+      "sku": "magic-chess-go-go-165-diamonds",
+      "game": "Magic Chess: Go Go",
+      "region": "RU",
+      "denomination": "165 Diamonds"
+    },
+    {
+      "sku": "magic-chess-go-go-1765-diamonds",
+      "game": "Magic Chess: Go Go",
+      "region": "RU",
+      "denomination": "1765 Diamonds"
+    },
+    {
+      "sku": "magic-chess-go-go-275-diamonds",
+      "game": "Magic Chess: Go Go",
+      "region": "RU",
+      "denomination": "275 Diamonds"
+    },
+    {
+      "sku": "magic-chess-go-go-2975-diamonds",
+      "game": "Magic Chess: Go Go",
+      "region": "RU",
+      "denomination": "2975 Diamonds"
+    },
+    {
+      "sku": "magic-chess-go-go-55-diamonds",
+      "game": "Magic Chess: Go Go",
+      "region": "RU",
+      "denomination": "55 Diamonds"
+    },
+    {
+      "sku": "magic-chess-go-go-565-diamonds",
+      "game": "Magic Chess: Go Go",
+      "region": "RU",
+      "denomination": "565 Diamonds"
+    },
+    {
+      "sku": "magic-chess-go-go-6000-diamonds",
+      "game": "Magic Chess: Go Go",
+      "region": "RU",
+      "denomination": "6000 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-1050",
+      "game": "Mobile Legends",
+      "region": "GLOBAL",
+      "denomination": "1050 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-112-diamonds-4",
+      "game": "Mobile Legends",
+      "region": "GLOBAL",
+      "denomination": "112 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-12-diamonds-2",
+      "game": "Mobile Legends",
+      "region": "GLOBAL",
+      "denomination": "12 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-1412",
+      "game": "Mobile Legends",
+      "region": "GLOBAL",
+      "denomination": "1412 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-1670",
+      "game": "Mobile Legends",
+      "region": "GLOBAL",
+      "denomination": "1670 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-172",
+      "game": "Mobile Legends",
+      "region": "GLOBAL",
+      "denomination": "172 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-2195",
+      "game": "Mobile Legends",
+      "region": "GLOBAL",
+      "denomination": "2195 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-257",
+      "game": "Mobile Legends",
+      "region": "GLOBAL",
+      "denomination": "257 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-28-diamonds-3",
+      "game": "Mobile Legends",
+      "region": "GLOBAL",
+      "denomination": "28 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-2901",
+      "game": "Mobile Legends",
+      "region": "GLOBAL",
+      "denomination": "2901 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-343",
+      "game": "Mobile Legends",
+      "region": "GLOBAL",
+      "denomination": "343 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-3688",
+      "game": "Mobile Legends",
+      "region": "GLOBAL",
+      "denomination": "3688 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-429",
+      "game": "Mobile Legends",
+      "region": "GLOBAL",
+      "denomination": "429 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-4394",
+      "game": "Mobile Legends",
+      "region": "GLOBAL",
+      "denomination": "4394 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-514",
+      "game": "Mobile Legends",
+      "region": "GLOBAL",
+      "denomination": "514 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-5532",
+      "game": "Mobile Legends",
+      "region": "GLOBAL",
+      "denomination": "5532 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-56-diamonds-3",
+      "game": "Mobile Legends",
+      "region": "GLOBAL",
+      "denomination": "56 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-600",
+      "game": "Mobile Legends",
+      "region": "GLOBAL",
+      "denomination": "600 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-6238",
+      "game": "Mobile Legends",
+      "region": "GLOBAL",
+      "denomination": "6238 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-706",
+      "game": "Mobile Legends",
+      "region": "GLOBAL",
+      "denomination": "706 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-7727",
+      "game": "Mobile Legends",
+      "region": "GLOBAL",
+      "denomination": "7727 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-792",
+      "game": "Mobile Legends",
+      "region": "GLOBAL",
+      "denomination": "792 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-86",
+      "game": "Mobile Legends",
+      "region": "GLOBAL",
+      "denomination": "86 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-878",
+      "game": "Mobile Legends",
+      "region": "GLOBAL",
+      "denomination": "878 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-9288",
+      "game": "Mobile Legends",
+      "region": "GLOBAL",
+      "denomination": "9288 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-963",
+      "game": "Mobile Legends",
+      "region": "GLOBAL",
+      "denomination": "963 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-monthly-elite-pack",
+      "game": "Mobile Legends",
+      "region": "GLOBAL",
+      "denomination": "Monthly Elite Pack"
+    },
+    {
+      "sku": "mobile-legends-twilight",
+      "game": "Mobile Legends",
+      "region": "GLOBAL",
+      "denomination": "Twilight Pass"
+    },
+    {
+      "sku": "mobile-legends-weekly",
+      "game": "Mobile Legends",
+      "region": "GLOBAL",
+      "denomination": "Weekly Diamond Pass"
+    },
+    {
+      "sku": "mobile-legends-weekly-elite-pack",
+      "game": "Mobile Legends",
+      "region": "GLOBAL",
+      "denomination": "Weekly Elite Pack"
+    },
+    {
+      "sku": "mobile-legends-100-diamonds",
+      "game": "Mobile Legends",
+      "region": "ID",
+      "denomination": "100 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-1136-diamonds",
+      "game": "Mobile Legends",
+      "region": "ID",
+      "denomination": "1136 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-240-diamonds",
+      "game": "Mobile Legends",
+      "region": "ID",
+      "denomination": "240 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-3453-diamonds",
+      "game": "Mobile Legends",
+      "region": "ID",
+      "denomination": "3453 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-355-diamonds",
+      "game": "Mobile Legends",
+      "region": "ID",
+      "denomination": "355 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-44-diamonds",
+      "game": "Mobile Legends",
+      "region": "ID",
+      "denomination": "44 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-5-diamonds",
+      "game": "Mobile Legends",
+      "region": "ID",
+      "denomination": "5 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-716-diamonds",
+      "game": "Mobile Legends",
+      "region": "ID",
+      "denomination": "716 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-9660-diamonds",
+      "game": "Mobile Legends",
+      "region": "ID",
+      "denomination": "9660 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-weekly-diamond-pass",
+      "game": "Mobile Legends",
+      "region": "ID",
+      "denomination": "Weekly Diamond Pass"
+    },
+    {
+      "sku": "mobile-legends-14-diamonds",
+      "game": "Mobile Legends",
+      "region": "MY",
+      "denomination": "14 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-1446-diamonds",
+      "game": "Mobile Legends",
+      "region": "MY",
+      "denomination": "1446 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-15004-diamonds",
+      "game": "Mobile Legends",
+      "region": "MY",
+      "denomination": "15004 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-154-diamonds",
+      "game": "Mobile Legends",
+      "region": "MY",
+      "denomination": "154 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-2976-diamonds",
+      "game": "Mobile Legends",
+      "region": "MY",
+      "denomination": "2976 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-326-diamonds",
+      "game": "Mobile Legends",
+      "region": "MY",
+      "denomination": "326 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-495-diamonds",
+      "game": "Mobile Legends",
+      "region": "MY",
+      "denomination": "495 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-70-diamonds",
+      "game": "Mobile Legends",
+      "region": "MY",
+      "denomination": "70 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-7502-diamonds",
+      "game": "Mobile Legends",
+      "region": "MY",
+      "denomination": "7502 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-784-diamonds",
+      "game": "Mobile Legends",
+      "region": "MY",
+      "denomination": "784 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-11-diamonds",
+      "game": "Mobile Legends",
+      "region": "PH",
+      "denomination": "11 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-112-diamonds-2",
+      "game": "Mobile Legends",
+      "region": "PH",
+      "denomination": "112 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-1163-diamonds",
+      "game": "Mobile Legends",
+      "region": "PH",
+      "denomination": "1163 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-223-diamonds",
+      "game": "Mobile Legends",
+      "region": "PH",
+      "denomination": "223 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-2398-diamonds",
+      "game": "Mobile Legends",
+      "region": "PH",
+      "denomination": "2398 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-336-diamonds",
+      "game": "Mobile Legends",
+      "region": "PH",
+      "denomination": "336 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-5-diamonds-2",
+      "game": "Mobile Legends",
+      "region": "PH",
+      "denomination": "5 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-56-diamonds-2",
+      "game": "Mobile Legends",
+      "region": "PH",
+      "denomination": "56 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-6042-diamonds",
+      "game": "Mobile Legends",
+      "region": "PH",
+      "denomination": "6042 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-weekly-diamond-pass-2",
+      "game": "Mobile Legends",
+      "region": "PH",
+      "denomination": "Weekly Diamond Pass"
+    },
+    {
+      "sku": "mobile-legends-1155",
+      "game": "Mobile Legends",
+      "region": "RU",
+      "denomination": "1155 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-165-2",
+      "game": "Mobile Legends",
+      "region": "RU",
+      "denomination": "165 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-1765",
+      "game": "Mobile Legends",
+      "region": "RU",
+      "denomination": "1765 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-275-2",
+      "game": "Mobile Legends",
+      "region": "RU",
+      "denomination": "275 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-2975",
+      "game": "Mobile Legends",
+      "region": "RU",
+      "denomination": "2975 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-35",
+      "game": "Mobile Legends",
+      "region": "RU",
+      "denomination": "35 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-55-2",
+      "game": "Mobile Legends",
+      "region": "RU",
+      "denomination": "55 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-565-2",
+      "game": "Mobile Legends",
+      "region": "RU",
+      "denomination": "565 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-6000",
+      "game": "Mobile Legends",
+      "region": "RU",
+      "denomination": "6000 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-weekly-2",
+      "game": "Mobile Legends",
+      "region": "RU",
+      "denomination": "Weekly Diamond Pass"
+    },
+    {
+      "sku": "mobile-legends-1084-diamonds",
+      "game": "Mobile Legends",
+      "region": "SG",
+      "denomination": "1084 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-14-diamonds-2",
+      "game": "Mobile Legends",
+      "region": "SG",
+      "denomination": "14 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-140-diamonds-2",
+      "game": "Mobile Legends",
+      "region": "SG",
+      "denomination": "140 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-284-diamonds-3",
+      "game": "Mobile Legends",
+      "region": "SG",
+      "denomination": "284 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-2976-diamonds-2",
+      "game": "Mobile Legends",
+      "region": "SG",
+      "denomination": "2976 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-429-diamonds-3",
+      "game": "Mobile Legends",
+      "region": "SG",
+      "denomination": "429 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-5-diamonds-3",
+      "game": "Mobile Legends",
+      "region": "SG",
+      "denomination": "5 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-70-diamonds-2",
+      "game": "Mobile Legends",
+      "region": "SG",
+      "denomination": "70 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-716-diamonds-3",
+      "game": "Mobile Legends",
+      "region": "SG",
+      "denomination": "716 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-7502-diamonds-2",
+      "game": "Mobile Legends",
+      "region": "SG",
+      "denomination": "7502 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-1041-diamonds",
+      "game": "Mobile Legends",
+      "region": "TR",
+      "denomination": "1041 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-16-diamonds",
+      "game": "Mobile Legends",
+      "region": "TR",
+      "denomination": "16 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-221-diamonds",
+      "game": "Mobile Legends",
+      "region": "TR",
+      "denomination": "221 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-24-diamonds",
+      "game": "Mobile Legends",
+      "region": "TR",
+      "denomination": "24 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-2645-diamonds",
+      "game": "Mobile Legends",
+      "region": "TR",
+      "denomination": "2645 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-44-diamonds-2",
+      "game": "Mobile Legends",
+      "region": "TR",
+      "denomination": "44 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-494-diamonds",
+      "game": "Mobile Legends",
+      "region": "TR",
+      "denomination": "494 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-6146-diamonds",
+      "game": "Mobile Legends",
+      "region": "TR",
+      "denomination": "6146 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-88-diamonds-2",
+      "game": "Mobile Legends",
+      "region": "TR",
+      "denomination": "88 Diamonds"
+    },
+    {
+      "sku": "mobile-legends-weekly-diamond-pass-3",
+      "game": "Mobile Legends",
+      "region": "TR",
+      "denomination": "Weekly Diamond Pass"
+    },
+    {
+      "sku": "pubg-mobile-11950",
+      "game": "PUBG Mobile",
+      "region": "GLOBAL",
+      "denomination": "11950"
+    },
+    {
+      "sku": "pubg-mobile-1320",
+      "game": "PUBG Mobile",
+      "region": "GLOBAL",
+      "denomination": "1320"
+    },
+    {
+      "sku": "pubg-mobile-16200",
+      "game": "PUBG Mobile",
+      "region": "GLOBAL",
+      "denomination": "16200"
+    },
+    {
+      "sku": "pubg-mobile-1800",
+      "game": "PUBG Mobile",
+      "region": "GLOBAL",
+      "denomination": "1800"
+    },
+    {
+      "sku": "pubg-mobile-2460",
+      "game": "PUBG Mobile",
+      "region": "GLOBAL",
+      "denomination": "2460"
+    },
+    {
+      "sku": "pubg-mobile-325",
+      "game": "PUBG Mobile",
+      "region": "GLOBAL",
+      "denomination": "325"
+    },
+    {
+      "sku": "pubg-mobile-3850",
+      "game": "PUBG Mobile",
+      "region": "GLOBAL",
+      "denomination": "3850"
+    },
+    {
+      "sku": "pubg-mobile-5650",
+      "game": "PUBG Mobile",
+      "region": "GLOBAL",
+      "denomination": "5650"
+    },
+    {
+      "sku": "pubg-mobile-60",
+      "game": "PUBG Mobile",
+      "region": "GLOBAL",
+      "denomination": "60"
+    },
+    {
+      "sku": "pubg-mobile-660",
+      "game": "PUBG Mobile",
+      "region": "GLOBAL",
+      "denomination": "660"
+    },
+    {
+      "sku": "pubg-mobile-8100",
+      "game": "PUBG Mobile",
+      "region": "GLOBAL",
+      "denomination": "8100"
+    },
+    {
+      "sku": "pubg-mobile-985",
+      "game": "PUBG Mobile",
+      "region": "GLOBAL",
+      "denomination": "985"
+    },
+    {
+      "sku": "pubg-mobile-elite-pass-lv1-100",
+      "game": "PUBG Mobile",
+      "region": "GLOBAL",
+      "denomination": "Elite Pass LV1-100"
+    },
+    {
+      "sku": "pubg-mobile-elite-pass-lv1-50",
+      "game": "PUBG Mobile",
+      "region": "GLOBAL",
+      "denomination": "Elite Pass LV1-50"
+    },
+    {
+      "sku": "pubg-mobile-elite-pass-plus-lv1-100",
+      "game": "PUBG Mobile",
+      "region": "GLOBAL",
+      "denomination": "Elite Pass Plus LV1-100"
+    },
+    {
+      "sku": "pubg-mobile-first-purchase-pack",
+      "game": "PUBG Mobile",
+      "region": "GLOBAL",
+      "denomination": "First Purchase Pack"
+    },
+    {
+      "sku": "pubg-mobile-mythic-emblem-pack",
+      "game": "PUBG Mobile",
+      "region": "GLOBAL",
+      "denomination": "Mythic Emblem Pack"
+    },
+    {
+      "sku": "pubg-mobile-prime-1-month",
+      "game": "PUBG Mobile",
+      "region": "GLOBAL",
+      "denomination": "Prime (1 Month)"
+    },
+    {
+      "sku": "pubg-mobile-prime-12-months",
+      "game": "PUBG Mobile",
+      "region": "GLOBAL",
+      "denomination": "Prime (12 Months)"
+    },
+    {
+      "sku": "pubg-mobile-prime-6-months",
+      "game": "PUBG Mobile",
+      "region": "GLOBAL",
+      "denomination": "Prime (6 Months)"
+    },
+    {
+      "sku": "pubg-mobile-prime-plus-1-month",
+      "game": "PUBG Mobile",
+      "region": "GLOBAL",
+      "denomination": "Prime Plus (1 Month)"
+    },
+    {
+      "sku": "pubg-mobile-prime-plus-12-months",
+      "game": "PUBG Mobile",
+      "region": "GLOBAL",
+      "denomination": "Prime Plus (12 Months)"
+    },
+    {
+      "sku": "pubg-mobile-prime-plus-6-months",
+      "game": "PUBG Mobile",
+      "region": "GLOBAL",
+      "denomination": "Prime Plus (6 Months)"
+    },
+    {
+      "sku": "pubg-mobile-upgradable-firearm-materials-pack",
+      "game": "PUBG Mobile",
+      "region": "GLOBAL",
+      "denomination": "Upgradable Firearm Materials Pack"
+    },
+    {
+      "sku": "pubg-mobile-weekly-deal-pack-1",
+      "game": "PUBG Mobile",
+      "region": "GLOBAL",
+      "denomination": "Weekly Deal Pack 1"
+    },
+    {
+      "sku": "pubg-mobile-weekly-deal-pack-2",
+      "game": "PUBG Mobile",
+      "region": "GLOBAL",
+      "denomination": "Weekly Deal Pack 2"
+    },
+    {
+      "sku": "pubg-mobile-weekly-mythic-emblem-value-pack",
+      "game": "PUBG Mobile",
+      "region": "GLOBAL",
+      "denomination": "Weekly Mythic Emblem Value Pack"
+    },
+    {
+      "sku": "sausage-man-1378-candies",
+      "game": "Sausage Man",
+      "region": "GLOBAL",
+      "denomination": "1378 Candies"
+    },
+    {
+      "sku": "sausage-man-186-candies",
+      "game": "Sausage Man",
+      "region": "GLOBAL",
+      "denomination": "186 Candies"
+    },
+    {
+      "sku": "sausage-man-2118-candies",
+      "game": "Sausage Man",
+      "region": "GLOBAL",
+      "denomination": "2118 Candies"
+    },
+    {
+      "sku": "sausage-man-318-candies",
+      "game": "Sausage Man",
+      "region": "GLOBAL",
+      "denomination": "318 Candies"
+    },
+    {
+      "sku": "sausage-man-3548-candies",
+      "game": "Sausage Man",
+      "region": "GLOBAL",
+      "denomination": "3548 Candies"
+    },
+    {
+      "sku": "sausage-man-61-candies",
+      "game": "Sausage Man",
+      "region": "GLOBAL",
+      "denomination": "61 Candies"
+    },
+    {
+      "sku": "sausage-man-686-candies",
+      "game": "Sausage Man",
+      "region": "GLOBAL",
+      "denomination": "686 Candies"
+    },
+    {
+      "sku": "sausage-man-7108-candies",
+      "game": "Sausage Man",
+      "region": "GLOBAL",
+      "denomination": "7108 Candies"
+    },
+    {
+      "sku": "where-winds-meet-12000-echo-beads",
+      "game": "Where Winds Meet",
+      "region": "GLOBAL",
+      "denomination": "12000 Echo Beads"
+    },
+    {
+      "sku": "where-winds-meet-180-echo-beads",
+      "game": "Where Winds Meet",
+      "region": "GLOBAL",
+      "denomination": "180 Echo Beads"
+    },
+    {
+      "sku": "where-winds-meet-1800-echo-beads",
+      "game": "Where Winds Meet",
+      "region": "GLOBAL",
+      "denomination": "1800 Echo Beads"
+    },
+    {
+      "sku": "where-winds-meet-300-echo-beads",
+      "game": "Where Winds Meet",
+      "region": "GLOBAL",
+      "denomination": "300 Echo Beads"
+    },
+    {
+      "sku": "where-winds-meet-3000-echo-beads",
+      "game": "Where Winds Meet",
+      "region": "GLOBAL",
+      "denomination": "3000 Echo Beads"
+    },
+    {
+      "sku": "where-winds-meet-60-echo-beads",
+      "game": "Where Winds Meet",
+      "region": "GLOBAL",
+      "denomination": "60 Echo Beads"
+    },
+    {
+      "sku": "where-winds-meet-600-echo-beads",
+      "game": "Where Winds Meet",
+      "region": "GLOBAL",
+      "denomination": "600 Echo Beads"
+    },
+    {
+      "sku": "where-winds-meet-6000-echo-beads",
+      "game": "Where Winds Meet",
+      "region": "GLOBAL",
+      "denomination": "6000 Echo Beads"
+    },
+    {
+      "sku": "where-winds-meet-900-echo-beads",
+      "game": "Where Winds Meet",
+      "region": "GLOBAL",
+      "denomination": "900 Echo Beads"
+    },
+    {
+      "sku": "where-winds-meet-elite-battle-pass",
+      "game": "Where Winds Meet",
+      "region": "GLOBAL",
+      "denomination": "Elite Battle Pass"
+    },
+    {
+      "sku": "where-winds-meet-monthly-pass",
+      "game": "Where Winds Meet",
+      "region": "GLOBAL",
+      "denomination": "Monthly Pass"
+    },
+    {
+      "sku": "where-winds-meet-premium-battle-pass",
+      "game": "Where Winds Meet",
+      "region": "GLOBAL",
+      "denomination": "Premium Battle Pass"
+    },
+    {
+      "sku": "whiteout-survival-18495-frost-stars",
+      "game": "Whiteout Survival",
+      "region": "GLOBAL",
+      "denomination": "18495 Frost Stars"
+    },
+    {
+      "sku": "whiteout-survival-1999-frost-stars",
+      "game": "Whiteout Survival",
+      "region": "GLOBAL",
+      "denomination": "1999 Frost Stars"
+    },
+    {
+      "sku": "whiteout-survival-299-frost-stars",
+      "game": "Whiteout Survival",
+      "region": "GLOBAL",
+      "denomination": "299 Frost Stars"
+    },
+    {
+      "sku": "whiteout-survival-29999-frost-stars",
+      "game": "Whiteout Survival",
+      "region": "GLOBAL",
+      "denomination": "29999 Frost Stars"
+    },
+    {
+      "sku": "whiteout-survival-499-frost-stars",
+      "game": "Whiteout Survival",
+      "region": "GLOBAL",
+      "denomination": "499 Frost Stars"
+    },
+    {
+      "sku": "whiteout-survival-4999-frost-stars",
+      "game": "Whiteout Survival",
+      "region": "GLOBAL",
+      "denomination": "4999 Frost Stars"
+    },
+    {
+      "sku": "whiteout-survival-7499-frost-stars",
+      "game": "Whiteout Survival",
+      "region": "GLOBAL",
+      "denomination": "7499 Frost Stars"
+    },
+    {
+      "sku": "whiteout-survival-99-frost-stars",
+      "game": "Whiteout Survival",
+      "region": "GLOBAL",
+      "denomination": "99 Frost Stars"
+    },
+    {
+      "sku": "whiteout-survival-999-frost-stars",
+      "game": "Whiteout Survival",
+      "region": "GLOBAL",
+      "denomination": "999 Frost Stars"
+    },
+    {
+      "sku": "whiteout-survival-9999-frost-stars",
+      "game": "Whiteout Survival",
+      "region": "GLOBAL",
+      "denomination": "9999 Frost Stars"
+    },
+    {
+      "sku": "wuthering-waves-1090",
+      "game": "Wuthering Waves",
+      "region": "GLOBAL",
+      "denomination": "1090 Lunite"
+    },
+    {
+      "sku": "wuthering-waves-2240",
+      "game": "Wuthering Waves",
+      "region": "GLOBAL",
+      "denomination": "2240 Lunite"
+    },
+    {
+      "sku": "wuthering-waves-330",
+      "game": "Wuthering Waves",
+      "region": "GLOBAL",
+      "denomination": "330 Lunite"
+    },
+    {
+      "sku": "wuthering-waves-3880",
+      "game": "Wuthering Waves",
+      "region": "GLOBAL",
+      "denomination": "3880 Lunite"
+    },
+    {
+      "sku": "wuthering-waves-60",
+      "game": "Wuthering Waves",
+      "region": "GLOBAL",
+      "denomination": "60 Lunite"
+    },
+    {
+      "sku": "wuthering-waves-8080",
+      "game": "Wuthering Waves",
+      "region": "GLOBAL",
+      "denomination": "8080 Lunite"
+    },
+    {
+      "sku": "wuthering-waves-lunite-subscription",
+      "game": "Wuthering Waves",
+      "region": "GLOBAL",
+      "denomination": "Lunite Subscription"
+    },
+    {
+      "sku": "zenless-zone-zero-1090",
+      "game": "Zenless Zone Zero",
+      "region": "GLOBAL",
+      "denomination": "1090 Monochrome"
+    },
+    {
+      "sku": "zenless-zone-zero-2240",
+      "game": "Zenless Zone Zero",
+      "region": "GLOBAL",
+      "denomination": "2240 Monochrome"
+    },
+    {
+      "sku": "zenless-zone-zero-330",
+      "game": "Zenless Zone Zero",
+      "region": "GLOBAL",
+      "denomination": "330 Monochrome"
+    },
+    {
+      "sku": "zenless-zone-zero-3880",
+      "game": "Zenless Zone Zero",
+      "region": "GLOBAL",
+      "denomination": "3880 Monochrome"
+    },
+    {
+      "sku": "zenless-zone-zero-60",
+      "game": "Zenless Zone Zero",
+      "region": "GLOBAL",
+      "denomination": "60 Monochrome"
+    },
+    {
+      "sku": "zenless-zone-zero-8080",
+      "game": "Zenless Zone Zero",
+      "region": "GLOBAL",
+      "denomination": "8080 Monochrome"
+    },
+    {
+      "sku": "zenless-zone-zero-inter-knot",
+      "game": "Zenless Zone Zero",
+      "region": "GLOBAL",
+      "denomination": "Inter-Knot Membership"
+    }
+  ]
+}

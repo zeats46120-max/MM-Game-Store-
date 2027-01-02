@@ -1,0 +1,6 @@
+"use strict";
+const test=require("node:test"),assert=require("node:assert/strict");
+const manifest=require("../scripts/packetup-curated-release.json");
+const {buildPlan}=require("../scripts/packetup-release-plan");
+test("release manifest preserves 20 games and 350 unique exact SKUs without prices",()=>{assert.equal(Object.keys(manifest.games).length,20);assert.equal(manifest.packages.length,350);assert.equal(new Set(manifest.packages.map(x=>x.sku)).size,350);assert.ok(manifest.packages.every(x=>!Object.hasOwn(x,"price")));});
+test("read-only mapping plan fails closed on mismatched SKU, region, price and server format",()=>{const selected=manifest.packages[0],g=manifest.games[selected.game];const selection={games:{[selected.game]:g},packages:[selected]};const item={sku:selected.sku,product:selected.game,region:selected.region,denomination:selected.denomination,kind:"topup",zone_label:g.serverRequired?"Server":undefined,available:true,price:"0.254000"};assert.equal(buildPlan([item],[],selection).validPackages,1);for(const patch of [{region:"BAD"},{available:false},{price:"0.00"},{zone_label:g.serverRequired?undefined:"Server"},{kind:"code"}])assert.equal(buildPlan([{...item,...patch}],[],selection).validPackages,0);assert.equal(buildPlan([item],[g.storeGame],selection).apply,false);});
