@@ -36,9 +36,11 @@ async function catalog(env, transport=fetch) {
 // Keep inactive PacketUP rows visible for diagnosis, never enable them.
 const sql=`
 WITH candidates AS (
- SELECT p.id,p.price_source,p.price_usd,sp.code,
+ SELECT p.id,to_jsonb(p)->>'price_source' AS price_source,to_jsonb(p)->>'price_usd' AS price_usd,sp.code,
    COALESCE(NULLIF(BTRIM(pm.supplier_package_code),''),scp.supplier_package_code) AS sku,
-   gs.player_id_required,gs.server_id_required,gs.server_input_type,gs.server_options,
+   (to_jsonb(gs)->>'player_id_required')::boolean AS player_id_required,
+   (to_jsonb(gs)->>'server_id_required')::boolean AS server_id_required,
+   to_jsonb(gs)->>'server_input_type' AS server_input_type,to_jsonb(gs)->'server_options' AS server_options,
    sp.enabled AND pm.active AND gm.active AND scg.active AND scp.active
      AND UPPER(scp.currency)='USD' AS eligible, scp.cost
  FROM packages p
@@ -59,7 +61,16 @@ SELECT * FROM prices WHERE code='PACKETUP'`;
 async function mappings(db){
   await db.query("BEGIN READ ONLY");
   try {
-    return (await db.query(sql)).rows;
+    const meta=(await db.query(`SELECT
+      (SELECT count(*)::int FROM supplier_package_mappings m JOIN supplier_providers s ON s.id=m.provider_id WHERE s.code='PACKETUP') AS package_links,
+      (SELECT count(*)::int FROM supplier_game_mappings m JOIN supplier_providers s ON s.id=m.provider_id WHERE s.code='PACKETUP') AS game_links,
+      (SELECT count(*)::int FROM game_topup_settings gs WHERE to_jsonb(gs)->>'server_input_type'='select') AS store_dropdowns,
+      (SELECT count(*)::int FROM supplier_catalog_packages sc JOIN supplier_providers s ON s.id=sc.provider_id WHERE s.code='PACKETUP') AS catalog_links,
+      EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='packages' AND column_name='price_source') AS has_price_source,
+      EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='packages' AND column_name='price_usd') AS has_price_usd`)).rows[0];
+    const rows=(await db.query(sql)).rows;
+    rows.meta=meta;
+    return rows;
   } finally { await db.query("ROLLBACK"); }
 }
 
@@ -86,7 +97,7 @@ function summarize(products, rows){
     const target=targetSupplierUsd(row,row.previous,best.toFixed(6));
     if(target!==null){ previewed++; if(Number(target)!==Number(row.price_usd)) changes++; }
   }
-  return {...result,matched,missing,inactive,fieldMismatch,dropdowns,emptyDropdowns,previewed,changes};
+  return {...result,...rows.meta,matched,missing,inactive,fieldMismatch,dropdowns,emptyDropdowns,previewed,changes};
 }
 
 async function run(env){
@@ -103,7 +114,7 @@ async function run(env){
   try {
     await db.connect();
     return summarize(products,await mappings(db));
-  } catch(e) { const reason=["42P01","42703","42501","28P01","ENOTFOUND","ECONNREFUSED","ERR_INVALID_URL","ETIMEDOUT","ECONNRESET"].includes(e.code)?e.code:"unknown"; return {...summarize(products),state:"mapping_failed",reason}; }
+  } catch(e) { const reason=["42P01","42703","42501","28P01","ENOTFOUND","ECONNREFUSED","ERR_INVALID_URL","ETIMEDOUT","ECONNRESET"].includes(e.code)?e.code:"unknown"; return {...summarize(products),state:"mapping_failed",reason,column:["supplier_game_code","supplier_package_code","supplier_catalog_package_id","supplier_catalog_game_id","cost","currency","active","enabled","supplier_game_id"].find(c=>e.message?.includes(c))}; }
   finally { await db.end(); }
 }
 
