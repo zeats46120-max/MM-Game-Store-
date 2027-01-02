@@ -30,6 +30,7 @@ get("themeToggle").onclick=()=>{
  get("themeToggle").textContent=light?"🌙":"☀️";
  document.querySelector('meta[name="theme-color"]').content=light?"#f4f9ff":"#071426";
 };
+window.addEventListener("pagehide",()=>document.querySelectorAll(".auth-form").forEach(form=>form.reset()));
 document.addEventListener("submit",e=>e.preventDefault());
 
 window.addEventListener("popstate",render);

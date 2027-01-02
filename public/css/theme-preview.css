@@ -1660,3 +1660,7 @@ body.light-theme #accountSection.auth-guest{
 .site-nav>a{color:inherit;padding:9px 12px;text-decoration:none;border-radius:12px}
 .wrap>.note{text-align:center}
 #accountGuest .auth-card button:disabled{opacity:.7}
+
+#accountGuest .auth-heading h2:focus{outline:none;box-shadow:none}
+#accountSection #accountGuest .auth-card{border:0;box-shadow:0 14px 40px #00112a24}
+#accountSection #accountGuest #loginForm button.auth-primary{border:0!important}
