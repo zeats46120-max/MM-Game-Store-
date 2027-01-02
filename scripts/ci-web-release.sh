@@ -153,6 +153,7 @@ node --check public/js/admin-page.js
 result=0
 export PROOF_STORAGE_DRIVER=local PROOF_RETENTION_CLEANUP_ENABLED=false
 timeout -k 5s 180s node scripts/ci-web-release.js || result=1
+timeout -k 5s 90s env TEST_DATABASE_URL="$DATABASE_URL" node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-privacy.xml" tests/customer-order-privacy.test.js || result=1
 timeout -k 5s 120s node --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-proof.xml" tests/proof-storage-server-config.test.js tests/wallet-deposit-proof-hash.test.js || result=1
 export DATABASE_URL="postgresql://${DB_USER}@127.0.0.1:${PGPORT}/customer_order_outbox_test"
 timeout -k 5s 180s node --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-outbox.xml" tests/proof-deletion-outbox.test.js || result=1
@@ -160,7 +161,7 @@ unset DATABASE_URL
 set --
 for suite in tests/*.test.js; do
   case "$suite" in
-    tests/proof-deletion-outbox.test.js|tests/proof-storage-server-config.test.js|tests/wallet-deposit-proof-hash.test.js) continue ;;
+    tests/customer-order-privacy.test.js|tests/proof-deletion-outbox.test.js|tests/proof-storage-server-config.test.js|tests/wallet-deposit-proof-hash.test.js) continue ;;
   esac
   set -- "$@" "$suite"
 done
