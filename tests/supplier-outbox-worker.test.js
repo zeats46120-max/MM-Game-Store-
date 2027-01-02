@@ -388,3 +388,16 @@ test("a requeued job with an unresolved earlier provider can never submit to ano
     assert.equal(prepare.calls.some(x=>x.query.includes("INSERT INTO supplier_orders")),false,status);
   }
 });
+
+test("worker advances from definitively failed primary to the unattempted configured backup",async()=>{
+ const prepare=makeClient(query=>{
+   if(query.includes("SELECT id,player_id,server_id,status FROM orders"))return {rowCount:1,rows:[{id:42,player_id:"player",server_id:"zone",status:"Processing"}]};
+   if(query.includes("SELECT id,provider_id,status,last_error,idempotency_key FROM supplier_orders"))return {rowCount:1,rows:[{id:99,provider_id:2,status:"Failed",last_error:"ORDER_FAILED",idempotency_key:"mmgs-42-2"}]};
+   if(query.includes("MAX(attempt_number)"))return {rowCount:1,rows:[{next_attempt:2}]};
+   if(query.includes("INSERT INTO supplier_orders"))return {rowCount:1,rows:[{id:100}]};
+   throw Error("Unexpected query "+query);
+ });
+ const calls=[];const worker=createSupplierOutboxWorker({pool:makePool([prepare,settledClient("Completed")]),workerId:"worker-1",clients:{PACKETUP:{async createOrder(){throw Error("primary must not be retried")}},HEXZ:{async createOrder(args){calls.push(args);return {id:"hexz-42"}}}},claim:async()=>job({orderId:42,suppliers:[candidates[1],candidates[0]]})});
+ const result=await worker.runOnce();
+ assert.equal(result.providerCode,"HEXZ");assert.equal(calls.length,1);assert.equal(calls[0].idempotencyKey,"mmgs-42-1");
+});
