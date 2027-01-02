@@ -80,6 +80,8 @@ const serverType=selectedGameInfo?.server_input_type==='select'?'select':'text';
 const serverOptions=Array.isArray(selectedGameInfo?.server_options)?selectedGameInfo.server_options:[];
 const isRoblox=/Roblox/.test(selectedGameInfo?.name||"");
 const stageGame=selectedGameInfo?.supplier_game_name||"";
+$('stageCheckWrap').hidden=!curatedStage||stageGame!=='Mobile Legends';
+$('stageCheckResult').textContent='';
 const regions=[...new Set(previewPackages.filter(p=>String(p.game_id)===selectedGame).map(p=>p.region).filter(Boolean))];
 $('stageRegionWrap').hidden=!curatedStage||regions.length<2;
 if(curatedStage){if(!regions.includes(stageRegion))stageRegion=regions.includes('GLOBAL')?'GLOBAL':regions[0]||'';$('stageRegion').innerHTML=regions.map(r=>'<option value="'+esc(r)+'">'+esc(r)+'</option>').join('');$('stageRegion').value=stageRegion;}
@@ -156,12 +158,22 @@ $('packageCards').querySelectorAll('.package-card:not(.package-card--preview)').
 
 }
 $('stageRegion').addEventListener('change',()=>{stageRegion=$('stageRegion').value;chooseGame(selectedGame);});
-for(const id of ['playerIdInput','serverIdInput','serverIdSelect'])$(id).addEventListener('input',clearStageQuote);
+for(const id of ['playerIdInput','serverIdInput','serverIdSelect'])$(id).addEventListener('input',()=>{clearStageQuote();$('stageCheckResult').textContent='';});
+$('stageCheck').addEventListener('click',async()=>{
+ if(!curatedStage||$('stageCheckWrap').hidden)return;
+ const region=stageRegion,uid=$('playerIdInput').value.trim(),zone=$('serverIdInput').value.trim(),game=selectedGame;
+ if(!/^\d{4,20}$/.test(uid)||!/^\d{1,10}$/.test(zone)){$('stageCheckResult').textContent='Player ID နှင့် Zone ID မှန်ကန်စွာ ဖြည့်ပါ။';return;}
+ $('stageCheck').disabled=true;$('stageCheckResult').textContent='စစ်ဆေးနေပါသည်…';
+ try{const d=await accountPost('/api/customer/stage-check',{region,uid,zone});
+ if(game===selectedGame&&region===stageRegion&&uid===$('playerIdInput').value.trim()&&zone===$('serverIdInput').value.trim())$('stageCheckResult').textContent='Account Name: '+d.nickname+' ('+region+')';
+ }catch(e){if(game===selectedGame&&region===stageRegion&&uid===$('playerIdInput').value.trim()&&zone===$('serverIdInput').value.trim())$('stageCheckResult').textContent=e.message;}
+ finally{$('stageCheck').disabled=false;}
+});
 $('stageQuote').addEventListener('click',async()=>{
  if(!curatedStage||!stagePackage||stagePackage.preview_only)return;
  const seq=++stageQuoteSequence;$('stageQuote').disabled=true;
  try{const params=new URLSearchParams({packageId:String(stagePackage.id),region:stageRegion});const res=await fetch('/api/customer/stage-quote?'+params,{cache:'no-store'});const d=await res.json();if(seq!==stageQuoteSequence)return;if(!res.ok)throw Error(res.status===401?'အရင် Login ဝင်ပါ။':d.error||'Quote မရနိုင်သေးပါ။');
- $('stageQuoteMessage').textContent='Price: '+Number(d.price).toLocaleString()+' MMK • Wallet: '+Number(d.balance).toLocaleString()+' MMK\n'+(d.enough?'လက်ကျန်ငွေ လုံလောက်ပါသည်။':'လက်ကျန်ငွေ မလုံလောက်ပါ။')+'\nအော်ဒါမတင်ပါ။ ငွေမဖြတ်ပါ။ Account မစစ်ရသေးပါ။';
+ $('stageQuoteMessage').textContent='Price: '+Number(d.price).toLocaleString()+' MMK • Wallet: '+Number(d.balance).toLocaleString()+' MMK\n'+(d.enough?'လက်ကျန်ငွေ လုံလောက်ပါသည်။':'လက်ကျန်ငွေ မလုံလောက်ပါ။')+'\nအော်ဒါမတင်ပါ။ ငွေမဖြတ်ပါ။ Account Check နှင့် Wallet Quote သီးခြားစစ်ဆေးမှုသာဖြစ်ပါသည်။';
  }catch(e){if(seq===stageQuoteSequence)$('stageQuoteMessage').textContent=e.message;}finally{if(seq===stageQuoteSequence)$('stageQuote').disabled=false;}
 });
 function openGameDetail(id,fromPop=false){

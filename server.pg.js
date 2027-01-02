@@ -537,6 +537,13 @@ app.get("/api/customer/stage-quote",customer,async(q,s)=>{
   return s.json(result);
  }catch(e){return s.status(503).json({error:"Quote unavailable"});}
 });
+// Account lookup uses the already-isolated PacketUP preview, not the purchasing API.
+app.post("/api/customer/stage-check",customer,rateLimit({windowMs:60000,limit:5}),async(q,s)=>{
+ s.set("Cache-Control","no-store");
+ if(!curatedStage)return s.sendStatus(404);
+ try{const {status,...result}=await curatedPreview.checkAccount(pool,q.body||{});return s.status(status).json(result);}
+ catch{return s.status(503).json({error:"Account check unavailable"});}
+});
 // Customer login mode is server-controlled; ignore any client-side mode switch.
 app.get("/api/customer/auth-mode",(q,s)=>{
   s.set("Cache-Control","no-store");

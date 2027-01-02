@@ -7,7 +7,7 @@ function enabled(env=process.env){
  return requested;
 }
 const CATALOG_SQL=`
-SELECT s.package_id AS id,p.game_id,p.title,s.region,s.game AS supplier_game_name,
+SELECT s.package_id AS id,p.game_id,p.title,s.region,s.sku,s.game AS supplier_game_name,
        p.price AS preview_price_mmk,
        (s.game IN ('LifeAfter','Identity V','Heartopia')) AS preview_only
 FROM mmgs_packetup_staging_20270102 s
@@ -28,7 +28,7 @@ async function readCatalog(pool,games){
   if(unique.has(p.id))throw Error("Duplicate curated package");
   unique.add(p.id);ids.set(p.game_id,p.supplier_game_name);
  }
- return {curatedStage:true,games:games.filter(g=>ids.has(g.id)).map(g=>({...g,supplier_game_name:ids.get(g.id)})).sort((a,b)=>priority.indexOf(a.supplier_game_name)-priority.indexOf(b.supplier_game_name)),packages:[],previewPackages:r.rows};
+ return {curatedStage:true,games:games.filter(g=>ids.has(g.id)).map(g=>({...g,supplier_game_name:ids.get(g.id)})).sort((a,b)=>priority.indexOf(a.supplier_game_name)-priority.indexOf(b.supplier_game_name)),packages:[],previewPackages:r.rows.map(({sku,...p})=>p)};
 }
 async function quote(pool,packageId,region,customerId){
  if(!Number.isSafeInteger(packageId)||packageId<1||typeof region!=="string"||!region||region.length>20||!Number.isSafeInteger(Number(customerId))||Number(customerId)<1)return null;
@@ -38,4 +38,21 @@ async function quote(pool,packageId,region,customerId){
  if(!Number.isSafeInteger(price)||price<=0||!Number.isSafeInteger(balance)||balance<0)return null;
  return {price,balance,enough:balance>=price,remaining:balance-price,preview:true,accountVerified:false};
 }
-module.exports={enabled,readCatalog,quote};
+// Reuse the isolated supplier preview's lookup-only route; never forward an order.
+// The SKU comes from the verified mapping, not the browser.
+const CHECK_URL="https://mmgs-packetup-read-staging.onrender.com/api/check-account";
+async function checkAccount(pool,{region,uid,zone},transport=fetch){
+ if(!["GLOBAL","ID","MY","SG","PH","TR","RU"].includes(region)||typeof uid!=="string"||typeof zone!=="string"||!/^\d{4,20}$/.test(uid)||!/^\d{1,10}$/.test(zone))return {status:400,error:"Player ID၊ Zone ID နှင့် Region မှန်ကန်စွာ ထည့်ပါ။"};
+ const r=await pool.query("SELECT sku FROM ("+CATALOG_SQL+") p WHERE p.supplier_game_name='Mobile Legends' AND p.region=$1 AND p.title ~ '^[0-9]+ Diamonds? — ' ORDER BY p.preview_price_mmk,p.id LIMIT 1",[region]);
+ if(r.rowCount!==1)return {status:409,error:"ဒီ Region ကို စစ်ဆေး၍ မရသေးပါ။"};
+ try{
+  const response=await transport(CHECK_URL,{method:"POST",redirect:"error",headers:{"Content-Type":"application/json"},body:JSON.stringify({sku:r.rows[0].sku,uid,zone,region}),signal:AbortSignal.timeout(20000)});
+  if(!response.ok)return {status:response.status===404?404:response.status===409?409:503,error:response.status===404||response.status===409?"ဒီ Region မှာ Account Name မတွေ့ပါ။":"Account စစ်ဆေးမှု ယာယီ မရနိုင်သေးပါ။"};
+  const raw=await response.text();
+  if(raw.length>4096)throw Error("invalid lookup");
+  const data=JSON.parse(raw);
+  if(typeof data.nickname!=="string"||!data.nickname.trim()||data.nickname.length>150||/[\x00-\x1f\x7f]/.test(data.nickname))throw Error("invalid nickname");
+  return {status:200,nickname:data.nickname,region};
+ }catch{return {status:503,error:"Account စစ်ဆေးမှု ယာယီ မရနိုင်သေးပါ။"};}
+}
+module.exports={enabled,readCatalog,quote,checkAccount};
