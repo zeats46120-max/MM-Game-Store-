@@ -111,3 +111,21 @@ test("server selects local proof storage when driver is unset and R2 when explic
     await stopServer(r2.child);
   }
 });
+
+test("missing production proof storage stops startup before PostgreSQL initialization", async () => {
+  const { promisify } = require("node:util");
+  const execFile = promisify(require("node:child_process").execFile);
+  // An unavailable loopback database ensures that any DB-first startup fails this assertion.
+  await assert.rejects(execFile(process.execPath, ["server.pg.js"], {
+    cwd: ROOT,
+    timeout: 10000,
+    env: {
+      NODE_ENV: "production",
+      PROOF_STORAGE_DRIVER: "",
+      DATABASE_URL: "postgresql://localhost:1/customer_order_privacy_test",
+      SESSION_SECRET: require("node:crypto").randomUUID()
+    }
+  }), error => error.code === 1 &&
+      error.stderr.includes("Production proof storage must explicitly use a durable S3 or R2 backend") &&
+      !error.stderr.includes("ECONNREFUSED"));
+});

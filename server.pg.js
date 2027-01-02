@@ -48,7 +48,9 @@ const securedUploadDirStat=fs.lstatSync(uploadDir);
 if(!securedUploadDirStat.isDirectory()||(securedUploadDirStat.mode&0o077)!==0){
   throw new Error("Proof upload directory permissions must be private");
 }
-let proofStorage=null;
+// Validate private storage before session initialization or database migrations.
+const proofStorageRuntime=createProofStorageRuntime({ uploadDir });
+const proofStorage=proofStorageRuntime.storage;
 
 
 pool.on("error",e=>console.error("PostgreSQL pool error:",e.message));
@@ -3408,9 +3410,7 @@ async function start(){
   await ensureProofDeletionOutboxSchema(pool);
   await ensureProofRetentionSchema(pool);
   await ensureLegacyApprovedProofRetentionSchema(pool);
-  const proofStorageRuntime=createProofStorageRuntime({ uploadDir });
   console.info("[PROOF_STORAGE] selected driver: "+proofStorageRuntime.driver);
-  proofStorage=proofStorageRuntime.storage;
   let stopProofCleanup=()=>proofStorageRuntime.close();
   if(isProofRetentionCleanupEnabled()){
     let proofDeletionWorkerRunning=false;
