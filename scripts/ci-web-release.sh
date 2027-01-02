@@ -132,7 +132,7 @@ runuser -u "$PG_OS_USER" -- initdb -D "$PGDATA" -U "$DB_USER" --no-locale -E UTF
 runuser -u "$PG_OS_USER" -- pg_ctl -D "$PGDATA" \
   -o "-h 127.0.0.1 -p $PGPORT -k $TMP -c shared_buffers=64MB -c max_connections=20" \
   -l "$TMP/postgres.log" -w start
-for name in customer_order_privacy_test mmgs_test; do
+for name in customer_order_privacy_test mmgs_test customer_order_outbox_test; do
   createdb -h 127.0.0.1 -p "$PGPORT" -U "$DB_USER" "$name"
 done
 export DATABASE_URL="postgresql://${DB_USER}@127.0.0.1:${PGPORT}/customer_order_privacy_test"
@@ -142,7 +142,18 @@ export PLAYWRIGHT_BROWSERS_PATH=/runner/.cache/ms-playwright PLAYWRIGHT_HOST_PLA
 node --check public/js/customer-page.js
 node --check public/js/admin-page.js
 result=0
+export PROOF_STORAGE_DRIVER=local PROOF_RETENTION_CLEANUP_ENABLED=false
 timeout -k 5s 180s node scripts/ci-web-release.js || result=1
+timeout -k 5s 120s node --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-proof.xml" tests/proof-storage-server-config.test.js tests/wallet-deposit-proof-hash.test.js || result=1
+export DATABASE_URL="postgresql://${DB_USER}@127.0.0.1:${PGPORT}/customer_order_outbox_test"
+timeout -k 5s 180s node --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-outbox.xml" tests/proof-deletion-outbox.test.js || result=1
 unset DATABASE_URL
-timeout -k 5s 240s node --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-release.xml" || result=1
+set --
+for suite in tests/*.test.js; do
+  case "$suite" in
+    tests/proof-deletion-outbox.test.js|tests/proof-storage-server-config.test.js|tests/wallet-deposit-proof-hash.test.js) continue ;;
+  esac
+  set -- "$@" "$suite"
+done
+timeout -k 5s 240s node --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$AUDIT_DIR/junit-release.xml" "$@" || result=1
 exit "$result"
