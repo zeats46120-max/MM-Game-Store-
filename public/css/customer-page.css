@@ -1593,3 +1593,66 @@ body:not(.light-theme) .google-login-panel{background:#16273e;color:#e4edf7}
 @media(max-width:380px){#accountGuest .auth-card{padding:22px 15px}#accountGuest .auth-brand{margin-bottom:22px}#accountGuest .auth-field{gap:8px;padding:0 10px}}
 
 #accountGuest .auth-referral-hint{color:#6b7785;font-size:12px;line-height:1.5}
+
+/* MM Game Store account surfaces follow the storefront theme. */
+body #accountSection.auth-guest{
+ --panel:linear-gradient(155deg,#142d49,#0c1c31 60%);
+ --edge:#305172;--ink:#f1f7ff;--sub:#b2c9df;--link:#68d6ff;
+ --field:#08182b;--hint:#9eb7cf;--focus:#43bfff;--soft:#173654;
+ color-scheme:dark;
+ background:transparent!important;border:0!important;box-shadow:none!important;
+ padding:clamp(4px,2vw,16px)!important
+}
+body.light-theme #accountSection.auth-guest{
+ --panel:linear-gradient(155deg,#e5f3ff,#f6faff 60%);
+ --edge:#bbd5ea;--ink:#102d4c;--sub:#455f78;--link:#075fa8;
+ --field:#fff;--hint:#59718a;--focus:#1176c8;--soft:#daeefe;
+ color-scheme:light
+}
+#accountSection #accountGuest{grid-template-columns:minmax(0,1fr)}
+#accountGuest .auth-card{
+ background:var(--panel);border-color:var(--edge);color:var(--ink);
+ box-shadow:0 14px 40px #00112a24,inset 0 1px 0 #8ddcff19
+}
+#accountGuest .auth-card .auth-brand-mark{
+ background:linear-gradient(135deg,#0958bc,#008bdb);box-shadow:0 6px 22px #088eff40;
+ border:1px solid #8ddfff88;color:white;transform:rotate(-5deg)
+}
+#accountGuest .auth-card :is(.auth-brand strong,.auth-heading h2){color:var(--ink)!important}
+#accountGuest .auth-card .auth-brand small{color:var(--link)!important}
+#accountGuest .auth-card :is(.auth-heading p,.auth-switch,.auth-referral-hint,.auth-divider){color:var(--sub)!important}
+#accountGuest .auth-divider:before,#accountGuest .auth-divider:after{background:var(--edge)}
+#accountGuest .auth-card .auth-field{
+ color:var(--hint)!important;background:var(--field)!important;border-color:var(--edge)!important;
+ transition:border-color .15s,box-shadow .15s
+}
+#accountGuest .auth-card .auth-field:focus-within{
+ color:var(--link)!important;border-color:var(--focus)!important;box-shadow:0 0 0 3px #21acff32
+}
+#accountSection #accountGuest .auth-card .auth-form .auth-field input{
+ background:transparent!important;color:var(--ink)!important;caret-color:var(--link);
+ border:0!important;box-shadow:none!important;font-size:16px
+}
+#accountSection #accountGuest .auth-card .auth-form .auth-field input:is(:autofill,:-webkit-autofill){
+ -webkit-text-fill-color:var(--ink)!important;box-shadow:0 0 0 100px var(--field) inset!important
+}
+#accountGuest .auth-card .auth-field input::placeholder{color:var(--hint)!important;opacity:1}
+#accountSection #accountGuest .auth-card button:is(.auth-link,.auth-password-toggle){
+ background:transparent!important;border:0!important;box-shadow:none!important;color:var(--link)!important;min-height:44px
+}
+#accountSection #accountGuest .auth-card button.auth-primary{
+ background:linear-gradient(115deg,#0755b8,#0077b6)!important;color:white!important;
+ border:1px solid #6ecfff66!important;box-shadow:0 6px 18px #0071d433!important;letter-spacing:.65px
+}
+#accountSection #accountGuest .auth-card button:is(.auth-secondary,.auth-google-button){
+ background:var(--soft)!important;color:var(--ink)!important;border:1px solid var(--edge)!important
+}
+#accountGuest .auth-card button:focus-visible{outline:2px solid var(--focus)}
+#accountGuest .auth-card button.auth-primary:hover{filter:brightness(1.06)}
+@media(max-width:480px){
+ #accountGuest .auth-card{padding:20px 15px}
+ #accountGuest .auth-brand{margin:0 auto 18px}
+ #accountGuest .auth-brand-mark{width:54px;height:54px;border-radius:16px}
+ #accountGuest .auth-heading{margin-bottom:16px}
+ #accountGuest .auth-switch{margin-top:12px}
+}
