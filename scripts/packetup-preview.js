@@ -177,23 +177,7 @@ if(require.main===module && process.env.MMGS_PREVIEW==="staging"){
   let checker;
   const lookup=payload=>checker(payload);
   lookup.supports=sku=>!!checker?.supports(sku);
-  let tested=false;
-  async function smoke(){
-    const env=process.env;
-    if(tested || !cache || !env.MMGS_MLBB_PROBE_UID || !env.MMGS_MLBB_PROBE_ZONE)return;
-    tested=true;
-    for(const region of ["GLOBAL","ID"]){
-      const item=cache.find(x=>x.region===region && lookup.supports(x.sku));
-      if(!item)continue;
-      const response=await fetch("http://127.0.0.1:"+server.address().port+"/api/check-account",{
-        method:"POST",redirect:"error",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({sku:item.sku,region,uid:env.MMGS_MLBB_PROBE_UID,zone:env.MMGS_MLBB_PROBE_ZONE})
-      });
-      const found=response.ok && !!(await response.json()).nickname;
-      console.log("MMGS check",region,response.status,found);
-    }
-  }
-  const server=store.appFor(getSnapshot,lookup).listen(Number(process.env.PORT)||3000,"0.0.0.0");
+  store.appFor(getSnapshot,lookup).listen(Number(process.env.PORT)||3000,"0.0.0.0");
   async function refresh(){
     try{
       const summary=await run(process.env,items=>{
@@ -201,7 +185,7 @@ if(require.main===module && process.env.MMGS_PREVIEW==="staging"){
         checker=store.playerLookup(process.env.PACKETUP_READ_API_KEY,process.env.PACKETUP_READ_API_SECRET,approved);
         cache=items;expires=Date.now()+900000;});
       console.log("MMGS preview",JSON.stringify(summary));
-      await smoke();
+
     }catch{console.log("MMGS preview failed");}
     setTimeout(refresh,getSnapshot()?600000:90000).unref();
   }

@@ -25,7 +25,7 @@ function validate(){
   $("notice").className=filled&&!valid?"error":"";
   $("check").hidden=current.game!=="Mobile Legends";
   $("notice").textContent=filled&&!valid?"ID နဲ့ Server အချက်အလက်ကို ပြန်စစ်ပါ။":
-    current.game==="Mobile Legends"?(checkSKU?"ရွေးထားတဲ့ Region အတွက် Account စစ်ပါ။":"Account Check မရနိုင်ပါ။"):"";
+    current.previewOnly?"Server စာရင်းကို စမ်းကြည့်ရန်သာ ဖြစ်ပါတယ်။":current.game==="Mobile Legends"?(checkSKU?"ရွေးထားတဲ့ Region အတွက် Account စစ်ပါ။":"Account Check မရနိုင်ပါ။"):"";
   $("check").disabled=!valid||!checkSKU;
 
 }
@@ -33,6 +33,7 @@ $("check").onclick=async()=>{
   if($("check").disabled)return;
   const token=++rev;
   $("check").disabled=true;
+  $("notice").textContent="Account စစ်နေပါတယ်…";
   try{
     const res=await fetch("/api/check-account",{method:"POST",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({sku:checkSKU,region,uid:$("uid").value,zone:$("zone").value})});

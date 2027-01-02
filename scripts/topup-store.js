@@ -40,6 +40,18 @@ async function snapshot(db,products,links){
     const opts=row.server_options.filter(o=>typeof o==="string" && Rules.valid(o));
     for(const item of items)if(item.game===(aliases[row.name]||row.name) && item.zone==="Server" && item.region==="GLOBAL")item.options=opts;
   }
+  // UI examples for staging only. No supplier order values are inferred.
+  if(process.env.MMGS_PREVIEW==="staging"){
+    const menus=new Map([
+      ["Identity V",["Asia","NA and EU"]],
+      ["Heartopia",["Global","SEA","America","Asia","TW,HK,MO"]],
+      ["LifeAfter","ArkCity AsiaSurvival ChaosCity ChaosOutpost CharlesTown CrystalthornSea EasySurvival FallForest HopeValley HopeWall IronStride LabyrinthSea LevinCity MileStone MiskaTown MountSnow MouthSwamp NancyCity NewLand Oasis Obelisk RedwoodTown SandCastle Santopany SilentIsland SimpleSurvival SnowHighlands St.Rona TwinIslands まったり村 イージーサバイバル ドベ雪山 ラッキーサバイバル リバースデー レイヴン市 地下城 墜星海畔 多貝雪山 希望の壁 希望之牆 平樂古城 新生の地 方舟基地 梅爾醫院 棘の海域 深海秘境 混沌の城 砂石の城 秋の森林 簡單生存服 聖托帕尼 萊文市 觸星山脈 諾倫半島 貝侖草原 赤杉町 重啟之地 長嶺舊港 鷺水度假村".split(" ")]
+    ]);
+    for(const item of items)if(item.zone==="Server" && !item.options.length && menus.has(item.game)){
+      item.options=menus.get(item.game);
+      item.previewOnly=true;
+    }
+  }
   console.log("MMGS selection",JSON.stringify([...games].map(g=>{
     const list=items.filter(x=>x.game===g);
     return [g,list.length,list[0].zone,list[0].options.length];
