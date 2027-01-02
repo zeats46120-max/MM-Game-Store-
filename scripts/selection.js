@@ -38,8 +38,9 @@ function pick(items){
     return (n && spec[0].split(" ").includes(n[1]))||spec[1].test(t);
    }).sort((a,b)=>a.mmk-b.mmk);
    if(region!=="GLOBAL" && chosen.length>10){
-    const packs=chosen.filter(x=>/^\d/.test(x.title));
+
     const pass=chosen.find(x=>/^Weekly/.test(x.title));
+    const packs=chosen.filter(x=>x!==pass);
     if(pass)out.push(pass);
     for(const i of [0,1,2,3,4,5,6,7,8,9].slice(pass?1:0))
       out.push(packs[Math.round((i-(pass?1:0))*(packs.length-1)/(pass?8:9))]);

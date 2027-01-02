@@ -117,3 +117,8 @@ test("large regional sets keep ten distinct priced SKUs",()=>{
  const rows=pick(sample);
  assert.equal(new Set(rows.map(x=>x.sku)).size,10);
 });
+test("mixed MENA passes and gold never repeat a supplier SKU",()=>{
+ const {pick}=require("../scripts/selection");
+ const rows=["51 Gold","105 Gold","320 Gold","540 Gold","1100 Gold","2260 Gold","5800 Gold","Ultra Skin Lucky Chest","Lucky Bag Week","Level Up Pass","Strike Pass Elite","Strike Pass Premium"].map((title,i)=>({title,game:"Blood Strike",sku:String(i),region:"MENA",mmk:100+i}));
+ assert.equal(new Set(pick(rows).map(x=>x.sku)).size,10);
+});
