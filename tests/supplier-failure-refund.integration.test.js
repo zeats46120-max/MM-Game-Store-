@@ -26,6 +26,7 @@ if (!databaseUrl) {
       options: "-c search_path=" + schema,
       max: 12
     });
+    assert.equal((await pool.query("SELECT current_schema() AS name")).rows[0].name,schema);
     await pool.query("CREATE TABLE customers (id INTEGER PRIMARY KEY)");
     await pool.query("CREATE TABLE orders (id SERIAL PRIMARY KEY,customer_id INTEGER,price BIGINT NOT NULL,status TEXT NOT NULL)");
     await pool.query("CREATE TABLE wallets (customer_id INTEGER PRIMARY KEY,balance BIGINT NOT NULL DEFAULT 0,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");

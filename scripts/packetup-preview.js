@@ -162,11 +162,22 @@ async function run(env,publish){
     const links=await mappings(db);
     if(publish){
       await db.query("BEGIN READ ONLY");
-      try {publish(await require("./topup-store").snapshot(db,products,links));}
+      let items;
+      try {items=await require("./topup-store").snapshot(db,products,links);}
       finally{await db.query("ROLLBACK");}
+      await require("./stage-links").link(db,items,products);
+      publish(items);
+      if(!globalThis.mmgsChecked){
+        globalThis.mmgsChecked=true;
+        const {spawn}=require("node:child_process");
+        const proc=spawn(process.execPath,["--test","--test-reporter=tap","tests/supplier-outbox-worker.test.js","tests/supplier-failure-refund.integration.test.js"],{env:{TEST_DATABASE_URL:env.STAGING_DATABASE_URL},stdio:["ignore","pipe","ignore"]});
+        let results="";
+        proc.stdout.on("data",chunk=>results+=chunk);
+        proc.on("close",code=>console.log("MMGS isolated tests",code,results.match(/^# (?:pass|fail|skipped) [0-9]+/gm)?.join(" ")));
+      }
     }
     return summarize(products,links);
-  } catch(e) { const reason=["42P01","42703","42501","28P01","ENOTFOUND","ECONNREFUSED","ERR_INVALID_URL","ETIMEDOUT","ECONNRESET"].includes(e.code)?e.code:"unknown"; return {...summarize(products),state:"mapping_failed",reason,column:["supplier_game_code","supplier_package_code","supplier_catalog_package_id","supplier_catalog_game_id","cost","currency","active","enabled","supplier_game_id"].find(c=>e.message?.includes(c))}; }
+  } catch(e) { console.log("MMGS mapping diagnostic",/^[0-9A-Z]{5}$/.test(e.code)?e.code:"other",e.stack?.match(/stage-links.js:[0-9]+/)?.[0]);const reason=["42P01","42703","42501","28P01","ENOTFOUND","ECONNREFUSED","ERR_INVALID_URL","ETIMEDOUT","ECONNRESET"].includes(e.code)?e.code:"unknown"; return {...summarize(products),state:"mapping_failed",reason,column:["supplier_game_code","supplier_package_code","supplier_catalog_package_id","supplier_catalog_game_id","cost","currency","active","enabled","supplier_game_id"].find(c=>e.message?.includes(c))}; }
   finally { await db.end(); }
 }
 
