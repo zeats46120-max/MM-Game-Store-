@@ -91,6 +91,7 @@ function appFor(getSnapshot,verify=null){
   for(const file of ["js/topup-rules.js","js/topup.js","css/topup.css","fonts/mmgs-myanmar.woff"]){
     app.get("/"+file,(_,res)=>res.sendFile(path.join(root,file)));
   }
+  require("./store-icons")(app);
   app.use("/images",express.static(path.join(root,"images"),{index:false}));
   app.get("/api/topups",(_,res)=>{
     const items=getSnapshot();
