@@ -88,3 +88,32 @@ test("player lookup restricts SKUs and destination",async()=>{
   assert.equal(hits,1);
 });
 
+
+test("curated catalog retains real SKUs, isolates regions and skips unsupported denominations",()=>{
+ const {pick}=require("../scripts/selection");
+ const x={game:"Mobile Legends",zone:"Zone ID",region:"GLOBAL",title:"86 Diamonds",sku:"a",mmk:999};
+ const rows=pick([x,{...x,region:"ID",sku:"b"},{...x,game:"Unknown"},{...x,title:"1 Mystery Pack"},{...x,region:"US"}]);
+ assert.deepEqual(rows.map(r=>r.sku),["a","b"]);
+ assert.ok(!Rules.check(x,"1234",""));
+ assert.ok(!Rules.check({...x,zone:"Server",options:["A"]},"1234","B"));
+});
+test("account endpoint rejects region switches and hides wrong-region nicknames",async t=>{
+ const {appFor}=require("../scripts/topup-store");
+ const x={game:"Mobile Legends",zone:"Zone ID",region:"GLOBAL",numeric:true,zoneNumeric:true,sku:"a"};
+ let hits=0;
+ const verify=async()=>++hits===1?{result:"found",nickname:"test"}:{result:"wrong_region",nickname:"test"};
+ verify.supports=sku=>sku==="a";
+ const server=appFor(()=>[x],verify).listen(0,"127.0.0.1");
+ await new Promise(resolve=>server.once("listening",resolve));t.after(()=>server.close());
+ const call=region=>fetch("http://127.0.0.1:"+server.address().port+"/api/check-account",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({uid:"123456",zone:"234",region,sku:"a"})});
+ assert.equal((await call("ID")).status,400);
+ assert.equal((await (await call("GLOBAL")).json()).nickname,"test");
+ const mismatch=await call("GLOBAL");
+ assert.equal(mismatch.status,409);assert.ok(!(await mismatch.text()).includes("test"));
+});
+test("large regional sets keep ten distinct priced SKUs",()=>{
+ const {pick}=require("../scripts/selection");
+ const sample=Array.from({length:77},(_,i)=>({sku:String(i),title:(i+1)+" Diamonds",game:"Mobile Legends",region:"ID",zone:"Zone ID",mmk:i+1}));
+ const rows=pick(sample);
+ assert.equal(new Set(rows.map(x=>x.sku)).size,10);
+});
