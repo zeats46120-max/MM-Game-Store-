@@ -48,3 +48,29 @@ test("catalog supports a full multi-megabyte response with a bounded limit",asyn
   assert.equal(data.size,1);
   await assert.rejects(catalog(env,async()=>new Response("{}",{headers:{"content-length":"17000000"}})),{code:"PACKETUP_RESPONSE_TOO_LARGE"});
 });
+
+
+const Rules=require("../public/js/topup-rules");
+test("region isolation, numeric checks, server and username",()=>{
+  const x={game:"A",region:"ID",zone:"Zone ID",numeric:true,zoneNumeric:true};
+  assert.deepEqual(Rules.filter([x,{...x,region:"BR"},{...x,game:"B"}],"A","ID"),[x]);
+  assert.ok(Rules.check(x,"00123","123"));
+  for(const args of [["1",""],["abc","3"],["1","!"]])assert.ok(!Rules.check(x,...args));
+  assert.ok(Rules.check({},"name_1",""));
+  assert.ok(!Rules.check({},"name_1","5"));
+});
+test("staging routes reject orders and block account checks without capability",async t=>{
+  const {appFor,describe,snapshot}=require("../scripts/topup-store");
+  const items=await snapshot({query:async q=>q.includes("unnest")?{rows:[{mmk:"5590"}]}:{rows:[]}},
+    new Map([["a",product],["b",{...product,available:false}]]),[]);
+  assert.equal(items.length,1);assert.equal(items[0].mmk,5590);assert.ok(!("usd" in items[0]));
+  assert.equal(describe("a",{...product,price:"0.92"},row).usd,"0.900000");
+  const app=appFor(()=>items);
+  const server=app.listen(0,"127.0.0.1");
+  await new Promise(resolve=>server.once("listening",resolve));t.after(()=>server.close());
+  const base="http://127.0.0.1:"+server.address().port;
+  assert.equal((await fetch(base+"/")).status,200);
+  assert.equal((await fetch(base+"/api/orders",{method:"POST"})).status,404);
+  const post=region=>fetch(base+"/api/check-account",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({sku:"a",region,uid:"123",zone:"ABC"})});
+  assert.equal((await post("GLOBAL")).status,403);assert.equal((await post("BR")).status,400);
+});

@@ -1,0 +1,83 @@
+"use strict";
+const express=require("express");
+const path=require("node:path");
+const {targetSupplierUsd}=require("../suppliers/price-target");
+const Rules=require("../public/js/topup-rules");
+
+function describe(sku,item,link){
+  const {product:game,denomination:title,region,zone_label:zone="",price}=item;
+  const username=/\busername\b/i.test(game);
+  const numeric=["Mobile Legends","Genshin Impact","PUBG Mobile"].includes(game);
+  const usd=link?.price_source==="manual_admin" ?
+    targetSupplierUsd(link,link.previous,price):targetSupplierUsd({price_source:"supplier_auto"},null,price);
+  return {sku,game,title,region,zone,uid:username?"Username":game==="Mobile Legends"?"User ID":"Player ID / UID",
+    numeric,zoneNumeric:zone==="Zone ID" && game==="Mobile Legends",options:[],usd};
+}
+
+async function snapshot(db,products,links){
+  const mapped=new Map(links.filter(x=>x.eligible).map(x=>[x.sku,x]));
+  const rows=[];
+  for(const [sku,item] of products){
+    if(!item.available || !(+item.price>0 && +item.price<=1e8) || /steam.*login/i.test(item.product))continue;
+    const row=describe(sku,item,mapped.get(sku));
+    if(row.usd) rows.push(row);
+  }
+  const prices=await db.query(`WITH settings AS (
+    SELECT COALESCE((SELECT value::numeric FROM store_settings WHERE key='usd_mmk_rate'),6000) rate,
+    COALESCE((SELECT value::numeric FROM store_settings WHERE key='profit_margin_percent'),3.5) margin
+  ) SELECT ROUND(u*rate*(1+margin/100)/10)*10 AS mmk, n
+    FROM unnest($1::numeric[]) WITH ORDINALITY AS prices(u,n), settings ORDER BY n`,[rows.map(x=>x.usd)]);
+  const items=rows.map(({usd,...item},i)=>({...item,mmk:Number(prices.rows[i].mmk)}))
+    .filter(x=>Number.isSafeInteger(x.mmk)&&x.mmk>0);
+  if(!items.length || items.some(x=>!products.get(x.sku)?.available || products.get(x.sku).region!==x.region))
+    throw Error("invalid snapshot");
+  const games=new Set(items.map(x=>x.game));
+  const store=await db.query("SELECT name FROM games WHERE active=1");
+  const aliases={"Mobile Legends: Bang Bang":"Mobile Legends","Roblox (Robux)":"Roblox Robux (Username)","Honkai Star Rail":"Honkai: Star Rail"};
+  const matched=store.rows.filter(x=>games.has(aliases[x.name]||x.name)).length;
+  const regions=new Set(items.map(x=>x.region));
+  const ml=items.filter(x=>x.game==="Mobile Legends");
+  const isolated=[...new Set(ml.map(x=>x.region))].every(r=>Rules.filter(items,"Mobile Legends",r).every(x=>products.get(x.sku).region===r));
+  console.log("MMGS store",JSON.stringify({games:games.size,regions:regions.size,items:items.length,
+    matched,storeGames:store.rows.length,mlRegions:[...new Set(ml.map(x=>x.region))],isolated,
+    zones:items.filter(i=>i.zone).length,usernames:items.filter(i=>i.uid==="Username").length,
+    mapped:links.length,excluded:products.size-items.length}));
+  return items;
+}
+
+function appFor(getSnapshot,verify=null){
+  const app=express();
+  app.disable("x-powered-by");
+  app.use(require("helmet")({contentSecurityPolicy:{directives:{defaultSrc:["'self'"],scriptSrc:["'self'"],styleSrc:["'self'"],frameAncestors:["'none'"]}}}));
+  app.use((req,res,next)=>{res.set("X-Robots-Tag","noindex, nofollow");next();});
+  app.get("/health",(_,res)=>res.sendStatus(200));
+  const root=path.resolve(__dirname,"../public");
+  app.get(["/","/game"],(_,res)=>res.sendFile(path.join(root,"topup.html")));
+  for(const file of ["js/topup-rules.js","js/topup.js","css/topup.css","fonts/mmgs-myanmar.woff"]){
+    app.get("/"+file,(_,res)=>res.sendFile(path.join(root,file)));
+  }
+  app.use("/images",express.static(path.join(root,"images"),{index:false}));
+  app.get("/api/topups",(_,res)=>{
+    const items=getSnapshot();
+    res.set("Cache-Control","no-store");
+    if(!items)return res.sendStatus(503);
+    res.json({items,verification:!!verify});
+  });
+  app.post("/api/check-account",require("express-rate-limit").rateLimit({limit:10,windowMs:60000}),
+    express.json({limit:"2kb"}),async(req,res)=>{
+      res.set("Cache-Control","no-store");
+      const {sku,uid,zone="",region}=req.body||{};
+      const item=getSnapshot()?.find(x=>x.sku===sku && x.region===region);
+      if(!Rules.check(item,uid,zone))return res.sendStatus(400);
+      if(!verify)return res.sendStatus(403);
+      try{
+        const data=await verify({sku,uid,...(zone?{zone}:{})});
+        if(data.result==="found" && typeof data.nickname==="string" && data.nickname.trim())
+          return res.json({nickname:data.nickname});
+        res.sendStatus(data.result==="not_found"?404:422);
+      }catch{res.sendStatus(503);}
+    });
+  app.use((err,req,res,next)=>res.sendStatus(400));
+  return app;
+}
+module.exports={appFor,snapshot,describe};

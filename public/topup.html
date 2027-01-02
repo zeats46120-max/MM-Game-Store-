@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="my">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#071426">
+<title>MM Game Store • Top-up preview</title>
+<link rel="stylesheet" href="/css/topup.css">
+<script defer src="/js/topup-rules.js"></script><script defer src="/js/topup.js"></script>
+</head>
+<body>
+<header><b>MM <span>GAME STORE</span></b><small>STAGING</small></header>
+<main>
+<div id="loading" role="status">Package စာရင်း ရယူနေပါတယ်…</div>
+<section hidden id="shop">
+<label for="search">Game ရှာရန်</label>
+<input id="search" type="search" placeholder="Mobile Legends, PUBG, Free Fire…" autocomplete="off">
+<select aria-label="Game" id="game"></select>
+<div id="detail">
+<div class="hero"><img id="cover" alt="" hidden><div><h1 id="name"></h1><div id="stats"></div></div></div>
+<h2><i>1</i> Region ရွေးပါ</h2>
+<div id="regions"></div>
+<div id="variants"></div>
+<h2><i>2</i> Account အချက်အလက်</h2>
+<div class="pair">
+<label><span id="uidLabel"></span><input id="uid" autocomplete="off" maxlength="128"></label>
+<label id="zoneWrap"><span id="zoneLabel"></span><input id="zone" autocomplete="off" maxlength="128"></label>
+</div>
+<button id="check" disabled>Check Account</button>
+<p id="notice" role="status"></p>
+<h2><i>3</i> Package ရွေးပါ</h2>
+<div id="cards"></div>
+</div>
+</section>
+</main>
+<footer><strong id="total">MM Game Store</strong><span>စမ်းသပ်ရန်သာ • Order ပိတ်ထားသည်</span></footer>
+</body></html>
