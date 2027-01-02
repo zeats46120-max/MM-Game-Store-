@@ -5,7 +5,7 @@ const scope=host?host.attachShadow({mode:"open"}):document;
 if(host)scope.append(document.getElementById("supplierTemplate").content.cloneNode(true));
 const $=id=>scope.getElementById(id);
 const covers=new Map(Object.entries({"Mobile Legends":"1.png","PUBG Mobile":"2.png","Magic Chess: Go Go":"3.png","Honor of Kings":"4.png","Delta Force":"5.png","Genshin Impact":"6.png","Free Fire":"7.png","Roblox Robux (Username)":"roblox.png","Honkai: Star Rail":"honkai-star-rail.png","Zenless Zone Zero":"zenless-zone-zero.png","Wuthering Waves":"wuthering-waves.png"}));
-for(const [game,file] of Object.entries({"Where Winds Meet":"where-winds-meet","Blood Strike":"blood-strike","Kingshot":"kingshot","Goddess of Victory: Nikke":"nikke","Whiteout Survival":"whiteout-survival","Arena Breakout":"arena-breakout"}))covers.set(game,file+".png");
+for(const [game,file] of Object.entries({"Where Winds Meet":"where-winds-meet","Blood Strike":"blood-strike","Kingshot":"kingshot","Goddess of Victory: Nikke":"nikke","Whiteout Survival":"whiteout-survival","Arena Breakout":"arena-breakout"}))covers.set(game,file+(["where-winds-meet","kingshot","nikke","whiteout-survival"].includes(file)?".jpg":".png"));
 const regionNames={GLOBAL:"🌐 Global",ID:"🇮🇩 Indonesia",MY:"🇲🇾 Malaysia",SG:"🇸🇬 Singapore",PH:"🇵🇭 Philippines",TR:"🇹🇷 Turkey",RU:"🇷🇺 Russia"};
 let checkSKU;
 let items,games,region,selected,current,verification,rev=0;

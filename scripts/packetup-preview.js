@@ -159,7 +159,7 @@ async function run(env,publish){
   const db=new Client({connectionString:env.STAGING_DATABASE_URL,connectionTimeoutMillis:10000,statement_timeout:15000});
   try {
     await db.connect();
-    const links=await mappings(db);
+    let links=await mappings(db);
     if(publish){
       await db.query("BEGIN READ ONLY");
       let items;
@@ -167,10 +167,11 @@ async function run(env,publish){
       finally{await db.query("ROLLBACK");}
       await require("./stage-links").link(db,items,products);
       publish(items);
-      if(!globalThis.mmgsChecked){
+      links=await mappings(db);
+      if(env.MMGS_RUN_ISOLATED_TESTS==="1" && !globalThis.mmgsChecked){
         globalThis.mmgsChecked=true;
         const {spawn}=require("node:child_process");
-        const proc=spawn(process.execPath,["--test","--test-reporter=tap","tests/supplier-outbox-worker.test.js","tests/supplier-failure-refund.integration.test.js"],{env:{TEST_DATABASE_URL:env.STAGING_DATABASE_URL},stdio:["ignore","pipe","ignore"]});
+        const proc=spawn(process.execPath,["--test","--test-reporter=tap","tests/supplier-outbox-worker.test.js","tests/supplier-failure-refund.integration.test.js","tests/packetup-webhook-processor.test.js"],{env:{TEST_DATABASE_URL:env.STAGING_DATABASE_URL},stdio:["ignore","pipe","ignore"]});
         let results="";
         proc.stdout.on("data",chunk=>results+=chunk);
         proc.on("close",code=>console.log("MMGS isolated tests",code,results.match(/^# (?:pass|fail|skipped) [0-9]+/gm)?.join(" ")));
