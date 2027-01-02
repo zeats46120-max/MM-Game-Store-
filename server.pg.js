@@ -196,7 +196,7 @@ async function getCheapestEligibleSupplierCost(client,packageId){
     WHERE p.id=$1
       AND pm.active=TRUE AND gm.active=TRUE
       AND scg.active=TRUE AND scp.active=TRUE
-      AND scp.cost IS NOT NULL AND UPPER(scp.currency)='USD'
+      AND scp.cost IS NOT NULL AND scp.cost>0 AND UPPER(scp.currency)='USD'
   `,[packageId]);
   return r.rows[0]?.cost==null?null:r.rows[0].cost;
 }
@@ -428,14 +428,13 @@ async function applySupplierPriceTransitions(client,packageIds,oldCosts){
   for(const id of packageIds){
     const oldCost=oldCosts.get(id);
     const newCost=await getCheapestEligibleSupplierCost(client,id);
-    if(oldCost==null||newCost==null)continue;
-
-    const oldValue=Number(oldCost),newValue=Number(newCost);
-    if(!Number.isFinite(oldValue)||!Number.isFinite(newValue)||oldValue===newValue)continue;
+    if(newCost==null || !Number.isFinite(Number(newCost)) || Number(newCost)<=0 || Number(newCost)>100000000)continue;
+    const roundedUsd=Number(newCost).toFixed(6);
 
     const current=await client.query(`
       SELECT p.price_usd::text AS price_usd,
              p.price::text AS price_mmk,
+             p.price_source,
              p.title AS package_title,
              g.name AS game_name
       FROM packages p
@@ -443,25 +442,19 @@ async function applySupplierPriceTransitions(client,packageIds,oldCosts){
       WHERE p.id=$1
       FOR UPDATE OF p
     `,[id]);
-    if(!current.rowCount)continue;
+    if(!current.rowCount || current.rows[0].price_source!=="supplier_auto")continue;
+    const row=current.rows[0];
+    if(row.price_usd!==null && Number(row.price_usd)===Number(roundedUsd))continue;
 
-    const currentPrice=Number(current.rows[0].price_usd);
-    const nextPrice=newValue>oldValue
-      ?currentPrice+(newValue-oldValue)
-      :Math.min(currentPrice,newValue);
-
-    if(!Number.isFinite(nextPrice)||nextPrice<=0)continue;
-    if(nextPrice===currentPrice)continue;
-
-    const roundedUsd=nextPrice.toFixed(6);
+    // Follow the actual eligible supplier cost, including the first mapping.
+    // Manual promotions are persistent and never overwritten by this refresh.
     const updated=await client.query(`
       UPDATE packages
       SET price_usd=$1::numeric,
           price=ROUND($1::numeric*$2::numeric*(1+$3::numeric/100)/10)*10
-      WHERE id=$4
+      WHERE id=$4 AND price_source='supplier_auto'
       RETURNING price::text AS price_mmk
     `,[roundedUsd,rate,margin,id]);
-
     if(!updated.rowCount)continue;
 
     await client.query(`
@@ -472,19 +465,10 @@ async function applySupplierPriceTransitions(client,packageIds,oldCosts){
         old_supplier_cost_usd,new_supplier_cost_usd
       )
       VALUES ($1,$2,$3,$4::numeric,$5::numeric,$6::numeric,$7::numeric,$8::numeric,$9::numeric)
-    `,[
-      id,
-      current.rows[0].package_title,
-      current.rows[0].game_name,
-      currentPrice.toFixed(6),
-      roundedUsd,
-      current.rows[0].price_mmk,
-      updated.rows[0].price_mmk,
-      oldValue.toFixed(6),
-      newValue.toFixed(6)
-    ]);
+    `,[id,row.package_title,row.game_name,row.price_usd,roundedUsd,row.price_mmk,updated.rows[0].price_mmk,oldCost,roundedUsd]);
   }
 }
+
 // Customer catalog
 app.get("/api/catalog",async(q,s)=>{
   try{
@@ -2006,13 +1990,13 @@ app.post("/api/admin/packages",admin,async(q,s)=>{
     }
 
     const r=await client.query(
-      `INSERT INTO packages(game_id,title,price,price_usd,active)
+      `INSERT INTO packages(game_id,title,price,price_usd,active,price_source)
        SELECT $1,$2,
          ROUND($3::numeric *
            (SELECT value FROM store_settings WHERE key='usd_mmk_rate') *
            (1 + COALESCE((SELECT value FROM store_settings WHERE key='profit_margin_percent'),3.5)/100) / 10
          )*10,
-         $3,1
+         $3,1,'manual_admin'
        RETURNING id`,
       [gameId,title,priceUsd]
     );
@@ -2071,7 +2055,7 @@ app.patch("/api/admin/packages/:id/details",admin,async(q,s)=>{
     const old=before.rows[0];
     const r=await client.query(
       `UPDATE packages p
-       SET title=$1,price_usd=$2,
+       SET title=$1,price_usd=$2,price_source='manual_admin',
            price=ROUND($2::numeric *
              (SELECT value FROM store_settings WHERE key='usd_mmk_rate') *
              (1 + COALESCE((SELECT value FROM store_settings WHERE key='profit_margin_percent'),3.5)/100) / 10
@@ -2104,6 +2088,37 @@ app.patch("/api/admin/packages/:id/details",admin,async(q,s)=>{
   }finally{
     client.release();
   }
+});
+
+// Admin: end a manual promotion and resume the eligible supplier USD price.
+app.patch("/api/admin/packages/:id/supplier-price",admin,async(q,s)=>{
+  const client=await pool.connect();
+  let inTransaction=false;
+  try{
+    const id=Number(q.params.id);
+    if(!Number.isSafeInteger(id)||id<1||id>2147483647)return s.status(400).json({error:"Package ID မမှန်ပါ။"});
+    await client.query("BEGIN");
+    inTransaction=true;
+    await lockSupplierPricePackages(client,[id]);
+    const row=await client.query("SELECT id FROM packages WHERE id=$1 FOR UPDATE",[id]);
+    if(!row.rowCount){
+      await client.query("ROLLBACK");inTransaction=false;
+      return s.status(404).json({error:"Package မတွေ့ပါ။"});
+    }
+    const cost=await getCheapestEligibleSupplierCost(client,id);
+    if(cost==null || !Number.isFinite(Number(cost)) || Number(cost)<=0 || Number(cost)>100000000){
+      await client.query("ROLLBACK");inTransaction=false;
+      return s.status(409).json({error:"အတည်ပြုပြီး Supplier USD အရင်းဈေး မရှိသေးပါ။"});
+    }
+    await client.query("UPDATE packages SET price_source='supplier_auto' WHERE id=$1",[id]);
+    await applySupplierPriceTransitions(client,[id],new Map([[id,cost]]));
+    await client.query("COMMIT");inTransaction=false;
+    s.json({ok:true});
+  }catch(e){
+    if(inTransaction)await client.query("ROLLBACK").catch(()=>{});
+    console.error("Supplier price reset failed:",e);
+    s.status(500).json({error:"Supplier ဈေး ပြန်ယူမရပါ။"});
+  }finally{client.release();}
 });
 
 app.patch("/api/admin/games/:id",admin,async(q,s)=>{
@@ -3138,7 +3153,9 @@ async function start(){
   `);
   await pool.query(`
     ALTER TABLE packages
-    ADD COLUMN IF NOT EXISTS price_usd NUMERIC(18,6)
+    ADD COLUMN IF NOT EXISTS price_usd NUMERIC(18,6),
+    ADD COLUMN IF NOT EXISTS price_source TEXT NOT NULL DEFAULT 'supplier_auto'
+      CHECK(price_source IN ('supplier_auto','manual_admin'))
   `);
   await pool.query(`
     DO $$
@@ -3290,6 +3307,7 @@ async function start(){
   `);
   await pool.query(`
     ALTER TABLE store_package_price_history
+    ALTER COLUMN old_price_usd DROP NOT NULL,
     ALTER COLUMN old_supplier_cost_usd DROP NOT NULL,
     ALTER COLUMN new_supplier_cost_usd DROP NOT NULL
   `);
