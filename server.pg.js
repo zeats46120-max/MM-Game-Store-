@@ -28,6 +28,8 @@ const {createSessionMiddleware,csrfTokenHandler,csrfProtection,admin,customer,st
 const {googleConfig,createGoogleAttempt,validGoogleAttempt,exchangeGoogleCode,ensureGoogleCustomerSchema,googleCustomer}=require("./google-auth");
 const {reserveReferralCode,normalizeDisplayName}=require("./referral-code");
 const {normalizeEmail}=require("./public/js/customer-email");
+const curatedPreview=require("./curated-stage");
+const curatedStage=curatedPreview.enabled();
 const googleEnabled=process.env.GOOGLE_CUSTOMER_LOGIN_ENABLED==="true";
 const googleOAuth=googleConfig();
 if(googleEnabled&&!googleOAuth)throw new Error("Google customer login needs valid GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and GOOGLE_REDIRECT_URI");
@@ -153,6 +155,7 @@ app.use("/api",csrfProtection);
 
 // Public uploads access disabled
 app.use(express.static(path.join(__dirname,"public")));
+if(curatedStage)require("./scripts/store-icons")(app);
 
 const limiter=rateLimit({windowMs:900000,limit:8,standardHeaders:true,legacyHeaders:false,message:{error:"Login ကြိုးစားမှုများလွန်းပါတယ်။ ၁၅ မိနစ်စောင့်ပါ။"}});
 const customerLimiter=rateLimit({windowMs:900000,limit:10});
@@ -516,6 +519,7 @@ app.get("/api/catalog",async(q,s)=>{
       pool.query("SELECT p.id,p.game_id,p.title,p.price,p.active FROM packages p JOIN games g ON g.id=p.game_id WHERE p.active=1 AND p.price>0 AND g.active=1 ORDER BY p.id"),
       pool.query("SELECT p.game_id,p.title,p.price,p.active,p.price_usd,g.name AS game_name FROM packages p JOIN games g ON g.id=p.game_id WHERE p.active=0 AND p.price=0 AND p.price_usd IS NULL AND g.active=1 ORDER BY p.id")
     ]);
+    if(curatedStage){s.set("Cache-Control","no-store");const all=await pool.query(`SELECT g.*, COALESCE(gs.player_id_required,TRUE) AS player_id_required, COALESCE(gs.server_id_required,FALSE) AS server_id_required, COALESCE(gs.server_input_type,\'text\') AS server_input_type, COALESCE(gs.server_options,\'[]\'::jsonb) AS server_options, COALESCE(gs.server_label,\'Server ID\') AS server_label FROM games g LEFT JOIN game_topup_settings gs ON gs.game_id=g.id ORDER BY g.id`);return s.json(await curatedPreview.readCatalog(pool,all.rows));}
     s.json({games:g.rows,packages:p.rows,previewPackages:buildPreviewPackages(drafts.rows)});
   }catch(e){
     console.error(e);
@@ -523,6 +527,16 @@ app.get("/api/catalog",async(q,s)=>{
   }
 });
 
+// Read-only authenticated staging quote: never commits an order or debits a wallet.
+app.get("/api/customer/stage-quote",customer,async(q,s)=>{
+ s.set("Cache-Control","no-store");
+ if(!curatedStage)return s.sendStatus(404);
+ try{
+  const result=await curatedPreview.quote(pool,Number(q.query.packageId),q.query.region,q.session.customerId);
+  if(!result)return s.status(409).json({error:"Package သို့မဟုတ် Region မှန်ကန်မှု အတည်မပြုနိုင်ပါ။"});
+  return s.json(result);
+ }catch(e){return s.status(503).json({error:"Quote unavailable"});}
+});
 // Customer login mode is server-controlled; ignore any client-side mode switch.
 app.get("/api/customer/auth-mode",(q,s)=>{
   s.set("Cache-Control","no-store");
@@ -892,6 +906,7 @@ app.post(
 
 // Place order
 app.post("/api/orders",customer,async(q,s)=>{
+  if(curatedStage)return s.status(403).json({error:"Staging preview only. No purchases are enabled."});
   let client;
   let inTransaction=false;
 
