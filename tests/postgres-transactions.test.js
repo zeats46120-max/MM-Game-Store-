@@ -81,6 +81,48 @@ if (!url) {
     });
   });
 
+  test("pricing settings preserve unpriced drafts on both rate and margin changes", async () => {
+    const vm=require("node:vm"), fs=require("node:fs"), path=require("node:path");
+    const source=fs.readFileSync(path.join(__dirname,"../server.pg.js"),"utf8");
+    const route=source.slice(source.indexOf('app.patch("/api/admin/pricing-settings"'),source.indexOf("// Admin catalog"));
+    assert.ok(route.includes("UPDATE packages SET price="));
+    const c=await pool.connect();
+    try{
+      await c.query("CREATE TEMP TABLE packages(id int PRIMARY KEY,price int NOT NULL,price_usd numeric(18,6),active int NOT NULL)");
+      await c.query("CREATE TEMP TABLE store_settings(key text PRIMARY KEY,value numeric(18,4) NOT NULL)");
+      await c.query("CREATE TEMP TABLE pricing_settings_history(old_usd_mmk_rate numeric,new_usd_mmk_rate numeric,old_profit_margin_percent numeric,new_profit_margin_percent numeric)");
+      await c.query("INSERT INTO store_settings VALUES('usd_mmk_rate',5330),('profit_margin_percent',3.5)");
+      await c.query("INSERT INTO packages VALUES(1,5520,1,1),(2,11030,2,0),(3,0,NULL,0),(4,0,0,0),(5,6000,NULL,0)");
+      const backfill=source.match(/UPDATE packages\s+SET price_usd=ROUND\(price::numeric\/6000,4\)\s+WHERE price_usd IS NULL[^\n`]+/);
+      assert.ok(backfill);
+      await c.query(backfill[0]);
+      const amounts=async()=> (await c.query("SELECT id,price,price_usd::text,active FROM packages ORDER BY id")).rows;
+      let values=await amounts();
+      assert.equal(values[2].price_usd,null);assert.equal(values[3].price_usd,"0.000000");assert.equal(values[4].price_usd,"1.000000");
+      let handler;
+      const client={query:c.query.bind(c),release(){}};
+      vm.runInNewContext(route,{app:{patch(_p,_a,h){handler=h}},admin(){},pool:{async connect(){return client}},lockSupplierPricePackages:async()=>{},console});
+      const invoke=async body=>{let status=200,payload;const res={status(v){status=v;return this},json(v){payload=v;return this}};await handler({body},res);assert.equal(status,200,JSON.stringify(payload));assert.equal(payload.ok,true);return payload};
+      const r=await invoke({rate:6500});assert.equal(r.rate,6500);assert.equal(r.marginPercent,3.5);
+      values=await amounts();
+      assert.deepEqual(values.map(x=>x.price),[6730,13460,0,0,6730]);
+      assert.equal(values[2].price_usd,null);
+      const m=await invoke({marginPercent:5});assert.equal(m.rate,6500);assert.equal(m.marginPercent,5);
+      values=await amounts();
+      assert.deepEqual(values.map(x=>x.price),[6830,13650,0,0,6830]);
+      assert.deepEqual(values.map(x=>x.active),[1,0,0,0,0]);
+      assert.equal(values[2].price_usd,null);assert.equal(values[3].price_usd,"0.000000");
+      const decimal=await invoke({marginPercent:0.29});assert.equal(decimal.marginPercent,0.29);
+      values=await amounts();assert.deepEqual(values.map(x=>x.price),[6520,13040,0,0,6520]);
+      assert.equal(values[2].price_usd,null);
+      assert.equal((await c.query("SELECT count(*)::int AS count FROM pricing_settings_history")).rows[0].count,3);
+    }finally{
+      await c.query("ROLLBACK").catch(()=>{});
+      await c.query("DROP TABLE IF EXISTS pg_temp.packages,pg_temp.store_settings,pg_temp.pricing_settings_history");
+      c.release();
+    }
+  });
+
   test.after(async () => {
     try { await pool.query("DROP SCHEMA IF EXISTS " + schema + " CASCADE"); }
     finally { await pool.end(); }
