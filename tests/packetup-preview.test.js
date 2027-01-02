@@ -122,3 +122,27 @@ test("mixed MENA passes and gold never repeat a supplier SKU",()=>{
  const rows=["51 Gold","105 Gold","320 Gold","540 Gold","1100 Gold","2260 Gold","5800 Gold","Ultra Skin Lucky Chest","Lucky Bag Week","Level Up Pass","Strike Pass Elite","Strike Pass Premium"].map((title,i)=>({title,game:"Blood Strike",sku:String(i),region:"MENA",mmk:100+i}));
  assert.equal(new Set(pick(rows).map(x=>x.sku)).size,10);
 });
+test("preview prices require matching selection, inputs and region-bound account confirmation",async t=>{
+ const x={game:"Mobile Legends",zone:"Zone ID",region:"GLOBAL",numeric:true,zoneNumeric:true,sku:"a",mmk:5000};
+ const verify=async()=>({result:"found",nickname:"test"});
+ verify.supports=sku=>sku==="a";
+ const rows=[x,{...x,region:"ID",sku:"b"},{...x,previewOnly:true,sku:"c"}];
+ const server=require("../scripts/topup-store").appFor(()=>rows,verify).listen(0,"127.0.0.1");
+ await new Promise(resolve=>server.once("listening",resolve));t.after(()=>server.close());
+ const call=(changes={},path="checkout-preview")=>fetch("http://127.0.0.1:"+server.address().port+"/api/"+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...x,uid:"123456",zone:"123",balance:7000,...changes})});
+ assert.equal((await call()).status,403);
+ const {proof}=await (await call({},"check-account")).json();
+ assert.ok(proof);
+ for(const change of [{region:"ID"},{mmk:10},{sku:"c"},{game:"other"}])assert.equal((await call({proof,...change})).status,409);
+ for(const change of [{balance:-1},{balance:0.5},{uid:"bad"},{zone:""}])assert.equal((await call({proof,...change})).status,400);
+ for(const change of [{sku:"b",region:"ID"},{uid:"123457"},{zone:"124"}])assert.equal((await call({proof,...change})).status,403);
+ for(const balance of [7000,5000,1000])assert.deepEqual(await (await call({proof,balance})).json(),{remaining:balance-5000,preview:true});
+});
+test("package artwork is served as a valid WebP asset with 16 tile styles",()=>{
+ const fs=require("node:fs");
+ const art=fs.readFileSync("public/images/currency/packages.webp");
+ assert.equal(art.subarray(8,12).toString(),"WEBP");
+ assert.equal(art.length,68392);
+ const css=fs.readFileSync("public/css/topup.css","utf8");
+ assert.equal(css.match(/\.art\d+\{/g).length,16);
+});

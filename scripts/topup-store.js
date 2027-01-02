@@ -40,17 +40,8 @@ async function snapshot(db,products,links){
     const opts=row.server_options.filter(o=>typeof o==="string" && Rules.valid(o));
     for(const item of items)if(item.game===(aliases[row.name]||row.name) && item.zone==="Server" && item.region==="GLOBAL")item.options=opts;
   }
-  // UI examples for staging only. No supplier order values are inferred.
-  if(process.env.MMGS_PREVIEW==="staging"){
-    const menus=new Map([
-      ["Identity V",["Asia","NA and EU"]],
-      ["Heartopia",["Global","SEA","America","Asia","TW,HK,MO"]],
-      ["LifeAfter","ArkCity AsiaSurvival ChaosCity ChaosOutpost CharlesTown CrystalthornSea EasySurvival FallForest HopeValley HopeWall IronStride LabyrinthSea LevinCity MileStone MiskaTown MountSnow MouthSwamp NancyCity NewLand Oasis Obelisk RedwoodTown SandCastle Santopany SilentIsland SimpleSurvival SnowHighlands St.Rona TwinIslands まったり村 イージーサバイバル ドベ雪山 ラッキーサバイバル リバースデー レイヴン市 地下城 墜星海畔 多貝雪山 希望の壁 希望之牆 平樂古城 新生の地 方舟基地 梅爾醫院 棘の海域 深海秘境 混沌の城 砂石の城 秋の森林 簡單生存服 聖托帕尼 萊文市 觸星山脈 諾倫半島 貝侖草原 赤杉町 重啟之地 長嶺舊港 鷺水度假村".split(" ")]
-    ]);
-    for(const item of items)if(item.zone==="Server" && !item.options.length && menus.has(item.game)){
-      item.options=menus.get(item.game);
-      item.previewOnly=true;
-    }
+  for(const item of items){
+    if(item.zone==="Server" && !item.options.length && ["LifeAfter","Identity V","Heartopia"].includes(item.game))item.previewOnly=true;
   }
   console.log("MMGS selection",JSON.stringify([...games].map(g=>{
     const list=items.filter(x=>x.game===g);
@@ -99,6 +90,20 @@ function appFor(getSnapshot,verify=null){
     if(!items)return res.sendStatus(503);
     res.json({items,verification:verify ? items.filter(x=>verify.supports(x.sku)).map(x=>x.sku):[]});
   });
+  // Short-lived lookup confirmations stay in process memory only.
+  const confirmed=new Map();
+  const key=(region,uid,zone,proof)=>JSON.stringify([region,uid,zone,proof]);
+  const expire=setInterval(()=>{for(const [k,time] of confirmed)if(time<=Date.now())confirmed.delete(k);},60000);
+  expire.unref();
+  app.post("/api/checkout-preview",express.json({limit:"2kb"}),(req,res)=>{
+    res.set("Cache-Control","no-store");
+    const {sku,region,game,mmk,uid,zone="",balance}=req.body||{};
+    const item=getSnapshot()?.find(x=>x.sku===sku && x.region===region && x.game===game);
+    if(!item||item.previewOnly||item.mmk!==mmk)return res.sendStatus(409);
+    if(!Rules.check(item,uid,zone)||!Number.isSafeInteger(balance)||balance<0||balance>999999999999)return res.sendStatus(400);
+    if(game==="Mobile Legends" && !(confirmed.get(key(region,uid,zone,req.body.proof))>Date.now()))return res.sendStatus(403);
+    res.json({remaining:balance-item.mmk,preview:true});
+  });
   app.post("/api/check-account",require("express-rate-limit").rateLimit({limit:10,windowMs:60000}),
     express.json({limit:"2kb"}),async(req,res)=>{
       res.set("Cache-Control","no-store");
@@ -110,8 +115,11 @@ function appFor(getSnapshot,verify=null){
       try{
         const data=await verify({sku,uid,...(zone?{zone}:{})});
         if(data.result==="wrong_region" || (data.account_region && data.account_region!==region))return res.sendStatus(409);
-        if(data.result==="found" && typeof data.nickname==="string" && data.nickname.trim())
-          return res.json({nickname:data.nickname});
+        if(data.result==="found" && typeof data.nickname==="string" && data.nickname.trim()){
+          const proof=require("node:crypto").randomUUID();
+          if(item.game==="Mobile Legends")confirmed.set(key(region,uid,zone,proof),Date.now()+300000);
+          return res.json({nickname:data.nickname,proof});
+        }
         return res.sendStatus(data.result==="not_found"?404:422);
       }catch{res.sendStatus(503);}
     });

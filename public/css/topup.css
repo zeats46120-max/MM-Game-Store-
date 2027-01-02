@@ -46,3 +46,25 @@ footer strong{overflow-wrap:anywhere}
 .embedded{padding:12px;border-radius:16px;background:#071426;color:#eef6ff;font:15px/1.65 system-ui,mm,sans-serif;color-scheme:dark}
 .embedded main{padding:0}
 .embedded #total{color:#65e6cf;font-weight:700}
+
+.currency{display:block;width:56px;height:56px;background:url("/images/currency/packages.webp") no-repeat;background-size:400% 400%}
+.estimate{margin:20px 0 12px;padding:14px;border:1px solid #28536a;background:#10253c;border-radius:16px}
+.estimate h2{margin:0}.estimate p{font-size:13px;color:#b1c6dd}
+#quote{margin:12px 0}#quote:enabled{background:#65e6cf;color:#0b2130}
+#result{display:block;color:#65e6cf}
+.art0{background-position:0.00000% 0.00000%}
+.art1{background-position:33.33333% 0.00000%}
+.art2{background-position:66.66667% 0.00000%}
+.art3{background-position:100.00000% 0.00000%}
+.art4{background-position:0.00000% 33.33333%}
+.art5{background-position:33.33333% 33.33333%}
+.art6{background-position:66.66667% 33.33333%}
+.art7{background-position:100.00000% 33.33333%}
+.art8{background-position:0.00000% 66.66667%}
+.art9{background-position:33.33333% 66.66667%}
+.art10{background-position:66.66667% 66.66667%}
+.art11{background-position:100.00000% 66.66667%}
+.art12{background-position:0.00000% 100.00000%}
+.art13{background-position:33.33333% 100.00000%}
+.art14{background-position:66.66667% 100.00000%}
+.art15{background-position:100.00000% 100.00000%}
