@@ -66,6 +66,9 @@ function appFor(getSnapshot,verify=null){
   app.use((req,res,next)=>{res.set("X-Robots-Tag","noindex, nofollow");next();});
   app.get("/health",(_,res)=>res.sendStatus(200));
   const root=path.resolve(__dirname,"../public");
+  app.get("/theme",(_,res)=>res.sendFile(path.join(root,"theme-preview.html")));
+  for(const f of ["js/theme-preview.js","css/theme-preview.css"])app.get("/"+f,(_,res)=>res.sendFile(path.join(root,f)));
+  app.get("/theme-mobile",(_,res)=>res.send('<!doctype html><title>Phone</title><iframe width="360" height="800" src="/theme"></iframe>'));
   app.get("/mobile",(_,res)=>res.send('<!doctype html><title>Mobile view</title><iframe title="Mobile view" width="360" height="790" src="/"></iframe>'));
   app.get("/game",(_,res)=>res.sendFile(path.join(root,"topup.html")));
   const fs=require("node:fs");
