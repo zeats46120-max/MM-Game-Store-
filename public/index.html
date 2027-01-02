@@ -64,22 +64,41 @@
 </section>
 </div>
 <main class="wrap">
-<section class="card" id="accountSection">
+<section class="card auth-guest" id="accountSection">
 <h2 class="section-title">Customer Account / အကောင့်</h2>
 <p class="note">Order တင်ရန် Account ဖွင့်ပါ သို့မဟုတ် Login ဝင်ပါ။ မိမိအော်ဒါမှတ်တမ်းကိုလည်း ပြန်ကြည့်နိုင်ပါသည်။</p>
 <div id="accountGuest">
-<button type="button" id="showLogin">Login ဝင်ရန်</button>
-<button type="button" id="showRegister">Account ဖွင့်ရန်</button>
-<form id="loginForm">
-<label>Email</label><input name="email" type="email" required>
-<label>Password</label><input name="password" type="password" required>
-<button type="submit">LOGIN</button></form>
-<form id="registerForm">
-<label>Username</label><input name="username" minlength="3" maxlength="30" required>
-<label>Email</label><input name="email" type="email" required>
-<label>Password (အနည်းဆုံး ၈ လုံး)</label><input name="password" type="password" minlength="8" maxlength="72" required>
-<label>Referral Code (မဖြည့်လည်းရသည်)</label><input name="referralCode" type="text" maxlength="32" placeholder="ဖိတ်ခေါ်သူ၏ Code ရှိမှထည့်ပါ">
-<button type="submit">CREATE ACCOUNT</button></form>
+<div class="auth-card">
+<div class="auth-brand" aria-label="MM Game Store"><div class="auth-brand-mark">MM</div><strong>GAME STORE</strong><small>GAME TOP-UP STORE</small></div>
+<div id="authLoginHeading" class="auth-heading" hidden><h2>Sign In</h2><p>Welcome back! Please enter your details.</p></div>
+<div id="authRegisterHeading" class="auth-heading" hidden><h2>Create Account</h2><p>Join MM Game Store for game top-up deals.</p></div>
+<div id="authReferralHeading" class="auth-heading" hidden><h2>Referral Code</h2><p>ဖိတ်ခေါ်သူရှိရင် Code ထည့်နိုင်ပါတယ်။ မရှိရင် Skip နှိပ်ပါ။</p></div>
+<form id="loginForm" class="auth-form" hidden>
+<label class="auth-field"><svg class="auth-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5H21V19H3ZM3 6L12 13L21 6"/></svg><span class="auth-sr-only">Email Address</span><input name="email" type="email" autocomplete="email" maxlength="254" placeholder="Email Address" required></label>
+<label class="auth-field"><svg class="auth-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 10V7A6 6 0 0 1 18 7V10M4 10H20V21H4ZM12 14V17"/></svg><span class="auth-sr-only">Password</span><input id="loginPassword" name="password" type="password" autocomplete="current-password" placeholder="Password" required minlength="8" maxlength="72"><button type="button" class="auth-password-toggle" data-password-target="loginPassword" aria-label="Show password" aria-pressed="false">Show</button></label>
+<button type="submit" class="auth-primary">SIGN IN</button>
+</form>
+<form id="registerForm" class="auth-form" hidden>
+<label class="auth-field"><svg class="auth-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 7A4 4 0 1 1 8 7A4 4 0 1 1 16 7M4 20V17Q4 13 8 13H16Q20 13 20 17V20"/></svg><span class="auth-sr-only">Full Name</span><input name="username" autocomplete="name" minlength="2" maxlength="64" placeholder="Full Name" required></label>
+<label class="auth-field"><svg class="auth-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5H21V19H3ZM3 6L12 13L21 6"/></svg><span class="auth-sr-only">Email Address</span><input name="email" type="email" autocomplete="email" maxlength="254" placeholder="Email Address" required></label>
+<label class="auth-field"><svg class="auth-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 10V7A6 6 0 0 1 18 7V10M4 10H20V21H4ZM12 14V17"/></svg><span class="auth-sr-only">Password</span><input id="registerPassword" name="password" type="password" autocomplete="new-password" placeholder="Password" required minlength="8" maxlength="72"><button type="button" class="auth-password-toggle" data-password-target="registerPassword" aria-label="Show password" aria-pressed="false">Show</button></label>
+<label class="auth-field"><svg class="auth-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 10V7A6 6 0 0 1 18 7V10M4 10H20V21H4ZM12 14V17"/></svg><span class="auth-sr-only">Confirm Password</span><input id="confirmPassword" name="confirmPassword" type="password" autocomplete="new-password" placeholder="Confirm Password" required minlength="8" maxlength="72"><button type="button" class="auth-password-toggle" data-password-target="confirmPassword" aria-label="Show confirm password" aria-pressed="false">Show</button></label>
+<button type="submit" class="auth-primary">CREATE ACCOUNT</button>
+</form>
+<form id="referralForm" class="auth-form" hidden>
+<label class="auth-field"><span class="auth-sr-only">Referral Code</span><input id="signupReferral" name="referralCode" type="text" maxlength="32" autocapitalize="off" autocomplete="off" placeholder="Referral Code (optional)"></label>
+<small id="referralHint" class="auth-referral-hint" aria-live="polite">Code ရှိမှထည့်ပါ၊ မရှိရင် Skip လုပ်နိုင်ပါတယ်။</small>
+<button type="submit" id="finishReferral" class="auth-primary">CONTINUE</button>
+<button type="button" id="skipReferral" class="auth-secondary">SKIP</button>
+<button type="button" id="backReferral" class="auth-link">← Back</button>
+</form>
+<div id="googleLoginPanel" class="auth-google" hidden>
+<div class="auth-divider"><span>OR</span></div>
+<button type="button" id="continueGoogle" class="auth-google-button">Continue with Google</button>
+</div>
+<p class="auth-switch" id="registerSwitch" hidden>Don't have an account? <button type="button" id="showRegister" class="auth-link">Sign Up</button></p>
+<p class="auth-switch" id="loginSwitch" hidden>Already have an account? <button type="button" id="showLogin" class="auth-link">Sign In</button></p>
+</div>
 </div>
 <div id="accountMember">
 <div class="profile-panel">
@@ -90,6 +109,7 @@
 <div><strong id="totalOrders">0</strong><small>Total Orders</small></div>
 <div><strong id="completedOrders">0</strong><small>Completed</small></div>
 </div>
+<button type="button" id="linkGoogleBtn" hidden>Link Google Account</button>
 <button type="button" id="logoutBtn" class="logout-button csp-customer-inline-2">Logout / ထွက်ရန်</button>
 
 <div id="walletSection" class="csp-customer-inline-3">
@@ -266,6 +286,7 @@
 
 <footer>© <span data-store-year>2027</span> MM GAME STORE. All Rights Reserved.</footer>
 
+<script src="/js/customer-email.js" defer></script>
 <script src="/js/customer-page.js" defer></script>
 <div id="globalToast" role="alert" aria-live="polite"></div>
 </body>
