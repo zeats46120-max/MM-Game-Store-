@@ -74,13 +74,13 @@
 <div id="authRegisterHeading" class="auth-heading" hidden><h2>Create Account</h2><p>Join MM Game Store for game top-up deals.</p></div>
 <div id="authReferralHeading" class="auth-heading" hidden><h2>Referral Code</h2><p>ဖိတ်ခေါ်သူရှိရင် Code ထည့်နိုင်ပါတယ်။ မရှိရင် Skip နှိပ်ပါ။</p></div>
 <form id="loginForm" class="auth-form" hidden>
-<label class="auth-field"><svg class="auth-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5H21V19H3ZM3 6L12 13L21 6"/></svg><span class="auth-sr-only">Email Address</span><input name="email" type="email" autocomplete="email" maxlength="254" placeholder="Email Address" required></label>
+<label class="auth-field"><svg class="auth-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5H21V19H3ZM3 6L12 13L21 6"/></svg><span class="auth-sr-only">Email Address</span><input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="Email Address" required></label>
 <label class="auth-field"><svg class="auth-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 10V7A6 6 0 0 1 18 7V10M4 10H20V21H4ZM12 14V17"/></svg><span class="auth-sr-only">Password</span><input id="loginPassword" name="password" type="password" autocomplete="current-password" placeholder="Password" required minlength="8" maxlength="72"><button type="button" class="auth-password-toggle" data-password-target="loginPassword" aria-label="Show password" aria-pressed="false">Show</button></label>
 <button type="submit" class="auth-primary">SIGN IN</button>
 </form>
 <form id="registerForm" class="auth-form" hidden>
 <label class="auth-field"><svg class="auth-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 7A4 4 0 1 1 8 7A4 4 0 1 1 16 7M4 20V17Q4 13 8 13H16Q20 13 20 17V20"/></svg><span class="auth-sr-only">Full Name</span><input name="username" autocomplete="name" minlength="2" maxlength="64" placeholder="Full Name" required></label>
-<label class="auth-field"><svg class="auth-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5H21V19H3ZM3 6L12 13L21 6"/></svg><span class="auth-sr-only">Email Address</span><input name="email" type="email" autocomplete="email" maxlength="254" placeholder="Email Address" required></label>
+<label class="auth-field"><svg class="auth-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5H21V19H3ZM3 6L12 13L21 6"/></svg><span class="auth-sr-only">Email Address</span><input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="Email Address" required></label>
 <label class="auth-field"><svg class="auth-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 10V7A6 6 0 0 1 18 7V10M4 10H20V21H4ZM12 14V17"/></svg><span class="auth-sr-only">Password</span><input id="registerPassword" name="password" type="password" autocomplete="new-password" placeholder="Password" required minlength="8" maxlength="72"><button type="button" class="auth-password-toggle" data-password-target="registerPassword" aria-label="Show password" aria-pressed="false">Show</button></label>
 <label class="auth-field"><svg class="auth-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 10V7A6 6 0 0 1 18 7V10M4 10H20V21H4ZM12 14V17"/></svg><span class="auth-sr-only">Confirm Password</span><input id="confirmPassword" name="confirmPassword" type="password" autocomplete="new-password" placeholder="Confirm Password" required minlength="8" maxlength="72"><button type="button" class="auth-password-toggle" data-password-target="confirmPassword" aria-label="Show confirm password" aria-pressed="false">Show</button></label>
 <button type="submit" class="auth-primary">CREATE ACCOUNT</button>
@@ -245,11 +245,7 @@
 <label class="csp-customer-inline-1">Game / ဂိမ်း</label>
 <select class="csp-customer-inline-1" id="gameSelect" required><option value="">ဂိမ်းရွေးပါ / Select game</option></select>
 
-<label>Package / ငွေဖြည့်ပမာဏ</label>
-<select id="packageSelect" name="packageId" required><option value="">Package ရွေးပါ</option></select>
-<p id="packagePreviewNotice" class="note" hidden>≈ အမှတ်အသားပါ ဈေးနှုန်းများသည် အစမ်းဈေးသာဖြစ်ပြီး Supplier အတည်ပြုပြီးမှ ဝယ်ယူနိုင်ပါမည်။ / Estimated prices, not yet available to order.</p>
-<div id="packageCards" aria-label="Choose a package"></div>
-
+<div id="stageRegionWrap" hidden><label for="stageRegion">Region / ဒေသ</label><select id="stageRegion"></select></div>
 <label id="playerIdLabel">Player ID / ကစားသမား ID</label>
 <input id="playerIdInput" name="playerId" placeholder="Enter your Player ID" required>
 <div class="csp-customer-inline-1" id="serverIdField">
@@ -260,7 +256,14 @@
 
 
 
-<div class="note csp-customer-inline-14">
+<div id="stageCheckWrap" hidden><button type="button" id="stageCheck">Check Account Name</button><p id="stageCheckResult" role="status" aria-live="polite"></p></div>
+<label>Package / ငွေဖြည့်ပမာဏ</label>
+<select id="packageSelect" name="packageId" required><option value="">Package ရွေးပါ</option></select>
+<p id="packagePreviewNotice" class="note" hidden>≈ အမှတ်အသားပါ ဈေးနှုန်းများသည် အစမ်းဈေးသာဖြစ်ပြီး Supplier အတည်ပြုပြီးမှ ဝယ်ယူနိုင်ပါမည်။ / Estimated prices, not yet available to order.</p>
+<div id="packageCards" aria-label="Choose a package"></div>
+
+<div id="curatedStageControls" hidden><p class="note">Staging စမ်းသပ်မှုသာ ဖြစ်ပါသည်။ MLBB Account စစ်ဆေးခြင်းနှင့် Wallet Quote စမ်းသပ်နိုင်သည်။ အော်ဒါအစစ် မဖွင့်ရသေးပါ။</p><button type="button" id="stageQuote">Wallet လက်ကျန်နှင့် စမ်းတွက်ရန်</button><p id="stageQuoteMessage" role="status" aria-live="polite"></p></div>
+<div id="walletPaymentNotice" class="note csp-customer-inline-14">
 <strong><svg class="store-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 8H5Q2 8 3 5Q3 4 6 4H18V8M3 6V18Q3 20 5 20H20V16M20 8V12H15V16H21V12Z"/></svg> Wallet Payment / Wallet ဖြင့် ငွေပေးချေခြင်း</strong>
 <p>Order တင်သည့်အခါ Package ဈေးနှုန်းကို သင့် Wallet Balance ထဲမှ အလိုအလျောက် ဖြတ်ပါမည်။ Wallet လက်ကျန်ငွေ မလုံလောက်ပါက အရင်ငွေဖြည့်ပေးပါ။</p>
 </div>

@@ -144,7 +144,8 @@ test("worker submits to the cheapest configured provider and settles atomically"
     quantity: 1,
     uid: "player-123",
     zone: "zone-1",
-    idempotencyKey: "mmgs-42-2"
+    idempotencyKey: "mmgs-42-2",
+    maxUnitPrice: "8.00"
   });
   assert.ok(prepare.calls.some(x => x.query.includes("INSERT INTO supplier_orders")));
   assert.ok(settle.calls.some(x => x.query.includes("UPDATE supplier_order_outbox")));
@@ -319,6 +320,7 @@ test("HTTP 429 retries the same supplier attempt with the same idempotency key a
   const result = await worker.runOnce();
   assert.equal(result.status, "retry_scheduled");
   assert.equal(apiArgs.idempotencyKey, "mmgs-42-2");
+  assert.equal(apiArgs.maxUnitPrice, "8.00");
   assert.equal(prepare.calls.some(call => call.query.includes("INSERT INTO supplier_orders")), false);
   assert.ok(prepare.calls.some(call => call.query.includes("attempts=attempts+1")));
   const retry = settle.calls.find(call => call.query.includes("available_at=NOW()"));

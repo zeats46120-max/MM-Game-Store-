@@ -21,7 +21,21 @@ const icons=[
 "/images/games/8-ball-pool.png",
 "/images/games/zenless-zone-zero.png"
 ];
-let games=[],packages=[],previewPackages=[],selectedGame='';
+let games=[],packages=[],previewPackages=[],selectedGame='',curatedStage=false,stageRegion='',stagePackage=null,stageQuoteSequence=0;
+const covers=new Map(Object.entries({"Mobile Legends":"official/com.mobile.legends","PUBG Mobile":"official/com.tencent.ig","Magic Chess: Go Go":"official/com.mobilechess.gp","Honor of Kings":"official/com.levelinfinite.sgameGlobal","Delta Force":"official/com.proxima.dfm","Genshin Impact":"official/com.miHoYo.GenshinImpact","Where Winds Meet":"official/com.netease.yysls","Blood Strike":"official/com.netease.newspike","Zenless Zone Zero":"official/com.HoYoverse.Nap","Kingshot":"official/com.run.tower.defense","Wuthering Waves":"official/com.kurogame.wutheringwaves.global","Goddess of Victory: Nikke":"official/com.proximabeta.nikke","LifeAfter":"official/com.netease.mrzhna","Identity V":"official/com.netease.idv.googleplay","Whiteout Survival":"official/com.gof.global","Love and Deepspace":"official/com.papegames.lysk.en","Sausage Man":"official/com.GlobalSoFunny.Sausage","Heartopia":"official/com.xd.xdtglobal.gp","Honkai: Star Rail":"official/com.HoYoverse.hkrpgoversea","Arena Breakout":"official/com.proximabeta.mf.uamo"}));
+const currency={
+  "Mobile Legends":0,"PUBG Mobile":1,"Magic Chess: Go Go":0,"Honor of Kings":2,
+  "Delta Force":2,"Genshin Impact":9,"Where Winds Meet":10,"Blood Strike":2,
+  "Zenless Zone Zero":8,"Kingshot":7,"Wuthering Waves":6,"Goddess of Victory: Nikke":7,
+  "LifeAfter":1,"Identity V":7,"Whiteout Survival":11,"Love and Deepspace":12,
+  "Sausage Man":13,"Heartopia":12,"Honkai: Star Rail":5,"Arena Breakout":14
+};
+
+function gameArtwork(g){const official=covers.get(g.supplier_game_name);return official&&curatedStage?'/images/games/'+official:icons[Number(g.id)-1];}
+function stageArt(p,g){const t=p.title.toLowerCase();return /welkin/.test(t)?6:/battle pass|elite pass|season pass|strike pass|level up pass|twilight/.test(t)?15:/pass|monthly|weekly card|membership|subscription|prime|vip|card/.test(t)?3:/pack|bundle|chest|case|first |bounty|set$|lucky|deal|select|support/.test(t)?4:currency[g.supplier_game_name]??4;}
+function clearStageQuote(){stageQuoteSequence++;$('stageQuoteMessage').textContent='';$('stageQuote').disabled=!stagePackage||stagePackage.preview_only===true;}
+function updateStageQuote(){clearStageQuote();$('stageQuote').disabled=!stagePackage||stagePackage.preview_only===true;}
+
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function showCatalogMessage(message){
@@ -36,11 +50,11 @@ async function loadCatalog(){
 try{
 const r=await fetch('/api/catalog');
 if(!r.ok)throw Error('Catalog မရရှိပါ');
-const data=await r.json();games=data.games;packages=data.packages;previewPackages=Array.isArray(data.previewPackages)?data.previewPackages:[];
-$('games').innerHTML=games.map(g=>`<div class="game" data-id="${g.id}">${icons[Number(g.id)-1]?`<img src="${icons[Number(g.id)-1]}" alt="" loading="lazy" decoding="async" class="game-icon-image">`:'<span class="game-fallback-icon">🎮</span>'}<b>${esc(g.name)}</b></div>`).join('');
+const data=await r.json();curatedStage=data.curatedStage===true;games=data.games;packages=data.packages;previewPackages=Array.isArray(data.previewPackages)?data.previewPackages:[];
+$('games').innerHTML=games.map(g=>`<div class="game" data-id="${g.id}">${gameArtwork(g)?`<img src="${gameArtwork(g)}" alt="" loading="lazy" decoding="async" class="game-icon-image">`:'<span class="game-fallback-icon">🎮</span>'}<b>${esc(g.name)}</b></div>`).join('');
 $('gameSelect').innerHTML='<option value="">ဂိမ်းရွေးပါ / Select game</option>'+games.map(g=>`<option value="${g.id}">${esc(g.name)}</option>`).join('');
 $('games').querySelectorAll('.game').forEach(el=>el.onclick=()=>openGameDetail(el.dataset.id));
-$('homeGames').innerHTML=games.slice(0,4).map(g=>`<div class="game" data-id="${g.id}">${icons[Number(g.id)-1]?`<img src="${icons[Number(g.id)-1]}" alt="" class="game-icon-image">`:'<span class="game-fallback-icon">🎮</span>'}<b>${esc(g.name)}</b></div>`).join('');
+$('homeGames').innerHTML=games.slice(0,4).map(g=>`<div class="game" data-id="${g.id}">${gameArtwork(g)?`<img src="${gameArtwork(g)}" alt="" class="game-icon-image">`:'<span class="game-fallback-icon">🎮</span>'}<b>${esc(g.name)}</b></div>`).join('');
 $('homeGames').querySelectorAll('.game').forEach(el=>el.onclick=()=>{showAppPage('games');openGameDetail(el.dataset.id)});
 
 if(!games.length)showCatalogMessage('လောလောဆယ် ရွေးချယ်နိုင်တဲ့ ဂိမ်း မရှိသေးပါ။ / No games available yet.');
@@ -57,13 +71,23 @@ function compareCatalogPackages(a,b){
  return sa.localeCompare(sb,"en",{numeric:true,sensitivity:"base"});
 }
 function chooseGame(id){
+if(String(id)!==selectedGame)stageRegion='';
 selectedGame=String(id);
 const selectedGameInfo=games.find(g=>String(g.id)===selectedGame);
 const playerRequired=selectedGameInfo?.player_id_required!==false;
 const serverRequired=selectedGameInfo?.server_id_required===true;
 const serverType=selectedGameInfo?.server_input_type==='select'?'select':'text';
 const serverOptions=Array.isArray(selectedGameInfo?.server_options)?selectedGameInfo.server_options:[];
-const isRoblox=selectedGameInfo?.name==="Roblox (Robux)";
+const isRoblox=/Roblox/.test(selectedGameInfo?.name||"");
+const stageGame=selectedGameInfo?.supplier_game_name||"";
+$('stageCheckWrap').hidden=!curatedStage||stageGame!=='Mobile Legends';
+$('stageCheckResult').textContent='';
+const regions=[...new Set(previewPackages.filter(p=>String(p.game_id)===selectedGame).map(p=>p.region).filter(Boolean))];
+$('stageRegionWrap').hidden=!curatedStage||regions.length<2;
+if(curatedStage){if(!regions.includes(stageRegion))stageRegion=regions.includes('GLOBAL')?'GLOBAL':regions[0]||'';$('stageRegion').innerHTML=regions.map(r=>'<option value="'+esc(r)+'">'+esc(r)+'</option>').join('');$('stageRegion').value=stageRegion;}
+$('curatedStageControls').hidden=!curatedStage;stagePackage=null;updateStageQuote();
+$('playerIdInput').inputMode=curatedStage&&['Mobile Legends','PUBG Mobile','Genshin Impact'].includes(stageGame)?'numeric':'text';
+$('serverIdInput').inputMode=curatedStage&&stageGame==='Mobile Legends'?'numeric':'text';
 $('playerIdLabel').textContent=isRoblox?"Roblox Username / အသုံးပြုသူအမည်":"Player ID / ကစားသမား ID";
 $('playerIdInput').placeholder=isRoblox?"Enter your exact Roblox username":"Enter your Player ID";
 $('playerIdLabel').hidden=!playerRequired;
@@ -71,6 +95,7 @@ $('playerIdInput').hidden=!playerRequired;
 $('playerIdInput').required=playerRequired;
 $('serverIdField').hidden=!serverRequired;
 $('serverIdLabel').textContent=selectedGameInfo?.server_label||'Server ID / ဆာဗာ ID';
+$('serverIdInput').placeholder=curatedStage&&serverRequired&&serverType==='text'&&stageGame!=='Mobile Legends'?'Game ထဲရှိ Server အတိအကျ ထည့်ပါ':'ဥပမာ - 1234';
 $('serverIdInput').hidden=serverType!=='text';
 $('serverIdInput').required=serverRequired&&serverType==='text';
 $('serverIdSelect').hidden=serverType!=='select';
@@ -81,8 +106,8 @@ $('serverIdSelect').value='';
 $('gameSelect').value=selectedGame;
 $('games').querySelectorAll('.game').forEach(el=>el.classList.toggle('active',el.dataset.id===selectedGame));
 const list=packages.filter(p=>String(p.game_id)===selectedGame).sort(compareCatalogPackages);
-const previewList=previewPackages.filter(p=>String(p.game_id)===selectedGame).sort(compareCatalogPackages);
-$('packagePreviewNotice').hidden=previewList.length===0;
+const previewList=previewPackages.filter(p=>String(p.game_id)===selectedGame&&(!curatedStage||p.region===stageRegion)).sort(compareCatalogPackages);
+$('packagePreviewNotice').hidden=previewList.length===0;if(curatedStage)$('packagePreviewNotice').textContent='Supplier ဈေးနှုန်း စမ်းကြည့်ရန်သာ။ တကယ်ဝယ်ယူ၍ မရသေးပါ။';$('submitBtn').hidden=curatedStage;$('walletPaymentNotice').hidden=curatedStage;
 $('submitBtn').disabled=list.length===0;
 $('submitBtn').textContent=list.length?'အော်ဒါတင်မည် / SUBMIT ORDER':'မကြာမီ ရရှိနိုင်မည် / COMING SOON';
 $('packageSelect').innerHTML='<option value="">Package ရွေးပါ / Select package</option>'+list.map(p=>`<option value="${p.id}">${esc(p.title)} — ${Number(p.price).toLocaleString()} MMK</option>`).join('');
@@ -103,23 +128,24 @@ const packageVisuals = {
  '6':{icon:'✨',label:'GENESIS CRYSTALS'},
  '7':{icon:'💎',label:'FREE FIRE DIAMONDS'}
 };
-const packageVisual=packageVisuals[selectedGame]||{icon:'🎮',label:'GAME PACKAGE'};
+const packageVisual=curatedStage?{icon:'🎮',label:({'Mobile Legends':'DIAMONDS','Magic Chess: Go Go':'DIAMONDS','PUBG Mobile':'UC','Honor of Kings':'TOKENS','Delta Force':'DELTA COINS','Genshin Impact':'GENESIS CRYSTALS'})[stageGame]||'GAME PACKAGE'}:packageVisuals[selectedGame]||{icon:'🎮',label:'GAME PACKAGE'};
 $('packageCards').innerHTML=[...list,...previewList.map(p=>({...p,displayOnly:true}))].map(p=>{
  const qty=Number((p.title.match(/[\d,]+/)||[])[0]?.replace(/,/g,''))||0;
  const imageSizeClass=qty>=1000?'currency-image--large':qty>=500?'currency-image--medium':'currency-image--small';
- const image=currencyImages[selectedGame]
+ const image=curatedStage?'<span aria-hidden="true" class="package-sprite art'+stageArt(p,selectedGameInfo)+'"></span>':currencyImages[selectedGame]
   ? '<img class="currency-image '+imageSizeClass+'" src="/images/currency/'+currencyImages[selectedGame]+'" alt="'+packageVisual.label+'" loading="lazy">'
   : '<div class="package-art-placeholder">'+packageVisual.icon+'<small>'+packageVisual.label+'</small></div>';
  const displayOnly=p.displayOnly===true;
- const cardStart=displayOnly?'<button type="button" class="package-card package-card--preview" disabled aria-disabled="true">':'<button type="button" class="package-card" data-package-id="'+p.id+'">';
+ const cardStart=curatedStage?'<button type="button" class="package-card stage-package" data-stage-package-id="'+Number(p.id)+'">':displayOnly?'<button type="button" class="package-card package-card--preview" disabled aria-disabled="true">':'<button type="button" class="package-card" data-package-id="'+p.id+'">';
  const shownPrice=displayOnly?'≈ '+Number(p.preview_price_mmk).toLocaleString()+' MMK':Number(p.price).toLocaleString()+' MMK';
  return cardStart+
   '<div class="package-art">'+image+
    '<div class="package-overlay"><div class="package-name">'+esc(p.title)+'</div>'+
    '<div class="package-price">'+shownPrice+'</div></div></div>'+
   '<div class="package-meta"><small class="package-currency">'+packageVisual.label+'</small>'+
-  '<span class="package-hint">'+(displayOnly?'အစမ်းဈေး · Coming soon':'ရွေးချယ်ရန် / Select')+'</span></div></button>';
+  '<span class="package-hint">'+(curatedStage?'STAGING · Preview':displayOnly?'အစမ်းဈေး · Coming soon':'ရွေးချယ်ရန် / Select')+'</span></div></button>';
 }).join('');
+if(curatedStage){$('packageCards').querySelectorAll('.stage-package').forEach(card=>card.addEventListener('click',()=>{stagePackage=previewList.find(p=>String(p.id)===card.dataset.stagePackageId)||null;$('packageCards').querySelectorAll('.stage-package').forEach(c=>c.classList.toggle('selected',c===card));updateStageQuote();if(stagePackage?.preview_only)$('stageQuoteMessage').textContent='Supplier ရဲ့ Server သတ်မှတ်ချက် မကိုက်ညီသေးပါ။';}));return;}
 $('packageCards').querySelectorAll('.package-card:not(.package-card--preview)').forEach(card=>{
  card.addEventListener('click',()=>{
   $('packageSelect').value=card.dataset.packageId;
@@ -146,6 +172,25 @@ $('serverIdSelect').value='';
 $('playerIdInput').value='';
 $('gameDetailSection').scrollIntoView({behavior:'smooth',block:'start'});
 }
+$('stageRegion').addEventListener('change',()=>{stageRegion=$('stageRegion').value;chooseGame(selectedGame);});
+for(const id of ['playerIdInput','serverIdInput','serverIdSelect'])$(id).addEventListener('input',()=>{clearStageQuote();$('stageCheckResult').textContent='';});
+$('stageCheck').addEventListener('click',async()=>{
+ if(!curatedStage||$('stageCheckWrap').hidden)return;
+ const region=stageRegion,uid=$('playerIdInput').value.trim(),zone=$('serverIdInput').value.trim(),game=selectedGame;
+ if(!/^\d{4,20}$/.test(uid)||!/^\d{1,10}$/.test(zone)){$('stageCheckResult').textContent='Player ID နှင့် Zone ID မှန်ကန်စွာ ဖြည့်ပါ။';return;}
+ $('stageCheck').disabled=true;$('stageCheckResult').textContent='စစ်ဆေးနေပါသည်…';
+ try{const d=await accountPost('/api/customer/stage-check',{region,uid,zone});
+ if(game===selectedGame&&region===stageRegion&&uid===$('playerIdInput').value.trim()&&zone===$('serverIdInput').value.trim())$('stageCheckResult').textContent='Account Name: '+d.nickname+' ('+region+')';
+ }catch(e){if(game===selectedGame&&region===stageRegion&&uid===$('playerIdInput').value.trim()&&zone===$('serverIdInput').value.trim())$('stageCheckResult').textContent=e.message;}
+ finally{$('stageCheck').disabled=false;}
+});
+$('stageQuote').addEventListener('click',async()=>{
+ if(!curatedStage||!stagePackage||stagePackage.preview_only)return;
+ const seq=++stageQuoteSequence;$('stageQuote').disabled=true;
+ try{const params=new URLSearchParams({packageId:String(stagePackage.id),region:stageRegion});const res=await fetch('/api/customer/stage-quote?'+params,{cache:'no-store'});const d=await res.json();if(seq!==stageQuoteSequence)return;if(!res.ok)throw Error(res.status===401?'အရင် Login ဝင်ပါ။':d.error||'Quote မရနိုင်သေးပါ။');
+ $('stageQuoteMessage').textContent='Price: '+Number(d.price).toLocaleString()+' MMK • Wallet: '+Number(d.balance).toLocaleString()+' MMK\n'+(d.enough?'လက်ကျန်ငွေ လုံလောက်ပါသည်။':'လက်ကျန်ငွေ မလုံလောက်ပါ။')+'\nအော်ဒါမတင်ပါ။ ငွေမဖြတ်ပါ။ Account Check နှင့် Wallet Quote သီးခြားစစ်ဆေးမှုသာဖြစ်ပါသည်။';
+ }catch(e){if(seq===stageQuoteSequence)$('stageQuoteMessage').textContent=e.message;}finally{if(seq===stageQuoteSequence)$('stageQuote').disabled=false;}
+});
 $('backToGames').onclick=()=>{
 if(history.state?.mmCustomer)history.back();
 else{$('gameDetailSection').hidden=true;showAppPage('games');}

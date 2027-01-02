@@ -37,6 +37,17 @@ function requiredString(value, name, maxLength = 1024) {
   return value.trim();
 }
 
+// Preserve the exact decimal snapshot: no Number/float conversion and no rounding up.
+function normalizeUsdCeiling(value) {
+  if (typeof value !== "string" || !/^\d{1,12}(?:\.\d{1,8})?$/.test(value)) throw new TypeError("supplier USD ceiling is invalid");
+  let [whole, fraction = ""] = value.split(".");
+  whole=whole.replace(/^0+(?=\d)/,"");
+  if(fraction.length>6 && /[1-9]/.test(fraction.slice(6)))throw new TypeError("supplier USD ceiling exceeds six decimal places");
+  fraction=fraction.slice(0,6).replace(/0+$/,"").padEnd(2,"0");
+  if(!/[1-9]/.test(whole+fraction))throw new TypeError("supplier USD ceiling must be positive");
+  return whole+"."+fraction;
+}
+
 function createPacketUpClient({
   apiKey,
   secret,
@@ -196,7 +207,7 @@ function createPacketUpClient({
     getProducts() {
       return request("GET", "/v1/products");
     },
-    createOrder({ sku, quantity, uid, zone, idempotencyKey } = {}) {
+    createOrder({ sku, quantity, uid, zone, maxUnitPrice, idempotencyKey } = {}) {
       const productSku = requiredString(sku, "sku", 200);
       if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 500) {
         throw new RangeError("quantity must be an integer between 1 and 500");
@@ -204,6 +215,7 @@ function createPacketUpClient({
       const payload = { sku: productSku, quantity };
       if (uid !== undefined) payload.uid = requiredString(uid, "uid", 200);
       if (zone !== undefined) payload.zone = requiredString(zone, "zone", 200);
+      if (maxUnitPrice !== undefined) payload.max_unit_price = normalizeUsdCeiling(maxUnitPrice);
       const keyValue = requiredString(idempotencyKey, "idempotencyKey", 100);
       return request("POST", "/v1/orders", { body: payload, idempotencyKey: keyValue });
     },
@@ -214,4 +226,6 @@ function createPacketUpClient({
   });
 }
 
-module.exports = { PacketUpApiError, createSignature, createPacketUpClient };
+module.exports = { PacketUpApiError, createSignature, createPacketUpClient,
+  normalizeUsdCeiling
+};
