@@ -100,6 +100,17 @@ async function prepareAttempt(pool, job, candidates, workerId) {
       row.status === "Pending" && typeof row.last_error === "string" &&
       row.last_error.endsWith("(HTTP 429)") && retryBudgetAvailable
     );
+    // A stale/requeued job must never choose another provider when an earlier
+    // attempt may already have delivered. Only definitive failures and the
+    // same known-not-created rate-limit attempt can pass this guard.
+    const safeRateLimitIds = new Set(retryableRateLimits.map(row => Number(row.id)));
+    if (attempted.rows.some(row => row.status !== "Failed" && !safeRateLimitIds.has(Number(row.id)))) {
+      await markSupplierJobUnknown(client, {
+        jobId: Number(job.id), workerId,
+        error: "SUPPLIER_PRIOR_ATTEMPT_REQUIRES_RECONCILIATION"
+      });
+      return { requiresReview: true };
+    }
     const retryableIds = new Set(retryableRateLimits.map(row => Number(row.provider_id)));
     const attemptedIds = new Set(attempted.rows
       .filter(row => !retryableIds.has(Number(row.provider_id)))
@@ -290,6 +301,7 @@ function createSupplierOutboxWorker({
         return { status: "unknown", reason: "attempt_preparation_failed" };
       }
       if (prepared.terminal) return { status: "cancelled" };
+      if (prepared.requiresReview) return { status: "unknown", reason: "prior_attempt_requires_reconciliation", orderId: payload.orderId };
       if (prepared.exhausted) {
         const finalization = prepared.finalization || { status: "manual_review" };
         return {
