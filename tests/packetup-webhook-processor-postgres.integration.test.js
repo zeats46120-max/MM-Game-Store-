@@ -28,7 +28,7 @@ test("PacketUP completed and failed webhooks update attempts and queue safely", 
     await runOrderRefundLedgerMigration(pool);
     await pool.query("CREATE TABLE supplier_providers (id SERIAL PRIMARY KEY,code TEXT NOT NULL UNIQUE)");
     await pool.query("CREATE TABLE supplier_orders (id SERIAL PRIMARY KEY,order_id INTEGER NOT NULL,provider_id INTEGER NOT NULL,idempotency_key TEXT NOT NULL UNIQUE,supplier_order_id TEXT,status TEXT NOT NULL,completed_at TIMESTAMPTZ,last_error TEXT,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
-    await pool.query("CREATE TABLE supplier_order_outbox (id SERIAL PRIMARY KEY,order_id INTEGER NOT NULL UNIQUE,status TEXT NOT NULL,available_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),lease_owner TEXT,lease_expires_at TIMESTAMPTZ,supplier_order_id TEXT,last_error TEXT,completed_at TIMESTAMPTZ,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
+    await pool.query("CREATE TABLE supplier_order_outbox (id SERIAL PRIMARY KEY,order_id INTEGER NOT NULL UNIQUE,status TEXT NOT NULL,payload JSONB NOT NULL DEFAULT '{}'::jsonb,available_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),lease_owner TEXT,lease_expires_at TIMESTAMPTZ,supplier_order_id TEXT,last_error TEXT,completed_at TIMESTAMPTZ,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
     await pool.query("CREATE TABLE supplier_webhook_events (event_id TEXT PRIMARY KEY,event_type TEXT NOT NULL,payload JSONB NOT NULL,status TEXT NOT NULL,attempts INTEGER NOT NULL DEFAULT 0,received_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),processed_at TIMESTAMPTZ,last_error TEXT)");
     const provider = await pool.query("INSERT INTO supplier_providers(code) VALUES('PACKETUP') RETURNING id");
     const providerId = provider.rows[0].id;
@@ -50,7 +50,7 @@ test("PacketUP completed and failed webhooks update attempts and queue safely", 
     const failedId = failedOrder.rows[0].id;
     await pool.query("INSERT INTO supplier_orders(order_id,provider_id,idempotency_key,supplier_order_id,status) VALUES($1,$2,$3,$4,'Submitted')",
       [failedId,providerId,"mmgs-"+failedId+"-"+providerId,"pkt-failed"]);
-    await pool.query("INSERT INTO supplier_order_outbox(order_id,status,supplier_order_id) VALUES($1,'Completed','pkt-failed')",[failedId]);
+    await pool.query("INSERT INTO supplier_order_outbox(order_id,status,supplier_order_id,payload) VALUES($1,'Completed','pkt-failed',$2::jsonb)",[failedId,JSON.stringify({orderId:failedId,suppliers:[{providerId,providerCode:"PACKETUP",supplierPackageCode:"p-12"}]})]);
     await pool.query("INSERT INTO supplier_webhook_events(event_id,event_type,payload,status) VALUES($1,'order.failed',$2::jsonb,'Pending')",
       ["evt-failed",JSON.stringify({id:"evt-failed",type:"order.failed",data:{order_id:"pkt-failed",reference:"mmgs-"+failedId+"-"+providerId}})]);
     assert.deepEqual(await processNextPacketUpWebhookEvent(pool),{status:"failed",orderId:failedId,retryQueued:false,refundStatus:"refunded"});
@@ -70,6 +70,21 @@ test("PacketUP completed and failed webhooks update attempts and queue safely", 
     assert.equal(Number(replay.rows[0].balance),17000);
     assert.equal(replay.rows[0].ledger_count,1);
     assert.equal(replay.rows[0].refund_count,1);
+
+    const backup=await pool.query("INSERT INTO supplier_providers(code) VALUES('HEXZ') RETURNING id");
+    const backupId=backup.rows[0].id;
+    const multi=await pool.query("INSERT INTO orders(status,customer_id) VALUES('Processing',1) RETURNING id");
+    const multiId=multi.rows[0].id;
+    const payload={orderId:multiId,suppliers:[{providerId,providerCode:"PACKETUP",supplierPackageCode:"p-12"},{providerId:backupId,providerCode:"HEXZ",supplierPackageCode:"h-12"}]};
+    await pool.query("INSERT INTO supplier_orders(order_id,provider_id,idempotency_key,supplier_order_id,status) VALUES($1,$2,$3,'pkt-multi','Submitted')",[multiId,providerId,"mmgs-"+multiId+"-"+providerId]);
+    await pool.query("INSERT INTO supplier_order_outbox(order_id,status,supplier_order_id,payload) VALUES($1,'Completed','pkt-multi',$2::jsonb)",[multiId,JSON.stringify(payload)]);
+    for(const eventId of ["evt-primary-failed","evt-primary-replay"]){
+      await pool.query("INSERT INTO supplier_webhook_events(event_id,event_type,payload,status) VALUES($1,'order.failed',$2::jsonb,'Pending')",[eventId,JSON.stringify({id:eventId,type:"order.failed",data:{order_id:"pkt-multi",reference:"mmgs-"+multiId+"-"+providerId}})]);
+    }
+    assert.deepEqual(await processNextPacketUpWebhookEvent(pool),{status:"failed",orderId:multiId,retryQueued:true});
+    assert.equal((await processNextPacketUpWebhookEvent(pool)).reason,"failure_already_recorded");
+    const pending=await pool.query("SELECT o.status order_status,ob.status outbox_status,ob.supplier_order_id,(SELECT count(*) FROM order_refund_ledger WHERE order_id=$1)::int AS refunds FROM orders o JOIN supplier_order_outbox ob ON ob.order_id=o.id WHERE o.id=$1",[multiId]);
+    assert.deepEqual(pending.rows[0],{order_status:"Processing",outbox_status:"Pending",supplier_order_id:null,refunds:0});
   } finally {
     if (pool) await pool.end();
     try { await adminPool.query("DROP SCHEMA IF EXISTS " + schema + " CASCADE"); }
