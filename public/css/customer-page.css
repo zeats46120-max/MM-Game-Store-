@@ -1593,3 +1593,5 @@ body:not(.light-theme) .google-login-panel{background:#16273e;color:#e4edf7}
 @media(max-width:380px){#accountGuest .auth-card{padding:22px 15px}#accountGuest .auth-brand{margin-bottom:22px}#accountGuest .auth-field{gap:8px;padding:0 10px}}
 
 #accountGuest .auth-referral-hint{color:#6b7785;font-size:12px;line-height:1.5}
+
+.legal-footer-links{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:8px;font-size:12px}.legal-footer-links a{color:inherit;text-decoration:underline;min-height:24px;padding:3px}
