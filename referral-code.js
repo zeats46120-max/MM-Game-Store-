@@ -1,12 +1,13 @@
 "use strict";
 const crypto=require("node:crypto");
-// Eight uppercase letters/digits; exclude only O and zero.
+// Six uppercase letters/digits; exclude only O and zero.
 const UPPER="ABCDEFGHIJKLMNPQRSTUVWXYZ";
 const DIGITS="123456789";
 const ALPHABET=UPPER+DIGITS;
+const REFERRAL_CODE_LENGTH=6;
 function makeReferralCode(randomInt=crypto.randomInt){
   const take=chars=>chars[randomInt(chars.length)];
-  const chars=[take(UPPER),take(DIGITS),...Array.from({length:6},()=>take(ALPHABET))];
+  const chars=[take(UPPER),take(DIGITS),...Array.from({length:REFERRAL_CODE_LENGTH-2},()=>take(ALPHABET))];
   for(let n=chars.length-1;n>0;n--){
     const i=randomInt(n+1);[chars[n],chars[i]]=[chars[i],chars[n]];
   }

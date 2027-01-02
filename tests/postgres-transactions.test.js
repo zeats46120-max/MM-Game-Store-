@@ -257,7 +257,7 @@ if (!url) {
       };
       const correct=await call("email1@example.com","LEGACY");
       assert.equal(correct.referred_by_customer_id,1);assert.equal(correct.username,"အောင် မင်း");
-      assert.match(correct.referral_code,/^[A-NP-Z1-9]{8}$/);
+      assert.match(correct.referral_code,/^[A-NP-Z1-9]{6}$/);
       assert.equal((await call("email2@example.com","legacy")).referred_by_customer_id,null);
       assert.equal((await call("email3@example.com","")).referred_by_customer_id,null);
 
