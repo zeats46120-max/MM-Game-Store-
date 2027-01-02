@@ -21,7 +21,7 @@ test("catalog drafts cannot be activated before a positive base and sale price",
   assert.equal(result,status);assert.equal(updated,writes);
  }
 });
-test("public catalog cannot show zero-price or inactive-game packages",()=>{
+test("public buyable catalog cannot include zero-price or inactive-game packages",()=>{
  const s=read("server.pg.js");const route=s.slice(s.indexOf('app.get("/api/catalog"'),s.indexOf('app.get("/api/catalog"')+2200);
  assert.match(route,/JOIN games g ON g\.id=p\.game_id WHERE p\.active=1 AND p\.price>0 AND g\.active=1/);
 });
@@ -30,7 +30,7 @@ test("customer forms sort by amount, group region packages and label Roblox user
  const nodes=new Map();const doc={getElementById(id){if(!nodes.has(id))nodes.set(id,{querySelectorAll:()=>[]});return nodes.get(id)}};
  const games=[{id:1,name:"Roblox (Robux)",player_id_required:true,server_id_required:false},{id:2,name:"Valorant",player_id_required:true,server_id_required:false}];
  const packages=[{id:1,game_id:1,title:"1000 Robux",price:30},{id:2,game_id:1,title:"50 Robux",price:10},{id:3,game_id:2,title:"1000 VP — TH",price:20},{id:4,game_id:2,title:"475 VP — SG",price:20},{id:5,game_id:2,title:"475 VP — TH",price:20}];
- const context=vm.createContext({document:doc,games,packages});
+ const context=vm.createContext({document:doc,games,packages,previewPackages:[]});
  const code=s.slice(s.indexOf("const $=id=>"),s.indexOf("function showCatalogMessage"))+"\nlet selectedGame='';\n"+s.slice(s.indexOf("function compareCatalogPackages"),s.indexOf("function openGameDetail"))+"\nthis.chooseGame=chooseGame;";
  vm.runInContext(code,context);context.chooseGame(1);
  assert.match(nodes.get("playerIdLabel").textContent,/Roblox Username/);
@@ -41,10 +41,10 @@ test("customer forms sort by amount, group region packages and label Roblox user
 });
 test("admin draft renders price pending and disables activation until priced",()=>{
  const s=read("public/js/admin-page.js");const elem={innerHTML:""};
- const data=[{id:2,game_id:1,title:"100 Diamonds",price:5500,price_usd:"1",active:0},{id:1,game_id:1,title:"25 Diamonds",price:0,price_usd:null,active:0}];
+ const data=[{id:2,game_id:1,title:"100 Diamonds",price:5500,price_usd:"1",active:0},{id:1,game_id:1,title:"25 Diamonds",price:0,price_usd:null,active:0,preview_price_mmk:1200}];
  const code=s.slice(s.indexOf("function compareCatalogPackages"),s.indexOf("function renderAdminGames"))+"\nrenderAdminPackages()";
  vm.runInNewContext(code,{$:()=>elem,esc:String,adminPackages:data,selectedAdminGameId:1});
- assert.match(elem.innerHTML,/Price pending/);assert.match(elem.innerHTML,/disabled title=/);
+ assert.match(elem.innerHTML,/Price pending/);assert.match(elem.innerHTML,/Estimate: ≈ 1,200 MMK/);assert.match(elem.innerHTML,/disabled title=/);
  assert.ok(elem.innerHTML.indexOf("25 Diamonds")<elem.innerHTML.indexOf("100 Diamonds"));
  assert.doesNotMatch(elem.innerHTML,/0\.000000 USD/);
 });
