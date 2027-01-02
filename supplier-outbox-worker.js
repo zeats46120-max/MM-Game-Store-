@@ -7,6 +7,7 @@ const {
   retrySupplierJob
 } = require("./supplier-outbox");
 const { finalizeFailedSupplierOrder } = require("./order-refunds");
+const {normalizeUsdCeiling}=require("./suppliers/packetup-client");
 
 function requiredText(value, name, maxLength = 200) {
   if (typeof value !== "string" || !value.trim() || value.length > maxLength) {
@@ -99,6 +100,17 @@ async function prepareAttempt(pool, job, candidates, workerId) {
       row.status === "Pending" && typeof row.last_error === "string" &&
       row.last_error.endsWith("(HTTP 429)") && retryBudgetAvailable
     );
+    // A stale/requeued job must never choose another provider when an earlier
+    // attempt may already have delivered. Only definitive failures and the
+    // same known-not-created rate-limit attempt can pass this guard.
+    const safeRateLimitIds = new Set(retryableRateLimits.map(row => Number(row.id)));
+    if (attempted.rows.some(row => row.status !== "Failed" && !safeRateLimitIds.has(Number(row.id)))) {
+      await markSupplierJobUnknown(client, {
+        jobId: Number(job.id), workerId,
+        error: "SUPPLIER_PRIOR_ATTEMPT_REQUIRES_RECONCILIATION"
+      });
+      return { requiresReview: true };
+    }
     const retryableIds = new Set(retryableRateLimits.map(row => Number(row.provider_id)));
     const attemptedIds = new Set(attempted.rows
       .filter(row => !retryableIds.has(Number(row.provider_id)))
@@ -289,6 +301,7 @@ function createSupplierOutboxWorker({
         return { status: "unknown", reason: "attempt_preparation_failed" };
       }
       if (prepared.terminal) return { status: "cancelled" };
+      if (prepared.requiresReview) return { status: "unknown", reason: "prior_attempt_requires_reconciliation", orderId: payload.orderId };
       if (prepared.exhausted) {
         const finalization = prepared.finalization || { status: "manual_review" };
         return {
@@ -302,12 +315,18 @@ function createSupplierOutboxWorker({
       const providerClient = clients[candidate.providerCode];
       let response;
       try {
+        let cap={};
+        if(candidate.providerCode==="PACKETUP"){
+          try{cap={maxUnitPrice:normalizeUsdCeiling(candidate.cost)};}
+          catch{throw Object.assign(new Error("Supplier price ceiling missing or invalid"),{code:"PACKETUP_PRICE_CAP_INVALID",outcomeUnknown:true});}
+        }
         response = await providerClient.createOrder({
           sku: requiredText(candidate.supplierPackageCode, "supplierPackageCode"),
           quantity: 1,
           uid: typeof order.player_id === "string" && order.player_id !== "N/A" ? order.player_id : undefined,
           zone: typeof order.server_id === "string" ? order.server_id : undefined,
-          idempotencyKey: attemptKey
+          idempotencyKey: attemptKey,
+          ...cap
         });
       } catch (error) {
         const summary = errorSummary(error);

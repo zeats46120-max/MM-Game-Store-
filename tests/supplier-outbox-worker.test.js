@@ -144,7 +144,8 @@ test("worker submits to the cheapest configured provider and settles atomically"
     quantity: 1,
     uid: "player-123",
     zone: "zone-1",
-    idempotencyKey: "mmgs-42-2"
+    idempotencyKey: "mmgs-42-2",
+    maxUnitPrice: "8.00"
   });
   assert.ok(prepare.calls.some(x => x.query.includes("INSERT INTO supplier_orders")));
   assert.ok(settle.calls.some(x => x.query.includes("UPDATE supplier_order_outbox")));
@@ -319,6 +320,7 @@ test("HTTP 429 retries the same supplier attempt with the same idempotency key a
   const result = await worker.runOnce();
   assert.equal(result.status, "retry_scheduled");
   assert.equal(apiArgs.idempotencyKey, "mmgs-42-2");
+  assert.equal(apiArgs.maxUnitPrice, "8.00");
   assert.equal(prepare.calls.some(call => call.query.includes("INSERT INTO supplier_orders")), false);
   assert.ok(prepare.calls.some(call => call.query.includes("attempts=attempts+1")));
   const retry = settle.calls.find(call => call.query.includes("available_at=NOW()"));
@@ -366,4 +368,36 @@ test("idle worker does not open a database transaction", async () => {
     claim: async () => null
   });
   assert.deepEqual(await worker.runOnce(), { status: "idle" });
+});
+
+test("a requeued job with an unresolved earlier provider can never submit to another adapter", async () => {
+  for(const status of ["Submitted","Processing","Unknown","Completed","Pending"]){
+    const prepare=makeClient(query=>{
+      if(query.includes("SELECT id,player_id,server_id,status FROM orders"))return {rowCount:1,rows:[{id:42,player_id:"player",server_id:"zone",status:"Processing"}]};
+      if(query.includes("SELECT id,provider_id,status,last_error,idempotency_key FROM supplier_orders"))return {rowCount:1,rows:[{id:99,provider_id:2,status,last_error:null,idempotency_key:"mmgs-42-2"}]};
+      if(query.includes("UPDATE supplier_order_outbox")&&query.includes("status='Unknown'"))return {rowCount:1,rows:[{id:7,status:"Unknown",order_id:42}]};
+      throw new Error("Unexpected query: "+query);
+    });
+    let submissions=0;
+    const client={async createOrder(){submissions++;throw new Error("must never submit");}};
+    const worker=createSupplierOutboxWorker({pool:makePool([prepare]),workerId:"worker-1",clients:{PACKETUP:client,HEXZ:client},claim:async()=>job()});
+    const result=await worker.runOnce();
+    assert.equal(result.status,"unknown",status);
+    assert.equal(result.reason,"prior_attempt_requires_reconciliation",status);
+    assert.equal(submissions,0,status);
+    assert.equal(prepare.calls.some(x=>x.query.includes("INSERT INTO supplier_orders")),false,status);
+  }
+});
+
+test("worker advances from definitively failed primary to the unattempted configured backup",async()=>{
+ const prepare=makeClient(query=>{
+   if(query.includes("SELECT id,player_id,server_id,status FROM orders"))return {rowCount:1,rows:[{id:42,player_id:"player",server_id:"zone",status:"Processing"}]};
+   if(query.includes("SELECT id,provider_id,status,last_error,idempotency_key FROM supplier_orders"))return {rowCount:1,rows:[{id:99,provider_id:2,status:"Failed",last_error:"ORDER_FAILED",idempotency_key:"mmgs-42-2"}]};
+   if(query.includes("MAX(attempt_number)"))return {rowCount:1,rows:[{next_attempt:2}]};
+   if(query.includes("INSERT INTO supplier_orders"))return {rowCount:1,rows:[{id:100}]};
+   throw Error("Unexpected query "+query);
+ });
+ const calls=[];const worker=createSupplierOutboxWorker({pool:makePool([prepare,settledClient("Completed")]),workerId:"worker-1",clients:{PACKETUP:{async createOrder(){throw Error("primary must not be retried")}},HEXZ:{async createOrder(args){calls.push(args);return {id:"hexz-42"}}}},claim:async()=>job({orderId:42,suppliers:[candidates[1],candidates[0]]})});
+ const result=await worker.runOnce();
+ assert.equal(result.providerCode,"HEXZ");assert.equal(calls.length,1);assert.equal(calls[0].idempotencyKey,"mmgs-42-1");
 });
