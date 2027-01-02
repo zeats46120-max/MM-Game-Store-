@@ -8,8 +8,10 @@ const Rules={
     return items.filter(i=>i.game===game && i.region===region);
   },
   check(item,uid,zone){
+    if(item?.game==="Mobile Legends" && (!/^[0-9]{4,20}$/.test(uid)||!/^[0-9]{1,10}$/.test(zone)))return false;
     return !!item && Rules.valid(uid,item.numeric) && (item.zone ?
       Rules.valid(zone,item.zoneNumeric) && (!item.options?.length || item.options.includes(zone)) : !zone);
   }
 };
 if(typeof module!=="undefined")module.exports=Rules;
+

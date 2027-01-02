@@ -1,6 +1,9 @@
 "use strict";
 const $=id=>document.getElementById(id);
 const covers=new Map(Object.entries({"Mobile Legends":"1.png","PUBG Mobile":"2.png","Magic Chess: Go Go":"3.png","Honor of Kings":"4.png","Delta Force":"5.png","Genshin Impact":"6.png","Free Fire":"7.png","Roblox Robux (Username)":"roblox.png","Honkai: Star Rail":"honkai-star-rail.png","Zenless Zone Zero":"zenless-zone-zero.png","Wuthering Waves":"wuthering-waves.png"}));
+for(const [game,file] of Object.entries({"Where Winds Meet":"where-winds-meet","Blood Strike":"blood-strike","Kingshot":"kingshot","Goddess of Victory: Nikke":"nikke","Whiteout Survival":"whiteout-survival","Arena Breakout":"arena-breakout"}))covers.set(game,file+".png");
+const regionNames={GLOBAL:"🌐 Global",ID:"🇮🇩 Indonesia",MY:"🇲🇾 Malaysia",SG:"🇸🇬 Singapore",PH:"🇵🇭 Philippines",TR:"🇹🇷 Turkey",RU:"🇷🇺 Russia"};
+let checkSKU;
 let items,games,region,selected,current,verification,rev=0;
 const unique=a=>[...new Set(a)];
 const money=n=>n.toLocaleString("en-US")+" Ks";
@@ -20,9 +23,11 @@ function validate(){
   const valid=Rules.check(current,$("uid").value,$("zone").value);
   const filled=$("uid").value||$("zone").value;
   $("notice").className=filled&&!valid?"error":"";
+  $("check").hidden=current.game!=="Mobile Legends";
   $("notice").textContent=filled&&!valid?"ID နဲ့ Server အချက်အလက်ကို ပြန်စစ်ပါ။":
-    !verification.length?"Read-only အဆင့်မှာ Account Name စစ်လို့ မရသေးပါ။":!selected?"Package ရွေးပါ။":"";
-  $("check").disabled=!verification.includes(selected?.sku)||!valid||!selected;
+    current.game==="Mobile Legends"?(checkSKU?"ရွေးထားတဲ့ Region အတွက် Account စစ်ပါ။":"Account Check မရနိုင်ပါ။"):"";
+  $("check").disabled=!valid||!checkSKU;
+
 }
 $("check").onclick=async()=>{
   if($("check").disabled)return;
@@ -30,40 +35,56 @@ $("check").onclick=async()=>{
   $("check").disabled=true;
   try{
     const res=await fetch("/api/check-account",{method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({sku:selected.sku,region,uid:$("uid").value,zone:$("zone").value})});
+      body:JSON.stringify({sku:checkSKU,region,uid:$("uid").value,zone:$("zone").value})});
     const data=res.ok?await res.json():{};
-    if(token===rev)$("notice").textContent=data.nickname?"Account • "+data.nickname:"Account အတည်မပြုနိုင်ပါ။";
+    if(token===rev)$("notice").textContent=data.nickname?"Account • "+data.nickname:res.status===409?"Region မကိုက်ညီပါ။":res.status===404?"ဒီ Region မှာ Account မတွေ့ပါ။":"Account အတည်မပြုနိုင်ပါ။";
   }catch{if(token===rev)$("notice").textContent="စစ်ဆေးမှု မအောင်မြင်ပါ။";}
   finally{if(token===rev)$("check").disabled=false;}
 };
 function packages(rows){
   selected=null;current=rows[0];$("total").textContent="Package ရွေးပါ";
   $("uidLabel").textContent=current.uid;$("zoneLabel").textContent=current.zone;
+  checkSKU=rows.find(x=>verification.includes(x.sku))?.sku;
   $("zoneWrap").hidden=!current.zone;
+  const field=node(current.options.length?"select":"input","");
+  field.id="zone";
+  if(current.options.length){
+    field.add(new Option("Server ရွေးပါ",""));
+    current.options.forEach(v=>field.add(new Option(v,v)));
+  }else{field.maxLength=128;field.autocomplete="off";}
+  $("zone").replaceWith(field);
   for(const id of ["uid","zone"]){
     const e=$(id);e.value="";e.inputMode=(id==="uid"?current.numeric:current.zoneNumeric)?"numeric":"text";
     e.oninput=validate;
   }
-  $("cards").replaceChildren(...rows.sort((a,b)=>a.mmk-b.mmk).map(x=>{
+  const special=x=>/pass|membership|subscription|weekly|monthly|card|bundle|pack|welkin|first recharge/i.test(x.title);
+  const cards=[];
+  for(const [label,subset] of [["Pass & Special",rows.filter(special)],["Top Up",rows.filter(x=>!special(x))]]){
+   if(!subset.length)continue;
+   cards.push(node("h3",label));
+   cards.push(...subset.sort((a,b)=>a.mmk-b.mmk).map(x=>{
     const b=button("",false,()=>{
       selected=x;
       for(const card of $("cards").children)card.setAttribute("aria-pressed",String(card===b));
       $("total").textContent=x.title+" · "+money(x.mmk);
-      validate();
+      if(current.game!=="Mobile Legends")validate();
     });
     b.append(art(x),node("b",x.title),node("strong",money(x.mmk)));return b;
   }));
+  }
+  $("cards").replaceChildren(...cards);
   validate();
 }
 function render(next){
   const game=$("game").value,all=items.filter(x=>x.game===game);
+  for(const tile of $("grid").children)tile.setAttribute("aria-pressed",String(tile.querySelector("b").textContent===game));
   $("detail").hidden=!all.length;
   if(!all.length){$("total").textContent="Game မတွေ့ပါ";rev++;return;}
   const regions=unique(all.map(x=>x.region)).sort((a,b)=>a==="GLOBAL"?-1:b==="GLOBAL"?1:a.localeCompare(b));
   region=next||regions[0];
   $("cover").hidden=!covers.has(game);if(covers.has(game))$("cover").src="/images/games/"+covers.get(game);
   $("name").textContent=game;
-  $("regions").replaceChildren(...regions.map(r=>button(r,r===region,()=>{if(region!==r)render(r);})));
+  $("regions").replaceChildren(...regions.map(r=>button(regionNames[r]||r,r===region,()=>{if(region!==r)render(r);})));
   const rows=Rules.filter(items,game,region);
   $("stats").textContent=regions.length+" Regions · "+rows.length+" Packages";
   const labels=unique(rows.map(x=>x.zone));
@@ -78,6 +99,12 @@ function render(next){
 function search(){
   const term=$("search").value.toLowerCase().trim();
   const list=games.filter(g=>g.toLowerCase().includes(term==="mlbb"?"mobile legends":term));
+  $("grid").replaceChildren(...list.map(g=>{
+    const tile=button("",false,()=>{$("game").value=g;render();$("detail").scrollIntoView({block:"start"});});
+    if(covers.has(g)){const img=node("img","");img.src="/images/games/"+covers.get(g);img.alt="";tile.append(img);}
+    else tile.append(node("i",g.split(" ").map(w=>w[0]).join("").slice(0,3)));
+    tile.append(node("b",g));return tile;
+  }));
   $("game").replaceChildren(...list.map(x=>new Option(x,x)));
   render();
 }
@@ -87,8 +114,9 @@ async function loadStore(){
     const r=await fetch("/api/topups",{cache:"no-store"});
     if(!r.ok)throw Error();
     ({items,verification}=await r.json());
-    games=unique(items.map(x=>x.game)).sort((a,b)=>a==="Mobile Legends"?-1:b==="Mobile Legends"?1:a.localeCompare(b));
+    games=unique(items.map(x=>x.game));
     search();$("shop").hidden=false;$("loading").hidden=true;
   }catch{$("loading").textContent="စာရင်းရယူနေပါတယ်။ ခဏစောင့်ပါ…";setTimeout(loadStore,6000);}
 }
 loadStore();
+

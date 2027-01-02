@@ -34,3 +34,12 @@ label,#notice,footer span{color:#b8cbe1;font-size:13px}
 footer{position:fixed;bottom:0;width:100%;border-top:1px solid #29415d;padding-bottom:calc(14px + env(safe-area-inset-bottom));flex-wrap:wrap;gap:3px 16px}
 footer strong{overflow-wrap:anywhere}
 @media(max-width:370px){.pair{display:block}}
+
+#grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:12px 0 25px}
+#grid button{display:flex;align-items:center;flex-direction:column;gap:8px;line-height:1.35;font-size:13px;padding:12px 4px;overflow-wrap:anywhere}
+#grid img,#grid i{width:62px;height:62px;border-radius:15px;object-fit:cover}
+#grid i{background:linear-gradient(135deg,#2f5a99,#13685f);color:#dbffff;display:grid;place-items:center;font-size:18px}
+#cards h3{grid-column:1/-1;font-size:14px;font-weight:600;color:#87d9cd;margin:6px 0}
+#check:enabled{background:#65e6cf;color:#0b2130}
+#detail{scroll-margin-top:12px}
+@media(max-width:600px){#grid,#cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}#cards button{font-size:12px;padding:12px 3px}#cards strong{font-size:12px}#grid button{font-size:12px}}

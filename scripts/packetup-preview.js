@@ -173,10 +173,17 @@ async function run(env,publish){
 if(require.main===module && process.env.MMGS_PREVIEW==="staging"){
   let cache=null,expires=0;
   const getSnapshot=()=>Date.now()<expires?cache:null;
-  require("./topup-store").appFor(getSnapshot).listen(Number(process.env.PORT)||3000,"0.0.0.0");
+  const store=require("./topup-store");
+  let checker;
+  const lookup=payload=>checker(payload);
+  lookup.supports=sku=>!!checker?.supports(sku);
+  store.appFor(getSnapshot,lookup).listen(Number(process.env.PORT)||3000,"0.0.0.0");
   async function refresh(){
     try{
-      const summary=await run(process.env,items=>{cache=items;expires=Date.now()+900000;});
+      const summary=await run(process.env,items=>{
+        const approved=items.filter(x=>x.game==="Mobile Legends" && x.zone==="Zone ID" && /^\d+ Diamonds?$/i.test(x.title)).map(x=>x.sku);
+        checker=store.playerLookup(process.env.PACKETUP_READ_API_KEY,process.env.PACKETUP_READ_API_SECRET,approved);
+        cache=items;expires=Date.now()+900000;});
       console.log("MMGS preview",JSON.stringify(summary));
     }catch{console.log("MMGS preview failed");}
     setTimeout(refresh,600000).unref();
@@ -184,4 +191,5 @@ if(require.main===module && process.env.MMGS_PREVIEW==="staging"){
   refresh();
 }
 module.exports={run,catalog,summarize,mappings};
+
 

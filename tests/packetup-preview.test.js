@@ -62,7 +62,7 @@ test("region isolation, numeric checks, server and username",()=>{
 test("staging routes reject orders and block account checks without capability",async t=>{
   const {appFor,describe,snapshot}=require("../scripts/topup-store");
   const items=await snapshot({query:async q=>q.includes("unnest")?{rows:[{mmk:"5590"}]}:{rows:[]}},
-    new Map([["a",product],["b",{...product,available:false}]]),[]);
+    new Map([["a",{...product,product:"Genshin Impact",denomination:"60 Genesis Crystals"}],["b",{...product,available:false}]]),[]);
   assert.equal(items.length,1);assert.equal(items[0].mmk,5590);assert.ok(!("usd" in items[0]));
   assert.equal(describe("a",{...product,price:"0.92"},row).usd,"0.900000");
   const app=appFor(()=>items);
@@ -87,3 +87,4 @@ test("player lookup restricts SKUs and destination",async()=>{
   assert.deepEqual(await lookup({sku:"a",uid:"123",zone:"4"}),{result:"unavailable"});
   assert.equal(hits,1);
 });
+

@@ -27,13 +27,23 @@ async function snapshot(db,products,links){
     COALESCE((SELECT value::numeric FROM store_settings WHERE key='profit_margin_percent'),3.5) margin
   ) SELECT ROUND(u*rate*(1+margin/100)/10)*10 AS mmk, n
     FROM unnest($1::numeric[]) WITH ORDINALITY AS prices(u,n), settings ORDER BY n`,[rows.map(x=>x.usd)]);
-  const items=rows.map(({usd,...item},i)=>({...item,mmk:Number(prices.rows[i].mmk)}))
-    .filter(x=>Number.isSafeInteger(x.mmk)&&x.mmk>0);
+  const items=require("./selection").pick(rows.map(({usd,...item},i)=>({...item,mmk:Number(prices.rows[i].mmk)}))
+    .filter(x=>Number.isSafeInteger(x.mmk)&&x.mmk>0));
   if(!items.length || items.some(x=>!products.get(x.sku)?.available || products.get(x.sku).region!==x.region))
     throw Error("invalid snapshot");
   const games=new Set(items.map(x=>x.game));
-  const store=await db.query("SELECT name FROM games");
+  const store=await db.query("SELECT g.name,s.server_options FROM games g LEFT JOIN game_topup_settings s ON g.id=s.game_id AND s.server_input_type='select'");
   const aliases={"Mobile Legends: Bang Bang":"Mobile Legends","Roblox (Robux)":"Roblox Robux (Username)","Honkai Star Rail":"Honkai: Star Rail"};
+  aliases["GOV: Nikke"]="Goddess of Victory: Nikke";
+  for(const row of store.rows){
+    if(!Array.isArray(row.server_options))continue;
+    const opts=row.server_options.filter(o=>typeof o==="string" && Rules.valid(o));
+    for(const item of items)if(item.game===(aliases[row.name]||row.name) && item.zone==="Server" && item.region==="GLOBAL")item.options=opts;
+  }
+  console.log("MMGS selection",JSON.stringify([...games].map(g=>{
+    const list=items.filter(x=>x.game===g);
+    return [g,list.length,list[0].zone,list[0].options.length];
+  })));
   const matched=store.rows.filter(x=>games.has(aliases[x.name]||x.name)).length;
   const regions=new Set(items.map(x=>x.region));
   const ml=items.filter(x=>x.game==="Mobile Legends");
@@ -47,6 +57,7 @@ async function snapshot(db,products,links){
 
 function appFor(getSnapshot,verify=null){
   const app=express();
+  app.set("trust proxy",1);
   app.disable("x-powered-by");
   app.use(require("helmet")({contentSecurityPolicy:{directives:{defaultSrc:["'self'"],scriptSrc:["'self'"],styleSrc:["'self'"],frameAncestors:["'self'"]}}}));
   app.use((req,res,next)=>{res.set("X-Robots-Tag","noindex, nofollow");next();});
@@ -70,12 +81,14 @@ function appFor(getSnapshot,verify=null){
       const {sku,uid,zone="",region}=req.body||{};
       const item=getSnapshot()?.find(x=>x.sku===sku && x.region===region);
       if(!Rules.check(item,uid,zone))return res.sendStatus(400);
+      if(item.game==="Mobile Legends" && (!/^[0-9]{4,20}$/.test(uid)||!/^[0-9]{1,10}$/.test(zone)))return res.sendStatus(400);
       if(!verify?.supports(item.sku))return res.sendStatus(403);
       try{
         const data=await verify({sku,uid,...(zone?{zone}:{})});
+        if(data.result==="wrong_region" || (data.account_region && data.account_region!==region))return res.sendStatus(409);
         if(data.result==="found" && typeof data.nickname==="string" && data.nickname.trim())
           return res.json({nickname:data.nickname});
-        res.sendStatus(data.result==="not_found"?404:422);
+        return res.sendStatus(data.result==="not_found"?404:422);
       }catch{res.sendStatus(503);}
     });
   app.use((err,req,res,next)=>res.sendStatus(400));
@@ -99,3 +112,4 @@ module.exports.playerLookup=function(apiKey,secret,approved,transport=fetch){
   verify.supports=sku=>allowed.has(sku);
   return verify;
 };
+
