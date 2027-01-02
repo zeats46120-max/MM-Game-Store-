@@ -1,34 +1,21 @@
-stages:
-  - test
-
-# The Android/Termux runner has intermittent HTTP/2 and low-throughput fetch stalls.
-# Bound Git transport and prefer HTTP/1.1 so get_sources fails visibly instead of hanging.
-variables:
-  GIT_DEPTH: "1"
-  GIT_CONFIG_COUNT: "4"
-  GIT_CONFIG_KEY_0: "http.version"
-  GIT_CONFIG_VALUE_0: "HTTP/1.1"
-  GIT_CONFIG_KEY_1: "http.lowSpeedLimit"
-  GIT_CONFIG_VALUE_1: "128"
-  GIT_CONFIG_KEY_2: "http.lowSpeedTime"
-  GIT_CONFIG_VALUE_2: "60"
-  GIT_CONFIG_KEY_3: "http.maxRequests"
-  GIT_CONFIG_VALUE_3: "1"
-
+stages: [test]
 workflow:
   rules:
-    - if: '$CI_COMMIT_BRANCH == "test/mmgs-staging-web-20270101"'
-default:
+    - if: '$CI_COMMIT_BRANCH == "test/mmgs-r2-smoke-20270102"'
+    - when: never
+r2-staging-smoke:
+  stage: test
   tags: [termux-arm64]
-before_script:
-  - export PLAYWRIGHT_BROWSERS_PATH=/runner/.cache/ms-playwright
-  - export PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=debian13-arm64
-  - export NODE_PATH=/runner/.cache/mmgs-playwright-runtime/node_modules
-static-preview:
-  script:
-    - timeout 90s node scripts/static-preview.js
-staging-browser:
+  resource_group: mmgs-termux-heavy-ci-v8
   when: manual
+  timeout: 8 minutes
+  variables:
+    GIT_DEPTH: "1"
+    GIT_CONFIG_COUNT: "1"
+    GIT_CONFIG_KEY_0: "http.version"
+    GIT_CONFIG_VALUE_0: "HTTP/1.1"
+    NODE_PATH: "/runner/.cache/mmgs-playwright-runtime/node_modules"
+    PLAYWRIGHT_BROWSERS_PATH: "/runner/.cache/ms-playwright"
+    PLAYWRIGHT_HOST_PLATFORM_OVERRIDE: "debian13-arm64"
   script:
-    - export MMGS_CSP_ENFORCE=true MMGS_STAGING_RESPONSIVE_QA=true
-    - timeout 300s node scripts/check-render.js
+    - node scripts/check-r2-staging.js
