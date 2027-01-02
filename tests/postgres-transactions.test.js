@@ -123,6 +123,67 @@ if (!url) {
     }
   });
 
+  test("supplier prices initialize exactly, follow changes and preserve manual promotions", async () => {
+    const vm=require("node:vm"),fs=require("node:fs"),path=require("node:path");
+    const source=fs.readFileSync(path.join(__dirname,"../server.pg.js"),"utf8");
+    const helper=source.slice(source.indexOf("async function applySupplierPriceTransitions"),source.indexOf("// Customer catalog"));
+    const manualRoute=source.slice(source.indexOf('app.patch("/api/admin/packages/:id/details"'),source.indexOf("// Admin: end a manual promotion"));
+    const resetRoute=source.slice(source.indexOf('app.patch("/api/admin/packages/:id/supplier-price"'),source.indexOf('app.patch("/api/admin/games/:id"'));
+    const c=await pool.connect();
+    try{
+      await c.query("CREATE TEMP TABLE games(id int PRIMARY KEY,name text)");
+      await c.query("CREATE TEMP TABLE packages(id int PRIMARY KEY,game_id int,title text,price int NOT NULL,price_usd numeric(18,6),active int NOT NULL,price_source text NOT NULL DEFAULT 'supplier_auto')");
+      await c.query("CREATE TEMP TABLE store_settings(key text PRIMARY KEY,value numeric(18,4) NOT NULL)");
+      await c.query("CREATE TEMP TABLE store_package_price_history(package_id int,package_title text,old_package_title text,game_name text,old_price_usd numeric,new_price_usd numeric,old_price_mmk numeric,new_price_mmk numeric,old_supplier_cost_usd numeric,new_supplier_cost_usd numeric,change_source text DEFAULT 'supplier_auto')");
+      await c.query("INSERT INTO games VALUES(1,'Example')");
+      await c.query("INSERT INTO packages VALUES(1,1,'Draft A',0,NULL,0,'supplier_auto'),(2,1,'Manual B',5500,1,1,'manual_admin'),(3,1,'Auto C',5500,1,1,'supplier_auto'),(4,1,'Draft D',0,NULL,0,'supplier_auto')");
+      await c.query("INSERT INTO store_settings VALUES('usd_mmk_rate',5330),('profit_margin_percent',3.5)");
+      const costs=new Map([[1,"1.200000"],[2,"2.000000"],[3,"1.500000"]]);
+      const clients={query:c.query.bind(c),release(){}};
+      const handlers={};
+      const context=vm.createContext({
+        app:{patch(route,_admin,handler){handlers[route]=handler;}},admin(){},
+        pool:{async connect(){return clients;}},
+        lockSupplierPricePackages:async()=>{},
+        getCheapestEligibleSupplierCost:async(_client,id)=>costs.get(id)??null,
+        console,Buffer,Map
+      });
+      vm.runInContext(helper+manualRoute+resetRoute+"\nthis.apply=applySupplierPriceTransitions;",context);
+      const read=async id=>(await c.query("SELECT price_usd::text AS usd,price,active,price_source FROM packages WHERE id=$1",[id])).rows[0];
+      await c.query("BEGIN");await context.apply(clients,[1,2,3],new Map());await c.query("COMMIT");
+      assert.deepEqual(await read(1),{usd:"1.200000",price:6620,active:0,price_source:"supplier_auto"});
+      assert.deepEqual(await read(2),{usd:"1.000000",price:5500,active:1,price_source:"manual_admin"});
+      assert.equal((await read(3)).usd,"1.500000");
+      costs.set(1,"1.100000");await c.query("BEGIN");await context.apply(clients,[1],new Map([[1,"1.200000"]]));await c.query("COMMIT");
+      assert.equal((await read(1)).usd,"1.100000");
+      const invoke=async(route,id,body={})=>{
+        let status=200,result;
+        const res={status(n){status=n;return this;},json(d){result=d;return this;}};
+        await handlers[route]({params:{id:String(id)},body},res);
+        return {status,result};
+      };
+      assert.equal((await invoke("/api/admin/packages/:id/details",1,{title:"Draft A",priceUsd:0.85})).status,200);
+      assert.equal((await read(1)).price_source,"manual_admin");
+      costs.set(1,"1.400000");await c.query("BEGIN");await context.apply(clients,[1],new Map([[1,"1.100000"]]));await c.query("COMMIT");
+      assert.equal((await read(1)).usd,"0.850000");
+      assert.equal((await invoke("/api/admin/packages/:id/supplier-price",1)).status,200);
+      assert.deepEqual(await read(1),{usd:"1.400000",price:7720,active:0,price_source:"supplier_auto"});
+      costs.delete(2);assert.equal((await invoke("/api/admin/packages/:id/supplier-price",2)).status,409);
+      assert.equal((await read(2)).price_source,"manual_admin");
+      assert.equal((await invoke("/api/admin/packages/:id/details",4,{title:"Draft D",priceUsd:0.5})).status,200);
+      assert.equal((await read(4)).price_source,"manual_admin");
+      assert.equal((await read(4)).active,0);
+      const hist=(await c.query("SELECT change_source,old_price_usd FROM store_package_price_history WHERE package_id=4")).rows;
+      assert.equal(hist.length,1);assert.equal(hist[0].change_source,"manual_admin");assert.equal(hist[0].old_price_usd,null);
+      const first=(await c.query("SELECT old_price_usd,old_supplier_cost_usd FROM store_package_price_history WHERE package_id=1 ORDER BY new_price_usd DESC")).rows;
+      assert.ok(first.some(x=>x.old_price_usd===null&&x.old_supplier_cost_usd===null));
+    }finally{
+      await c.query("ROLLBACK").catch(()=>{});
+      await c.query("DROP TABLE IF EXISTS pg_temp.packages,pg_temp.games,pg_temp.store_settings,pg_temp.store_package_price_history");
+      c.release();
+    }
+  });
+
   test.after(async () => {
     try { await pool.query("DROP SCHEMA IF EXISTS " + schema + " CASCADE"); }
     finally { await pool.end(); }

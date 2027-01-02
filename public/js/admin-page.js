@@ -1206,9 +1206,12 @@ function renderAdminPackages(){
  const list=adminPackages.filter(p=>Number(p.game_id)===Number(selectedAdminGameId)).sort(compareCatalogPackages);
  $('packages').innerHTML=list.length ? list.map(p=>{
  const unpriced=!(Number(p.price_usd)>0 && Number(p.price)>0);
+ const manual=p.price_source==='manual_admin';
+ const sourceText=manual?'Manual USD / လျှော့ဈေး':'Supplier Auto / Supplier ဈေး';
+ const resetButton=manual?`<button class="secondary" data-csp-event="click" data-csp-action='{"name":"restoreSupplierPrice","args":[${Number(p.id)}]}'>Supplier ဈေးပြန်ယူ</button>`:'';
  const previewText=Number(p.preview_price_mmk)>0?'<br><small>အစမ်းဈေး / Estimate: ≈ '+Number(p.preview_price_mmk).toLocaleString()+' MMK (ဝယ်ယူမရသေး)</small>':'';
  const priceText=unpriced?'အရင်းဈေး မသတ်မှတ်ရသေး / Price pending'+previewText:('$'+Number(p.price_usd).toFixed(6)+' USD<br><strong>'+Number(p.price).toLocaleString()+' MMK</strong>');
- return `<div class="item" id="store-package-${Number(p.id)}"><b>${esc(p.title)}</b> — ${priceText}<br><small>Package ID: ${p.id} | ${p.active?'ဖွင့်ထားသည်':'ပိတ်ထားသည်'}</small><div class="row"><button data-csp-event="click" data-csp-action='{"name":"editPackage","args":[${p.id},${esc(JSON.stringify(String(p.title)))},${Number(p.price_usd||0)}]}'>အမည်/USD ဈေးပြင်</button><button class="secondary" ${unpriced&&!p.active?'disabled title="အရင်းဈေး အရင်သတ်မှတ်ပေးပါ"':''} data-csp-event="click" data-csp-action='{"name":"togglePackage","args":[${p.id},${!p.active}]}'>${p.active?'ပိတ်မည်':'ပြန်ဖွင့်မည်'}</button></div></div>`;
+ return `<div class="item" id="store-package-${Number(p.id)}"><b>${esc(p.title)}</b> — ${priceText}<br><small>Package ID: ${p.id} | ${p.active?'ဖွင့်ထားသည်':'ပိတ်ထားသည်'} | ${sourceText}</small><div class="row"><button data-csp-event="click" data-csp-action='{"name":"editPackage","args":[${p.id},${esc(JSON.stringify(String(p.title)))},${Number(p.price_usd||0)}]}'>Manual USD ဈေးပြင်</button>${resetButton}<button class="secondary" ${unpriced&&!p.active?'disabled title="အရင်းဈေး အရင်သတ်မှတ်ပေးပါ"':''} data-csp-event="click" data-csp-action='{"name":"togglePackage","args":[${p.id},${!p.active}]}'>${p.active?'ပိတ်မည်':'ပြန်ဖွင့်မည်'}</button></div></div>`;
  }).join('') : '<p>ဒီ Game အတွက် Package မရှိသေးပါ။ အပေါ်က Form မှာ အသစ်ထည့်နိုင်ပါတယ်။</p>';
 }
 
@@ -1638,10 +1641,19 @@ $('gameSettingsForm').onsubmit=async e=>{
 async function togglePackage(id,active){try{await api('/api/admin/packages/'+id,{method:'PATCH',body:JSON.stringify({active})});await loadAll()}catch(e){alert(e.message)}}
 async function editPackage(id,title,priceUsd){
  const t=prompt('Package အမည်',title);if(t===null)return;
- const p=prompt('ဈေးနှုန်း (USD)',priceUsd);if(p===null)return;
+ const p=prompt('Manual USD ဈေး (Supplier Auto ဈေးကို ယာယီ အစားထိုးမည်)',priceUsd);if(p===null)return;
  try{
   await api('/api/admin/packages/'+id+'/details',{method:'PATCH',body:JSON.stringify({title:t,priceUsd:p})});
-  alert('USD ဈေးနှုန်း ပြင်ပြီးပါပြီ');
+  alert('Manual USD ဈေး သိမ်းပြီးပါပြီ။ Supplier Auto ဈေးဖြင့် မပြောင်းပါ။');
+  await loadAll();
+ }catch(e){alert(e.message)}
+}
+
+async function restoreSupplierPrice(id){
+ if(!confirm('Manual ဈေးကို ဖယ်ပြီး လက်ရှိ Supplier USD အရင်းဈေးအတိုင်း ပြန်တွက်မလား?'))return;
+ try{
+  await api('/api/admin/packages/'+id+'/supplier-price',{method:'PATCH',body:JSON.stringify({})});
+  alert('Supplier Auto ဈေး ပြန်ယူပြီးပါပြီ။');
   await loadAll();
  }catch(e){alert(e.message)}
 }
