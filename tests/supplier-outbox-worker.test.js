@@ -369,3 +369,22 @@ test("idle worker does not open a database transaction", async () => {
   });
   assert.deepEqual(await worker.runOnce(), { status: "idle" });
 });
+
+test("a requeued job with an unresolved earlier provider can never submit to another adapter", async () => {
+  for(const status of ["Submitted","Processing","Unknown","Completed","Pending"]){
+    const prepare=makeClient(query=>{
+      if(query.includes("SELECT id,player_id,server_id,status FROM orders"))return {rowCount:1,rows:[{id:42,player_id:"player",server_id:"zone",status:"Processing"}]};
+      if(query.includes("SELECT id,provider_id,status,last_error,idempotency_key FROM supplier_orders"))return {rowCount:1,rows:[{id:99,provider_id:2,status,last_error:null,idempotency_key:"mmgs-42-2"}]};
+      if(query.includes("UPDATE supplier_order_outbox")&&query.includes("status='Unknown'"))return {rowCount:1,rows:[{id:7,status:"Unknown",order_id:42}]};
+      throw new Error("Unexpected query: "+query);
+    });
+    let submissions=0;
+    const client={async createOrder(){submissions++;throw new Error("must never submit");}};
+    const worker=createSupplierOutboxWorker({pool:makePool([prepare]),workerId:"worker-1",clients:{PACKETUP:client,HEXZ:client},claim:async()=>job()});
+    const result=await worker.runOnce();
+    assert.equal(result.status,"unknown",status);
+    assert.equal(result.reason,"prior_attempt_requires_reconciliation",status);
+    assert.equal(submissions,0,status);
+    assert.equal(prepare.calls.some(x=>x.query.includes("INSERT INTO supplier_orders")),false,status);
+  }
+});
