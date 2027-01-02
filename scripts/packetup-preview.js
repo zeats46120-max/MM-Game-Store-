@@ -113,6 +113,11 @@ async function run(env){
   const db=new Client({connectionString:env.STAGING_DATABASE_URL,connectionTimeoutMillis:10000,statement_timeout:15000});
   try {
     await db.connect();
+    const info=await db.query("SELECT g.name,gs.server_input_type FROM games g LEFT JOIN game_topup_settings gs ON gs.game_id=g.id");
+    console.log("Audit games",JSON.stringify(info.rows.map(x=>x.name+(x.server_input_type==="select"?"*":""))));
+    const items=[...products.values()];
+    console.log("Audit labels",JSON.stringify([...new Set(items.map(i=>i.zone_label))]));
+    console.log("Audit titles",JSON.stringify([...new Set(items.filter(i=>/mobile legends|mlbb|pubg|genshin|roblox|free fire|honor of kings|delta force|magic chess/i.test(i.product)).map(i=>i.product+"|"+i.region+"|"+(i.zone_label||"")))]));
     return summarize(products,await mappings(db));
   } catch(e) { const reason=["42P01","42703","42501","28P01","ENOTFOUND","ECONNREFUSED","ERR_INVALID_URL","ETIMEDOUT","ECONNRESET"].includes(e.code)?e.code:"unknown"; return {...summarize(products),state:"mapping_failed",reason,column:["supplier_game_code","supplier_package_code","supplier_catalog_package_id","supplier_catalog_game_id","cost","currency","active","enabled","supplier_game_id"].find(c=>e.message?.includes(c))}; }
   finally { await db.end(); }
