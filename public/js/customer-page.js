@@ -95,6 +95,7 @@ $('playerIdInput').hidden=!playerRequired;
 $('playerIdInput').required=playerRequired;
 $('serverIdField').hidden=!serverRequired;
 $('serverIdLabel').textContent=selectedGameInfo?.server_label||'Server ID / ဆာဗာ ID';
+$('serverIdInput').placeholder=curatedStage&&serverRequired&&serverType==='text'&&stageGame!=='Mobile Legends'?'Game ထဲရှိ Server အတိအကျ ထည့်ပါ':'ဥပမာ - 1234';
 $('serverIdInput').hidden=serverType!=='text';
 $('serverIdInput').required=serverRequired&&serverType==='text';
 $('serverIdSelect').hidden=serverType!=='select';
@@ -144,7 +145,7 @@ $('packageCards').innerHTML=[...list,...previewList.map(p=>({...p,displayOnly:tr
   '<div class="package-meta"><small class="package-currency">'+packageVisual.label+'</small>'+
   '<span class="package-hint">'+(curatedStage?'STAGING · Preview':displayOnly?'အစမ်းဈေး · Coming soon':'ရွေးချယ်ရန် / Select')+'</span></div></button>';
 }).join('');
-if(curatedStage){$('packageCards').querySelectorAll('.stage-package').forEach(card=>card.addEventListener('click',()=>{stagePackage=previewList.find(p=>String(p.id)===card.dataset.stagePackageId)||null;$('packageCards').querySelectorAll('.stage-package').forEach(c=>c.classList.toggle('selected',c===card));updateStageQuote();if(stagePackage?.preview_only)$('stageQuoteMessage').textContent='Server Dropdown အတည်မပြုရသေးပါ။';}));return;}
+if(curatedStage){$('packageCards').querySelectorAll('.stage-package').forEach(card=>card.addEventListener('click',()=>{stagePackage=previewList.find(p=>String(p.id)===card.dataset.stagePackageId)||null;$('packageCards').querySelectorAll('.stage-package').forEach(c=>c.classList.toggle('selected',c===card));updateStageQuote();if(stagePackage?.preview_only)$('stageQuoteMessage').textContent='Supplier ရဲ့ Server သတ်မှတ်ချက် မကိုက်ညီသေးပါ။';}));return;}
 $('packageCards').querySelectorAll('.package-card:not(.package-card--preview)').forEach(card=>{
  card.addEventListener('click',()=>{
   $('packageSelect').value=card.dataset.packageId;

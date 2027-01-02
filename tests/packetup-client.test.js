@@ -5,7 +5,8 @@ const assert = require("node:assert/strict");
 const {
   PacketUpApiError,
   createSignature,
-  createPacketUpClient
+  createPacketUpClient,
+  normalizeUsdCeiling
 } = require("../suppliers/packetup-client");
 
 function response(status, body) {
@@ -250,4 +251,18 @@ test("invalid credentials, non-HTTPS URLs, and invalid order payloads are reject
     quantity: 1,
     idempotencyKey: ""
   }), /idempotencyKey/);
+});
+
+
+test("supplier price limit stays exact, including six decimals and trailing zeros",()=>{
+  assert.equal(normalizeUsdCeiling("0.90500100"), "0.905001");
+  assert.equal(normalizeUsdCeiling("8.0000"), "8.00");
+  for(const invalid of ["0.000000", "1.00000001", "NaN", "-1.00", 0.9]) assert.throws(()=>normalizeUsdCeiling(invalid));
+});
+test("PacketUP createOrder sends signed max_unit_price and refuses an invalid cap before network",async()=>{
+ let requests=[];const client=createPacketUpClient({apiKey:"kh_test",secret:"sk_test",fetchImpl:async(url,opts)=>{requests.push(opts);return response(201,{id:"test-order"})}});
+ await client.createOrder({sku:"test-sku",quantity:1,uid:"1234",zone:"5",idempotencyKey:"test-cap-key",maxUnitPrice:"0.90500100"});
+ assert.deepEqual(JSON.parse(requests[0].body),{sku:"test-sku",quantity:1,uid:"1234",zone:"5",max_unit_price:"0.905001"});
+ assert.throws(()=>client.createOrder({sku:"test-sku",quantity:1,idempotencyKey:"bad-cap",maxUnitPrice:"0.000000"}));
+ assert.equal(requests.length,1);
 });

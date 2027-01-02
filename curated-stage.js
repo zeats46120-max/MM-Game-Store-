@@ -9,10 +9,15 @@ function enabled(env=process.env){
 const CATALOG_SQL=`
 SELECT s.package_id AS id,p.game_id,p.title,s.region,s.sku,s.game AS supplier_game_name,
        p.price AS preview_price_mmk,
-       (s.game IN ('LifeAfter','Identity V','Heartopia')) AS preview_only
+       (CASE
+           WHEN s.game IN ('LifeAfter','Identity V','Heartopia','Honkai: Star Rail','Zenless Zone Zero','Goddess of Victory: Nikke') THEN NOT COALESCE(gs.server_id_required AND gs.server_input_type='text',false)
+           WHEN s.game='Genshin Impact' THEN NOT COALESCE(gs.server_id_required AND gs.server_input_type='select' AND gs.server_options='["Asia","America","Europe","TW/HK/MO"]'::jsonb,false)
+           WHEN s.game='Wuthering Waves' THEN NOT COALESCE(gs.server_id_required AND gs.server_input_type='select' AND gs.server_options='["Asia","America","Europe","SEA","TW/HK/MO"]'::jsonb,false)
+           ELSE false END) AS preview_only
 FROM mmgs_packetup_staging_20270102 s
 JOIN packages p ON p.id=s.package_id AND p.active=0 AND p.price>0
 JOIN games g ON g.id=p.game_id
+LEFT JOIN game_topup_settings gs ON gs.game_id=p.game_id
 JOIN supplier_package_mappings m ON m.package_id=p.id AND m.supplier_package_code=s.sku AND NOT m.active
 JOIN supplier_providers sp ON sp.id=m.provider_id AND sp.code='PACKETUP' AND NOT sp.enabled
 JOIN supplier_catalog_packages c ON c.id=m.supplier_catalog_package_id AND c.provider_id=sp.id AND c.supplier_package_code=s.sku AND NOT c.active AND c.currency='USD' AND c.cost>0
