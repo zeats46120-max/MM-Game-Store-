@@ -1,0 +1,44 @@
+"use strict";
+const test=require("node:test"), assert=require("node:assert/strict");
+const {randomUUID}=require("node:crypto");
+const {catalog,run,mappings,summarize}=require("../scripts/packetup-preview");
+const env={PACKETUP_READ_API_KEY:randomUUID(),PACKETUP_READ_API_SECRET:randomUUID()};
+const product={product:"Game",denomination:"Pack",region:"GLOBAL",sku:"a",kind:"topup",price:"0.90",available:true,zone_label:"Server"};
+const row={sku:"a",eligible:true,previous:"0.90",price_usd:"0.88",price_source:"manual_admin",player_id_required:true,server_id_required:true,server_input_type:"select",server_options:[]};
+const read=items=>catalog(env,async(url,opts)=>{
+  assert.equal(url.href,"https://packetuphub.com/v1/products");
+  assert.equal(opts.method,"GET");
+  assert.equal(opts.redirect,"error");
+  assert.equal(opts.headers["X-Api-Key"],env.PACKETUP_READ_API_KEY);
+  assert.ok(opts.headers["X-Signature"]);
+  return Response.json({items});
+});
+test("staging guard and missing secrets",async()=>{
+  assert.equal((await run(env)).state,"blocked");
+  assert.equal((await run({MMGS_PREVIEW:"staging"})).state,"credentials_missing");
+});
+test("reject inconsistent catalog",async()=>{
+  for(const items of [[],[product,product],[{...product,price:"oops"}],[{...product,currency:"EUR"}]])
+    await assert.rejects(read(items));
+});
+test("signed catalog only, report counts only",async()=>{
+  const p=await read([product,{kind:"code"}]);
+  const r=summarize(p,[row,{...row,eligible:false},{...row,sku:"b"}]);
+  assert.deepEqual([r.games,r.uidRequired,r.zoneRequired,r.matched,r.inactive,r.missing,r.emptyDropdowns],[1,1,1,2,1,1,2]);
+  assert.ok(!JSON.stringify(r).includes(env.PACKETUP_READ_API_KEY));
+});
+test("auto pricing and manual promotion",()=>{
+  const {targetSupplierUsd}=require("../suppliers/price-target");
+  for(const [price,expected] of [["0.92","0.900000"],["0.89","0.880000"],["0.88","0.880000"],["0.87","0.870000"]]){
+    assert.equal(targetSupplierUsd(row,row.previous,price),expected);
+    assert.equal(targetSupplierUsd({...row,price_source:"supplier_auto"},row.previous,price),price);
+  }
+  assert.equal(summarize(new Map([["a",{...product,price:"0.92"}]]),[row]).changes,1);
+});
+test("read only rollback even on failure",async()=>{
+  const calls=[];
+  await assert.rejects(mappings({async query(q){calls.push(q);if(calls.length===2)throw Error();}}));
+  assert.equal(calls[0],"BEGIN READ ONLY");
+  assert.doesNotMatch(calls[1],/\b(UPDATE|INSERT|DELETE|CALL)\b/i);
+  assert.equal(calls[2],"ROLLBACK");
+});
