@@ -5,7 +5,21 @@ const icons=[
 "https://play-lh.googleusercontent.com/hEm5NVeEv7UfFJaK8GZdfWe7p3DB_VvYx57qIEHbR0tMV_NToziH0Vbgd6CxLiWF-iURpAe-jsC_UGUDt0diPQ=w240-h240",
 "https://play-lh.googleusercontent.com/JeXWmt6zPqeb8KtLnULXWpYG9l6syolkbks5N2T4RX2D5vAqSnrnVG0nY4aN0ZqpgJezfruup_naTlXU3osuow=w240-h240",
 "https://play-lh.googleusercontent.com/YQqyKaXX-63krqsfIzUEJWUWLINxcb5tbS6QVySdxbS7eZV7YB2dUjUvX27xA0TIGtfxQ5v-tQjwlT5tTB-O=w240-h240",
-"https://play-lh.googleusercontent.com/hnnIRd5AAf7T2gWzwki00aA9aWMX9JUbr8N42WjGqSVEq36Ey5_T0GCvyekeBkn_rSknR3vXvF4zTkZh4j-KRw=w240-h240"
+"https://play-lh.googleusercontent.com/hnnIRd5AAf7T2gWzwki00aA9aWMX9JUbr8N42WjGqSVEq36Ey5_T0GCvyekeBkn_rSknR3vXvF4zTkZh4j-KRw=w240-h240",
+"/images/games/where-winds-meet.jpg",
+"/images/games/nikke.jpg",
+"/images/games/ea-fc-mobile.jpg",
+"/images/games/racing-master.jpg",
+"/images/games/valorant.png",
+"/images/games/arena-breakout.png",
+"/images/games/roblox.png",
+"/images/games/whiteout-survival.jpg",
+"/images/games/blood-strike.png",
+"/images/games/wuthering-waves.png",
+"/images/games/kingshot.jpg",
+"/images/games/honkai-star-rail.png",
+"/images/games/8-ball-pool.png",
+"/images/games/zenless-zone-zero.png"
 ];
 let games=[],packages=[],selectedGame='';
 const $=id=>document.getElementById(id);
@@ -23,7 +37,7 @@ try{
 const r=await fetch('/api/catalog');
 if(!r.ok)throw Error('Catalog မရရှိပါ');
 const data=await r.json();games=data.games;packages=data.packages;
-$('games').innerHTML=games.map(g=>`<div class="game" data-id="${g.id}">${icons[Number(g.id)-1]?`<img src="${icons[Number(g.id)-1]}" alt="" class="game-icon-image">`:'<span class="game-fallback-icon">🎮</span>'}<b>${esc(g.name)}</b></div>`).join('');
+$('games').innerHTML=games.map(g=>`<div class="game" data-id="${g.id}">${icons[Number(g.id)-1]?`<img src="${icons[Number(g.id)-1]}" alt="" loading="lazy" decoding="async" class="game-icon-image">`:'<span class="game-fallback-icon">🎮</span>'}<b>${esc(g.name)}</b></div>`).join('');
 $('gameSelect').innerHTML='<option value="">ဂိမ်းရွေးပါ / Select game</option>'+games.map(g=>`<option value="${g.id}">${esc(g.name)}</option>`).join('');
 $('games').querySelectorAll('.game').forEach(el=>el.onclick=()=>openGameDetail(el.dataset.id));
 $('homeGames').innerHTML=games.slice(0,4).map(g=>`<div class="game" data-id="${g.id}">${icons[Number(g.id)-1]?`<img src="${icons[Number(g.id)-1]}" alt="" class="game-icon-image">`:'<span class="game-fallback-icon">🎮</span>'}<b>${esc(g.name)}</b></div>`).join('');
@@ -867,8 +881,13 @@ loadCatalog();
 
 
 
-// Hide broken game icon images without inline onerror attributes.
+// Replace unavailable game icon images with a visual fallback without inline handlers.
 document.addEventListener('error',event=>{
   const image=event.target;
-  if(image instanceof HTMLImageElement && image.classList.contains('game-icon-image')) image.hidden=true;
+  if(image instanceof HTMLImageElement && image.classList.contains('game-icon-image')) {
+    const fallback=document.createElement('span');
+    fallback.className='game-fallback-icon';
+    fallback.textContent='🎮';
+    image.replaceWith(fallback);
+  }
 },true);
