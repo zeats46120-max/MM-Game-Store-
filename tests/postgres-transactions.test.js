@@ -123,10 +123,10 @@ if (!url) {
     }
   });
 
-  test("supplier prices initialize exactly, follow changes and preserve manual promotions", async () => {
+  test("supplier prices initialize exactly, follow changes and adjust manual promotions by supplier deltas", async () => {
     const vm=require("node:vm"),fs=require("node:fs"),path=require("node:path");
     const source=fs.readFileSync(path.join(__dirname,"../server.pg.js"),"utf8");
-    const helper=source.slice(source.indexOf("async function applySupplierPriceTransitions"),source.indexOf("// Customer catalog"));
+    const helper=source.slice(source.indexOf("function nextManualSupplierPrice"),source.indexOf("// Customer catalog"));
     const manualRoute=source.slice(source.indexOf('app.patch("/api/admin/packages/:id/details"'),source.indexOf("// Admin: end a manual promotion"));
     const resetRoute=source.slice(source.indexOf('app.patch("/api/admin/packages/:id/supplier-price"'),source.indexOf('app.patch("/api/admin/games/:id"'));
     const c=await pool.connect();
@@ -165,10 +165,38 @@ if (!url) {
       assert.equal((await invoke("/api/admin/packages/:id/details",1,{title:"Draft A",priceUsd:0.85})).status,200);
       assert.equal((await read(1)).price_source,"manual_admin");
       costs.set(1,"1.400000");await c.query("BEGIN");await context.apply(clients,[1],new Map([[1,"1.100000"]]));await c.query("COMMIT");
-      assert.equal((await read(1)).usd,"0.850000");
+      assert.equal((await read(1)).usd,"1.150000");
       assert.equal((await invoke("/api/admin/packages/:id/supplier-price",1)).status,200);
       assert.deepEqual(await read(1),{usd:"1.400000",price:7720,active:0,price_source:"supplier_auto"});
-      costs.delete(2);assert.equal((await invoke("/api/admin/packages/:id/supplier-price",2)).status,409);
+
+      // Owner's amounts: a $0.88 promotion against a $0.90 supplier cost.
+      const transition=async(id,previous,next)=>{
+        if(next==null)costs.delete(id);else costs.set(id,next);
+        await c.query("BEGIN");
+        await context.apply(clients,[id],new Map([[id,previous]]));
+        await c.query("COMMIT");
+      };
+      const manualStart=async()=>{
+        costs.set(2,"0.900000");
+        assert.equal((await invoke("/api/admin/packages/:id/details",2,{title:"Manual B",priceUsd:0.88})).status,200);
+      };
+      await manualStart();
+      await transition(2,"0.900000","0.920000");
+      assert.deepEqual(await read(2),{usd:"0.900000",price:4960,active:1,price_source:"manual_admin"});
+      await transition(2,"0.920000","0.920000");
+      assert.equal((await read(2)).usd,"0.900000");
+      await manualStart();
+      await transition(2,"0.900000","0.890000");
+      assert.equal((await read(2)).usd,"0.880000");
+      await transition(2,"0.890000","0.880000");
+      assert.equal((await read(2)).usd,"0.880000");
+      await transition(2,"0.880000","0.870000");
+      assert.equal((await read(2)).usd,"0.870000");
+      await transition(2,"0.870000","0.880000");
+      assert.equal((await read(2)).usd,"0.880000");
+      await transition(2,"0.880000",null);
+      assert.equal((await read(2)).usd,"0.880000");
+      assert.equal((await invoke("/api/admin/packages/:id/supplier-price",2)).status,409);
       assert.equal((await read(2)).price_source,"manual_admin");
       assert.equal((await invoke("/api/admin/packages/:id/details",4,{title:"Draft D",priceUsd:0.5})).status,200);
       assert.equal((await read(4)).price_source,"manual_admin");

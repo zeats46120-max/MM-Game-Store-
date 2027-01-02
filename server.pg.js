@@ -417,6 +417,24 @@ async function captureSupplierPriceCosts(client,packageIds){
   return costs;
 }
 
+// Prices are stored to six decimal places. Work in integer micro-USD to
+// avoid floating-point drift when adding a supplier price change to a promotion.
+function nextManualSupplierPrice(currentUsd,oldCost,newCost){
+  const toMicros=value=>{
+    const n=Number(value);
+    return value!=null && Number.isFinite(n) && n>0 && n<=100000000
+      ? Math.round(n*1000000) : null;
+  };
+  const current=toMicros(currentUsd),previous=toMicros(oldCost),next=toMicros(newCost);
+  if(current==null || next==null || next===0)return null;
+  // No previous eligible cost means no known increase to pass through.
+  // Keep the manual price unless the newly verified supplier cost is lower.
+  if(previous==null)return (Math.min(current,next)/1000000).toFixed(6);
+  if(next===previous)return (current/1000000).toFixed(6);
+  const target=next>previous ? current+(next-previous) : Math.min(current,next);
+  return (target/1000000).toFixed(6);
+}
+
 async function applySupplierPriceTransitions(client,packageIds,oldCosts){
   const settings=await client.query(`
     SELECT
@@ -442,19 +460,23 @@ async function applySupplierPriceTransitions(client,packageIds,oldCosts){
       WHERE p.id=$1
       FOR UPDATE OF p
     `,[id]);
-    if(!current.rowCount || current.rows[0].price_source!=="supplier_auto")continue;
+    if(!current.rowCount)continue;
     const row=current.rows[0];
-    if(row.price_usd!==null && Number(row.price_usd)===Number(roundedUsd))continue;
+    const targetUsd=row.price_source==="supplier_auto" ? roundedUsd
+      : row.price_source==="manual_admin" ? nextManualSupplierPrice(row.price_usd,oldCost,roundedUsd)
+      : null;
+    if(targetUsd==null || (row.price_usd!==null && Number(row.price_usd)===Number(targetUsd)))continue;
 
-    // Follow the actual eligible supplier cost, including the first mapping.
-    // Manual promotions are persistent and never overwritten by this refresh.
+    // Auto prices follow the verified cost exactly. Manual promotions follow
+    // only the increase amount or a decrease that crosses the manual price.
+    // Retain their mode until the admin explicitly resets to Supplier Auto.
     const updated=await client.query(`
       UPDATE packages
       SET price_usd=$1::numeric,
           price=ROUND($1::numeric*$2::numeric*(1+$3::numeric/100)/10)*10
-      WHERE id=$4 AND price_source='supplier_auto'
+      WHERE id=$4 AND price_source=$5
       RETURNING price::text AS price_mmk
-    `,[roundedUsd,rate,margin,id]);
+    `,[targetUsd,rate,margin,id,row.price_source]);
     if(!updated.rowCount)continue;
 
     await client.query(`
@@ -465,7 +487,7 @@ async function applySupplierPriceTransitions(client,packageIds,oldCosts){
         old_supplier_cost_usd,new_supplier_cost_usd
       )
       VALUES ($1,$2,$3,$4::numeric,$5::numeric,$6::numeric,$7::numeric,$8::numeric,$9::numeric)
-    `,[id,row.package_title,row.game_name,row.price_usd,roundedUsd,row.price_mmk,updated.rows[0].price_mmk,oldCost,roundedUsd]);
+    `,[id,row.package_title,row.game_name,row.price_usd,targetUsd,row.price_mmk,updated.rows[0].price_mmk,oldCost,roundedUsd]);
   }
 }
 
