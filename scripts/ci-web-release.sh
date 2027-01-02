@@ -124,6 +124,15 @@ echo "PostgreSQL: $(psql --version)"
 echo "Runner architecture: $(uname -m)"
 echo "Commit: $(git rev-parse HEAD)"
 
+# Supplier runtime files must match the live baseline 590597b6.
+test "$(git hash-object supplier-outbox-worker.js)" = "485dbb23b5a926da77dbb9322a027d2b18f07ff3" || { echo "Protected module differs: supplier-outbox-worker.js"; exit 1; }
+test "$(git hash-object supplier-outbox.js)" = "4c43d551e21a1ef949f44876f2f40ae0d5bdf60d" || { echo "Protected module differs: supplier-outbox.js"; exit 1; }
+test "$(git hash-object supplier-worker.pg.js)" = "8e57b6c4f926c873b54a06b3163fe3f14c1dbacc" || { echo "Protected module differs: supplier-worker.pg.js"; exit 1; }
+test "$(git hash-object suppliers/packetup-client.js)" = "f9ba7c923fcdab5309a84d1cfb8aeebb6b3de90a" || { echo "Protected module differs: suppliers/packetup-client.js"; exit 1; }
+test "$(git hash-object suppliers/packetup-webhook-inbox.js)" = "3df0318a69ded928ac1afe514aeb350e8a4b183a" || { echo "Protected module differs: suppliers/packetup-webhook-inbox.js"; exit 1; }
+test "$(git hash-object suppliers/packetup-webhook-processor.js)" = "5ad47b7b0d3e025c05eec90e0d3f6ab2871319b6" || { echo "Protected module differs: suppliers/packetup-webhook-processor.js"; exit 1; }
+test "$(git hash-object suppliers/packetup-webhook.js)" = "bd9140ada952b741c563bbe6b20c23aa6b674d36" || { echo "Protected module differs: suppliers/packetup-webhook.js"; exit 1; }
+echo "Protected supplier modules match the production baseline"
 echo "=== INSTALL LOCKFILE DEPENDENCIES ==="
 npm ci --no-audit --no-fund
 
@@ -136,7 +145,7 @@ for name in customer_order_privacy_test mmgs_test customer_order_outbox_test; do
   createdb -h 127.0.0.1 -p "$PGPORT" -U "$DB_USER" "$name"
 done
 export DATABASE_URL="postgresql://${DB_USER}@127.0.0.1:${PGPORT}/customer_order_privacy_test"
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/ci-base.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/0001_base_schema.sql
 export TEST_DATABASE_URL="postgresql://${DB_USER}@127.0.0.1:${PGPORT}/mmgs_test"
 export PLAYWRIGHT_BROWSERS_PATH=/runner/.cache/ms-playwright PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=debian13-arm64 NODE_PATH=/runner/.cache/mmgs-playwright-runtime/node_modules
 node --check public/js/customer-page.js
