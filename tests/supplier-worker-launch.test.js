@@ -1,0 +1,5 @@
+"use strict";
+const test=require("node:test"),assert=require("node:assert/strict");
+const {selectMode}=require("../scripts/launch-supplier-worker");
+test("standby never enables purchases",()=>{assert.equal(selectMode({}),"standby");assert.equal(selectMode({SUPPLIER_WORKER_MODE:"standby",ENABLE_SUPPLIER_WORKER:"false"}),"standby");assert.throws(()=>selectMode({SUPPLIER_WORKER_MODE:"standby",ENABLE_SUPPLIER_WORKER:"true"}));assert.throws(()=>selectMode({SUPPLIER_WORKER_MODE:"unknown"}));});
+test("launch requires correct worker ID, explicit approval, database and credentials",()=>{const env={SUPPLIER_WORKER_MODE:"live",ENABLE_SUPPLIER_WORKER:"true",RENDER_SERVICE_ID:"srv-approved",MMGS_APPROVED_WORKER_ID:"srv-approved",DATABASE_URL:"test",PACKETUP_API_KEY:"test",PACKETUP_API_SECRET:"test"};assert.equal(selectMode(env),"live");for(const k of ["RENDER_SERVICE_ID","MMGS_APPROVED_WORKER_ID","DATABASE_URL","PACKETUP_API_KEY","PACKETUP_API_SECRET","ENABLE_SUPPLIER_WORKER"]){const bad={...env};delete bad[k];assert.throws(()=>selectMode(bad));}assert.throws(()=>selectMode({...env,RENDER_SERVICE_ID:"srv-other"}));});
