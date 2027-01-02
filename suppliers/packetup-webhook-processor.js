@@ -1,5 +1,7 @@
 "use strict";
 
+const { finalizeFailedSupplierOrder } = require("../order-refunds");
+
 async function finishEvent(client, eventId, status, error = null) {
   await client.query(
     "UPDATE supplier_webhook_events SET status=$2,last_error=$3,updated_at=NOW(),processed_at=CASE WHEN $2 IN ('Processed','Failed') THEN NOW() ELSE processed_at END WHERE event_id=$1",
@@ -169,15 +171,21 @@ async function processNextPacketUpWebhookEvent(pool) {
         SET status='Failed',completed_at=NULL,last_error='PACKETUP_ORDER_FAILED_WEBHOOK',updated_at=NOW()
         WHERE id=$1
       `, [match.attempt_id]);
-      await client.query(`
-        UPDATE supplier_order_outbox
-        SET status='Pending',available_at=NOW(),lease_owner=NULL,lease_expires_at=NULL,
-            last_error=NULL,updated_at=NOW()
-        WHERE id=$1 AND status IN ('Completed','Unknown')
-      `, [match.outbox_id]);
+      // PacketUP accepted this order and subsequently confirmed failure. Do not
+      // submit to another supplier; the verified terminal result is refunded
+      // in the same transaction so webhook replay cannot credit twice.
+      const finalization = await finalizeFailedSupplierOrder(client, match.order_id);
+      if (finalization.status === "manual_review") {
+        await finishEvent(client, row.event_id, "Processed", "MANUAL_RECONCILIATION_REQUIRED");
+        await client.query("COMMIT");
+        return { status: "unknown", reason: "failure_conflict", orderId: match.order_id };
+      }
+      if (!["refunded", "already_refunded"].includes(finalization.status)) {
+        throw new Error("PACKETUP_REFUND_FINALIZATION_INVALID");
+      }
       await finishEvent(client, row.event_id, "Processed");
       await client.query("COMMIT");
-      return { status: "failed", orderId: match.order_id, retryQueued: true };
+      return { status: "failed", orderId: match.order_id, retryQueued: false, refundStatus: finalization.status };
     }
 
     await finishEvent(client, row.event_id, "Failed", "WEBHOOK_EVENT_UNSUPPORTED");
