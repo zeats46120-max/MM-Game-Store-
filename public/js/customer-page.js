@@ -71,6 +71,7 @@ function compareCatalogPackages(a,b){
  return sa.localeCompare(sb,"en",{numeric:true,sensitivity:"base"});
 }
 function chooseGame(id){
+if(String(id)!==selectedGame)stageRegion='';
 selectedGame=String(id);
 const selectedGameInfo=games.find(g=>String(g.id)===selectedGame);
 const playerRequired=selectedGameInfo?.player_id_required!==false;
@@ -103,7 +104,7 @@ $('gameSelect').value=selectedGame;
 $('games').querySelectorAll('.game').forEach(el=>el.classList.toggle('active',el.dataset.id===selectedGame));
 const list=packages.filter(p=>String(p.game_id)===selectedGame).sort(compareCatalogPackages);
 const previewList=previewPackages.filter(p=>String(p.game_id)===selectedGame&&(!curatedStage||p.region===stageRegion)).sort(compareCatalogPackages);
-$('packagePreviewNotice').hidden=previewList.length===0;if(curatedStage)$('packagePreviewNotice').textContent='Supplier ဈေးနှုန်း စမ်းကြည့်ရန်သာ။ တကယ်ဝယ်ယူ၍ မရသေးပါ။';$('submitBtn').hidden=curatedStage;
+$('packagePreviewNotice').hidden=previewList.length===0;if(curatedStage)$('packagePreviewNotice').textContent='Supplier ဈေးနှုန်း စမ်းကြည့်ရန်သာ။ တကယ်ဝယ်ယူ၍ မရသေးပါ။';$('submitBtn').hidden=curatedStage;$('walletPaymentNotice').hidden=curatedStage;
 $('submitBtn').disabled=list.length===0;
 $('submitBtn').textContent=list.length?'အော်ဒါတင်မည် / SUBMIT ORDER':'မကြာမီ ရရှိနိုင်မည် / COMING SOON';
 $('packageSelect').innerHTML='<option value="">Package ရွေးပါ / Select package</option>'+list.map(p=>`<option value="${p.id}">${esc(p.title)} — ${Number(p.price).toLocaleString()} MMK</option>`).join('');
@@ -124,7 +125,7 @@ const packageVisuals = {
  '6':{icon:'✨',label:'GENESIS CRYSTALS'},
  '7':{icon:'💎',label:'FREE FIRE DIAMONDS'}
 };
-const packageVisual=packageVisuals[selectedGame]||{icon:'🎮',label:'GAME PACKAGE'};
+const packageVisual=curatedStage?{icon:'🎮',label:({'Mobile Legends':'DIAMONDS','Magic Chess: Go Go':'DIAMONDS','PUBG Mobile':'UC','Honor of Kings':'TOKENS','Delta Force':'DELTA COINS','Genshin Impact':'GENESIS CRYSTALS'})[stageGame]||'GAME PACKAGE'}:packageVisuals[selectedGame]||{icon:'🎮',label:'GAME PACKAGE'};
 $('packageCards').innerHTML=[...list,...previewList.map(p=>({...p,displayOnly:true}))].map(p=>{
  const qty=Number((p.title.match(/[\d,]+/)||[])[0]?.replace(/,/g,''))||0;
  const imageSizeClass=qty>=1000?'currency-image--large':qty>=500?'currency-image--medium':'currency-image--small';
@@ -160,7 +161,7 @@ $('stageQuote').addEventListener('click',async()=>{
  if(!curatedStage||!stagePackage||stagePackage.preview_only)return;
  const seq=++stageQuoteSequence;$('stageQuote').disabled=true;
  try{const params=new URLSearchParams({packageId:String(stagePackage.id),region:stageRegion});const res=await fetch('/api/customer/stage-quote?'+params,{cache:'no-store'});const d=await res.json();if(seq!==stageQuoteSequence)return;if(!res.ok)throw Error(res.status===401?'အရင် Login ဝင်ပါ။':d.error||'Quote မရနိုင်သေးပါ။');
- $('stageQuoteMessage').textContent='Price: '+Number(d.price).toLocaleString()+' MMK • Wallet: '+Number(d.balance).toLocaleString()+' MMK\\n'+(d.enough?'လက်ကျန်ငွေ လုံလောက်ပါသည်။':'လက်ကျန်ငွေ မလုံလောက်ပါ။')+'\\nအော်ဒါမတင်ပါ။ ငွေမဖြတ်ပါ။ Account မစစ်ရသေးပါ။';
+ $('stageQuoteMessage').textContent='Price: '+Number(d.price).toLocaleString()+' MMK • Wallet: '+Number(d.balance).toLocaleString()+' MMK\n'+(d.enough?'လက်ကျန်ငွေ လုံလောက်ပါသည်။':'လက်ကျန်ငွေ မလုံလောက်ပါ။')+'\nအော်ဒါမတင်ပါ။ ငွေမဖြတ်ပါ။ Account မစစ်ရသေးပါ။';
  }catch(e){if(seq===stageQuoteSequence)$('stageQuoteMessage').textContent=e.message;}finally{if(seq===stageQuoteSequence)$('stageQuote').disabled=false;}
 });
 function openGameDetail(id,fromPop=false){

@@ -22,12 +22,13 @@ WHERE p.price_usd>0 AND s.region<>''`;
 async function readCatalog(pool,games){
  const r=await pool.query(CATALOG_SQL+" ORDER BY s.game,s.region,p.id");
  const ids=new Map();
+ const priority=["Mobile Legends","PUBG Mobile","Magic Chess: Go Go","Honor of Kings","Delta Force","Genshin Impact","Where Winds Meet","Blood Strike","Zenless Zone Zero","Kingshot","Wuthering Waves","Goddess of Victory: Nikke","LifeAfter","Identity V","Whiteout Survival","Love and Deepspace","Sausage Man","Heartopia","Honkai: Star Rail","Arena Breakout"];
  const unique=new Set();
  for(const p of r.rows){
   if(unique.has(p.id))throw Error("Duplicate curated package");
   unique.add(p.id);ids.set(p.game_id,p.supplier_game_name);
  }
- return {curatedStage:true,games:games.filter(g=>ids.has(g.id)).map(g=>({...g,supplier_game_name:ids.get(g.id)})),packages:[],previewPackages:r.rows};
+ return {curatedStage:true,games:games.filter(g=>ids.has(g.id)).map(g=>({...g,supplier_game_name:ids.get(g.id)})).sort((a,b)=>priority.indexOf(a.supplier_game_name)-priority.indexOf(b.supplier_game_name)),packages:[],previewPackages:r.rows};
 }
 async function quote(pool,packageId,region,customerId){
  if(!Number.isSafeInteger(packageId)||packageId<1||typeof region!=="string"||!region||region.length>20||!Number.isSafeInteger(Number(customerId))||Number(customerId)<1)return null;
