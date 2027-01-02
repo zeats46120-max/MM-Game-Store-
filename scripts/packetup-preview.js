@@ -100,6 +100,47 @@ function summarize(products, rows){
   return {...result,...rows.meta,matched,missing,inactive,fieldMismatch,dropdowns,emptyDropdowns,previewed,changes};
 }
 
+
+// Optional, owner-authorized one-shot MLBB region diagnostic. Only checks the
+// two catalog regions; never enables the public lookup route or places orders.
+// The test account comes from temporary environment values, never source/logs.
+let mlbbRegionProbeAttempted=false;
+async function probeMlbbRegion(env,products,makeLookup=require("./topup-store").playerLookup){
+  const uid=env.MMGS_MLBB_PROBE_UID,zone=env.MMGS_MLBB_PROBE_ZONE;
+  if(env.MMGS_PREVIEW!=="staging" || env.MMGS_MLBB_PROBE!=="1" ||
+      !/^[0-9]{4,20}$/.test(uid||"") || !/^[0-9]{1,10}$/.test(zone||""))return null;
+  const regions=["GLOBAL","ID"];
+  const selected=Object.fromEntries(regions.map(region=>[region,[...products.entries()]
+    .filter(([,p])=>p.product==="Mobile Legends" && p.region===region && p.available && p.zone_label &&
+      /^[0-9]+(?:\s*\+\s*[0-9]+)?\s+Diamonds?$/i.test(p.denomination))
+    .sort((a,b)=>Number(a[1].price)-Number(b[1].price))
+    .slice(0,2).map(([sku])=>sku)]));
+  const verify=makeLookup(env.PACKETUP_READ_API_KEY,env.PACKETUP_READ_API_SECRET,Object.values(selected).flat());
+  const results=[],names=[];
+  const safeRegion=v=>typeof v==="string" && /^[A-Za-z0-9_-]{1,24}$/.test(v)?v:null;
+  for(const region of regions){
+    if(!selected[region].length){results.push({region,result:"no_sku"});continue;}
+    for(const sku of selected[region]){
+      let entry={region};
+      try{
+        const data=await verify({sku,uid,zone});
+        entry.result=["found","wrong_region","not_found","unavailable"].includes(data?.result)?data.result:"unknown";
+        entry.accountRegion=safeRegion(data?.account_region);
+        entry.productRegion=safeRegion(data?.product_region);
+        entry.nicknamePresent=typeof data?.nickname==="string" && !!data.nickname.trim();
+        if(entry.nicknamePresent)names.push(data.nickname.trim());
+      }catch(e){
+        entry.result="error";entry.http=Number.isInteger(e.status)?e.status:null;
+        entry.code=["forbidden","unauthorized","ip_not_allowed","product_not_found","product_unavailable","rate_limited","PACKETUP_NETWORK_ERROR"].includes(e.code)?e.code:"other";
+      }
+      results.push(entry);
+      // If unsupported or temporarily unavailable, try at most a second SKU.
+      if(!["unavailable","not_found"].includes(entry.result) && !(entry.result==="error" && entry.code==="product_unavailable"))break;
+    }
+  }
+  return {results,nicknameMatches:names.length>1?names.every(n=>n===names[0]):null};
+}
+
 async function run(env,publish){
   if(env.MMGS_PREVIEW!=="staging" || env.ENABLE_SUPPLIER_WORKER==="true") return {state:"blocked"};
   if(!env.PACKETUP_READ_API_KEY || !env.PACKETUP_READ_API_SECRET) return {state:"credentials_missing"};
@@ -108,6 +149,11 @@ async function run(env,publish){
   catch(e){ const reason=["PACKETUP_RESPONSE_TOO_LARGE","PACKETUP_RESPONSE_READ_FAILED","PACKETUP_INVALID_RESPONSE","PACKETUP_NETWORK_ERROR","ip_not_allowed","forbidden","unauthorized"].includes(e.code)?e.code:
     ["invalid catalog","invalid topup","no topups"].includes(e.message)?e.message:"unknown";
     return {state:"catalog_failed",reason,http:Number.isInteger(e.status)?e.status:null}; }
+  if(!mlbbRegionProbeAttempted && env.MMGS_MLBB_PROBE==="1"){
+    mlbbRegionProbeAttempted=true;
+    try{console.log("MMGS MLBB region probe",JSON.stringify(await probeMlbbRegion(env,products)));}
+    catch{console.log("MMGS MLBB region probe failed");}
+  }
   if(!env.STAGING_DATABASE_URL) return summarize(products);
   const {Client}=require("pg");
   const db=new Client({connectionString:env.STAGING_DATABASE_URL,connectionTimeoutMillis:10000,statement_timeout:15000});
