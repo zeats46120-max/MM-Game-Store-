@@ -1836,10 +1836,10 @@ app.patch("/api/admin/pricing-settings",admin,async(q,s)=>{
   const rate=rateProvided?Number(q.body.rate):null;
   const marginPercent=marginProvided?Number(q.body.marginPercent):null;
 
-  if(rateProvided&&(!Number.isFinite(rate)||rate<=0||rate>100000000||Math.round(rate*10000)!==rate*10000)){
+  if(rateProvided&&(!Number.isFinite(rate)||rate<=0||rate>100000000||Number(rate.toFixed(4))!==rate)){
     return s.status(400).json({error:"မှန်ကန်သော USD to MMK Rate ထည့်ပါ။"});
   }
-  if(marginProvided&&(!Number.isFinite(marginPercent)||marginPercent<0||marginPercent>100||Math.round(marginPercent*100)!==marginPercent*100)){
+  if(marginProvided&&(!Number.isFinite(marginPercent)||marginPercent<0||marginPercent>100||Number(marginPercent.toFixed(2))!==marginPercent)){
     return s.status(400).json({error:"Profit Margin ကို 0 မှ 100 အတွင်း၊ ဒသမ 2 နေရာအထိ ထည့်ပါ။"});
   }
   if(!rateProvided&&!marginProvided){
@@ -1899,7 +1899,7 @@ app.patch("/api/admin/pricing-settings",admin,async(q,s)=>{
     }
 
     await client.query(
-      "UPDATE packages SET price=ROUND(price_usd*$1::numeric*(1+$2::numeric/100)/10)*10",
+      "UPDATE packages SET price=ROUND(price_usd*$1::numeric*(1+$2::numeric/100)/10)*10 WHERE price_usd>0",
       [currentRate,currentMargin]
     );
 
@@ -3156,7 +3156,7 @@ async function start(){
   await pool.query(`
     UPDATE packages
     SET price_usd=ROUND(price::numeric/6000,4)
-    WHERE price_usd IS NULL
+    WHERE price_usd IS NULL AND price>0
   `);
 
   // Supplier integration foundation. Disabled until a real provider is configured.
