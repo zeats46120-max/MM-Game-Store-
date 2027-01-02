@@ -7,7 +7,9 @@ r2-staging-smoke:
   stage: test
   tags: [termux-arm64]
   resource_group: mmgs-termux-heavy-ci-v8
-  when: manual
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "api" && $R2_OWNER_EMAIL && $R2_OTHER_EMAIL'
+    - when: manual
   timeout: 8 minutes
   variables:
     GIT_DEPTH: "1"
