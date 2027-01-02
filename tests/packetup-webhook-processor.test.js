@@ -22,9 +22,9 @@ function makePool(responses) {
 
 function matchRow(overrides = {}) {
   return {
-    attempt_id: 9, order_id: 42, attempt_status: "Submitted",
+    attempt_id: 9, provider_id: 2, order_id: 42, attempt_status: "Submitted",
     supplier_order_id: "pkt-42", order_status: "Processing",
-    outbox_id: 7, outbox_status: "Completed", ...overrides
+    outbox_id: 7, outbox_status: "Completed", outbox_payload: {orderId:42,suppliers:[{providerId:2,providerCode:"PACKETUP",supplierPackageCode:"p-12"}]}, ...overrides
   };
 }
 
@@ -135,4 +135,44 @@ test("unmatched supplier webhook is failed without changing customer wallet", as
 test("empty webhook inbox returns idle", async () => {
   const { pool } = makePool([{ rowCount: 0, rows: [] }]);
   assert.deepEqual(await processNextPacketUpWebhookEvent(pool), { status: "idle" });
+});
+
+test("confirmed supplier failure queues untouched backup in the original snapshot without refund",async()=>{
+ const snapshot={orderId:42,suppliers:[{providerId:2,providerCode:"PACKETUP",supplierPackageCode:"p-12"},{providerId:3,providerCode:"HEXZ",supplierPackageCode:"h-12"}]};
+ const {pool,calls}=makePool([
+  {rowCount:1,rows:[{event_id:"evt-backup",event_type:"order.failed",payload:{data:{order_id:"pkt-42",reference:"mmgs-42-2"}}}]},
+  {rowCount:1,rows:[]},{rowCount:1,rows:[matchRow({outbox_payload:snapshot})]},
+  {rowCount:0,rows:[]},{rowCount:1,rows:[]},{rowCount:1,rows:[]},{rowCount:1,rows:[]}
+ ]);
+ assert.deepEqual(await processNextPacketUpWebhookEvent(pool),{status:"failed",orderId:42,retryQueued:true});
+ assert.ok(calls.some(x=>x.query.includes("SET status='Pending',available_at=NOW()")));
+ assert.equal(calls.some(x=>x.query.includes("UPDATE wallets")),false);
+});
+test("failed primary replay does not disturb pending or submitted backup",async()=>{
+ for(const outbox_status of ["Pending","Completed","Processing"]){
+  const {pool,calls}=makePool([
+   {rowCount:1,rows:[{event_id:"evt-replayed-old",event_type:"order.failed",payload:{data:{order_id:"pkt-42",reference:"mmgs-42-2"}}}]},
+   {rowCount:1,rows:[]},{rowCount:1,rows:[matchRow({attempt_status:"Failed",outbox_status})]},
+   {rowCount:1,rows:[{id:10,provider_id:3,status:"Submitted"}]},
+   {rowCount:1,rows:[]}
+  ]);
+  assert.equal((await processNextPacketUpWebhookEvent(pool)).reason,"failure_already_recorded");
+  assert.equal(calls.some(x=>x.query.includes("UPDATE supplier_order_outbox")||x.query.includes("UPDATE wallets")),false);
+ }
+});
+test("all previously failed backup providers are excluded before refund",async()=>{
+ const snapshot={orderId:42,suppliers:[{providerId:1,providerCode:"HEXZ",supplierPackageCode:"h-12"},{providerId:2,providerCode:"PACKETUP",supplierPackageCode:"p-12"}]};
+ const {pool,calls}=makePool([
+  {rowCount:1,rows:[{event_id:"evt-last",event_type:"order.failed",payload:{data:{order_id:"pkt-42",reference:"mmgs-42-2"}}}]},
+  {rowCount:1,rows:[]},{rowCount:1,rows:[matchRow({outbox_payload:snapshot})]},
+  {rowCount:1,rows:[{id:8,provider_id:1,status:"Failed"}]},{rowCount:1,rows:[]},
+  {rowCount:1,rows:[{id:42,customer_id:5,price:"12000",status:"Processing"}]},
+  {rowCount:2,rows:[{id:8,status:"Failed"},{id:9,status:"Failed"}]},
+  {rowCount:1,rows:[{order_id:42}]},{rowCount:0,rows:[]},{rowCount:1,rows:[{balance:"17000"}]},
+  {rowCount:1,rows:[{id:123}]},{rowCount:1,rows:[]},{rowCount:1,rows:[]},{rowCount:1,rows:[]},{rowCount:1,rows:[]}
+ ]);
+ const result=await processNextPacketUpWebhookEvent(pool);
+ assert.equal(result.refundStatus,"refunded");
+ assert.equal(result.retryQueued,false);
+ assert.equal(calls.filter(x=>x.query.includes("UPDATE wallets SET balance")).length,1);
 });
