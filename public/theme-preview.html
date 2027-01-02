@@ -19,14 +19,14 @@
 </div>
 </nav>
 </header>
-<main class="wrap"><div class="preview-links"><a href="#login">Sign In</a><a href="#register">Sign Up</a><a href="#referral">Referral</a></div><p class="note">ဒီဇိုင်းကြည့်ရန်သာ ဖြစ်ပါတယ်။ အချက်အလက် ဖြည့်ရန်မလိုပါ။</p><section class="card auth-guest" id="accountSection">
+<main class="wrap"><p class="note">စမ်းကြည့်ရန်သာ ဖြစ်ပါတယ်။ အကောင့်အသစ် ဖွင့်မှာမဟုတ်ပါ။</p><section class="card auth-guest" id="accountSection">
 <h2 class="section-title">Customer Account / အကောင့်</h2>
 <p class="note">Order တင်ရန် Account ဖွင့်ပါ သို့မဟုတ် Login ဝင်ပါ။ မိမိအော်ဒါမှတ်တမ်းကိုလည်း ပြန်ကြည့်နိုင်ပါသည်။</p>
 <div id="accountGuest">
 <div class="auth-card">
 <div class="auth-brand" aria-label="MM Game Store"><div class="auth-brand-mark">MM</div><strong>GAME STORE</strong><small>GAME TOP-UP STORE</small></div>
 <div id="authLoginHeading" class="auth-heading" hidden><h2>Sign In</h2><p>Welcome back! Please enter your details.</p></div>
-<div id="authRegisterHeading" class="auth-heading" hidden><h2>Create Account</h2><p>Join MM Game Store for game top-up deals.</p></div>
+<div id="authRegisterHeading" class="auth-heading" hidden><h2>Sign Up</h2><p>Join MM Game Store for game top-up deals.</p></div>
 <div id="authReferralHeading" class="auth-heading" hidden><h2>Referral Code</h2><p>ဖိတ်ခေါ်သူရှိရင် Code ထည့်နိုင်ပါတယ်။ မရှိရင် Skip နှိပ်ပါ။</p></div>
 <form id="loginForm" class="auth-form" hidden>
 <label class="auth-field"><svg class="auth-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5H21V19H3ZM3 6L12 13L21 6"/></svg><span class="auth-sr-only">Email Address</span><input readonly tabindex="-1" name="email" type="email" autocomplete="email" maxlength="254" placeholder="Email Address" required></label>
@@ -38,12 +38,12 @@
 <label class="auth-field"><svg class="auth-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5H21V19H3ZM3 6L12 13L21 6"/></svg><span class="auth-sr-only">Email Address</span><input readonly tabindex="-1" name="email" type="email" autocomplete="email" maxlength="254" placeholder="Email Address" required></label>
 <label class="auth-field"><svg class="auth-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 10V7A6 6 0 0 1 18 7V10M4 10H20V21H4ZM12 14V17"/></svg><span class="auth-sr-only">Password</span><input readonly tabindex="-1" id="registerPassword" name="password" type="password" autocomplete="new-password" placeholder="Password" required minlength="8" maxlength="72"><button type="button" class="auth-password-toggle" data-password-target="registerPassword" aria-label="Show password" aria-pressed="false">Show</button></label>
 <label class="auth-field"><svg class="auth-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 10V7A6 6 0 0 1 18 7V10M4 10H20V21H4ZM12 14V17"/></svg><span class="auth-sr-only">Confirm Password</span><input readonly tabindex="-1" id="confirmPassword" name="confirmPassword" type="password" autocomplete="new-password" placeholder="Confirm Password" required minlength="8" maxlength="72"><button type="button" class="auth-password-toggle" data-password-target="confirmPassword" aria-label="Show confirm password" aria-pressed="false">Show</button></label>
-<button type="button" disabled class="auth-primary">CREATE ACCOUNT</button>
+<button type="button" id="nextReferral" class="auth-primary">CONTINUE</button>
 </form>
 <form id="referralForm" class="auth-form" hidden>
 <label class="auth-field"><span class="auth-sr-only">Referral Code</span><input readonly tabindex="-1" id="signupReferral" name="referralCode" type="text" maxlength="32" autocapitalize="off" autocomplete="off" placeholder="Referral Code (optional)"></label>
 <small id="referralHint" class="auth-referral-hint" aria-live="polite">Code ရှိမှထည့်ပါ၊ မရှိရင် Skip လုပ်နိုင်ပါတယ်။</small>
-<button type="button" disabled id="finishReferral" class="auth-primary">CONTINUE</button>
+<button type="button" id="finishReferral" class="auth-primary">CONTINUE</button>
 <button type="button" id="skipReferral" class="auth-secondary">SKIP</button>
 <button type="button" id="backReferral" class="auth-link">← Back</button>
 </form>
