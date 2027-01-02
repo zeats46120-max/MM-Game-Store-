@@ -500,7 +500,7 @@ app.get("/api/catalog",async(q,s)=>{
         LEFT JOIN game_topup_settings gs ON gs.game_id=g.id
         WHERE g.active=1 ORDER BY g.id
       `),
-      pool.query("SELECT id,game_id,title,price,active FROM packages WHERE active=1 ORDER BY id")
+      pool.query("SELECT p.id,p.game_id,p.title,p.price,p.active FROM packages p JOIN games g ON g.id=p.game_id WHERE p.active=1 AND p.price>0 AND g.active=1 ORDER BY p.id")
     ]);
     s.json({games:g.rows,packages:p.rows});
   }catch(e){
@@ -2191,6 +2191,20 @@ app.patch("/api/admin/packages/:id",admin,async(q,s)=>{
     await client.query("BEGIN");
     inTransaction=true;
     await lockSupplierPricePackages(client,[id]);
+    // Draft packages cannot become buyable until the administrator records a real positive base cost.
+    const draft=await client.query("SELECT price,price_usd FROM packages WHERE id=$1 FOR UPDATE",[id]);
+    if(!draft.rowCount){
+      await client.query("ROLLBACK");
+      inTransaction=false;
+      return s.status(404).json({error:"Package မတွေ့ပါ။"});
+    }
+    if(active===1 && (!Number.isSafeInteger(Number(draft.rows[0].price)) ||
+        Number(draft.rows[0].price)<=0 || !Number.isFinite(Number(draft.rows[0].price_usd)) ||
+        Number(draft.rows[0].price_usd)<=0)){
+      await client.query("ROLLBACK");
+      inTransaction=false;
+      return s.status(409).json({error:"Package အရင်းဈေး အရင်သတ်မှတ်ပေးပါ။"});
+    }
     const r=await client.query(
       "UPDATE packages SET active=$1 WHERE id=$2 RETURNING id",
       [active,id]

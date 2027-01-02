@@ -1193,9 +1193,22 @@ function backToAdminGames(){
  else{selectedAdminGameId=null;showAdminPage('games');}
 }
 
+function compareCatalogPackages(a,b){
+ const region=s=>(String(s).match(/ — ([A-Z]{2})$/)||[])[1]||"";
+ const ra=region(a.title),rb=region(b.title);
+ if(ra!==rb)return ra.localeCompare(rb,"en");
+ const sa=String(a.title),sb=String(b.title);
+ const na=/^[\d,]+/.test(sa),nb=/^[\d,]+/.test(sb);
+ if(na!==nb)return na?-1:1;
+ return sa.localeCompare(sb,"en",{numeric:true,sensitivity:"base"});
+}
 function renderAdminPackages(){
- const list=adminPackages.filter(p=>Number(p.game_id)===Number(selectedAdminGameId));
- $('packages').innerHTML=list.length ? list.map(p=>`<div class="item" id="store-package-${Number(p.id)}"><b>${esc(p.title)}</b> — $${Number(p.price_usd||0).toFixed(6)} USD<br><strong>${Number(p.price).toLocaleString()} MMK</strong><br><small>Package ID: ${p.id} | ${p.active?'ဖွင့်ထားသည်':'ပိတ်ထားသည်'}</small><div class="row"><button data-csp-event="click" data-csp-action='{"name":"editPackage","args":[${p.id},${esc(JSON.stringify(String(p.title)))},${Number(p.price_usd||0)}]}'>အမည်/USD ဈေးပြင်</button><button class="secondary" data-csp-event="click" data-csp-action='{"name":"togglePackage","args":[${p.id},${!p.active}]}'>${p.active?'ပိတ်မည်':'ပြန်ဖွင့်မည်'}</button></div></div>`).join('') : '<p>ဒီ Game အတွက် Package မရှိသေးပါ။ အပေါ်က Form မှာ အသစ်ထည့်နိုင်ပါတယ်။';
+ const list=adminPackages.filter(p=>Number(p.game_id)===Number(selectedAdminGameId)).sort(compareCatalogPackages);
+ $('packages').innerHTML=list.length ? list.map(p=>{
+ const unpriced=!(Number(p.price_usd)>0 && Number(p.price)>0);
+ const priceText=unpriced?'အရင်းဈေး မသတ်မှတ်ရသေး / Price pending':('$'+Number(p.price_usd).toFixed(6)+' USD<br><strong>'+Number(p.price).toLocaleString()+' MMK</strong>');
+ return `<div class="item" id="store-package-${Number(p.id)}"><b>${esc(p.title)}</b> — ${priceText}<br><small>Package ID: ${p.id} | ${p.active?'ဖွင့်ထားသည်':'ပိတ်ထားသည်'}</small><div class="row"><button data-csp-event="click" data-csp-action='{"name":"editPackage","args":[${p.id},${esc(JSON.stringify(String(p.title)))},${Number(p.price_usd||0)}]}'>အမည်/USD ဈေးပြင်</button><button class="secondary" ${unpriced&&!p.active?'disabled title="အရင်းဈေး အရင်သတ်မှတ်ပေးပါ"':''} data-csp-event="click" data-csp-action='{"name":"togglePackage","args":[${p.id},${!p.active}]}'>${p.active?'ပိတ်မည်':'ပြန်ဖွင့်မည်'}</button></div></div>`;
+ }).join('') : '<p>ဒီ Game အတွက် Package မရှိသေးပါ။ အပေါ်က Form မှာ အသစ်ထည့်နိုင်ပါတယ်။</p>';
 }
 
 function renderAdminGames(){

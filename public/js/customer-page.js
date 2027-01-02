@@ -33,6 +33,15 @@ if(!games.length)showCatalogMessage('လောလောဆယ် ရွေးခ
 $('gameSelect').onchange=()=>chooseGame($('gameSelect').value);
 }catch(e){showCatalogMessage('ဂိမ်းစာရင်းကို ရယူမရပါ။ ပြန်ဖွင့်ကြည့်ပါ။ / Could not load games. Please reload.')}
 }
+function compareCatalogPackages(a,b){
+ const region=s=>(String(s).match(/ — ([A-Z]{2})$/)||[])[1]||"";
+ const ra=region(a.title),rb=region(b.title);
+ if(ra!==rb)return ra.localeCompare(rb,"en");
+ const sa=String(a.title),sb=String(b.title);
+ const na=/^[\d,]+/.test(sa),nb=/^[\d,]+/.test(sb);
+ if(na!==nb)return na?-1:1;
+ return sa.localeCompare(sb,"en",{numeric:true,sensitivity:"base"});
+}
 function chooseGame(id){
 selectedGame=String(id);
 const selectedGameInfo=games.find(g=>String(g.id)===selectedGame);
@@ -40,6 +49,9 @@ const playerRequired=selectedGameInfo?.player_id_required!==false;
 const serverRequired=selectedGameInfo?.server_id_required===true;
 const serverType=selectedGameInfo?.server_input_type==='select'?'select':'text';
 const serverOptions=Array.isArray(selectedGameInfo?.server_options)?selectedGameInfo.server_options:[];
+const isRoblox=selectedGameInfo?.name==="Roblox (Robux)";
+$('playerIdLabel').textContent=isRoblox?"Roblox Username / အသုံးပြုသူအမည်":"Player ID / ကစားသမား ID";
+$('playerIdInput').placeholder=isRoblox?"Enter your exact Roblox username":"Enter your Player ID";
 $('playerIdLabel').hidden=!playerRequired;
 $('playerIdInput').hidden=!playerRequired;
 $('playerIdInput').required=playerRequired;
@@ -54,7 +66,7 @@ $('serverIdInput').value='';
 $('serverIdSelect').value='';
 $('gameSelect').value=selectedGame;
 $('games').querySelectorAll('.game').forEach(el=>el.classList.toggle('active',el.dataset.id===selectedGame));
-const list=packages.filter(p=>String(p.game_id)===selectedGame);
+const list=packages.filter(p=>String(p.game_id)===selectedGame).sort(compareCatalogPackages);
 $('packageSelect').innerHTML='<option value="">Package ရွေးပါ / Select package</option>'+list.map(p=>`<option value="${p.id}">${esc(p.title)} — ${Number(p.price).toLocaleString()} MMK</option>`).join('');
 const currencyImages = {
  '1':'mlbb-diamond.png',
