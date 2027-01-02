@@ -158,6 +158,20 @@ $('packageCards').querySelectorAll('.package-card:not(.package-card--preview)').
 });
 
 }
+function openGameDetail(id,fromPop=false){
+const game=games.find(g=>String(g.id)===String(id));
+if(!game)return;
+const currentPage=document.querySelector('#bottomNavigation button.active')?.dataset.page||'games';
+if(!fromPop)history.pushState({mmCustomer:true,page:currentPage,detailGameId:String(id)},'','#game-'+id);
+chooseGame(id);
+$('gameCatalogSection').hidden=true;
+$('gameDetailSection').hidden=false;
+$('gameDetailTitle').textContent=game.name+' — Top Up';
+$('serverIdInput').value='';
+$('serverIdSelect').value='';
+$('playerIdInput').value='';
+$('gameDetailSection').scrollIntoView({behavior:'smooth',block:'start'});
+}
 $('stageRegion').addEventListener('change',()=>{stageRegion=$('stageRegion').value;chooseGame(selectedGame);});
 for(const id of ['playerIdInput','serverIdInput','serverIdSelect'])$(id).addEventListener('input',()=>{clearStageQuote();$('stageCheckResult').textContent='';});
 $('stageCheck').addEventListener('click',async()=>{
@@ -177,20 +191,6 @@ $('stageQuote').addEventListener('click',async()=>{
  $('stageQuoteMessage').textContent='Price: '+Number(d.price).toLocaleString()+' MMK • Wallet: '+Number(d.balance).toLocaleString()+' MMK\n'+(d.enough?'လက်ကျန်ငွေ လုံလောက်ပါသည်။':'လက်ကျန်ငွေ မလုံလောက်ပါ။')+'\nအော်ဒါမတင်ပါ။ ငွေမဖြတ်ပါ။ Account Check နှင့် Wallet Quote သီးခြားစစ်ဆေးမှုသာဖြစ်ပါသည်။';
  }catch(e){if(seq===stageQuoteSequence)$('stageQuoteMessage').textContent=e.message;}finally{if(seq===stageQuoteSequence)$('stageQuote').disabled=false;}
 });
-function openGameDetail(id,fromPop=false){
-const game=games.find(g=>String(g.id)===String(id));
-if(!game)return;
-const currentPage=document.querySelector('#bottomNavigation button.active')?.dataset.page||'games';
-if(!fromPop)history.pushState({mmCustomer:true,page:currentPage,detailGameId:String(id)},'','#game-'+id);
-chooseGame(id);
-$('gameCatalogSection').hidden=true;
-$('gameDetailSection').hidden=false;
-$('gameDetailTitle').textContent=game.name+' — Top Up';
-$('serverIdInput').value='';
-$('serverIdSelect').value='';
-$('playerIdInput').value='';
-$('gameDetailSection').scrollIntoView({behavior:'smooth',block:'start'});
-}
 $('backToGames').onclick=()=>{
 if(history.state?.mmCustomer)history.back();
 else{$('gameDetailSection').hidden=true;showAppPage('games');}
