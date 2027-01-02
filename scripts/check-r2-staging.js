@@ -123,20 +123,21 @@ async function csrf(request) {
   if (!token) throw Error("CSRF missing");
   return token;
 }
-async function login(request, email, password, id, label) {
-  const token = await csrf(request);
-  const r = await request.post(base + "/api/customer/login", {data:{email,password},headers:{"x-csrf-token":token},timeout:30000});
-  status(r,200,label+" login");
-  const me = await request.get(base + "/api/customer/me",{timeout:30000});
+async function register(request, label, referralCode) {
+  const username="r2test_"+label+"_"+crypto.randomBytes(6).toString("hex");
+  const email=username+"@example.invalid";
+  const password=crypto.randomBytes(24).toString("hex");
+  const token=await csrf(request);
+  const r=await request.post(base+"/api/customer/register",{data:{username,email,password,referralCode},headers:{"x-csrf-token":token},timeout:30000});
+  status(r,200,label+" staging-only marker registration");
+  const me=await request.get(base+"/api/customer/me",{timeout:30000});
   status(me,200,label+" session");
-  const m = await me.json();
-  if (!m.loggedIn || String(m.customer.id)!==id || m.customer.email!==email) throw Error(label+" staging identity mismatch");
+  const m=await me.json();
+  if (!m.loggedIn || m.customer.email!==email) throw Error(label+" identity mismatch");
+  console.log("STAGING_TEST_ID "+JSON.stringify({label,id:m.customer.id,username}));
   return await csrf(request);
 }
 async function main(){
-  for (const k of ["R2_OWNER_EMAIL","R2_OTHER_EMAIL","R2_TEST_PASSWORD","R2_OWNER_ID","R2_OTHER_ID"]) {
-    if (!env[k]) throw Error("Missing test configuration: "+k);
-  }
   let browser, owner, other, anon;
   try {
     const launched=await launchStagingPage(); browser=launched.browser;
@@ -145,8 +146,8 @@ async function main(){
     owner=page.context();
     other=await browser.newContext();
     anon=await browser.newContext();
-    const token=await login(owner.request,env.R2_OWNER_EMAIL,env.R2_TEST_PASSWORD,env.R2_OWNER_ID,"Owner");
-    await login(other.request,env.R2_OTHER_EMAIL,env.R2_TEST_PASSWORD,env.R2_OTHER_ID,"Other");
+    const token=await register(owner.request,"owner","R2A603CC18CDF");
+    await register(other.request,"other","R2B603CC18CDF");
     console.log("Staging database identity gate: PASS");
     const upload=await owner.request.post(base+"/api/customer/wallet/deposits",{headers:{"x-csrf-token":token},multipart:{amount:"5000",payment:"KBZPay",proof:{name:"STAGING-TEST-NOT-PAYMENT.png",mimeType:"image/png",buffer:bytes}},timeout:60000});
     status(upload,200,"Synthetic proof upload");

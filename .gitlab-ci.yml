@@ -8,8 +8,9 @@ r2-staging-smoke:
   tags: [termux-arm64]
   resource_group: mmgs-termux-heavy-ci-v8
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "api" && $R2_OWNER_EMAIL && $R2_OTHER_EMAIL'
-    - when: manual
+    - if: '$CI_COMMIT_BRANCH == "test/mmgs-r2-smoke-20270102" && $CI_PIPELINE_SOURCE == "push"'
+      when: on_success
+    - when: never
   timeout: 8 minutes
   variables:
     GIT_DEPTH: "1"
