@@ -79,12 +79,14 @@ async function enqueueExpiredProofDeletions(pool) {
      FROM orders
      WHERE status IN ('Completed','Rejected')
        AND proof_file IS NOT NULL
+       AND proof_file ~ '[^[:space:]]'
        AND proof_retention_at <= NOW() - INTERVAL '15 days'
      UNION ALL
      SELECT 'wallet_deposits',id,proof_file
      FROM wallet_deposits
      WHERE status IN ('Approved','Completed','Rejected')
        AND proof_file IS NOT NULL
+       AND proof_file ~ '[^[:space:]]'
        AND proof_retention_at <= NOW() - INTERVAL '15 days'
      ON CONFLICT(source_table,source_record_id,storage_ref) DO UPDATE
      SET status='pending',

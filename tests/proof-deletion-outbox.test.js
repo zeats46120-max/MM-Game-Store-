@@ -39,6 +39,8 @@ test("PostgreSQL retention queues only finalized proofs after 15 days and revali
   let approvedId = null;
   let approvedTransitionId = null;
   let pendingId = null;
+  const blankOrderIds = [];
+  const blankDepositIds = [];
   try {
     const baseSchema = fs.readFileSync(path.join(__dirname, "../migrations/0001_base_schema.sql"), "utf8");
     await pool.query(baseSchema);
@@ -169,7 +171,35 @@ test("PostgreSQL retention queues only finalized proofs after 15 days and revali
       "UPDATE wallet_deposits SET proof_retention_at=NOW()-INTERVAL '16 days' WHERE id=$1",
       [depositId]
     );
-    assert.equal(await enqueueExpiredProofDeletions(pool), 3);
+    // Legacy rows can have an empty or whitespace-only proof_file. They are
+    // historical financial records, not storage references to enqueue.
+    for (const blank of ["", " \t\n "]) {
+      const blankOrder = await pool.query(
+        `INSERT INTO orders(game_name,package_name,price,player_id,payment,proof_file,status)
+         VALUES('Retention Test','Blank Proof',1000,$1,'Wallet',$2,'Completed') RETURNING id`,
+        ["blank-" + suffix, blank]
+      );
+      const blankOrderId = blankOrder.rows[0].id;
+      blankOrderIds.push(blankOrderId);
+      await pool.query("UPDATE orders SET proof_retention_at=NOW()-INTERVAL '16 days' WHERE id=$1", [blankOrderId]);
+      const blankDeposit = await pool.query(
+        `INSERT INTO wallet_deposits(customer_id,amount,payment_method,proof_file,status)
+         VALUES($1,5000,'KBZPay',$2,'Rejected') RETURNING id`,
+        [customerId, blank]
+      );
+      const blankDepositId = blankDeposit.rows[0].id;
+      blankDepositIds.push(blankDepositId);
+      await pool.query("UPDATE wallet_deposits SET proof_retention_at=NOW()-INTERVAL '16 days' WHERE id=$1", [blankDepositId]);
+    }
+    assert.equal(await enqueueExpiredProofDeletions(pool), 3,
+      "legacy blank and whitespace-only proof references must not be queued");
+    const blankJobs = await pool.query(
+      `SELECT id FROM proof_deletion_outbox
+       WHERE (source_table='orders' AND source_record_id=ANY($1::bigint[]))
+          OR (source_table='wallet_deposits' AND source_record_id=ANY($2::bigint[]))`,
+      [blankOrderIds, blankDepositIds]
+    );
+    assert.equal(blankJobs.rowCount, 0);
 
     const queued = await pool.query(
       "SELECT source_table,source_record_id,storage_ref,status FROM proof_deletion_outbox WHERE storage_ref=ANY($1::text[]) ORDER BY source_table,source_record_id",
@@ -272,6 +302,9 @@ test("PostgreSQL retention queues only finalized proofs after 15 days and revali
     await pool.query("DELETE FROM proof_deletion_outbox WHERE storage_ref=ANY($1::text[])", [
       [orderRef, depositRef, approvedRef, pendingRef]
     ]).catch(() => {});
+    await pool.query(`DELETE FROM proof_deletion_outbox WHERE (source_table='orders' AND source_record_id=ANY($1::bigint[])) OR (source_table='wallet_deposits' AND source_record_id=ANY($2::bigint[]))`, [blankOrderIds, blankDepositIds]).catch(() => {});
+    await pool.query("DELETE FROM orders WHERE id=ANY($1::bigint[])", [blankOrderIds]).catch(() => {});
+    await pool.query("DELETE FROM wallet_deposits WHERE id=ANY($1::bigint[])", [blankDepositIds]).catch(() => {});
     await pool.query("DELETE FROM orders WHERE proof_file LIKE 's3:v1:proofs/v1/%' AND player_id='replacement-player'").catch(() => {});
     if (orderId) await pool.query("DELETE FROM orders WHERE id=$1", [orderId]).catch(() => {});
     if (depositId) await pool.query("DELETE FROM wallet_deposits WHERE id=$1", [depositId]).catch(() => {});
