@@ -7,6 +7,7 @@ const {
   retrySupplierJob
 } = require("./supplier-outbox");
 const { finalizeFailedSupplierOrder } = require("./order-refunds");
+const {normalizeUsdCeiling}=require("./suppliers/packetup-client");
 
 function requiredText(value, name, maxLength = 200) {
   if (typeof value !== "string" || !value.trim() || value.length > maxLength) {
@@ -302,12 +303,18 @@ function createSupplierOutboxWorker({
       const providerClient = clients[candidate.providerCode];
       let response;
       try {
+        let cap={};
+        if(candidate.providerCode==="PACKETUP"){
+          try{cap={maxUnitPrice:normalizeUsdCeiling(candidate.cost)};}
+          catch{throw Object.assign(new Error("Supplier price ceiling missing or invalid"),{code:"PACKETUP_PRICE_CAP_INVALID",outcomeUnknown:true});}
+        }
         response = await providerClient.createOrder({
           sku: requiredText(candidate.supplierPackageCode, "supplierPackageCode"),
           quantity: 1,
           uid: typeof order.player_id === "string" && order.player_id !== "N/A" ? order.player_id : undefined,
           zone: typeof order.server_id === "string" ? order.server_id : undefined,
-          idempotencyKey: attemptKey
+          idempotencyKey: attemptKey,
+          ...cap
         });
       } catch (error) {
         const summary = errorSummary(error);
