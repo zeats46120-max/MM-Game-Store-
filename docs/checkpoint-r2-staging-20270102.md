@@ -24,7 +24,9 @@
 
 Fixture SHA-256: 0dec6d911fec260e55ac8d364bb501a25deeda8917edf2083286c053584d4127. Deposit ID 1 on staging only, synthetic 5,000 MMK request (no payment or credit). Test PNG says STAGING TEST ONLY - NOT PAYMENT. Marked exact test deposit Rejected with explicit test-only reason, and retained proof for bucket inspection; four synthetic accounts' passwords rotated to unknown random values. No deletion. No real financial action.
 
+## Cloudflare R2 bucket confirmation — PASS
+The user-provided Cloudflare Object Details for mm-game-store-private-proofs showed a 3.24 kB Standard image/png under proofs/v1/. The entire object key matched the Neon staging deposit 1 storage reference after removing the adapter prefix. Both creation times matched to the second at 2027-01-02 07:24:29 Asia/Yangon. The dashboard showed Public Access disabled. No additional upload or deployment was performed for this check.
+
 ## Outstanding / production gate
-- Confirm the specific Cloudflare bucket mm-game-store-private-proofs Objects view shows one test object; server-side S3 write/read proven but the Render connector does not reveal bucket/endpoint values, so exact bucket identity is not independently confirmed.
 - Admin authenticated proof reading was not exercised in this smoke. Run final acceptance against the exact release candidate in staging, including migration, customer/admin and mobile/security checks.
 - Production has not been deployed or changed. Confirm backup/rollback plan and user approval before production deployment. No package, price, supplier API or AMI changes were made.
