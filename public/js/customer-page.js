@@ -306,7 +306,9 @@ async function accountPost(url,data){
   if(d.csrfToken)csrfToken=d.csrfToken;
   return d;
 }
-let customerAuthMode=null;
+let customerAuthMode="legacy";
+let googleAvailable=false;
+let googleLinked=false;
 function accountMode(m){
  const legacy=customerAuthMode==="legacy";
  $('loginForm').hidden=!legacy||m!=='login';
@@ -318,28 +320,30 @@ async function loadCustomerAuthMode(){
   const r=await fetch('/api/customer/auth-mode',{cache:'no-store'});
   if(!r.ok)throw Error('mode');
   const d=await r.json();
-  customerAuthMode=d.googleOnly?"google":"legacy";
-  $('googleLoginPanel').hidden=customerAuthMode!=="google";
-  $('showLogin').hidden=customerAuthMode!=="legacy";
-  $('showRegister').hidden=customerAuthMode!=="legacy";
-  accountMode("login");
-  $('continueGoogle').disabled=!d.configured;
- }catch{
-  customerAuthMode=null;
-  accountMsg('Login စနစ် ခေတ္တမရနိုင်ပါ။ Refresh လုပ်ပြီး ပြန်စမ်းပါ။');
- }
+  googleAvailable=d.googleEnabled===true;
+ }catch{googleAvailable=false;}
+ customerAuthMode="legacy";
+ $('googleLoginPanel').hidden=!googleAvailable;
+ $('emailLoginDivider').hidden=!googleAvailable;
+ $('showLogin').hidden=false;
+ $('showRegister').hidden=false;
+ accountMode("login");
+ $('continueGoogle').disabled=!googleAvailable;
+ $('linkGoogleBtn').hidden=!googleAvailable||googleLinked||$('accountMember').hidden;
 }
-$('continueGoogle').onclick=async()=>{
- const btn=$('continueGoogle');
- if(customerAuthMode!=="google")return;
+async function beginGoogle(link=false){
+ const btn=$(link?'linkGoogleBtn':'continueGoogle');
+ if(!googleAvailable)return;
  btn.disabled=true;
  try{
-  const data=await accountPost('/api/customer/google/start',{referralCode:$('googleReferral').value});
+  const data=await accountPost('/api/customer/google/start',link?{link:true}:{referralCode:$('googleReferral').value});
   const url=new URL(data.url);
   if(url.origin!=="https://accounts.google.com"||url.pathname!=="/o/oauth2/v2/auth")throw Error('Google Login လင့်ခ် မမှန်ပါ။');
   window.location.assign(url.href);
  }catch(e){accountMsg(e.message);btn.disabled=false;}
-};
+}
+$('continueGoogle').onclick=()=>beginGoogle(false);
+$('linkGoogleBtn').onclick=()=>beginGoogle(true);
 $('showLogin').onclick=()=>accountMode('login');
 $('showRegister').onclick=()=>accountMode('register');
 $('loginForm').onsubmit=async e=>{e.preventDefault();try{await accountPost('/api/customer/login',Object.fromEntries(new FormData(e.target)));e.target.reset();accountMsg('Login အောင်မြင်ပါပြီ။',true);await loadCustomer()}catch(x){accountMsg(x.message)}};
@@ -396,6 +400,8 @@ async function loadCustomer(){
 
     $('accountGuest').hidden=!!d.loggedIn;
     $('accountMember').hidden=!d.loggedIn;
+    googleLinked=d.loggedIn&&d.customer?.google_linked===true;
+    $('linkGoogleBtn').hidden=!d.loggedIn||!googleAvailable||googleLinked;
 
     if(d.loggedIn){
       $('accountWelcome').textContent='မင်္ဂလာပါ၊ '+d.customer.username; $('myReferralCode').textContent=d.customer.referral_code||'—';
@@ -811,6 +817,7 @@ function showAppPage(page,fromPop=false){
   const notification=$('orderNotification');
   const orders=$('myOrders');
   const logout=$('logoutBtn');
+  const linkGoogle=$('linkGoogleBtn');
   const title=account.querySelector('.section-title');
   const note=account.querySelector(':scope > .note');
 
@@ -825,6 +832,7 @@ function showAppPage(page,fromPop=false){
     notification.classList.toggle('app-hidden',page!=='orders');
     orders.classList.toggle('app-hidden',page!=='orders');
     logout.classList.toggle('app-hidden',page==='wallet');
+    linkGoogle.classList.add('app-hidden');
 
     if(!loggedIn){guest.classList.remove('app-hidden');}
     if(page==='wallet'&&loggedIn)loadWallet();
@@ -840,6 +848,7 @@ function showAppPage(page,fromPop=false){
     notification.classList.remove('app-hidden');
     orders.classList.remove('app-hidden');
     logout.classList.remove('app-hidden');
+    linkGoogle.classList.remove('app-hidden');
   }
   if(page==='refer'){
     const code=$('myReferralCode')?.textContent||'—';
@@ -875,7 +884,7 @@ history.replaceState({mmCustomer:true,page:landingPage,detailGameId:null},'',loc
 showAppPage(landingPage,true);
 Promise.allSettled([ensureCsrfToken(),loadCustomerAuthMode()]).then(async()=>{
  await loadCustomer();
- const messages={success:"Google Login အောင်မြင်ပါပြီ။",existing_email:"ဒီ Email နဲ့ Account အဟောင်း ရှိနေပါတယ်။ Admin ကို ဆက်သွယ်ပါ။",invalid_referral:"Referral Code မတွေ့ပါ။ ပြန်စစ်ပါ။",cancelled:"Google Login ဖျက်သိမ်းခဲ့ပါသည်။",invalid:"Google Login အချိန်ကျော်သွားပါသည်။ ပြန်စမ်းပါ။",failed:"Google Login မအောင်မြင်ပါ။ ပြန်စမ်းပါ။",unavailable:"Google Login ခေတ္တမရနိုင်ပါ။"};
+ const messages={success:"Google Login အောင်မြင်ပါပြီ။",existing_email:"ဒီ Email နဲ့ Account ရှိပြီးသားပါ။ Email/Password နဲ့ Login ဝင်ပြီး Link Google နှိပ်ပါ။",link_conflict:"Google Account နဲ့ Website Email မကိုက်ညီပါ။ မူလ Email နဲ့ ပြန်စစ်ပါ။",invalid_referral:"Referral Code မတွေ့ပါ။ ပြန်စစ်ပါ။",cancelled:"Google Login ဖျက်သိမ်းခဲ့ပါသည်။",invalid:"Google Login အချိန်ကျော်သွားပါသည်။ ပြန်စမ်းပါ။",failed:"Google Login မအောင်မြင်ပါ။ ပြန်စမ်းပါ။",unavailable:"Google Login ခေတ္တမရနိုင်ပါ။"};
  if(googleResult)accountMsg(messages[googleResult]||messages.failed,googleResult==="success");
 });
 loadCatalog();

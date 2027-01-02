@@ -3,7 +3,7 @@ const test=require("node:test");
 const assert=require("node:assert/strict");
 const crypto=require("node:crypto");
 const {googleConfig,createGoogleAttempt,validGoogleAttempt,createGoogleTokenVerifier,exchangeGoogleCode}=require("../google-auth");
-const env={GOOGLE_CUSTOMER_LOGIN_ONLY:"true",GOOGLE_CLIENT_ID:"test.apps.googleusercontent.com",
+const env={GOOGLE_CUSTOMER_LOGIN_ENABLED:"true",GOOGLE_CLIENT_ID:"test.apps.googleusercontent.com",
   GOOGLE_CLIENT_SECRET:"not-real",GOOGLE_REDIRECT_URI:"https://example.test/api/customer/google/callback"};
 const config=googleConfig(env);
 test("Google auth is opt-in and redirect is constrained",()=>{

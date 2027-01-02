@@ -7,7 +7,7 @@ const GOOGLE_KEYS="https://www.googleapis.com/oauth2/v3/certs";
 const TTL=10*60*1000;
 function authError(code){return Object.assign(new Error(code),{code});}
 function googleConfig(env=process.env){
-  if(env.GOOGLE_CUSTOMER_LOGIN_ONLY!=="true")return null;
+  if(env.GOOGLE_CUSTOMER_LOGIN_ENABLED!=="true")return null;
   const clientId=String(env.GOOGLE_CLIENT_ID||"").trim();
   const clientSecret=String(env.GOOGLE_CLIENT_SECRET||"").trim();
   let redirect;
@@ -103,7 +103,7 @@ async function ensureGoogleCustomerSchema(pool){
   await pool.query("ALTER TABLE customers ADD COLUMN IF NOT EXISTS google_sub TEXT");
   await pool.query("CREATE UNIQUE INDEX IF NOT EXISTS customers_google_sub_unique_idx ON customers(google_sub) WHERE google_sub IS NOT NULL");
 }
-async function googleCustomer(pool,profile,referralCode=""){
+async function googleCustomer(pool,profile,referralCode="",linkId=null){
   const c=await pool.connect();
   try{
     await c.query("BEGIN");
@@ -111,6 +111,16 @@ async function googleCustomer(pool,profile,referralCode=""){
     for(const k of ["google-sub:"+profile.sub,"customer-email:"+profile.email].sort())
       await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",[k]);
     const existing=await c.query("SELECT id FROM customers WHERE google_sub=$1",[profile.sub]);
+    if(linkId!==null){
+      if(!Number.isSafeInteger(linkId)||linkId<1)throw authError("link_conflict");
+      const local=await c.query("SELECT id,email,google_sub FROM customers WHERE id=$1 FOR UPDATE",[linkId]);
+      const row=local.rows[0];
+      if(!row||String(row.email).toLowerCase()!==profile.email||
+        (row.google_sub!=null&&row.google_sub!==profile.sub)||
+        (existing.rowCount&&Number(existing.rows[0].id)!==linkId))throw authError("link_conflict");
+      if(row.google_sub==null)await c.query("UPDATE customers SET google_sub=$1 WHERE id=$2",[profile.sub,linkId]);
+      await c.query("COMMIT");return row.id;
+    }
     if(existing.rowCount){
       await c.query("COMMIT");return existing.rows[0].id;
     }

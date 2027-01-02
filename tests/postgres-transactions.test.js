@@ -229,6 +229,11 @@ if (!url) {
       await assert.rejects(googleCustomer(p,{sub:"google-3",email:"another@example.com",name:"Another"},"MISSING"),e=>e.code==="invalid_referral");
       assert.equal((await c.query("SELECT count(*)::int n FROM customers")).rows[0].n,2);
       assert.equal((await c.query("SELECT google_sub FROM customers WHERE id=1")).rows[0].google_sub,null);
+      await assert.rejects(googleCustomer(p,{sub:"google-2",email:"wrong@example.com",name:"Legacy"},"",1),e=>e.code==="link_conflict");
+      assert.equal(await googleCustomer(p,{sub:"google-2",email:"legacy@example.com",name:"Legacy"},"",1),1);
+      assert.equal(await googleCustomer(p,{sub:"google-2",email:"legacy@example.com",name:"Legacy"}),1);
+      assert.equal((await c.query("SELECT password_hash FROM customers WHERE id=1")).rows[0].password_hash,"legacy-hash");
+      await assert.rejects(googleCustomer(p,{sub:"google-1",email:"legacy@example.com",name:"Legacy"},"",1),e=>e.code==="link_conflict");
     }finally{
       await c.query("ROLLBACK").catch(()=>{});
       await c.query("DROP TABLE IF EXISTS pg_temp.customers");
