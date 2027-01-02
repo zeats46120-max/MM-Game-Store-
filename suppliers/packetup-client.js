@@ -196,6 +196,11 @@ function createPacketUpClient({
     getBalance() {
       return request("GET", "/v1/balance");
     },
+    checkPlayer({sku,uid,zone}) {
+      const body={sku:requiredString(sku,"sku",200),uid:requiredString(uid,"uid",128)};
+      if(zone!==undefined)body.zone=requiredString(zone,"zone",128);
+      return request("POST","/v1/players/check",{body});
+    },
     getProducts() {
       return request("GET", "/v1/products");
     },

@@ -74,3 +74,16 @@ test("staging routes reject orders and block account checks without capability",
   const post=region=>fetch(base+"/api/check-account",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({sku:"a",region,uid:"123",zone:"ABC"})});
   assert.equal((await post("GLOBAL")).status,403);assert.equal((await post("BR")).status,400);
 });
+test("player lookup restricts SKUs and destination",async()=>{
+  const {playerLookup}=require("../scripts/topup-store");
+  let hits=0;
+  const lookup=playerLookup(env.PACKETUP_READ_API_KEY,env.PACKETUP_READ_API_SECRET,["a"],async(url,opts)=>{
+    hits++;
+    assert.equal(url.pathname,"/v1/players/check");assert.equal(opts.method,"POST");
+    assert.deepEqual(JSON.parse(opts.body),{sku:"a",uid:"123",zone:"4"});
+    return Response.json({result:"unavailable"});
+  });
+  await assert.rejects(lookup({sku:"b",uid:"123"}));
+  assert.deepEqual(await lookup({sku:"a",uid:"123",zone:"4"}),{result:"unavailable"});
+  assert.equal(hits,1);
+});

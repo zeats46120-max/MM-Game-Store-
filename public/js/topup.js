@@ -21,8 +21,8 @@ function validate(){
   const filled=$("uid").value||$("zone").value;
   $("notice").className=filled&&!valid?"error":"";
   $("notice").textContent=filled&&!valid?"ID နဲ့ Server အချက်အလက်ကို ပြန်စစ်ပါ။":
-    !verification?"Read-only အဆင့်မှာ Account Name စစ်လို့ မရသေးပါ။":!selected?"Package ရွေးပါ။":"";
-  $("check").disabled=!verification||!valid||!selected;
+    !verification.length?"Read-only အဆင့်မှာ Account Name စစ်လို့ မရသေးပါ။":!selected?"Package ရွေးပါ။":"";
+  $("check").disabled=!verification.includes(selected?.sku)||!valid||!selected;
 }
 $("check").onclick=async()=>{
   if($("check").disabled)return;

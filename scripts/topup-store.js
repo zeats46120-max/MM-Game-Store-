@@ -32,7 +32,7 @@ async function snapshot(db,products,links){
   if(!items.length || items.some(x=>!products.get(x.sku)?.available || products.get(x.sku).region!==x.region))
     throw Error("invalid snapshot");
   const games=new Set(items.map(x=>x.game));
-  const store=await db.query("SELECT name FROM games WHERE active=1");
+  const store=await db.query("SELECT name FROM games");
   const aliases={"Mobile Legends: Bang Bang":"Mobile Legends","Roblox (Robux)":"Roblox Robux (Username)","Honkai Star Rail":"Honkai: Star Rail"};
   const matched=store.rows.filter(x=>games.has(aliases[x.name]||x.name)).length;
   const regions=new Set(items.map(x=>x.region));
@@ -48,10 +48,11 @@ async function snapshot(db,products,links){
 function appFor(getSnapshot,verify=null){
   const app=express();
   app.disable("x-powered-by");
-  app.use(require("helmet")({contentSecurityPolicy:{directives:{defaultSrc:["'self'"],scriptSrc:["'self'"],styleSrc:["'self'"],frameAncestors:["'none'"]}}}));
+  app.use(require("helmet")({contentSecurityPolicy:{directives:{defaultSrc:["'self'"],scriptSrc:["'self'"],styleSrc:["'self'"],frameAncestors:["'self'"]}}}));
   app.use((req,res,next)=>{res.set("X-Robots-Tag","noindex, nofollow");next();});
   app.get("/health",(_,res)=>res.sendStatus(200));
   const root=path.resolve(__dirname,"../public");
+  app.get("/mobile",(_,res)=>res.send('<!doctype html><title>Mobile view</title><iframe title="Mobile view" width="360" height="790" src="/game"></iframe>'));
   app.get(["/","/game"],(_,res)=>res.sendFile(path.join(root,"topup.html")));
   for(const file of ["js/topup-rules.js","js/topup.js","css/topup.css","fonts/mmgs-myanmar.woff"]){
     app.get("/"+file,(_,res)=>res.sendFile(path.join(root,file)));
@@ -61,7 +62,7 @@ function appFor(getSnapshot,verify=null){
     const items=getSnapshot();
     res.set("Cache-Control","no-store");
     if(!items)return res.sendStatus(503);
-    res.json({items,verification:!!verify});
+    res.json({items,verification:verify ? items.filter(x=>verify.supports(x.sku)).map(x=>x.sku):[]});
   });
   app.post("/api/check-account",require("express-rate-limit").rateLimit({limit:10,windowMs:60000}),
     express.json({limit:"2kb"}),async(req,res)=>{
@@ -69,7 +70,7 @@ function appFor(getSnapshot,verify=null){
       const {sku,uid,zone="",region}=req.body||{};
       const item=getSnapshot()?.find(x=>x.sku===sku && x.region===region);
       if(!Rules.check(item,uid,zone))return res.sendStatus(400);
-      if(!verify)return res.sendStatus(403);
+      if(!verify?.supports(item.sku))return res.sendStatus(403);
       try{
         const data=await verify({sku,uid,...(zone?{zone}:{})});
         if(data.result==="found" && typeof data.nickname==="string" && data.nickname.trim())
@@ -81,3 +82,20 @@ function appFor(getSnapshot,verify=null){
   return app;
 }
 module.exports={appFor,snapshot,describe};
+
+// Requires separate approval and credentials. Never enabled for read-only preview.
+module.exports.playerLookup=function(apiKey,secret,approved,transport=fetch){
+  const allowed=new Set(approved);
+  const {createPacketUpClient}=require("../suppliers/packetup-client");
+  const client=createPacketUpClient({apiKey,secret,fetchImpl(url,opts){
+    if(url.href!=="https://packetuphub.com/v1/players/check" || opts.method!=="POST" || opts.redirect!=="error")
+      throw Error("player check only");
+    return transport(url,opts);
+  }});
+  const verify=async payload=>{
+    if(!allowed.has(payload.sku))throw Error("unsupported");
+    return client.checkPlayer(payload);
+  };
+  verify.supports=sku=>allowed.has(sku);
+  return verify;
+};
