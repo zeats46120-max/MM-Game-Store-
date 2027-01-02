@@ -20,6 +20,29 @@ async function quarantine(client, match, reason) {
   );
 }
 
+function remainingBackupCandidates(payload, orderId, providerId, otherAttempts) {
+  let snapshot=payload;
+  if(typeof snapshot==="string"){try{snapshot=JSON.parse(snapshot)}catch{return null;}}
+  if(!snapshot||Number(snapshot.orderId)!==Number(orderId)||!Array.isArray(snapshot.suppliers)||
+     snapshot.suppliers.length<1||snapshot.suppliers.length>20)return null;
+  const seen=new Set();
+  for(const candidate of snapshot.suppliers){
+    const id=Number(candidate?.providerId);
+    if(!Number.isSafeInteger(id)||id<1||seen.has(id)||typeof candidate.providerCode!=="string"||!candidate.providerCode.trim()||
+       typeof candidate.supplierPackageCode!=="string"||!candidate.supplierPackageCode.trim())return null;
+    seen.add(id);
+  }
+  const current=Number(providerId);
+  if(!seen.has(current))return null;
+  const attempted=new Set([current]);
+  for(const row of otherAttempts){
+    const id=Number(row.provider_id);
+    if(!Number.isSafeInteger(id)||id<1||!seen.has(id))return null;
+    attempted.add(id);
+  }
+  return snapshot.suppliers.filter(candidate=>!attempted.has(Number(candidate.providerId)));
+}
+
 async function processNextPacketUpWebhookEvent(pool) {
   const client = await pool.connect();
   try {
@@ -71,12 +94,14 @@ async function processNextPacketUpWebhookEvent(pool) {
     const matched = await client.query(`
       SELECT
         so.id AS attempt_id,
+        so.provider_id,
         so.order_id,
         so.status AS attempt_status,
         so.supplier_order_id,
         o.status AS order_status,
         outbox.id AS outbox_id,
-        outbox.status AS outbox_status
+        outbox.status AS outbox_status,
+        outbox.payload AS outbox_payload
       FROM supplier_orders so
       JOIN supplier_providers sp ON sp.id=so.provider_id
       JOIN orders o ON o.id=so.order_id
@@ -101,7 +126,7 @@ async function processNextPacketUpWebhookEvent(pool) {
     }
 
     const otherAttempts = await client.query(`
-      SELECT id,status
+      SELECT id,provider_id,status
       FROM supplier_orders
       WHERE order_id=$1 AND id<>$2
       FOR UPDATE
@@ -158,6 +183,12 @@ async function processNextPacketUpWebhookEvent(pool) {
     }
 
     if (row.event_type === "order.failed") {
+      // Replays of a previously failed attempt must not mutate the newer backup.
+      if (match.attempt_status === "Failed") {
+        await finishEvent(client,row.event_id,"Processed");
+        await client.query("COMMIT");
+        return { status:"ignored",reason:"failure_already_recorded",orderId:match.order_id };
+      }
       if (match.attempt_status === "Completed" || match.outbox_status === "Processing" ||
           match.outbox_status === "Pending" || hasConflictingAttempt) {
         await quarantine(client, match, "PACKETUP_FAILURE_CONFLICT_REQUIRES_REVIEW");
@@ -171,9 +202,28 @@ async function processNextPacketUpWebhookEvent(pool) {
         SET status='Failed',completed_at=NULL,last_error='PACKETUP_ORDER_FAILED_WEBHOOK',updated_at=NOW()
         WHERE id=$1
       `, [match.attempt_id]);
-      // PacketUP accepted this order and subsequently confirmed failure. Do not
-      // submit to another supplier; the verified terminal result is refunded
-      // in the same transaction so webhook replay cannot credit twice.
+      // An authoritative failure permits moving to an unattempted provider
+      // captured in the original eligible-supplier snapshot.
+      const remaining=remainingBackupCandidates(match.outbox_payload,match.order_id,match.provider_id,otherAttempts.rows);
+      if(remaining===null){
+        await quarantine(client,match,"SUPPLIER_BACKUP_SNAPSHOT_INVALID");
+        await finishEvent(client,row.event_id,"Processed","MANUAL_RECONCILIATION_REQUIRED");
+        await client.query("COMMIT");
+        return {status:"unknown",reason:"invalid_backup_snapshot",orderId:match.order_id};
+      }
+      if(remaining.length){
+        const queued=await client.query(`
+          UPDATE supplier_order_outbox
+          SET status='Pending',available_at=NOW(),lease_owner=NULL,lease_expires_at=NULL,
+              supplier_order_id=NULL,completed_at=NULL,last_error=NULL,updated_at=NOW()
+          WHERE id=$1 AND status IN ('Completed','Unknown')
+        `,[match.outbox_id]);
+        if(queued.rowCount!==1)throw Error("SUPPLIER_BACKUP_QUEUE_STATE_CHANGED");
+        await finishEvent(client,row.event_id,"Processed");
+        await client.query("COMMIT");
+        return {status:"failed",orderId:match.order_id,retryQueued:true};
+      }
+      // All eligible candidates exhausted; refund once, atomically.
       const finalization = await finalizeFailedSupplierOrder(client, match.order_id);
       if (finalization.status === "manual_review") {
         await finishEvent(client, row.event_id, "Processed", "MANUAL_RECONCILIATION_REQUIRED");
