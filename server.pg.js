@@ -139,6 +139,7 @@ app.use(createSessionMiddleware({
 }));
 
 app.get("/api/csrf-token",csrfTokenHandler);
+registerPrivateProofRoutes(app,{pool,getStorage:()=>proofStorage,logger:console});
 app.use("/api",csrfProtection);
 
 // Public uploads access disabled
@@ -737,8 +738,6 @@ app.get("/api/customer/rankings",customer,async(q,s)=>{
     s.status(500).json({error:"Ranking load failed"});
   }
 });
-
-registerPrivateProofRoutes(app,{pool,getStorage:()=>proofStorage,logger:console});
 
 // Secure payment proof upload
 function uploadProof(q,s,n){

@@ -392,7 +392,7 @@ test("failed immediate compensation is persisted to the deletion outbox", async 
 
 test("server registers private proof routes after session middleware and before API CSRF middleware", async () => {
   const serverSource = await fs.readFile(path.join(__dirname, "..", "server.pg.js"), "utf8");
-  const sessionIndex = serverSource.indexOf("app.use(session({");
+  const sessionIndex = serverSource.indexOf("app.use(createSessionMiddleware({");
   const proofRouteIndex = serverSource.indexOf("registerPrivateProofRoutes(app,");
   const csrfIndex = serverSource.indexOf('app.use("/api",');
 
