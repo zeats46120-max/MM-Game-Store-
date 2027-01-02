@@ -21,7 +21,7 @@ const icons=[
 "/images/games/8-ball-pool.png",
 "/images/games/zenless-zone-zero.png"
 ];
-let games=[],packages=[],selectedGame='';
+let games=[],packages=[],previewPackages=[],selectedGame='';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function showCatalogMessage(message){
@@ -36,7 +36,7 @@ async function loadCatalog(){
 try{
 const r=await fetch('/api/catalog');
 if(!r.ok)throw Error('Catalog မရရှိပါ');
-const data=await r.json();games=data.games;packages=data.packages;
+const data=await r.json();games=data.games;packages=data.packages;previewPackages=Array.isArray(data.previewPackages)?data.previewPackages:[];
 $('games').innerHTML=games.map(g=>`<div class="game" data-id="${g.id}">${icons[Number(g.id)-1]?`<img src="${icons[Number(g.id)-1]}" alt="" loading="lazy" decoding="async" class="game-icon-image">`:'<span class="game-fallback-icon">🎮</span>'}<b>${esc(g.name)}</b></div>`).join('');
 $('gameSelect').innerHTML='<option value="">ဂိမ်းရွေးပါ / Select game</option>'+games.map(g=>`<option value="${g.id}">${esc(g.name)}</option>`).join('');
 $('games').querySelectorAll('.game').forEach(el=>el.onclick=()=>openGameDetail(el.dataset.id));
@@ -81,6 +81,10 @@ $('serverIdSelect').value='';
 $('gameSelect').value=selectedGame;
 $('games').querySelectorAll('.game').forEach(el=>el.classList.toggle('active',el.dataset.id===selectedGame));
 const list=packages.filter(p=>String(p.game_id)===selectedGame).sort(compareCatalogPackages);
+const previewList=previewPackages.filter(p=>String(p.game_id)===selectedGame).sort(compareCatalogPackages);
+$('packagePreviewNotice').hidden=previewList.length===0;
+$('submitBtn').disabled=list.length===0;
+$('submitBtn').textContent=list.length?'အော်ဒါတင်မည် / SUBMIT ORDER':'မကြာမီ ရရှိနိုင်မည် / COMING SOON';
 $('packageSelect').innerHTML='<option value="">Package ရွေးပါ / Select package</option>'+list.map(p=>`<option value="${p.id}">${esc(p.title)} — ${Number(p.price).toLocaleString()} MMK</option>`).join('');
 const currencyImages = {
  '1':'mlbb-diamond.png',
@@ -100,23 +104,26 @@ const packageVisuals = {
  '7':{icon:'💎',label:'FREE FIRE DIAMONDS'}
 };
 const packageVisual=packageVisuals[selectedGame]||{icon:'🎮',label:'GAME PACKAGE'};
-$('packageCards').innerHTML=list.map(p=>{
+$('packageCards').innerHTML=[...list,...previewList.map(p=>({...p,displayOnly:true}))].map(p=>{
  const qty=Number((p.title.match(/[\d,]+/)||[])[0]?.replace(/,/g,''))||0;
  const imageSizeClass=qty>=1000?'currency-image--large':qty>=500?'currency-image--medium':'currency-image--small';
  const image=currencyImages[selectedGame]
   ? '<img class="currency-image '+imageSizeClass+'" src="/images/currency/'+currencyImages[selectedGame]+'" alt="'+packageVisual.label+'" loading="lazy">'
   : '<div class="package-art-placeholder">'+packageVisual.icon+'<small>'+packageVisual.label+'</small></div>';
- return '<button type="button" class="package-card" data-package-id="'+p.id+'">'+
+ const displayOnly=p.displayOnly===true;
+ const cardStart=displayOnly?'<button type="button" class="package-card package-card--preview" disabled aria-disabled="true">':'<button type="button" class="package-card" data-package-id="'+p.id+'">';
+ const shownPrice=displayOnly?'≈ '+Number(p.preview_price_mmk).toLocaleString()+' MMK':Number(p.price).toLocaleString()+' MMK';
+ return cardStart+
   '<div class="package-art">'+image+
    '<div class="package-overlay"><div class="package-name">'+esc(p.title)+'</div>'+
-   '<div class="package-price">'+Number(p.price).toLocaleString()+' MMK</div></div></div>'+
+   '<div class="package-price">'+shownPrice+'</div></div></div>'+
   '<div class="package-meta"><small class="package-currency">'+packageVisual.label+'</small>'+
-  '<span class="package-hint">ရွေးချယ်ရန် / Select</span></div></button>';
+  '<span class="package-hint">'+(displayOnly?'အစမ်းဈေး · Coming soon':'ရွေးချယ်ရန် / Select')+'</span></div></button>';
 }).join('');
-$('packageCards').querySelectorAll('.package-card').forEach(card=>{
+$('packageCards').querySelectorAll('.package-card:not(.package-card--preview)').forEach(card=>{
  card.addEventListener('click',()=>{
   $('packageSelect').value=card.dataset.packageId;
-  $('packageCards').querySelectorAll('.package-card').forEach(c=>{
+  $('packageCards').querySelectorAll('.package-card:not(.package-card--preview)').forEach(c=>{
    const active=c===card;
    c.classList.toggle('selected',active);
    c.querySelector('.package-hint').textContent=active?'✓ ရွေးချယ်ပြီး':'ရွေးချယ်ရန် / Select';
@@ -158,6 +165,10 @@ pendingOrderPayload=savedOrderRetry.payload;
 
 $('orderForm').onsubmit=async e=>{
 e.preventDefault();
+// Preview cards cannot enter the order path, even if the form is manipulated.
+if(!packages.some(p=>String(p.game_id)===selectedGame && String(p.id)===$('packageSelect').value)){
+ const msg=$('message');msg.hidden=false;msg.textContent='ဝယ်ယူနိုင်သော Package တစ်ခုကို ရွေးချယ်ပါ။';return;
+}
 
 try{
 const auth=await fetch('/api/customer/me');
@@ -238,7 +249,7 @@ $('gameSelect').value=selectedGame;
 $('serverIdInput').value='';
 $('serverIdSelect').value='';
 $('packageSelect').selectedIndex=0;
-$('packageCards').querySelectorAll('.package-card').forEach(c=>{c.classList.remove('selected');c.querySelector('.package-hint').textContent='ရွေးချယ်ရန် / Select'});
+$('packageCards').querySelectorAll('.package-card:not(.package-card--preview)').forEach(c=>{c.classList.remove('selected');c.querySelector('.package-hint').textContent='ရွေးချယ်ရန် / Select'});
 
 await loadWallet();
 await loadMyOrders();
@@ -252,8 +263,9 @@ msg.classList.remove('message--success');
 msg.classList.add('message--error');
 msg.textContent=err.message;
 }finally{
-btn.disabled=false;
-btn.textContent='အော်ဒါတင်မည် / SUBMIT ORDER';
+const hasBuyable=packages.some(p=>String(p.game_id)===selectedGame);
+btn.disabled=!hasBuyable;
+btn.textContent=hasBuyable?'အော်ဒါတင်မည် / SUBMIT ORDER':'မကြာမီ ရရှိနိုင်မည် / COMING SOON';
 }
 };
 

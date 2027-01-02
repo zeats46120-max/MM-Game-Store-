@@ -1,0 +1,1803 @@
+{
+  "as_of": "2027-01-02",
+  "disclaimer": "Temporary estimated retail display only. Not a supplier cost, quote, or purchasable price; do not use to activate packages. Rounded to nearest 100 MMK.",
+  "oneshot7_note": "OneShot 7 site was under maintenance; public channel mirror showed MM-server weekly pass 7,100 MMK, but not equivalent to the Global package. Kept exact global Meta Recharge reference and used other region-specific retail references where needed.",
+  "oneshot7_sources": [
+    "https://www.oneshot7.org/",
+    "https://telemoon.app/channel/oneshot7channel"
+  ],
+  "records": [
+    {
+      "game": "Mobile Legends: Bang Bang",
+      "package": "257 Diamonds",
+      "preview_mmk": 21400,
+      "reference_mmk": 21430,
+      "source": "https://www.metarecharge.com/mm/games/mobile-legends",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Mobile Legends: Bang Bang",
+      "package": "343 Diamonds",
+      "preview_mmk": 28800,
+      "reference_mmk": 28830,
+      "source": "https://www.metarecharge.com/mm/games/mobile-legends",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Mobile Legends: Bang Bang",
+      "package": "429 Diamonds",
+      "preview_mmk": 36100,
+      "reference_mmk": 36110,
+      "source": "https://www.metarecharge.com/mm/games/mobile-legends",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Mobile Legends: Bang Bang",
+      "package": "514 Diamonds",
+      "preview_mmk": 42900,
+      "reference_mmk": 42920,
+      "source": "https://www.metarecharge.com/mm/games/mobile-legends",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Mobile Legends: Bang Bang",
+      "package": "600 Diamonds",
+      "preview_mmk": 50300,
+      "reference_mmk": 50260,
+      "source": "https://www.metarecharge.com/mm/games/mobile-legends",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Mobile Legends: Bang Bang",
+      "package": "706 Diamonds",
+      "preview_mmk": 57800,
+      "reference_mmk": 57840,
+      "source": "https://www.metarecharge.com/mm/games/mobile-legends",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Mobile Legends: Bang Bang",
+      "package": "1050 Diamonds",
+      "preview_mmk": 87200,
+      "reference_mmk": 87160,
+      "source": "https://www.metarecharge.com/mm/games/mobile-legends",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Mobile Legends: Bang Bang",
+      "package": "1412 Diamonds",
+      "preview_mmk": 115700,
+      "reference_mmk": 115680,
+      "source": "https://www.metarecharge.com/mm/games/mobile-legends",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Mobile Legends: Bang Bang",
+      "package": "2195 Diamonds",
+      "preview_mmk": 174900,
+      "reference_mmk": 174910,
+      "source": "https://www.metarecharge.com/mm/games/mobile-legends",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Mobile Legends: Bang Bang",
+      "package": "3688 Diamonds",
+      "preview_mmk": 291700,
+      "reference_mmk": 291740,
+      "source": "https://www.metarecharge.com/mm/games/mobile-legends",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Mobile Legends: Bang Bang",
+      "package": "4394 Diamonds",
+      "preview_mmk": 349600,
+      "reference_mmk": 349590,
+      "source": "https://www.metarecharge.com/mm/games/mobile-legends",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Mobile Legends: Bang Bang",
+      "package": "5532 Diamonds",
+      "preview_mmk": 440100,
+      "reference_mmk": 440110,
+      "source": "https://www.metarecharge.com/mm/games/mobile-legends",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Mobile Legends: Bang Bang",
+      "package": "Weekly Diamond Pass",
+      "preview_mmk": 9100,
+      "reference_mmk": 9060,
+      "source": "https://www.metarecharge.com/mm/games/mobile-legends",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Mobile Legends: Bang Bang",
+      "package": "Twilight Pass",
+      "preview_mmk": 48400,
+      "reference_mmk": 48390,
+      "source": "https://www.metarecharge.com/mm/games/mobile-legends",
+      "method": "same-denomination-reference"
+    },
+    {
+      "game": "PUBG Mobile",
+      "package": "660 UC",
+      "preview_mmk": 55200,
+      "reference_mmk": 55240,
+      "source": "https://www.metarecharge.com/mm/games/pubgm",
+      "method": "retail-reference"
+    },
+    {
+      "game": "PUBG Mobile",
+      "package": "985 UC",
+      "preview_mmk": 80400,
+      "reference_mmk": 80420,
+      "source": "https://www.metarecharge.com/mm/games/pubgm",
+      "method": "retail-reference"
+    },
+    {
+      "game": "PUBG Mobile",
+      "package": "1320 UC",
+      "preview_mmk": 107200,
+      "reference_mmk": 107230,
+      "source": "https://www.metarecharge.com/mm/games/pubgm",
+      "method": "retail-reference"
+    },
+    {
+      "game": "PUBG Mobile",
+      "package": "1800 UC",
+      "preview_mmk": 138000,
+      "reference_mmk": 137990,
+      "source": "https://www.metarecharge.com/mm/games/pubgm",
+      "method": "retail-reference"
+    },
+    {
+      "game": "PUBG Mobile",
+      "package": "2460 UC",
+      "preview_mmk": 187700,
+      "reference_mmk": 187650,
+      "source": "https://www.metarecharge.com/mm/games/pubgm",
+      "method": "retail-reference"
+    },
+    {
+      "game": "PUBG Mobile",
+      "package": "3850 UC",
+      "preview_mmk": 276000,
+      "reference_mmk": 275990,
+      "source": "https://www.metarecharge.com/mm/games/pubgm",
+      "method": "retail-reference"
+    },
+    {
+      "game": "PUBG Mobile",
+      "package": "5650 UC",
+      "preview_mmk": 402100,
+      "reference_mmk": 402110,
+      "source": "https://www.metarecharge.com/mm/games/pubgm",
+      "method": "retail-reference"
+    },
+    {
+      "game": "PUBG Mobile",
+      "package": "8100 UC",
+      "preview_mmk": 546700,
+      "reference_mmk": 546710,
+      "source": "https://www.metarecharge.com/mm/games/pubgm",
+      "method": "retail-reference"
+    },
+    {
+      "game": "PUBG Mobile",
+      "package": "11950 UC",
+      "preview_mmk": 785300,
+      "reference_mmk": 785250,
+      "source": "https://www.metarecharge.com/mm/games/pubgm",
+      "method": "retail-reference"
+    },
+    {
+      "game": "PUBG Mobile",
+      "package": "16200 UC",
+      "preview_mmk": 1077800,
+      "reference_mmk": 1077790,
+      "source": "https://www.metarecharge.com/mm/games/pubgm",
+      "method": "retail-reference"
+    },
+    {
+      "game": "PUBG Mobile",
+      "package": "Prime (1 Month)",
+      "preview_mmk": 5200,
+      "reference_mmk": 5160,
+      "source": "https://www.metarecharge.com/mm/games/pubgm",
+      "method": "retail-reference"
+    },
+    {
+      "game": "PUBG Mobile",
+      "package": "Prime Plus (1 Month)",
+      "preview_mmk": 51300,
+      "reference_mmk": 51290,
+      "source": "https://www.metarecharge.com/mm/games/pubgm",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Magic Chess: Go Go",
+      "package": "86 Diamonds",
+      "preview_mmk": 6400,
+      "reference_mmk": 6440,
+      "source": "https://www.metarecharge.com/mm/games/magic-chess-go-go",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Magic Chess: Go Go",
+      "package": "172 Diamonds",
+      "preview_mmk": 12900,
+      "reference_mmk": 12880,
+      "source": "https://www.metarecharge.com/mm/games/magic-chess-go-go",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Magic Chess: Go Go",
+      "package": "257 Diamonds",
+      "preview_mmk": 19300,
+      "reference_mmk": 19320,
+      "source": "https://www.metarecharge.com/mm/games/magic-chess-go-go",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Magic Chess: Go Go",
+      "package": "344 Diamonds",
+      "preview_mmk": 25800,
+      "reference_mmk": 25760,
+      "source": "https://www.metarecharge.com/mm/games/magic-chess-go-go",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Magic Chess: Go Go",
+      "package": "516 Diamonds",
+      "preview_mmk": 38700,
+      "reference_mmk": 38700,
+      "source": "https://www.metarecharge.com/mm/games/magic-chess-go-go",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Magic Chess: Go Go",
+      "package": "706 Diamonds",
+      "preview_mmk": 51500,
+      "reference_mmk": 51520,
+      "source": "https://www.metarecharge.com/mm/games/magic-chess-go-go",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Magic Chess: Go Go",
+      "package": "1346 Diamonds",
+      "preview_mmk": 96700,
+      "reference_mmk": 96660,
+      "source": "https://www.metarecharge.com/mm/games/magic-chess-go-go",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Magic Chess: Go Go",
+      "package": "1825 Diamonds",
+      "preview_mmk": 128900,
+      "reference_mmk": 128870,
+      "source": "https://www.metarecharge.com/mm/games/magic-chess-go-go",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Magic Chess: Go Go",
+      "package": "2195 Diamonds",
+      "preview_mmk": 154600,
+      "reference_mmk": 154630,
+      "source": "https://www.metarecharge.com/mm/games/magic-chess-go-go",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Magic Chess: Go Go",
+      "package": "3688 Diamonds",
+      "preview_mmk": 257700,
+      "reference_mmk": 257730,
+      "source": "https://www.metarecharge.com/mm/games/magic-chess-go-go",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Magic Chess: Go Go",
+      "package": "5532 Diamonds",
+      "preview_mmk": 386600,
+      "reference_mmk": 386600,
+      "source": "https://www.metarecharge.com/mm/games/magic-chess-go-go",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Magic Chess: Go Go",
+      "package": "9288 Diamonds",
+      "preview_mmk": 644300,
+      "reference_mmk": 644340,
+      "source": "https://www.metarecharge.com/mm/games/magic-chess-go-go",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Magic Chess: Go Go",
+      "package": "Weekly Card",
+      "preview_mmk": 10300,
+      "reference_mmk": 10290,
+      "source": "https://www.metarecharge.com/mm/games/magic-chess-go-go",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Honor of Kings",
+      "package": "16 Tokens",
+      "preview_mmk": 1300,
+      "reference_mmk": 1260,
+      "source": "https://www.metarecharge.com/mm/games/hok",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Honor of Kings",
+      "package": "240 Tokens",
+      "preview_mmk": 15300,
+      "reference_mmk": 15250,
+      "source": "https://www.metarecharge.com/mm/games/hok",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Honor of Kings",
+      "package": "400 Tokens",
+      "preview_mmk": 25500,
+      "reference_mmk": 25460,
+      "source": "https://www.metarecharge.com/mm/games/hok",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Honor of Kings",
+      "package": "560 Tokens",
+      "preview_mmk": 35600,
+      "reference_mmk": 35610,
+      "source": "https://www.metarecharge.com/mm/games/hok",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Honor of Kings",
+      "package": "830 Tokens",
+      "preview_mmk": 50900,
+      "reference_mmk": 50860,
+      "source": "https://www.metarecharge.com/mm/games/hok",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Honor of Kings",
+      "package": "1245 Tokens",
+      "preview_mmk": 76400,
+      "reference_mmk": 76380,
+      "source": "https://www.metarecharge.com/mm/games/hok",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Honor of Kings",
+      "package": "2508 Tokens",
+      "preview_mmk": 152800,
+      "reference_mmk": 152760,
+      "source": "https://www.metarecharge.com/mm/games/hok",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Honor of Kings",
+      "package": "4180 Tokens",
+      "preview_mmk": 254700,
+      "reference_mmk": 254660,
+      "source": "https://www.metarecharge.com/mm/games/hok",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Honor of Kings",
+      "package": "8360 Tokens",
+      "preview_mmk": 509300,
+      "reference_mmk": 509320,
+      "source": "https://www.metarecharge.com/mm/games/hok",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Honor of Kings",
+      "package": "Weekly Card",
+      "preview_mmk": 5500,
+      "reference_mmk": 5470,
+      "source": "https://www.metarecharge.com/mm/games/hok",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Honor of Kings",
+      "package": "Weekly Card Plus",
+      "preview_mmk": 16100,
+      "reference_mmk": 16100,
+      "source": "https://www.metarecharge.com/mm/games/hok",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Delta Force",
+      "package": "18 Delta Coins",
+      "preview_mmk": 1400,
+      "reference_mmk": 1360,
+      "source": "https://www.metarecharge.com/mm/games/delta-force",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Delta Force",
+      "package": "30 Delta Coins",
+      "preview_mmk": 2400,
+      "reference_mmk": 2360,
+      "source": "https://www.metarecharge.com/mm/games/delta-force",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Delta Force",
+      "package": "60 Delta Coins",
+      "preview_mmk": 4800,
+      "reference_mmk": 4760,
+      "source": "https://www.metarecharge.com/mm/games/delta-force",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Delta Force",
+      "package": "320 Delta Coins",
+      "preview_mmk": 23800,
+      "reference_mmk": 23840,
+      "source": "https://www.metarecharge.com/mm/games/delta-force",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Delta Force",
+      "package": "460 Delta Coins",
+      "preview_mmk": 34600,
+      "reference_mmk": 34550,
+      "source": "https://www.metarecharge.com/mm/games/delta-force",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Delta Force",
+      "package": "750 Delta Coins",
+      "preview_mmk": 47700,
+      "reference_mmk": 47670,
+      "source": "https://www.metarecharge.com/mm/games/delta-force",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Delta Force",
+      "package": "1480 Delta Coins",
+      "preview_mmk": 95300,
+      "reference_mmk": 95340,
+      "source": "https://www.metarecharge.com/mm/games/delta-force",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Delta Force",
+      "package": "1980 Delta Coins",
+      "preview_mmk": 119200,
+      "reference_mmk": 119180,
+      "source": "https://www.metarecharge.com/mm/games/delta-force",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Delta Force",
+      "package": "3950 Delta Coins",
+      "preview_mmk": 238300,
+      "reference_mmk": 238290,
+      "source": "https://www.metarecharge.com/mm/games/delta-force",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Delta Force",
+      "package": "8100 Delta Coins",
+      "preview_mmk": 476600,
+      "reference_mmk": 476580,
+      "source": "https://www.metarecharge.com/mm/games/delta-force",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Genshin Impact",
+      "package": "330 Genesis Crystals",
+      "preview_mmk": 31800,
+      "reference_mmk": 31810,
+      "source": "https://www.metarecharge.com/mm/games/genshin",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Genshin Impact",
+      "package": "1090 Genesis Crystals",
+      "preview_mmk": 95300,
+      "reference_mmk": 95300,
+      "source": "https://www.metarecharge.com/mm/games/genshin",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Genshin Impact",
+      "package": "2240 Genesis Crystals",
+      "preview_mmk": 190500,
+      "reference_mmk": 190540,
+      "source": "https://www.metarecharge.com/mm/games/genshin",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Genshin Impact",
+      "package": "3880 Genesis Crystals",
+      "preview_mmk": 317600,
+      "reference_mmk": 317590,
+      "source": "https://www.metarecharge.com/mm/games/genshin",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Genshin Impact",
+      "package": "8080 Genesis Crystals",
+      "preview_mmk": 635100,
+      "reference_mmk": 635120,
+      "source": "https://www.metarecharge.com/mm/games/genshin",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Genshin Impact",
+      "package": "Blessing of the Welkin Moon",
+      "preview_mmk": 31800,
+      "reference_mmk": 31810,
+      "source": "https://www.metarecharge.com/mm/games/genshin",
+      "method": "same-denomination-reference"
+    },
+    {
+      "game": "Free Fire",
+      "package": "25 Diamonds — MY",
+      "preview_mmk": 1100,
+      "reference_mmk": 1100,
+      "source": "https://mmkgameshop.com/shop/freefire_mysg",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Free Fire",
+      "package": "100 Diamonds — MY",
+      "preview_mmk": 3400,
+      "reference_mmk": 3360,
+      "source": "https://mmkgameshop.com/shop/freefire_mysg",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Free Fire",
+      "package": "310 Diamonds — MY",
+      "preview_mmk": 12200,
+      "reference_mmk": 12200,
+      "source": "https://mmkgameshop.com/shop/freefire_mysg",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Free Fire",
+      "package": "520 Diamonds — MY",
+      "preview_mmk": 17000,
+      "reference_mmk": 17010,
+      "source": "https://mmkgameshop.com/shop/freefire_mysg",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Free Fire",
+      "package": "1060 Diamonds — MY",
+      "preview_mmk": 33500,
+      "reference_mmk": 33450,
+      "source": "https://mmkgameshop.com/shop/freefire_mysg",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Free Fire",
+      "package": "2180 Diamonds — MY",
+      "preview_mmk": 67500,
+      "reference_mmk": 67540,
+      "source": "https://mmkgameshop.com/shop/freefire_mysg",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Free Fire",
+      "package": "5600 Diamonds — MY",
+      "preview_mmk": 167200,
+      "reference_mmk": 167220,
+      "source": "https://mmkgameshop.com/shop/freefire_mysg",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Free Fire",
+      "package": "25 Diamonds — SG",
+      "preview_mmk": 1100,
+      "reference_mmk": 1080,
+      "source": "https://www.gameshop.cloud/catalog/g-freefire-sg-freefire-sg",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Free Fire",
+      "package": "100 Diamonds — SG",
+      "preview_mmk": 3700,
+      "reference_mmk": 3680,
+      "source": "https://www.gameshop.cloud/catalog/g-freefire-sg-freefire-sg",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Free Fire",
+      "package": "310 Diamonds — SG",
+      "preview_mmk": 11200,
+      "reference_mmk": 11180,
+      "source": "https://www.gameshop.cloud/catalog/g-freefire-sg-freefire-sg",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Free Fire",
+      "package": "520 Diamonds — SG",
+      "preview_mmk": 17200,
+      "reference_mmk": 17150,
+      "source": "https://www.gameshop.cloud/catalog/g-freefire-sg-freefire-sg",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Free Fire",
+      "package": "1060 Diamonds — SG",
+      "preview_mmk": 34300,
+      "reference_mmk": 34290,
+      "source": "https://www.gameshop.cloud/catalog/g-freefire-sg-freefire-sg",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Free Fire",
+      "package": "2180 Diamonds — SG",
+      "preview_mmk": 69800,
+      "reference_mmk": 69840,
+      "source": "https://www.gameshop.cloud/catalog/g-freefire-sg-freefire-sg",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Free Fire",
+      "package": "5600 Diamonds — SG",
+      "preview_mmk": 167100,
+      "reference_mmk": 167100,
+      "source": "https://www.gameshop.cloud/catalog/g-freefire-sg-freefire-sg",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Free Fire",
+      "package": "33 Diamonds — TH",
+      "preview_mmk": 1900,
+      "reference_mmk": 1850,
+      "source": "https://www.akstopupmm.com/games/free-fire-thailand",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Free Fire",
+      "package": "68 Diamonds — TH",
+      "preview_mmk": 3700,
+      "reference_mmk": 3700,
+      "source": "https://www.akstopupmm.com/games/free-fire-thailand",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Free Fire",
+      "package": "172 Diamonds — TH",
+      "preview_mmk": 9300,
+      "reference_mmk": 9280,
+      "source": "https://www.akstopupmm.com/games/free-fire-thailand",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Free Fire",
+      "package": "310 Diamonds — TH",
+      "preview_mmk": 16700,
+      "reference_mmk": 16710,
+      "source": "https://www.akstopupmm.com/games/free-fire-thailand",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Free Fire",
+      "package": "517 Diamonds — TH",
+      "preview_mmk": 27800,
+      "reference_mmk": 27840,
+      "source": "https://www.akstopupmm.com/games/free-fire-thailand",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Free Fire",
+      "package": "690 Diamonds — TH",
+      "preview_mmk": 37100,
+      "reference_mmk": 37070,
+      "source": "https://www.akstopupmm.com/games/free-fire-thailand",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Free Fire",
+      "package": "1052 Diamonds — TH",
+      "preview_mmk": 55600,
+      "reference_mmk": 55620,
+      "source": "https://www.akstopupmm.com/games/free-fire-thailand",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Free Fire",
+      "package": "1801 Diamonds — TH",
+      "preview_mmk": 92700,
+      "reference_mmk": 92690,
+      "source": "https://www.akstopupmm.com/games/free-fire-thailand",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Free Fire",
+      "package": "3698 Diamonds — TH",
+      "preview_mmk": 185500,
+      "reference_mmk": 185460,
+      "source": "https://www.akstopupmm.com/games/free-fire-thailand",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Where Winds Meet",
+      "package": "60 Echo Beads",
+      "preview_mmk": 5600,
+      "reference_mmk": 5580,
+      "source": "https://www.metarecharge.com/mm/games/wwm",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Where Winds Meet",
+      "package": "180 Echo Beads",
+      "preview_mmk": 16000,
+      "reference_mmk": 16010,
+      "source": "https://www.metarecharge.com/mm/games/wwm",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Where Winds Meet",
+      "package": "300 Echo Beads",
+      "preview_mmk": 26900,
+      "reference_mmk": 26930,
+      "source": "https://www.metarecharge.com/mm/games/wwm",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Where Winds Meet",
+      "package": "600 Echo Beads",
+      "preview_mmk": 53900,
+      "reference_mmk": 53860,
+      "source": "https://www.metarecharge.com/mm/games/wwm",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Where Winds Meet",
+      "package": "900 Echo Beads",
+      "preview_mmk": 81200,
+      "reference_mmk": 81150,
+      "source": "https://www.metarecharge.com/mm/games/wwm",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Where Winds Meet",
+      "package": "1800 Echo Beads",
+      "preview_mmk": 162500,
+      "reference_mmk": 162480,
+      "source": "https://www.metarecharge.com/mm/games/wwm",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Where Winds Meet",
+      "package": "3000 Echo Beads",
+      "preview_mmk": 269200,
+      "reference_mmk": 269210,
+      "source": "https://www.metarecharge.com/mm/games/wwm",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Where Winds Meet",
+      "package": "6000 Echo Beads",
+      "preview_mmk": 543100,
+      "reference_mmk": 543140,
+      "source": "https://www.metarecharge.com/mm/games/wwm",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Where Winds Meet",
+      "package": "12000 Echo Beads",
+      "preview_mmk": 1085400,
+      "reference_mmk": 1085410,
+      "source": "https://www.metarecharge.com/mm/games/wwm",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Where Winds Meet",
+      "package": "Monthly Pass",
+      "preview_mmk": 26900,
+      "reference_mmk": 26930,
+      "source": "https://www.metarecharge.com/mm/games/wwm",
+      "method": "retail-reference"
+    },
+    {
+      "game": "GOV: Nikke",
+      "package": "61 Gems",
+      "preview_mmk": 4000,
+      "reference_mmk": 4010,
+      "source": "https://www.metarecharge.com/mm/games/nikke",
+      "method": "retail-reference"
+    },
+    {
+      "game": "GOV: Nikke",
+      "package": "123 Gems",
+      "preview_mmk": 8100,
+      "reference_mmk": 8140,
+      "source": "https://www.metarecharge.com/mm/games/nikke",
+      "method": "retail-reference"
+    },
+    {
+      "game": "GOV: Nikke",
+      "package": "330 Gems",
+      "preview_mmk": 20500,
+      "reference_mmk": 20470,
+      "source": "https://www.metarecharge.com/mm/games/nikke",
+      "method": "retail-reference"
+    },
+    {
+      "game": "GOV: Nikke",
+      "package": "840 Gems",
+      "preview_mmk": 41000,
+      "reference_mmk": 41020,
+      "source": "https://www.metarecharge.com/mm/games/nikke",
+      "method": "retail-reference"
+    },
+    {
+      "game": "GOV: Nikke",
+      "package": "1760 Gems",
+      "preview_mmk": 82000,
+      "reference_mmk": 82030,
+      "source": "https://www.metarecharge.com/mm/games/nikke",
+      "method": "retail-reference"
+    },
+    {
+      "game": "GOV: Nikke",
+      "package": "2700 Gems",
+      "preview_mmk": 122300,
+      "reference_mmk": 122320,
+      "source": "https://www.metarecharge.com/mm/games/nikke",
+      "method": "retail-reference"
+    },
+    {
+      "game": "GOV: Nikke",
+      "package": "5200 Gems",
+      "preview_mmk": 229100,
+      "reference_mmk": 229140,
+      "source": "https://www.metarecharge.com/mm/games/nikke",
+      "method": "retail-reference"
+    },
+    {
+      "game": "GOV: Nikke",
+      "package": "7700 Gems",
+      "preview_mmk": 327700,
+      "reference_mmk": 327700,
+      "source": "https://www.metarecharge.com/mm/games/nikke",
+      "method": "retail-reference"
+    },
+    {
+      "game": "GOV: Nikke",
+      "package": "Monthly Pass",
+      "preview_mmk": 20500,
+      "reference_mmk": 20470,
+      "source": "https://www.metarecharge.com/mm/games/nikke",
+      "method": "retail-reference"
+    },
+    {
+      "game": "EA Sports FC",
+      "package": "40 FC Points — MY",
+      "preview_mmk": 2700,
+      "reference_mmk": 2710,
+      "source": "https://www.metarecharge.com/mm/games/eafcmobile",
+      "method": "retail-reference"
+    },
+    {
+      "game": "EA Sports FC",
+      "package": "100 FC Points — MY",
+      "preview_mmk": 6700,
+      "reference_mmk": 6680,
+      "source": "https://www.metarecharge.com/mm/games/eafcmobile",
+      "method": "retail-reference"
+    },
+    {
+      "game": "EA Sports FC",
+      "package": "520 FC Points — MY",
+      "preview_mmk": 32700,
+      "reference_mmk": 32690,
+      "source": "https://www.metarecharge.com/mm/games/eafcmobile",
+      "method": "retail-reference"
+    },
+    {
+      "game": "EA Sports FC",
+      "package": "1070 FC Points — MY",
+      "preview_mmk": 61400,
+      "reference_mmk": 61390,
+      "source": "https://www.metarecharge.com/mm/games/eafcmobile",
+      "method": "retail-reference"
+    },
+    {
+      "game": "EA Sports FC",
+      "package": "2200 FC Points — MY",
+      "preview_mmk": 129700,
+      "reference_mmk": 129710,
+      "source": "https://www.metarecharge.com/mm/games/eafcmobile",
+      "method": "retail-reference"
+    },
+    {
+      "game": "EA Sports FC",
+      "package": "5750 FC Points — MY",
+      "preview_mmk": 328000,
+      "reference_mmk": 327980,
+      "source": "https://www.metarecharge.com/mm/games/eafcmobile",
+      "method": "retail-reference"
+    },
+    {
+      "game": "EA Sports FC",
+      "package": "39 Silver — MY",
+      "preview_mmk": 2700,
+      "reference_mmk": 2710,
+      "source": "https://www.metarecharge.com/mm/games/eafcmobile",
+      "method": "retail-reference"
+    },
+    {
+      "game": "EA Sports FC",
+      "package": "99 Silver — MY",
+      "preview_mmk": 6700,
+      "reference_mmk": 6680,
+      "source": "https://www.metarecharge.com/mm/games/eafcmobile",
+      "method": "retail-reference"
+    },
+    {
+      "game": "EA Sports FC",
+      "package": "499 Silver — MY",
+      "preview_mmk": 32700,
+      "reference_mmk": 32690,
+      "source": "https://www.metarecharge.com/mm/games/eafcmobile",
+      "method": "retail-reference"
+    },
+    {
+      "game": "EA Sports FC",
+      "package": "999 Silver — MY",
+      "preview_mmk": 61400,
+      "reference_mmk": 61390,
+      "source": "https://www.metarecharge.com/mm/games/eafcmobile",
+      "method": "retail-reference"
+    },
+    {
+      "game": "EA Sports FC",
+      "package": "1999 Silver — MY",
+      "preview_mmk": 129700,
+      "reference_mmk": 129710,
+      "source": "https://www.metarecharge.com/mm/games/eafcmobile",
+      "method": "retail-reference"
+    },
+    {
+      "game": "EA Sports FC",
+      "package": "4999 Silver — MY",
+      "preview_mmk": 328000,
+      "reference_mmk": 327980,
+      "source": "https://www.metarecharge.com/mm/games/eafcmobile",
+      "method": "retail-reference"
+    },
+    {
+      "game": "EA Sports FC",
+      "package": "40 FC Points — SG",
+      "preview_mmk": 2600,
+      "reference_mmk": 2600,
+      "source": "https://chichigamestore78.com/buy/eafc-mobile",
+      "method": "retail-reference"
+    },
+    {
+      "game": "EA Sports FC",
+      "package": "100 FC Points — SG",
+      "preview_mmk": 6500,
+      "reference_mmk": 6500,
+      "source": "https://chichigamestore78.com/buy/eafc-mobile",
+      "method": "retail-reference"
+    },
+    {
+      "game": "EA Sports FC",
+      "package": "520 FC Points — SG",
+      "preview_mmk": 30600,
+      "reference_mmk": 30600,
+      "source": "https://chichigamestore78.com/buy/eafc-mobile",
+      "method": "retail-reference"
+    },
+    {
+      "game": "EA Sports FC",
+      "package": "1070 FC Points — SG",
+      "preview_mmk": 65600,
+      "reference_mmk": 65600,
+      "source": "https://chichigamestore78.com/buy/eafc-mobile",
+      "method": "retail-reference"
+    },
+    {
+      "game": "EA Sports FC",
+      "package": "2200 FC Points — SG",
+      "preview_mmk": 126800,
+      "reference_mmk": 126800,
+      "source": "https://chichigamestore78.com/buy/eafc-mobile",
+      "method": "retail-reference"
+    },
+    {
+      "game": "EA Sports FC",
+      "package": "5750 FC Points — SG",
+      "preview_mmk": 301900,
+      "reference_mmk": 301900,
+      "source": "https://chichigamestore78.com/buy/eafc-mobile",
+      "method": "retail-reference"
+    },
+    {
+      "game": "EA Sports FC",
+      "package": "12000 FC Points — SG",
+      "preview_mmk": 651900,
+      "reference_mmk": 651900,
+      "source": "https://chichigamestore78.com/buy/eafc-mobile",
+      "method": "retail-reference"
+    },
+    {
+      "game": "EA Sports FC",
+      "package": "39 Silver — SG",
+      "preview_mmk": 2600,
+      "reference_mmk": 2600,
+      "source": "https://chichigamestore78.com/buy/eafc-mobile",
+      "method": "retail-reference"
+    },
+    {
+      "game": "EA Sports FC",
+      "package": "99 Silver — SG",
+      "preview_mmk": 6500,
+      "reference_mmk": 6500,
+      "source": "https://chichigamestore78.com/buy/eafc-mobile",
+      "method": "retail-reference"
+    },
+    {
+      "game": "EA Sports FC",
+      "package": "499 Silver — SG",
+      "preview_mmk": 30600,
+      "reference_mmk": 30600,
+      "source": "https://chichigamestore78.com/buy/eafc-mobile",
+      "method": "retail-reference"
+    },
+    {
+      "game": "EA Sports FC",
+      "package": "999 Silver — SG",
+      "preview_mmk": 65600,
+      "reference_mmk": 65600,
+      "source": "https://chichigamestore78.com/buy/eafc-mobile",
+      "method": "retail-reference"
+    },
+    {
+      "game": "EA Sports FC",
+      "package": "1999 Silver — SG",
+      "preview_mmk": 126800,
+      "reference_mmk": 126800,
+      "source": "https://chichigamestore78.com/buy/eafc-mobile",
+      "method": "retail-reference"
+    },
+    {
+      "game": "EA Sports FC",
+      "package": "4999 Silver — SG",
+      "preview_mmk": 301900,
+      "reference_mmk": 301900,
+      "source": "https://chichigamestore78.com/buy/eafc-mobile",
+      "method": "retail-reference"
+    },
+    {
+      "game": "EA Sports FC",
+      "package": "9999 Silver — SG",
+      "preview_mmk": 651900,
+      "reference_mmk": 651900,
+      "source": "https://chichigamestore78.com/buy/eafc-mobile",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Racing Master",
+      "package": "70 Gems",
+      "preview_mmk": 4600,
+      "reference_mmk": 4630,
+      "source": "https://www.metarecharge.com/mm/games/racing_master_sea",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Racing Master",
+      "package": "140 Gems",
+      "preview_mmk": 9300,
+      "reference_mmk": 9270,
+      "source": "https://www.metarecharge.com/mm/games/racing_master_sea",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Racing Master",
+      "package": "210 Gems",
+      "preview_mmk": 13900,
+      "reference_mmk": 13900,
+      "source": "https://www.metarecharge.com/mm/games/racing_master_sea",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Racing Master",
+      "package": "350 Gems",
+      "preview_mmk": 23700,
+      "reference_mmk": 23660,
+      "source": "https://www.metarecharge.com/mm/games/racing_master_sea",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Racing Master",
+      "package": "700 Gems",
+      "preview_mmk": 47300,
+      "reference_mmk": 47250,
+      "source": "https://www.metarecharge.com/mm/games/racing_master_sea",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Racing Master",
+      "package": "1000 Gems",
+      "preview_mmk": 66800,
+      "reference_mmk": 66750,
+      "source": "https://www.metarecharge.com/mm/games/racing_master_sea",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Racing Master",
+      "package": "1400 Gems",
+      "preview_mmk": 93700,
+      "reference_mmk": 93650,
+      "source": "https://www.metarecharge.com/mm/games/racing_master_sea",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Racing Master",
+      "package": "2100 Gems",
+      "preview_mmk": 140900,
+      "reference_mmk": 140900,
+      "source": "https://www.metarecharge.com/mm/games/racing_master_sea",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Racing Master",
+      "package": "3400 Gems",
+      "preview_mmk": 227100,
+      "reference_mmk": 227100,
+      "source": "https://www.metarecharge.com/mm/games/racing_master_sea",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Racing Master",
+      "package": "6600 Gems",
+      "preview_mmk": 440400,
+      "reference_mmk": 440350,
+      "source": "https://www.metarecharge.com/mm/games/racing_master_sea",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Racing Master",
+      "package": "Weekly Card",
+      "preview_mmk": 4600,
+      "reference_mmk": 4630,
+      "source": "https://www.metarecharge.com/mm/games/racing_master_sea",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Racing Master",
+      "package": "Monthly Card",
+      "preview_mmk": 10700,
+      "reference_mmk": 10650,
+      "source": "https://www.metarecharge.com/mm/games/racing_master_sea",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Valorant",
+      "package": "475 VP — TH",
+      "preview_mmk": 21400,
+      "reference_mmk": 21430,
+      "source": "https://www.metarecharge.com/mm/games/valorant",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Valorant",
+      "package": "1000 VP — TH",
+      "preview_mmk": 44000,
+      "reference_mmk": 44020,
+      "source": "https://www.metarecharge.com/mm/games/valorant",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Valorant",
+      "package": "2050 VP — TH",
+      "preview_mmk": 88000,
+      "reference_mmk": 88030,
+      "source": "https://www.metarecharge.com/mm/games/valorant",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Valorant",
+      "package": "3650 VP — TH",
+      "preview_mmk": 155800,
+      "reference_mmk": 155760,
+      "source": "https://www.metarecharge.com/mm/games/valorant",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Valorant",
+      "package": "5350 VP — TH",
+      "preview_mmk": 223400,
+      "reference_mmk": 223430,
+      "source": "https://www.metarecharge.com/mm/games/valorant",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Valorant",
+      "package": "11000 VP — TH",
+      "preview_mmk": 446900,
+      "reference_mmk": 446870,
+      "source": "https://www.metarecharge.com/mm/games/valorant",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Valorant",
+      "package": "475 VP — SG",
+      "preview_mmk": 23300,
+      "reference_mmk": 23300,
+      "source": "https://gameshop.cloud/catalog/g-valorant-sg-valorant-sg",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Valorant",
+      "package": "1000 VP — SG",
+      "preview_mmk": 46700,
+      "reference_mmk": 46680,
+      "source": "https://gameshop.cloud/catalog/g-valorant-sg-valorant-sg",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Valorant",
+      "package": "2050 VP — SG",
+      "preview_mmk": 90100,
+      "reference_mmk": 90080,
+      "source": "https://gameshop.cloud/catalog/g-valorant-sg-valorant-sg",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Valorant",
+      "package": "3650 VP — SG",
+      "preview_mmk": 156900,
+      "reference_mmk": 156860,
+      "source": "https://gameshop.cloud/catalog/g-valorant-sg-valorant-sg",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Valorant",
+      "package": "5350 VP — SG",
+      "preview_mmk": 223700,
+      "reference_mmk": 223690,
+      "source": "https://gameshop.cloud/catalog/g-valorant-sg-valorant-sg",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Valorant",
+      "package": "11000 VP — SG",
+      "preview_mmk": 450800,
+      "reference_mmk": 450780,
+      "source": "https://gameshop.cloud/catalog/g-valorant-sg-valorant-sg",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Arena Breakout",
+      "package": "66 Bonds",
+      "preview_mmk": 4700,
+      "reference_mmk": 4700,
+      "source": "https://www.metarecharge.com/mm/games/arena-breakout",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Arena Breakout",
+      "package": "335 Bonds",
+      "preview_mmk": 23800,
+      "reference_mmk": 23810,
+      "source": "https://www.metarecharge.com/mm/games/arena-breakout",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Arena Breakout",
+      "package": "675 Bonds",
+      "preview_mmk": 47600,
+      "reference_mmk": 47560,
+      "source": "https://www.metarecharge.com/mm/games/arena-breakout",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Arena Breakout",
+      "package": "1690 Bonds",
+      "preview_mmk": 118900,
+      "reference_mmk": 118930,
+      "source": "https://www.metarecharge.com/mm/games/arena-breakout",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Arena Breakout",
+      "package": "3400 Bonds",
+      "preview_mmk": 238200,
+      "reference_mmk": 238160,
+      "source": "https://www.metarecharge.com/mm/games/arena-breakout",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Arena Breakout",
+      "package": "6820 Bonds",
+      "preview_mmk": 475600,
+      "reference_mmk": 475580,
+      "source": "https://www.metarecharge.com/mm/games/arena-breakout",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Roblox (Robux)",
+      "package": "50 Robux",
+      "preview_mmk": 2300,
+      "reference_mmk": 2286,
+      "source": "https://www.codashop.com/my-mm/roblox",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Roblox (Robux)",
+      "package": "100 Robux",
+      "preview_mmk": 4600,
+      "reference_mmk": 4571,
+      "source": "https://www.codashop.com/my-mm/roblox",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Roblox (Robux)",
+      "package": "200 Robux",
+      "preview_mmk": 9100,
+      "reference_mmk": 9142,
+      "source": "https://www.codashop.com/my-mm/roblox",
+      "method": "estimated-from-related-quantity"
+    },
+    {
+      "game": "Roblox (Robux)",
+      "package": "300 Robux",
+      "preview_mmk": 13700,
+      "reference_mmk": 13713,
+      "source": "https://www.codashop.com/my-mm/roblox",
+      "method": "estimated-from-related-quantity"
+    },
+    {
+      "game": "Roblox (Robux)",
+      "package": "400 Robux",
+      "preview_mmk": 18300,
+      "reference_mmk": 18284,
+      "source": "https://www.codashop.com/my-mm/roblox",
+      "method": "estimated-from-related-quantity"
+    },
+    {
+      "game": "Roblox (Robux)",
+      "package": "500 Robux",
+      "preview_mmk": 21000,
+      "reference_mmk": 20952,
+      "source": "https://www.codashop.com/my-mm/roblox",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Roblox (Robux)",
+      "package": "800 Robux",
+      "preview_mmk": 33500,
+      "reference_mmk": 33524,
+      "source": "https://www.codashop.com/my-mm/roblox",
+      "method": "estimated-from-related-quantity"
+    },
+    {
+      "game": "Roblox (Robux)",
+      "package": "1000 Robux",
+      "preview_mmk": 41900,
+      "reference_mmk": 41905,
+      "source": "https://www.codashop.com/my-mm/roblox",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Whiteout Survival",
+      "package": "99 Frost Stars",
+      "preview_mmk": 6200,
+      "reference_mmk": 6200,
+      "source": "https://www.metarecharge.com/mm/games/whiteout_survival",
+      "method": "same-denomination-reference"
+    },
+    {
+      "game": "Whiteout Survival",
+      "package": "299 Frost Stars",
+      "preview_mmk": 18400,
+      "reference_mmk": 18360,
+      "source": "https://www.metarecharge.com/mm/games/whiteout_survival",
+      "method": "same-denomination-reference"
+    },
+    {
+      "game": "Whiteout Survival",
+      "package": "499 Frost Stars",
+      "preview_mmk": 30300,
+      "reference_mmk": 30340,
+      "source": "https://www.metarecharge.com/mm/games/whiteout_survival",
+      "method": "same-denomination-reference"
+    },
+    {
+      "game": "Whiteout Survival",
+      "package": "999 Frost Stars",
+      "preview_mmk": 62200,
+      "reference_mmk": 62240,
+      "source": "https://www.metarecharge.com/mm/games/whiteout_survival",
+      "method": "same-denomination-reference"
+    },
+    {
+      "game": "Whiteout Survival",
+      "package": "1999 Frost Stars",
+      "preview_mmk": 125200,
+      "reference_mmk": 125200,
+      "source": "https://www.metarecharge.com/mm/games/whiteout_survival",
+      "method": "same-denomination-reference"
+    },
+    {
+      "game": "Whiteout Survival",
+      "package": "4999 Frost Stars",
+      "preview_mmk": 297500,
+      "reference_mmk": 297460,
+      "source": "https://www.metarecharge.com/mm/games/whiteout_survival",
+      "method": "same-denomination-reference"
+    },
+    {
+      "game": "Whiteout Survival",
+      "package": "7499 Frost Stars",
+      "preview_mmk": 469300,
+      "reference_mmk": 469300,
+      "source": "https://www.metarecharge.com/mm/games/whiteout_survival",
+      "method": "same-denomination-reference"
+    },
+    {
+      "game": "Whiteout Survival",
+      "package": "9999 Frost Stars",
+      "preview_mmk": 626000,
+      "reference_mmk": 625980,
+      "source": "https://www.metarecharge.com/mm/games/whiteout_survival",
+      "method": "same-denomination-reference"
+    },
+    {
+      "game": "Blood Strike",
+      "package": "51 Gold",
+      "preview_mmk": 2300,
+      "reference_mmk": 2330,
+      "source": "https://www.metarecharge.com/mm/games/bloodstrike",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Blood Strike",
+      "package": "105 Gold",
+      "preview_mmk": 4600,
+      "reference_mmk": 4600,
+      "source": "https://www.metarecharge.com/mm/games/bloodstrike",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Blood Strike",
+      "package": "320 Gold",
+      "preview_mmk": 14100,
+      "reference_mmk": 14050,
+      "source": "https://www.metarecharge.com/mm/games/bloodstrike",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Blood Strike",
+      "package": "540 Gold",
+      "preview_mmk": 23500,
+      "reference_mmk": 23490,
+      "source": "https://www.metarecharge.com/mm/games/bloodstrike",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Blood Strike",
+      "package": "1100 Gold",
+      "preview_mmk": 47100,
+      "reference_mmk": 47110,
+      "source": "https://www.metarecharge.com/mm/games/bloodstrike",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Blood Strike",
+      "package": "2260 Gold",
+      "preview_mmk": 94400,
+      "reference_mmk": 94400,
+      "source": "https://www.metarecharge.com/mm/games/bloodstrike",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Blood Strike",
+      "package": "5800 Gold",
+      "preview_mmk": 236400,
+      "reference_mmk": 236390,
+      "source": "https://www.metarecharge.com/mm/games/bloodstrike",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Blood Strike",
+      "package": "Strike Pass Elite",
+      "preview_mmk": 18900,
+      "reference_mmk": 18890,
+      "source": "https://www.metarecharge.com/mm/games/bloodstrike",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Blood Strike",
+      "package": "Strike Pass Premium",
+      "preview_mmk": 42600,
+      "reference_mmk": 42630,
+      "source": "https://www.metarecharge.com/mm/games/bloodstrike",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Wuthering Waves",
+      "package": "60 Lunite",
+      "preview_mmk": 4800,
+      "reference_mmk": 4810,
+      "source": "https://www.metarecharge.com/mm/games/wuwa",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Wuthering Waves",
+      "package": "330 Lunite",
+      "preview_mmk": 24600,
+      "reference_mmk": 24560,
+      "source": "https://www.metarecharge.com/mm/games/wuwa",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Wuthering Waves",
+      "package": "1090 Lunite",
+      "preview_mmk": 74200,
+      "reference_mmk": 74230,
+      "source": "https://www.metarecharge.com/mm/games/wuwa",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Wuthering Waves",
+      "package": "2240 Lunite",
+      "preview_mmk": 148400,
+      "reference_mmk": 148400,
+      "source": "https://www.metarecharge.com/mm/games/wuwa",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Wuthering Waves",
+      "package": "3880 Lunite",
+      "preview_mmk": 246000,
+      "reference_mmk": 245990,
+      "source": "https://www.metarecharge.com/mm/games/wuwa",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Wuthering Waves",
+      "package": "8080 Lunite",
+      "preview_mmk": 483900,
+      "reference_mmk": 483930,
+      "source": "https://www.metarecharge.com/mm/games/wuwa",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Wuthering Waves",
+      "package": "Lunite Subscription",
+      "preview_mmk": 24600,
+      "reference_mmk": 24560,
+      "source": "https://www.metarecharge.com/mm/games/wuwa",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Kingshot",
+      "package": "999 Gems",
+      "preview_mmk": 63100,
+      "reference_mmk": 63140,
+      "source": "https://www.metarecharge.com/mm/games/kingshot",
+      "method": "same-denomination-reference"
+    },
+    {
+      "game": "Kingshot",
+      "package": "1999 Gems",
+      "preview_mmk": 126400,
+      "reference_mmk": 126400,
+      "source": "https://www.metarecharge.com/mm/games/kingshot",
+      "method": "same-denomination-reference"
+    },
+    {
+      "game": "Kingshot",
+      "package": "4999 Gems",
+      "preview_mmk": 316100,
+      "reference_mmk": 316060,
+      "source": "https://www.metarecharge.com/mm/games/kingshot",
+      "method": "same-denomination-reference"
+    },
+    {
+      "game": "Kingshot",
+      "package": "9999 Gems",
+      "preview_mmk": 632200,
+      "reference_mmk": 632180,
+      "source": "https://www.metarecharge.com/mm/games/kingshot",
+      "method": "same-denomination-reference"
+    },
+    {
+      "game": "Kingshot",
+      "package": "18495 Gems",
+      "preview_mmk": 1169300,
+      "reference_mmk": 1169310,
+      "source": "https://www.metarecharge.com/mm/games/kingshot",
+      "method": "same-denomination-reference"
+    },
+    {
+      "game": "Kingshot",
+      "package": "29999 Gems",
+      "preview_mmk": 1896700,
+      "reference_mmk": 1896650,
+      "source": "https://www.metarecharge.com/mm/games/kingshot",
+      "method": "same-denomination-reference"
+    },
+    {
+      "game": "Honkai Star Rail",
+      "package": "60 Oneiric Shards",
+      "preview_mmk": 6400,
+      "reference_mmk": 6370,
+      "source": "https://www.metarecharge.com/mm/games/honkai_star_rail",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Honkai Star Rail",
+      "package": "330 Oneiric Shards",
+      "preview_mmk": 31800,
+      "reference_mmk": 31810,
+      "source": "https://www.metarecharge.com/mm/games/honkai_star_rail",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Honkai Star Rail",
+      "package": "1090 Oneiric Shards",
+      "preview_mmk": 95300,
+      "reference_mmk": 95300,
+      "source": "https://www.metarecharge.com/mm/games/honkai_star_rail",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Honkai Star Rail",
+      "package": "2240 Oneiric Shards",
+      "preview_mmk": 190500,
+      "reference_mmk": 190540,
+      "source": "https://www.metarecharge.com/mm/games/honkai_star_rail",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Honkai Star Rail",
+      "package": "3880 Oneiric Shards",
+      "preview_mmk": 317600,
+      "reference_mmk": 317590,
+      "source": "https://www.metarecharge.com/mm/games/honkai_star_rail",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Honkai Star Rail",
+      "package": "8080 Oneiric Shards",
+      "preview_mmk": 635100,
+      "reference_mmk": 635120,
+      "source": "https://www.metarecharge.com/mm/games/honkai_star_rail",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Honkai Star Rail",
+      "package": "Express Supply Pass",
+      "preview_mmk": 31800,
+      "reference_mmk": 31810,
+      "source": "https://www.metarecharge.com/mm/games/honkai_star_rail",
+      "method": "retail-reference"
+    },
+    {
+      "game": "8 Ball Pool",
+      "package": "20000 Coins",
+      "preview_mmk": 8800,
+      "reference_mmk": 8800,
+      "source": "https://kokhantgaming.com/games/v2-8_ball_pool",
+      "method": "retail-reference"
+    },
+    {
+      "game": "8 Ball Pool",
+      "package": "52000 Coins",
+      "preview_mmk": 21900,
+      "reference_mmk": 21900,
+      "source": "https://kokhantgaming.com/games/v2-8_ball_pool",
+      "method": "retail-reference"
+    },
+    {
+      "game": "8 Ball Pool",
+      "package": "112000 Coins",
+      "preview_mmk": 23500,
+      "reference_mmk": 23500,
+      "source": "https://kokhantgaming.com/games/v2-8_ball_pool",
+      "method": "retail-reference"
+    },
+    {
+      "game": "8 Ball Pool",
+      "package": "256000 Coins",
+      "preview_mmk": 46900,
+      "reference_mmk": 46900,
+      "source": "https://kokhantgaming.com/games/v2-8_ball_pool",
+      "method": "retail-reference"
+    },
+    {
+      "game": "8 Ball Pool",
+      "package": "20 Cash",
+      "preview_mmk": 8800,
+      "reference_mmk": 8800,
+      "source": "https://kokhantgaming.com/games/v2-8_ball_pool",
+      "method": "retail-reference"
+    },
+    {
+      "game": "8 Ball Pool",
+      "package": "50 Cash",
+      "preview_mmk": 21900,
+      "reference_mmk": 21900,
+      "source": "https://kokhantgaming.com/games/v2-8_ball_pool",
+      "method": "retail-reference"
+    },
+    {
+      "game": "8 Ball Pool",
+      "package": "110 Cash",
+      "preview_mmk": 23500,
+      "reference_mmk": 23500,
+      "source": "https://kokhantgaming.com/games/v2-8_ball_pool",
+      "method": "retail-reference"
+    },
+    {
+      "game": "8 Ball Pool",
+      "package": "250 Cash",
+      "preview_mmk": 46900,
+      "reference_mmk": 46900,
+      "source": "https://kokhantgaming.com/games/v2-8_ball_pool",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Zenless Zone Zero",
+      "package": "60 Monochrome",
+      "preview_mmk": 6400,
+      "reference_mmk": 6430,
+      "source": "https://www.metarecharge.com/mm/games/zzz",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Zenless Zone Zero",
+      "package": "330 Monochrome",
+      "preview_mmk": 32100,
+      "reference_mmk": 32110,
+      "source": "https://www.metarecharge.com/mm/games/zzz",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Zenless Zone Zero",
+      "package": "1090 Monochrome",
+      "preview_mmk": 96200,
+      "reference_mmk": 96210,
+      "source": "https://www.metarecharge.com/mm/games/zzz",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Zenless Zone Zero",
+      "package": "2240 Monochrome",
+      "preview_mmk": 192400,
+      "reference_mmk": 192360,
+      "source": "https://www.metarecharge.com/mm/games/zzz",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Zenless Zone Zero",
+      "package": "3880 Monochrome",
+      "preview_mmk": 320600,
+      "reference_mmk": 320620,
+      "source": "https://www.metarecharge.com/mm/games/zzz",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Zenless Zone Zero",
+      "package": "8080 Monochrome",
+      "preview_mmk": 641200,
+      "reference_mmk": 641170,
+      "source": "https://www.metarecharge.com/mm/games/zzz",
+      "method": "retail-reference"
+    },
+    {
+      "game": "Zenless Zone Zero",
+      "package": "Inter-Knot Membership",
+      "preview_mmk": 32100,
+      "reference_mmk": 32110,
+      "source": "https://www.metarecharge.com/mm/games/zzz",
+      "method": "same-denomination-reference"
+    }
+  ]
+}

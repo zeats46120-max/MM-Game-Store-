@@ -1542,3 +1542,8 @@ body.light-theme #walletSection .wallet-view form{background:#fff;border-color:#
 
 
 .wallet-view[hidden]{display:none!important}.wallet-view{min-width:0;overflow-wrap:anywhere}.wallet-view input,.wallet-view button,.wallet-view select{max-width:100%;box-sizing:border-box}#withdrawalSummary,#walletMessage,#withdrawalMessage{margin-block:10px}.wallet-warning{color:#e95656}
+
+/* Non-orderable estimated package prices stay legible in both themes. */
+#packageCards .package-card--preview:disabled{opacity:1;cursor:not-allowed;transform:none!important;}
+#packageCards .package-card--preview .package-hint{font-size:10px;line-height:1.3;white-space:normal;}
+#packagePreviewNotice[hidden]{display:none!important;}
