@@ -1560,3 +1560,36 @@ body:not(.light-theme) .google-login-panel{background:#16273e;color:#e4edf7}
 
 .email-login-divider{grid-column:1/-1;text-align:center;font-size:13px;margin:6px 0;color:var(--muted,#7d92ab)}
 #linkGoogleBtn{margin-top:10px}
+
+/* Clean, mobile-first customer login flow; keep our own MMGS identity. */
+#accountSection.auth-guest>.section-title,#accountSection.auth-guest>.note{display:none!important}
+#accountGuest .auth-card{grid-column:1/-1;width:100%;max-width:470px;margin:0 auto;padding:28px 26px 24px;background:#fff;color:#182433;border-radius:22px;border:1px solid #dbe4ef;box-shadow:0 10px 32px #10284715;box-sizing:border-box}
+#accountGuest .auth-brand{display:flex;align-items:center;flex-direction:column;gap:4px;margin:5px auto 28px;color:#1e5b9a;text-align:center}
+#accountGuest .auth-brand-mark{display:grid;place-items:center;width:64px;height:64px;border-radius:20px;background:linear-gradient(145deg,#164b88,#478ddd);color:#fff;font:bold 24px/1 Arial,sans-serif;letter-spacing:-1px;box-shadow:0 7px 17px #2866ae32}
+#accountGuest .auth-brand strong{font-size:18px;font-weight:800;letter-spacing:1px;color:#153c68}
+#accountGuest .auth-brand small{font-size:10px;font-weight:700;letter-spacing:2px;color:#60748a}
+#accountGuest .auth-heading{margin:0 0 22px}
+#accountGuest .auth-heading h2{font-size:clamp(26px,6.4vw,34px);line-height:1.2;letter-spacing:-.7px;font-weight:800;color:#182433;margin:0 0 8px}
+#accountGuest .auth-heading p{margin:0;font-size:14px;color:#6b7785;line-height:1.6}
+#accountGuest #loginForm,#accountGuest #registerForm,#accountGuest #referralForm{display:grid;gap:14px;grid-column:auto;padding:0;margin:0;background:transparent!important;border:0;border-radius:0;box-shadow:none}
+#accountGuest .auth-card [hidden]{display:none!important}
+#accountGuest .auth-field{position:relative;display:flex;align-items:center;gap:10px;min-height:55px;margin:0;padding:0 13px;background:#f4f6f8;border:1px solid #dce1e8;border-radius:12px;box-sizing:border-box;color:#718091}
+#accountGuest .auth-field:focus-within{border-color:#3779c4;box-shadow:0 0 0 2px #3779c425}
+#accountGuest .auth-icon{width:21px;height:21px;flex:none}
+#accountGuest .auth-field input{font-size:15px;line-height:1.4;width:100%;min-width:0;min-height:52px;padding:10px 0;margin:0;border:0!important;border-radius:0;outline:none!important;box-shadow:none!important;background:transparent!important;color:#182433!important}
+#accountGuest .auth-field input::placeholder{color:#8994a1!important}
+#accountGuest .auth-sr-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+#accountGuest .auth-card button.auth-primary{width:100%;min-height:54px;border:0;border-radius:12px;background:#246cb6!important;color:#fff!important;box-shadow:0 4px 12px #246cb62b!important;font-weight:800;font-size:15px;margin:4px 0 0;padding:13px 10px}
+#accountGuest .auth-card button.auth-secondary,#continueGoogle.auth-google-button{width:100%;min-height:52px;border:1px solid #d3dce8;border-radius:12px;background:#fff!important;color:#24364b!important;box-shadow:none!important;font-weight:700;font-size:15px;padding:13px 10px}
+#accountGuest .auth-card button.auth-password-toggle,#accountGuest .auth-card button.auth-link{min-height:36px;min-width:42px;width:auto;padding:5px;margin:0;border:0;background:transparent!important;color:#246cb6!important;box-shadow:none!important;font-weight:700;font-size:13px}
+#accountGuest .auth-card button.auth-password-toggle{color:#637489!important}
+#accountGuest .auth-card button:disabled{opacity:.55}
+#accountGuest .auth-card button:focus-visible{outline:2px solid #367bc3;outline-offset:2px}
+#accountGuest .auth-divider{display:flex;align-items:center;gap:13px;color:#87919c;font-size:12px;margin:20px 0}
+#accountGuest .auth-divider:before,#accountGuest .auth-divider:after{content:"";height:1px;background:#dce3ea;flex:1}
+#accountGuest .auth-switch{text-align:center;font-size:13px;color:#6b7785;margin:20px 0 0}
+#accountGuest .auth-switch button.auth-link{display:inline-block;color:#246cb6!important;font-size:14px}
+#accountGuest #signupReferral{letter-spacing:1.1px}
+@media(max-width:380px){#accountGuest .auth-card{padding:22px 15px}#accountGuest .auth-brand{margin-bottom:22px}#accountGuest .auth-field{gap:8px;padding:0 10px}}
+
+#accountGuest .auth-referral-hint{color:#6b7785;font-size:12px;line-height:1.5}

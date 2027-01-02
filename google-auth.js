@@ -1,6 +1,7 @@
 "use strict";
 const crypto=require("node:crypto");
 const bcrypt=require("bcryptjs");
+const {reserveReferralCode,normalizeDisplayName}=require("./referral-code");
 const GOOGLE_AUTH="https://accounts.google.com/o/oauth2/v2/auth";
 const GOOGLE_TOKEN="https://oauth2.googleapis.com/token";
 const GOOGLE_KEYS="https://www.googleapis.com/oauth2/v3/certs";
@@ -128,14 +129,12 @@ async function googleCustomer(pool,profile,referralCode="",linkId=null){
     if(collision.rowCount)throw authError("existing_email");
     let ref=null;
     if(referralCode){
-      const result=await c.query("SELECT id FROM customers WHERE UPPER(referral_code)=UPPER($1)",[referralCode]);
-      if(!result.rowCount)throw authError("invalid_referral");
-      ref=result.rows[0].id;
+      const result=await c.query("SELECT id FROM customers WHERE referral_code=$1",[referralCode]);
+      if(result.rowCount)ref=result.rows[0].id;
     }
-    const stem=(profile.name||profile.email.split("@")[0]).replace(/[^A-Za-z0-9_]/g,"").slice(0,18)||"Player";
-    const username=stem+"_"+crypto.randomBytes(5).toString("hex");
+    const username=normalizeDisplayName(profile.name)||normalizeDisplayName(profile.email.split("@")[0])||"Player";
     const hash=await bcrypt.hash(crypto.randomBytes(32).toString("hex"),12);
-    const ownRef="MMGS"+crypto.randomBytes(5).toString("hex").toUpperCase();
+    const ownRef=await reserveReferralCode(c);
     const created=await c.query(
       "INSERT INTO customers(username,email,password_hash,created_at,referral_code,referred_by_customer_id,google_sub) VALUES($1,$2,$3,NOW(),$4,$5,$6) RETURNING id",
       [username,profile.email,hash,ownRef,ref,profile.sub]);

@@ -226,14 +226,41 @@ if (!url) {
       const row=(await c.query("SELECT email,google_sub,referred_by_customer_id FROM customers WHERE id=$1",[id])).rows[0];
       assert.deepEqual(row,{email:"new@example.com",google_sub:"google-1",referred_by_customer_id:1});
       await assert.rejects(googleCustomer(p,{sub:"google-2",email:"legacy@example.com",name:"Legacy"}),e=>e.code==="existing_email");
-      await assert.rejects(googleCustomer(p,{sub:"google-3",email:"another@example.com",name:"Another"},"MISSING"),e=>e.code==="invalid_referral");
-      assert.equal((await c.query("SELECT count(*)::int n FROM customers")).rows[0].n,2);
+      const badRef=await googleCustomer(p,{sub:"google-3",email:"another@example.com",name:"Another"},"legacy");
+      const nope=await googleCustomer(p,{sub:"google-4",email:"fourth@example.com",name:"Another"},"MISSING");
+      assert.equal((await c.query("SELECT referred_by_customer_id FROM customers WHERE id=$1",[badRef])).rows[0].referred_by_customer_id,null);
+      assert.equal((await c.query("SELECT referred_by_customer_id FROM customers WHERE id=$1",[nope])).rows[0].referred_by_customer_id,null);
+      assert.equal((await c.query("SELECT count(*)::int n FROM customers")).rows[0].n,4);
       assert.equal((await c.query("SELECT google_sub FROM customers WHERE id=1")).rows[0].google_sub,null);
       await assert.rejects(googleCustomer(p,{sub:"google-2",email:"wrong@example.com",name:"Legacy"},"",1),e=>e.code==="link_conflict");
       assert.equal(await googleCustomer(p,{sub:"google-2",email:"legacy@example.com",name:"Legacy"},"",1),1);
       assert.equal(await googleCustomer(p,{sub:"google-2",email:"legacy@example.com",name:"Legacy"}),1);
       assert.equal((await c.query("SELECT password_hash FROM customers WHERE id=1")).rows[0].password_hash,"legacy-hash");
       await assert.rejects(googleCustomer(p,{sub:"google-1",email:"legacy@example.com",name:"Legacy"},"",1),e=>e.code==="link_conflict");
+      // Exercise the actual email registration handler against PostgreSQL, with
+      // a correct code, a wrong-case code and a skipped code.
+      const {reserveReferralCode,normalizeDisplayName}=require("../referral-code");
+      const server=require("node:fs").readFileSync(require("node:path").join(__dirname,"../server.pg.js"),"utf8");
+      const routeStart=server.indexOf('app.post("/api/customer/register"');
+      const route=server.slice(routeStart,server.indexOf("// Customer login",routeStart));
+      const vm=require("node:vm");let handler;
+      const ctx=vm.createContext({app:{post(path,lim,h){handler=h;}},customerLimiter:()=>{},pool:p,
+        reserveReferralCode,normalizeDisplayName,bcrypt:require("bcryptjs"),crypto,Buffer,console,
+        startCustomerSession(q,res,id){res.json({ok:true,id});}});
+      vm.runInContext(route,ctx);
+      const call=async(email,referralCode)=>{
+        let status=200,data;
+        await handler({body:{email,username:"အောင် မင်း",password:"test-pass",confirmPassword:"test-pass",referralCode}},
+          {status(n){status=n;return this;},json(d){data=d;return this;}});
+        assert.equal(status,200);assert.equal(data.ok,true);
+        return (await c.query("SELECT username,referral_code,referred_by_customer_id FROM customers WHERE id=$1",[data.id])).rows[0];
+      };
+      const correct=await call("email1@example.com","LEGACY");
+      assert.equal(correct.referred_by_customer_id,1);assert.equal(correct.username,"အောင် မင်း");
+      assert.match(correct.referral_code,/^[A-NP-Z1-9]{8}$/);
+      assert.equal((await call("email2@example.com","legacy")).referred_by_customer_id,null);
+      assert.equal((await call("email3@example.com","")).referred_by_customer_id,null);
+
     }finally{
       await c.query("ROLLBACK").catch(()=>{});
       await c.query("DROP TABLE IF EXISTS pg_temp.customers");

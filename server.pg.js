@@ -26,6 +26,7 @@ const { isProofRetentionCleanupEnabled }=require("./proof-retention-config");
 const {installGracefulShutdown}=require("./graceful-shutdown");
 const {createSessionMiddleware,csrfTokenHandler,csrfProtection,admin,customer,startCustomerSession}=require("./session-security");
 const {googleConfig,createGoogleAttempt,validGoogleAttempt,exchangeGoogleCode,ensureGoogleCustomerSchema,googleCustomer}=require("./google-auth");
+const {reserveReferralCode,normalizeDisplayName}=require("./referral-code");
 const googleEnabled=process.env.GOOGLE_CUSTOMER_LOGIN_ENABLED==="true";
 const googleOAuth=googleConfig();
 if(googleEnabled&&!googleOAuth)throw new Error("Google customer login needs valid GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and GOOGLE_REDIRECT_URI");
@@ -526,14 +527,14 @@ app.get("/api/customer/auth-mode",(q,s)=>{
   s.set("Cache-Control","no-store");
   s.json({googleEnabled:!!googleOAuth});
 });
-app.post("/api/customer/google/start",customerLimiter,(q,s)=>{
+app.post("/api/customer/google/start",customerLimiter,async(q,s)=>{
   if(!googleEnabled||!googleOAuth)return s.status(503).json({error:"Google Login မဖွင့်ရသေးပါ။"});
-  const referral=typeof q.body?.referralCode==="string"?q.body.referralCode.trim().toUpperCase():"";
-  if(referral&&(referral.length>32||!/^[A-Z0-9_-]+$/.test(referral)))return s.status(400).json({error:"Referral Code ပုံစံ မမှန်ပါ။"});
+  const entered=typeof q.body?.referralCode==="string"?q.body.referralCode.trim():"";
+  const referral=entered.length<=32&&/^[A-Za-z0-9_-]+$/.test(entered)?entered:"";
   const link=q.body?.link===true;
   const linkId=link?Number(q.session?.customerId||0):null;
   if(link&&(!Number.isSafeInteger(linkId)||linkId<1))return s.status(401).json({error:"Email Account ဖြင့် အရင် Login ဝင်ပါ။"});
-  const auth=createGoogleAttempt(googleOAuth,link?"":referral);
+   const auth=createGoogleAttempt(googleOAuth,link?"":referral);
   auth.attempt.linkId=linkId;
   q.session.googleAttempt=auth.attempt;
   q.session.save(err=>{
@@ -571,64 +572,53 @@ app.get("/api/customer/google/callback",async(q,s)=>{
 app.post("/api/customer/register",customerLimiter,async(q,s)=>{
   let client=null;
   try{
-    const username=String(q.body.username||"").trim();
-    const email=String(q.body.email||"").trim().toLowerCase();
-    const password=String(q.body.password||"");
+    const username=normalizeDisplayName(q.body?.username);
+    const email=String(q.body?.email||"").trim().toLowerCase();
+    const password=typeof q.body?.password==="string"?q.body.password:"";
 
-    if(username.length>64||Buffer.byteLength(password,"utf8")>72){
-      return s.status(400).json({error:"Login အချက်အလက် မမှန်ကန်ပါ။"});
+    if(!username){
+      return s.status(400).json({error:"Full Name ကို ၂ လုံးမှ ၆၄ လုံးအတွင်း မှန်ကန်စွာ ထည့်ပါ။"});
     }
-    if(username.length<3||username.length>30||!/^[a-zA-Z0-9_]+$/.test(username)){
-      return s.status(400).json({error:"Username ကို အင်္ဂလိပ်စာလုံး၊ နံပါတ်၊ _ ဖြင့် အနည်းဆုံး ၃ လုံးထည့်ပါ။"});
+    if(Buffer.byteLength(password,"utf8")>72||(q.body?.confirmPassword!==undefined&&q.body.confirmPassword!==password)){
+      return s.status(400).json({error:"Password နှစ်ခု ကိုက်ညီမှု ရှိမရှိ စစ်ဆေးပါ။"});
     }
-    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
+    if(email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
       return s.status(400).json({error:"မှန်ကန်သော Email ထည့်ပါ။"});
     }
     if(password.length<8||password.length>72){
       return s.status(400).json({error:"Password ကို ၈ လုံးမှ ၇၂ လုံးအတွင်း ထည့်ပါ။"});
     }
 
-    const referralCode=String(q.body.referralCode||"").trim().toUpperCase();
-    if(referralCode&&(referralCode.length>32||!/^[A-Z0-9_-]+$/.test(referralCode))){
-      return s.status(400).json({error:"Referral Code ပုံစံ မမှန်ပါ။"});
-    }
+    const enteredReferral=typeof q.body?.referralCode==="string"?q.body.referralCode.trim():"";
+    const referralCode=enteredReferral.length<=32&&/^[A-Za-z0-9_-]+$/.test(enteredReferral)?enteredReferral:"";
 
     const hash=await bcrypt.hash(password,12);
-    const ownReferralCode="MMGS"+crypto.randomBytes(5).toString("hex").toUpperCase();
     client=await pool.connect();
     await client.query("BEGIN");
 
-    // Serialize registrations by normalized username and email across app instances.
-    const lockKeys=[
-      "customer-username:"+username.toLowerCase(),
-      "customer-email:"+email
-    ].sort();
-    for(const lockKey of lockKeys){
-      await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",[lockKey]);
-    }
+    // Full names are display labels; only normalized email uniquely identifies this login.
+    await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",["customer-email:"+email]);
 
     const exists=await client.query(
-      "SELECT id FROM customers WHERE LOWER(username)=LOWER($1) OR email=$2",
-      [username,email]
+      "SELECT id FROM customers WHERE LOWER(email)=LOWER($1)",
+      [email]
     );
     if(exists.rowCount){
       await client.query("ROLLBACK");
-      return s.status(409).json({error:"Username သို့မဟုတ် Email အသုံးပြုပြီးသားပါ။"});
+      return s.status(409).json({error:"Email အသုံးပြုပြီးသားပါ။"});
     }
 
     let referrerId=null;
     if(referralCode){
       const ref=await client.query(
-        "SELECT id FROM customers WHERE UPPER(referral_code)=UPPER($1)",
+        "SELECT id FROM customers WHERE referral_code=$1",
         [referralCode]
       );
-      if(!ref.rowCount){
-        await client.query("ROLLBACK");
-        return s.status(400).json({error:"Referral Code မတွေ့ပါ။ ပြန်စစ်ပေးပါ။"});
-      }
-      referrerId=ref.rows[0].id;
+      // Invalid, unknown or wrong-case codes are simply skipped.
+      if(ref.rowCount)referrerId=ref.rows[0].id;
     }
 
+    const ownReferralCode=await reserveReferralCode(client);
     const result=await client.query(
       `INSERT INTO customers(username,email,password_hash,created_at,referral_code,referred_by_customer_id)
        VALUES($1,$2,$3,NOW(),$4,$5) RETURNING id`,
@@ -639,7 +629,7 @@ app.post("/api/customer/register",customerLimiter,async(q,s)=>{
   }catch(e){
     if(client)await client.query("ROLLBACK").catch(()=>{});
     if(e.code==="23505"){
-      return s.status(409).json({error:"Username သို့မဟုတ် Email အသုံးပြုပြီးသားပါ။"});
+      return s.status(409).json({error:"Email အသုံးပြုပြီးသားပါ။"});
     }
     console.error(e);
     s.status(500).json({error:"Registration failed"});
