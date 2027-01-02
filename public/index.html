@@ -68,13 +68,21 @@
 <h2 class="section-title">Customer Account / အကောင့်</h2>
 <p class="note">Order တင်ရန် Account ဖွင့်ပါ သို့မဟုတ် Login ဝင်ပါ။ မိမိအော်ဒါမှတ်တမ်းကိုလည်း ပြန်ကြည့်နိုင်ပါသည်။</p>
 <div id="accountGuest">
-<button type="button" id="showLogin">Login ဝင်ရန်</button>
-<button type="button" id="showRegister">Account ဖွင့်ရန်</button>
-<form id="loginForm">
+<div id="googleLoginPanel" class="google-login-panel" hidden>
+<h3>Google ဖြင့် ဝင်ရောက်ပါ</h3>
+<p>Google Account တစ်ခုနဲ့ အကောင့်ဖွင့်ခြင်း၊ Login ဝင်ခြင်းကို လွယ်ကူစွာ လုပ်ဆောင်နိုင်ပါတယ်။</p>
+<label for="googleReferral">Referral Code (မဖြည့်လည်းရပါသည်)</label>
+<input id="googleReferral" type="text" maxlength="32" placeholder="ဖိတ်ခေါ်သူ၏ Code ရှိမှထည့်ပါ">
+<button type="button" id="continueGoogle">Continue with Google</button>
+<small>Google Password ကို Website က မတောင်းပါ။</small>
+</div>
+<button type="button" id="showLogin" hidden>Login ဝင်ရန်</button>
+<button type="button" id="showRegister" hidden>Account ဖွင့်ရန်</button>
+<form id="loginForm" hidden>
 <label>Email</label><input name="email" type="email" required>
 <label>Password</label><input name="password" type="password" required>
 <button type="submit">LOGIN</button></form>
-<form id="registerForm">
+<form id="registerForm" hidden>
 <label>Username</label><input name="username" minlength="3" maxlength="30" required>
 <label>Email</label><input name="email" type="email" required>
 <label>Password (အနည်းဆုံး ၈ လုံး)</label><input name="password" type="password" minlength="8" maxlength="72" required>

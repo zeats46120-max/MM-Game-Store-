@@ -56,13 +56,15 @@ function customer(q,s,n){
   s.status(401).json({error:"Customer login လုပ်ပါ။"});
 }
 
-function startCustomerSession(q,s,id){
+function startCustomerSession(q,s,id,{provider,redirectTo}={}){
   q.session.regenerate(err=>{
     if(err)return s.status(500).json({error:"Session error"});
     q.session.customerId=id;
+    if(provider)q.session.customerProvider=provider;
     q.session.csrfToken=crypto.randomBytes(32).toString("hex");
     q.session.save(e=>{
       if(e)return s.status(500).json({error:"Session save error"});
+      if(redirectTo)return s.redirect(303,redirectTo);
       s.json({ok:true,csrfToken:q.session.csrfToken});
     });
   });

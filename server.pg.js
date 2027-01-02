@@ -25,6 +25,10 @@ const { ensureWalletDepositProofHashSchema }=require("./wallet-deposit-proof-has
 const { isProofRetentionCleanupEnabled }=require("./proof-retention-config");
 const {installGracefulShutdown}=require("./graceful-shutdown");
 const {createSessionMiddleware,csrfTokenHandler,csrfProtection,admin,customer,startCustomerSession}=require("./session-security");
+const {googleConfig,createGoogleAttempt,validGoogleAttempt,exchangeGoogleCode,ensureGoogleCustomerSchema,googleCustomer}=require("./google-auth");
+const googleOnly=process.env.GOOGLE_CUSTOMER_LOGIN_ONLY==="true";
+const googleOAuth=googleConfig();
+if(googleOnly&&!googleOAuth)throw new Error("Google-only customer login needs valid GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and GOOGLE_REDIRECT_URI");
 
 if(!process.env.DATABASE_URL||!process.env.SESSION_SECRET){
   throw new Error("DATABASE_URL or SESSION_SECRET missing in .env");
@@ -141,6 +145,13 @@ app.use(createSessionMiddleware({
   isProduction:process.env.NODE_ENV==="production"
 }));
 
+// In Google-only mode old password-session cookies cannot access customer wallets.
+app.use((q,s,next)=>{
+  if(googleOnly&&q.session?.customerId&&q.session.customerProvider!=="google"){
+    delete q.session.customerId;
+  }
+  next();
+});
 app.get("/api/csrf-token",csrfTokenHandler);
 registerPrivateProofRoutes(app,{pool,getStorage:()=>proofStorage,logger:console});
 app.use("/api",csrfProtection);
@@ -517,8 +528,49 @@ app.get("/api/catalog",async(q,s)=>{
   }
 });
 
-// Customer registration
+// Customer login mode is server-controlled; ignore any client-side mode switch.
+app.get("/api/customer/auth-mode",(q,s)=>{
+  s.set("Cache-Control","no-store");
+  s.json({googleOnly,configured:!!googleOAuth});
+});
+app.post("/api/customer/google/start",customerLimiter,(q,s)=>{
+  if(!googleOnly||!googleOAuth)return s.status(503).json({error:"Google Login မဖွင့်ရသေးပါ။"});
+  const referral=typeof q.body?.referralCode==="string"?q.body.referralCode.trim().toUpperCase():"";
+  if(referral&&(referral.length>32||!/^[A-Z0-9_-]+$/.test(referral)))return s.status(400).json({error:"Referral Code ပုံစံ မမှန်ပါ။"});
+  const auth=createGoogleAttempt(googleOAuth,referral);
+  q.session.googleAttempt=auth.attempt;
+  q.session.save(err=>{
+    if(err)return s.status(500).json({error:"Google Login စတင်မရပါ။"});
+    s.set("Cache-Control","no-store");
+    s.json({url:auth.url});
+  });
+});
+app.get("/api/customer/google/callback",async(q,s)=>{
+  s.set("Cache-Control","no-store");
+  const finish=code=>s.redirect(303,"/?google="+encodeURIComponent(code)+"#account");
+  if(!googleOnly||!googleOAuth)return finish("unavailable");
+  const attempt=q.session?.googleAttempt;
+  if(!validGoogleAttempt(attempt,q.query.state))return finish("invalid");
+  delete q.session.googleAttempt;
+  try{
+    // Consume state before exchanging a single-use authorization code.
+    await new Promise((resolve,reject)=>q.session.save(err=>err?reject(err):resolve()));
+    if(q.query.error)return finish("cancelled");
+    const profile=await exchangeGoogleCode(googleOAuth,attempt,q.query.code);
+    const id=await googleCustomer(pool,profile,attempt.referralCode);
+    startCustomerSession(q,s,id,{provider:"google",redirectTo:"/?google=success#account"});
+  }catch(e){
+    // Never log identity tokens, credentials or raw user information.
+    if(e.code==="existing_email")return finish("existing_email");
+    if(e.code==="invalid_referral")return finish("invalid_referral");
+    console.error("Google Login failed:",["invalid_token","invalid_code","google_request_failed","google_keys_invalid","google_response_invalid"].includes(e.code)?e.code:"login_failed");
+    return finish("failed");
+  }
+});
+
+// Password endpoints are disabled server-side when Google-only mode is active.
 app.post("/api/customer/register",customerLimiter,async(q,s)=>{
+  if(googleOnly)return s.status(410).json({error:"Google ဖြင့်သာ Account ဝင်နိုင်ပါသည်။"});
   let client=null;
   try{
     const username=String(q.body.username||"").trim();
@@ -600,6 +652,7 @@ app.post("/api/customer/register",customerLimiter,async(q,s)=>{
 
 // Customer login
 app.post("/api/customer/login",customerLimiter,async(q,s)=>{
+  if(googleOnly)return s.status(410).json({error:"Google ဖြင့်သာ Account ဝင်နိုင်ပါသည်။"});
   try{
     const email=String(q.body?.email||"").trim().toLowerCase();
     const password=String(q.body?.password||"");
@@ -3145,6 +3198,7 @@ app.get("/admin",(q,s)=>{
 
 async function start(){
   await pool.query("SELECT 1");
+  await ensureGoogleCustomerSchema(pool);
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS customer_daily_visits (

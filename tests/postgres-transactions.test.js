@@ -212,6 +212,30 @@ if (!url) {
     }
   });
 
+
+  test("Google customer identity is stable, never merges a legacy wallet by email", async () => {
+    const {ensureGoogleCustomerSchema,googleCustomer}=require("../google-auth");
+    const c=await pool.connect();
+    try{
+      await c.query("CREATE TEMP TABLE customers(id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,username text NOT NULL,email text NOT NULL UNIQUE,password_hash text NOT NULL,created_at timestamptz,referral_code text NOT NULL UNIQUE,referred_by_customer_id int)");
+      await ensureGoogleCustomerSchema(c);
+      await c.query("INSERT INTO customers(username,email,password_hash,referral_code) VALUES('legacy','legacy@example.com','legacy-hash','LEGACY')");
+      const p={connect:async()=>({query:c.query.bind(c),release(){}})};
+      const id=await googleCustomer(p,{sub:"google-1",email:"new@example.com",name:"Player"},"LEGACY");
+      assert.equal(await googleCustomer(p,{sub:"google-1",email:"changed@example.com",name:"Changed"}),id);
+      const row=(await c.query("SELECT email,google_sub,referred_by_customer_id FROM customers WHERE id=$1",[id])).rows[0];
+      assert.deepEqual(row,{email:"new@example.com",google_sub:"google-1",referred_by_customer_id:1});
+      await assert.rejects(googleCustomer(p,{sub:"google-2",email:"legacy@example.com",name:"Legacy"}),e=>e.code==="existing_email");
+      await assert.rejects(googleCustomer(p,{sub:"google-3",email:"another@example.com",name:"Another"},"MISSING"),e=>e.code==="invalid_referral");
+      assert.equal((await c.query("SELECT count(*)::int n FROM customers")).rows[0].n,2);
+      assert.equal((await c.query("SELECT google_sub FROM customers WHERE id=1")).rows[0].google_sub,null);
+    }finally{
+      await c.query("ROLLBACK").catch(()=>{});
+      await c.query("DROP TABLE IF EXISTS pg_temp.customers");
+      c.release();
+    }
+  });
+
   test.after(async () => {
     try { await pool.query("DROP SCHEMA IF EXISTS " + schema + " CASCADE"); }
     finally { await pool.end(); }
