@@ -225,7 +225,7 @@ test("streaming responses are cancelled as soon as they exceed the 1 MiB limit",
   });
 
   await assert.rejects(
-    client.getProducts(),
+    client.getOrder("order-42"),
     error => error instanceof PacketUpApiError && error.code === "PACKETUP_RESPONSE_TOO_LARGE"
   );
   assert.equal(cancelled, true);
@@ -265,4 +265,36 @@ test("PacketUP createOrder sends signed max_unit_price and refuses an invalid ca
  assert.deepEqual(JSON.parse(requests[0].body),{sku:"test-sku",quantity:1,uid:"1234",zone:"5",max_unit_price:"0.905001"});
  assert.throws(()=>client.createOrder({sku:"test-sku",quantity:1,idempotencyKey:"bad-cap",maxUnitPrice:"0.000000"}));
  assert.equal(requests.length,1);
+});
+
+test("full successful read-only catalog may exceed 1 MiB; ordinary endpoints may not", async () => {
+  const full = JSON.stringify({ products: Array.from({length: 5608}, (_,i) => ({sku:"sku-"+i, description:"x".repeat(300)})) });
+  assert.ok(Buffer.byteLength(full) > 1024*1024);
+  const client = createPacketUpClient({apiKey:"kh_test", secret:"sk_test", fetchImpl: async () => new Response(full, {status:200})});
+  assert.equal((await client.getProducts()).products.length, 5608);
+  await assert.rejects(client.getBalance(), e => e.code === "PACKETUP_RESPONSE_TOO_LARGE" && !e.outcomeUnknown);
+  await assert.rejects(client.createOrder({sku:"sku-1", quantity:1, idempotencyKey:"test-only"}), e => e.code === "PACKETUP_RESPONSE_TOO_LARGE" && e.outcomeUnknown);
+});
+
+test("catalog is capped at 16 MiB even when content-length is absent", async () => {
+  let reads=0, cancelled=false;
+  const client=createPacketUpClient({apiKey:"kh_test",secret:"sk_test",fetchImpl:async()=>({
+    status:200,ok:true,headers:{get:()=>null},body:{getReader:()=>({
+      read:async()=>{reads++;return {done:false,value:Buffer.alloc(1024*1024)}},
+      cancel:async()=>{cancelled=true},releaseLock(){}
+    })}
+  })});
+  await assert.rejects(client.getProducts(),e=>e.code==="PACKETUP_RESPONSE_TOO_LARGE" && !e.outcomeUnknown);
+  assert.equal(reads,17);
+  assert.equal(cancelled,true);
+});
+
+test("only successful catalog gets a larger declared-length limit",async()=>{
+  let consumed=false;
+  const client=createPacketUpClient({apiKey:"kh_test",secret:"sk_test",fetchImpl:async()=>({
+    status:503,ok:false,headers:{get:key=>key==="content-length"?String(2*1024*1024):null},
+    text:async()=>{consumed=true;return "{}"}
+  })});
+  await assert.rejects(client.getProducts(), e=>e.code==="PACKETUP_RESPONSE_TOO_LARGE" && !e.outcomeUnknown);
+  assert.equal(consumed,false);
 });

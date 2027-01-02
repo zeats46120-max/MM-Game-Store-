@@ -3,6 +3,8 @@
 const crypto = require("node:crypto");
 
 const MAX_RESPONSE_BYTES = 1024 * 1024;
+// The full read-only catalog can contain thousands of SKUs. Keep every other response capped at 1 MiB.
+const MAX_CATALOG_RESPONSE_BYTES = 16 * 1024 * 1024;
 const EMPTY_SHA256 = crypto.createHash("sha256").update("").digest("hex");
 
 class PacketUpApiError extends Error {
@@ -115,11 +117,14 @@ function createPacketUpClient({
       );
     }
 
+    const maxResponseBytes = verb === "GET" && path === "/v1/products" && response.ok
+      ? MAX_CATALOG_RESPONSE_BYTES : MAX_RESPONSE_BYTES;
+    const responseLimitMessage = "PacketUP response exceeded the " + (maxResponseBytes / (1024 * 1024)) + " MiB safety limit.";
     let responseText;
     try {
       const declaredLength = Number(response.headers?.get?.("content-length"));
-      if (Number.isFinite(declaredLength) && declaredLength > MAX_RESPONSE_BYTES) {
-        throw new PacketUpApiError("PacketUP response exceeded the 1 MiB safety limit.", {
+      if (Number.isFinite(declaredLength) && declaredLength > maxResponseBytes) {
+        throw new PacketUpApiError(responseLimitMessage, {
           status: response.status,
           code: "PACKETUP_RESPONSE_TOO_LARGE",
           outcomeUnknown: verb === "POST"
@@ -136,9 +141,9 @@ function createPacketUpClient({
             if (done) break;
             const chunk = Buffer.from(value);
             totalBytes += chunk.length;
-            if (totalBytes > MAX_RESPONSE_BYTES) {
+            if (totalBytes > maxResponseBytes) {
               await reader.cancel().catch(() => {});
-              throw new PacketUpApiError("PacketUP response exceeded the 1 MiB safety limit.", {
+              throw new PacketUpApiError(responseLimitMessage, {
                 status: response.status,
                 code: "PACKETUP_RESPONSE_TOO_LARGE",
                 outcomeUnknown: verb === "POST"
@@ -152,8 +157,8 @@ function createPacketUpClient({
         responseText = Buffer.concat(chunks, totalBytes).toString("utf8");
       } else {
         responseText = await response.text();
-        if (Buffer.byteLength(responseText, "utf8") > MAX_RESPONSE_BYTES) {
-          throw new PacketUpApiError("PacketUP response exceeded the 1 MiB safety limit.", {
+        if (Buffer.byteLength(responseText, "utf8") > maxResponseBytes) {
+          throw new PacketUpApiError(responseLimitMessage, {
             status: response.status,
             code: "PACKETUP_RESPONSE_TOO_LARGE",
             outcomeUnknown: verb === "POST"
