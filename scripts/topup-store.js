@@ -75,8 +75,19 @@ function appFor(getSnapshot,verify=null){
   app.use((req,res,next)=>{res.set("X-Robots-Tag","noindex, nofollow");next();});
   app.get("/health",(_,res)=>res.sendStatus(200));
   const root=path.resolve(__dirname,"../public");
-  app.get("/mobile",(_,res)=>res.send('<!doctype html><title>Mobile view</title><iframe title="Mobile view" width="360" height="790" src="/game"></iframe>'));
-  app.get(["/","/game"],(_,res)=>res.sendFile(path.join(root,"topup.html")));
+  app.get("/mobile",(_,res)=>res.send('<!doctype html><title>Mobile view</title><iframe title="Mobile view" width="360" height="790" src="/"></iframe>'));
+  app.get("/game",(_,res)=>res.sendFile(path.join(root,"topup.html")));
+  const fs=require("node:fs");
+  const detail=fs.readFileSync(path.join(root,"topup.html"),"utf8").split('<div id="detail">')[1].split("</section>")[0];
+  const home=fs.readFileSync(path.join(root,"index.html"),"utf8")
+    .replace("<body>",'<body data-supplier-stage="true">')
+    .replace('id="gameDetailTitle"', 'hidden id="gameDetailTitle"')
+    .replace('<form id="orderForm">','<div id="supplierDetailHost"></div><template id="supplierTemplate"><link rel="stylesheet" href="/css/topup.css"><div class="embedded"><div id="detail">'+detail+'<p id="total"></p></div></template><form hidden id="orderForm">')
+    .replace('<script src="/js/customer-page.js"', '<script src="/js/topup-rules.js" defer></script><script src="/js/topup.js" defer></script><script src="/js/customer-page.js"');
+  app.get(["/","/index.html"],(_,res)=>res.type("html").send(home));
+  for(const f of ["js/customer-page.js","css/customer-page.css","css/myanmar.css"]){
+    app.get("/"+f,(_,res)=>res.sendFile(path.join(root,f)));
+  }
   for(const file of ["js/topup-rules.js","js/topup.js","css/topup.css","fonts/mmgs-myanmar.woff"]){
     app.get("/"+file,(_,res)=>res.sendFile(path.join(root,file)));
   }

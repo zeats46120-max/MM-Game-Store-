@@ -1,5 +1,9 @@
 "use strict";
-const $=id=>document.getElementById(id);
+(()=>{
+const host=document.getElementById("supplierDetailHost");
+const scope=host?host.attachShadow({mode:"open"}):document;
+if(host)scope.append(document.getElementById("supplierTemplate").content.cloneNode(true));
+const $=id=>scope.getElementById(id);
 const covers=new Map(Object.entries({"Mobile Legends":"1.png","PUBG Mobile":"2.png","Magic Chess: Go Go":"3.png","Honor of Kings":"4.png","Delta Force":"5.png","Genshin Impact":"6.png","Free Fire":"7.png","Roblox Robux (Username)":"roblox.png","Honkai: Star Rail":"honkai-star-rail.png","Zenless Zone Zero":"zenless-zone-zero.png","Wuthering Waves":"wuthering-waves.png"}));
 for(const [game,file] of Object.entries({"Where Winds Meet":"where-winds-meet","Blood Strike":"blood-strike","Kingshot":"kingshot","Goddess of Victory: Nikke":"nikke","Whiteout Survival":"whiteout-survival","Arena Breakout":"arena-breakout"}))covers.set(game,file+".png");
 const regionNames={GLOBAL:"🌐 Global",ID:"🇮🇩 Indonesia",MY:"🇲🇾 Malaysia",SG:"🇸🇬 Singapore",PH:"🇵🇭 Philippines",TR:"🇹🇷 Turkey",RU:"🇷🇺 Russia"};
@@ -76,16 +80,16 @@ function packages(rows){
   $("cards").replaceChildren(...cards);
   validate();
 }
-function render(next){
-  const game=$("game").value,all=items.filter(x=>x.game===game);
-  for(const tile of $("grid").children)tile.setAttribute("aria-pressed",String(tile.querySelector("b").textContent===game));
+function render(next,chosen){
+  const game=chosen||$("game").value,all=items.filter(x=>x.game===game);
+  if(!host)for(const tile of $("grid").children)tile.setAttribute("aria-pressed",String(tile.querySelector("b").textContent===game));
   $("detail").hidden=!all.length;
   if(!all.length){$("total").textContent="Game မတွေ့ပါ";rev++;return;}
   const regions=unique(all.map(x=>x.region)).sort((a,b)=>a==="GLOBAL"?-1:b==="GLOBAL"?1:a.localeCompare(b));
   region=next||regions[0];
   $("cover").hidden=!covers.has(game);if(covers.has(game))$("cover").src="/images/games/"+covers.get(game);
   $("name").textContent=game;
-  $("regions").replaceChildren(...regions.map(r=>button(regionNames[r]||r,r===region,()=>{if(region!==r)render(r);})));
+  $("regions").replaceChildren(...regions.map(r=>button(regionNames[r]||r,r===region,()=>{if(region!==r)render(r,game);})));
   const rows=Rules.filter(items,game,region);
   $("stats").textContent=regions.length+" Regions · "+rows.length+" Packages";
   const labels=unique(rows.map(x=>x.zone));
@@ -109,6 +113,14 @@ function search(){
   $("game").replaceChildren(...list.map(x=>new Option(x,x)));
   render();
 }
+if(host){
+  window.mmStoreDetail={covers,open(data,name){
+    items=data.items;
+    verification=data.verification;
+    render(null,name);
+  }};
+  return;
+}
 $("game").onchange=()=>render();$("search").oninput=search;
 async function loadStore(){
   try{
@@ -121,3 +133,5 @@ async function loadStore(){
 }
 loadStore();
 
+
+})();

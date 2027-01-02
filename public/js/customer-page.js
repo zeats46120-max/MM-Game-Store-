@@ -32,7 +32,32 @@ function showCatalogMessage(message){
     $(id).replaceChildren(notice);
   }
 }
+const supplierStage=document.body.dataset.supplierStage==="true";
+let stageData;
+async function loadStageCatalog(){
+  const r=await fetch("/api/topups",{cache:"no-store"});
+  if(!r.ok)throw Error("Waiting for supplier catalog");
+  stageData=await r.json();
+  games=[...new Map(stageData.items.map(x=>[x.gameId,{id:x.gameId,name:x.game}])).values()];
+  for(const [id,list] of [["homeGames",games.slice(0,6)],["games",games]]){
+    $(id).replaceChildren(...list.map(g=>{
+      const tile=document.createElement("button");tile.className="game";tile.type="button";
+      const file=window.mmStoreDetail.covers.get(g.name);
+      const icon=document.createElement(file?"img":"span");
+      if(file){icon.src="/images/games/"+file;icon.alt="";icon.className="game-icon-image";}
+      else {icon.className="game-fallback-icon";icon.textContent=g.name.split(" ").map(w=>w[0]).join("").slice(0,3);}
+      const label=document.createElement("b");label.textContent=g.name;
+      tile.append(icon,label);
+      tile.onclick=()=>{if(id==="homeGames")showAppPage("games");openGameDetail(g.id);};
+      return tile;
+    }));
+  }
+}
 async function loadCatalog(){
+if(supplierStage){
+ try {await loadStageCatalog();}catch{showCatalogMessage("Supplier စာရင်း ရယူနေပါတယ်…");setTimeout(loadCatalog,6000);}
+ return;
+}
 try{
 const r=await fetch('/api/catalog');
 if(!r.ok)throw Error('Catalog မရရှိပါ');
@@ -137,7 +162,7 @@ const game=games.find(g=>String(g.id)===String(id));
 if(!game)return;
 const currentPage=document.querySelector('#bottomNavigation button.active')?.dataset.page||'games';
 if(!fromPop)history.pushState({mmCustomer:true,page:currentPage,detailGameId:String(id)},'','#game-'+id);
-chooseGame(id);
+if(supplierStage)window.mmStoreDetail.open(stageData,game.name);else chooseGame(id);
 $('gameCatalogSection').hidden=true;
 $('gameDetailSection').hidden=false;
 $('gameDetailTitle').textContent=game.name+' — Top Up';
@@ -764,7 +789,7 @@ function showAppPage(page,fromPop=false){
   const refer=$('referSection');
   refer.hidden=page!=='refer';
   catalog.hidden=page!=='games';
-  if(page!=='games')detail.hidden=true;
+  if(supplierStage||page!=='games')detail.hidden=true;
 
   const guest=$('accountGuest');
   const member=$('accountMember');
@@ -838,7 +863,13 @@ $('heroExploreGames').onclick=()=>showAppPage('games');
 
 history.replaceState({mmCustomer:true,page:'home',detailGameId:null},'','#home');
 showAppPage('home',true);
-ensureCsrfToken()
+if(supplierStage){
+  document.querySelector('.tag').textContent='STAGING • Order ပိတ်ထားသည်';
+  for(const el of document.querySelectorAll('[data-page],[data-menu-page]')){
+    if(!['home','games'].includes(el.dataset.page||el.dataset.menuPage))el.hidden=true;
+  }
+  for(const el of document.querySelectorAll('form'))el.inert=true;
+}else ensureCsrfToken()
   .then(()=>loadCustomer())
   .catch(e=>{
     console.error('CSRF preload failed:',e);

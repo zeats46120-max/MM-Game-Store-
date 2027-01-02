@@ -43,3 +43,6 @@ footer strong{overflow-wrap:anywhere}
 #check:enabled{background:#65e6cf;color:#0b2130}
 #detail{scroll-margin-top:12px}
 @media(max-width:600px){#grid,#cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}#cards button{font-size:12px;padding:12px 3px}#cards strong{font-size:12px}#grid button{font-size:12px}}
+.embedded{padding:12px;border-radius:16px;background:#071426;color:#eef6ff;font:15px/1.65 system-ui,mm,sans-serif;color-scheme:dark}
+.embedded main{padding:0}
+.embedded #total{color:#65e6cf;font-weight:700}

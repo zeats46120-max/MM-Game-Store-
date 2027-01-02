@@ -27,11 +27,11 @@ async function link(db,items,products){
    AS j(sku text,game text,name text,region text,title text,cost numeric,usd numeric,pid int) JOIN games g ON g.name=j.name`,[JSON.stringify(input)]);
   await db.query("ALTER TABLE stage_rows ADD PRIMARY KEY(sku)");
   await db.query(`INSERT INTO supplier_catalog_games(provider_id,supplier_game_code,name,active)
-   SELECT DISTINCT $1,game,game,false FROM stage_rows ON CONFLICT DO NOTHING`,[id]);
+   SELECT DISTINCT $1::integer,game,game,false FROM stage_rows ON CONFLICT DO NOTHING`,[id]);
   await db.query(`INSERT INTO supplier_game_mappings(provider_id,game_id,supplier_game_code,supplier_catalog_game_id,active)
-   SELECT DISTINCT $1,r.gid,r.game,c.id,false FROM stage_rows r JOIN supplier_catalog_games c ON c.provider_id=$1 AND c.supplier_game_code=r.game ON CONFLICT DO NOTHING`,[id]);
+   SELECT DISTINCT $1::integer,r.gid,r.game,c.id,false FROM stage_rows r JOIN supplier_catalog_games c ON c.provider_id=$1 AND c.supplier_game_code=r.game ON CONFLICT DO NOTHING`,[id]);
   await db.query(`INSERT INTO supplier_catalog_packages(provider_id,supplier_game_id,name,supplier_package_code,cost,currency,active)
-   SELECT $1,g.supplier_catalog_game_id,r.title,r.sku,r.cost,'USD',false FROM stage_rows r JOIN supplier_game_mappings g ON g.game_id=r.gid AND g.provider_id=$1 AND g.supplier_game_code=r.game
+   SELECT $1::integer,g.supplier_catalog_game_id,r.title,r.sku,r.cost,'USD',false FROM stage_rows r JOIN supplier_game_mappings g ON g.game_id=r.gid AND g.provider_id=$1 AND g.supplier_game_code=r.game
    WHERE r.pid IS NULL`,[id]);
   await db.query(`UPDATE supplier_catalog_packages c SET cost=r.cost,name=r.title,updated_at=now() FROM stage_rows r
    WHERE c.provider_id=$1 AND c.supplier_package_code=r.sku AND r.pid IS NOT NULL AND (c.cost<>r.cost OR c.name<>r.title)`,[id]);
@@ -44,7 +44,7 @@ async function link(db,items,products){
   await db.query(`INSERT INTO mmgs_packetup_staging_20270102(sku,package_id,game,region)
    SELECT sku,pid,game,region FROM stage_rows ON CONFLICT(sku) DO UPDATE SET seen_at=now()`);
   await db.query(`INSERT INTO supplier_package_mappings(provider_id,package_id,supplier_package_code,supplier_catalog_package_id,active)
-   SELECT $1,r.pid,r.sku,c.id,false FROM stage_rows r JOIN supplier_catalog_packages c ON c.provider_id=$1 AND c.supplier_package_code=r.sku ON CONFLICT DO NOTHING`,[id]);
+   SELECT $1::integer,r.pid,r.sku,c.id,false FROM stage_rows r JOIN supplier_catalog_packages c ON c.provider_id=$1 AND c.supplier_package_code=r.sku ON CONFLICT DO NOTHING`,[id]);
   const check=await db.query(`SELECT r.sku,p.id,p.price,r.gid FROM stage_rows r JOIN packages p ON p.id=r.pid AND p.game_id=r.gid AND p.active=0 AND p.price_usd=r.usd
    JOIN supplier_game_mappings g ON g.game_id=p.game_id AND g.provider_id=$1 AND NOT g.active AND g.supplier_game_code=r.game
    JOIN supplier_package_mappings m ON m.package_id=r.pid AND m.provider_id=$1 AND m.supplier_package_code=r.sku AND NOT m.active
