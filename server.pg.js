@@ -27,6 +27,7 @@ const {installGracefulShutdown}=require("./graceful-shutdown");
 const {createSessionMiddleware,csrfTokenHandler,csrfProtection,admin,customer,startCustomerSession}=require("./session-security");
 const {googleConfig,createGoogleAttempt,validGoogleAttempt,exchangeGoogleCode,ensureGoogleCustomerSchema,googleCustomer}=require("./google-auth");
 const {reserveReferralCode,normalizeDisplayName}=require("./referral-code");
+const {normalizeEmail}=require("./public/js/customer-email");
 const googleEnabled=process.env.GOOGLE_CUSTOMER_LOGIN_ENABLED==="true";
 const googleOAuth=googleConfig();
 if(googleEnabled&&!googleOAuth)throw new Error("Google customer login needs valid GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and GOOGLE_REDIRECT_URI");
@@ -573,7 +574,7 @@ app.post("/api/customer/register",customerLimiter,async(q,s)=>{
   let client=null;
   try{
     const username=normalizeDisplayName(q.body?.username);
-    const email=String(q.body?.email||"").trim().toLowerCase();
+    const email=normalizeEmail(q.body?.email);
     const password=typeof q.body?.password==="string"?q.body.password:"";
 
     if(!username){
@@ -582,8 +583,8 @@ app.post("/api/customer/register",customerLimiter,async(q,s)=>{
     if(Buffer.byteLength(password,"utf8")>72||(q.body?.confirmPassword!==undefined&&q.body.confirmPassword!==password)){
       return s.status(400).json({error:"Password နှစ်ခု ကိုက်ညီမှု ရှိမရှိ စစ်ဆေးပါ။"});
     }
-    if(email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
-      return s.status(400).json({error:"မှန်ကန်သော Email ထည့်ပါ။"});
+    if(!email){
+      return s.status(400).json({error:"မှန်ကန်သော Email Address ထည့်ပါ။ ဥပမာ name@example.com"});
     }
     if(password.length<8||password.length>72){
       return s.status(400).json({error:"Password ကို ၈ လုံးမှ ၇၂ လုံးအတွင်း ထည့်ပါ။"});
@@ -641,10 +642,10 @@ app.post("/api/customer/register",customerLimiter,async(q,s)=>{
 // Customer login
 app.post("/api/customer/login",customerLimiter,async(q,s)=>{
   try{
-    const email=String(q.body?.email||"").trim().toLowerCase();
-    const password=String(q.body?.password||"");
+    const email=normalizeEmail(q.body?.email);
+    const password=typeof q.body?.password==="string"?q.body.password:"";
 
-    if(email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||
+    if(!email||
        password.length<8||password.length>72||
        Buffer.byteLength(password,"utf8")>72){
       return s.status(400).json({

@@ -9,7 +9,7 @@ function browser(){
   return elements.get(id);
  };
  class FormData{constructor(form){this.values=form.values;}[Symbol.iterator](){return Object.entries(this.values)[Symbol.iterator]();}}
- const context=vm.createContext({$,document:{querySelectorAll:()=>[],querySelector:()=>null},FormData,URL,window:{location:{assign(){}}},
+ const context=vm.createContext({$,document:{querySelectorAll:()=>[],querySelector:()=>null},FormData,URL,CustomerEmail:require("../public/js/customer-email"),window:{location:{assign(){}}},
   accountPost:async(url,data)=>{calls.push({url,data:JSON.parse(JSON.stringify(data))});return {ok:true};},
   accountMsg:(m)=>messages.push(m),loadCustomer:async()=>{}});
  vm.runInContext(auth,context);
@@ -38,4 +38,13 @@ test("matching password required, Continue passes exactly entered referral code"
  $("signupReferral").value="a7KP2XB5"; // Wrong case must not be corrected in the browser.
  await $("referralForm").onsubmit({preventDefault(){}});
  assert.equal(calls[0].data.referralCode,"a7KP2XB5");
+});
+
+test("invalid email format never reaches the referral screen or sends registration",()=>{
+ const {$,calls,messages}=browser();
+ $("showRegister").onclick();
+ $("registerForm").values={username:"Test Name",email:"not-an-email",password:"test-pass",confirmPassword:"test-pass"};
+ $("registerForm").onsubmit({preventDefault(){},target:$("registerForm")});
+ assert.equal($("referralForm").hidden,true);
+ assert.equal(calls.length,0);assert.ok(messages.length);
 });

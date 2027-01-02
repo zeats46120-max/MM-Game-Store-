@@ -384,9 +384,12 @@ $('loginForm').onsubmit=async e=>{
  e.preventDefault();
  const btn=e.target.querySelector('button[type="submit"]');
  if(btn.disabled)return;
+ const data=Object.fromEntries(new FormData(e.target));
+ const email=CustomerEmail.normalizeEmail(data.email);
+ if(!email){accountMsg('မှန်ကန်သော Email Address ထည့်ပါ။ ဥပမာ name@example.com');return;}
  btn.disabled=true;
  try{
-  await accountPost('/api/customer/login',Object.fromEntries(new FormData(e.target)));
+  await accountPost('/api/customer/login',{...data,email});
   e.target.reset();$('loginPassword').type="password";
   const toggle=document.querySelector('[data-password-target="loginPassword"]');
   if(toggle){toggle.textContent="Show";toggle.setAttribute("aria-pressed","false");toggle.setAttribute("aria-label","Show password");}
@@ -397,7 +400,10 @@ $('registerForm').onsubmit=e=>{
  e.preventDefault();
  if(signupBusy)return;
  const data=Object.fromEntries(new FormData(e.target));
- if(!data.username?.trim()||!data.email?.trim()||!data.password||data.password!==data.confirmPassword){
+ const email=CustomerEmail.normalizeEmail(data.email);
+ if(!email){accountMsg('မှန်ကန်သော Email Address ထည့်ပါ။ ဥပမာ name@example.com');return;}
+ data.email=email;
+ if(!data.username?.trim()||!data.password||data.password!==data.confirmPassword){
   accountMsg(data.password!==data.confirmPassword?'Password နှစ်ခု မတူပါ။':'အချက်အလက်များ ဖြည့်ပေးပါ။');return;
  }
  // Keep the password only in this page's memory; do not send or store it until Continue/Skip.

@@ -245,7 +245,7 @@ if (!url) {
       const route=server.slice(routeStart,server.indexOf("// Customer login",routeStart));
       const vm=require("node:vm");let handler;
       const ctx=vm.createContext({app:{post(path,lim,h){handler=h;}},customerLimiter:()=>{},pool:p,
-        reserveReferralCode,normalizeDisplayName,bcrypt:require("bcryptjs"),crypto,Buffer,console,
+        reserveReferralCode,normalizeDisplayName,normalizeEmail:require("../public/js/customer-email").normalizeEmail,bcrypt:require("bcryptjs"),crypto,Buffer,console,
         startCustomerSession(q,res,id){res.json({ok:true,id});}});
       vm.runInContext(route,ctx);
       const call=async(email,referralCode)=>{
